@@ -15,6 +15,7 @@ import type {
   ConversationProjects,
 } from "./conversations.integrity";
 import type { ConversationsRuntime } from "./conversations.runtime";
+import type { WebSearchTools } from "./conversations.web-search";
 import { ActionsService } from "./services/actions.service";
 import { BranchesService } from "./services/branches.service";
 import { ConversationsService } from "./services/conversations.service";
@@ -42,6 +43,7 @@ export type ConversationsDeps = {
   // The tools a proposed action is looked up in when it is confirmed.
   actionTools: ConversationActionTools;
   adapters: ModelAdapters;
+  webSearch: WebSearchTools;
   titleModelId: string;
   runtime: ConversationsRuntime;
   observers: readonly AgentObserver[];
@@ -85,6 +87,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       memory: deps.memory,
       projects: deps.projects,
       adapters: deps.adapters,
+      webSearch: deps.webSearch,
       runtime: deps.runtime,
       observers: deps.observers,
       background: deps.background,

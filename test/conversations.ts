@@ -39,6 +39,7 @@ import {
   SearchService,
   SpendService,
   TitlesService,
+  type WebSearchTools,
 } from "../src/modules/conversations";
 import { MembersService } from "../src/modules/members";
 import { MemoryService, memoryActionTools } from "../src/modules/memory";
@@ -59,6 +60,7 @@ import { adaptersByModel } from "./ai";
 import { type authApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
 import { memoryBucket } from "./media";
+import { noWebSearch } from "./web-search";
 
 export const sonnet = "claude-sonnet-5-5";
 
@@ -68,6 +70,8 @@ type MemberOptions = {
   now?: () => Date;
   // The models the runs call (no scripted answer by default).
   adapters?: ModelAdapters;
+  // The search an Ollama model is offered (none by default).
+  webSearch?: WebSearchTools;
   // The runs' host (the kit's by default: `kit.runtime`).
   runtime?: ConversationsRuntime;
   sends?: Throttle["sends"];
@@ -205,6 +209,7 @@ function servicesOfMember(
       viewer,
     ),
     adapters,
+    webSearch: options.webSearch ?? noWebSearch,
     runtime: core.runtime,
     idle,
     observers: options.observers ?? [],

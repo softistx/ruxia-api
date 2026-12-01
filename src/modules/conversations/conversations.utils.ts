@@ -12,6 +12,12 @@ import { estimateAttachment, isAttachment } from "../attachments";
 import type { ModelDocument } from "../models";
 import type { MessageDocument, MessageUsage, StoredPart } from "./models";
 
+// The most searches Claude's own web search tool runs in one call, and the name
+// of the search tool of a run on an Ollama model (`searxngSearchTool`'s default,
+// which the citations and the usage count read).
+export const WEB_SEARCH_MAX_USES = 5;
+export const WEB_SEARCH_TOOL = "web_search";
+
 // The text parts, joined: what a message says.
 export const joinedText = (parts: readonly StoredPart[]) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
@@ -65,12 +71,29 @@ export function partialParts(events: readonly AgentEvent[]): StoredPart[] {
   return parts;
 }
 
-export const usageOf = (usage: Usage): MessageUsage => ({
+// The searches a run made with the `web_search` tool (an Ollama model's: Claude's
+// own searches are counted by the provider, in `Usage.webSearches`).
+const toolSearches = (messages: readonly Message[]) =>
+  messages.reduce(
+    (sum, message) =>
+      sum +
+      message.parts.filter(
+        (part) => part.type === "tool-call" && part.name === WEB_SEARCH_TOOL,
+      ).length,
+    0,
+  );
+
+// The usage a message keeps: the provider's counts, and the searches the run
+// made as a tool (`messages` are the run's own).
+export const usageOf = (
+  usage: Usage,
+  messages: readonly Message[] = [],
+): MessageUsage => ({
   inputTokens: usage.inputTokens,
   outputTokens: usage.outputTokens,
   cacheReadTokens: usage.cacheReadTokens,
   cacheWriteTokens: usage.cacheWriteTokens,
-  webSearches: usage.webSearches ?? 0,
+  webSearches: (usage.webSearches ?? 0) + toolSearches(messages),
 });
 
 // A price override as the SDK's `ModelPrice` (no key set to undefined).

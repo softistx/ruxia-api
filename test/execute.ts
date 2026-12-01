@@ -9,6 +9,7 @@ import { services } from "../src/modules/services";
 import type { AuthApp } from "./auth";
 import { fakeAdapters } from "./conversations";
 import { memoryBucket } from "./media";
+import { noWebSearch } from "./web-search";
 
 // Runs an operation in process, as `viewer`, with the resolvers of /graphql
 // and no HTTP in between.
@@ -33,6 +34,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         clientIp: undefined,
         statuses: noStatuses,
         adapters: fakeAdapters(),
+        webSearch: noWebSearch,
         titleModelId: "claude-haiku-5-5",
         runtime: conversationsRuntime({ maxRunMs: 60_000 }),
         observers: [],

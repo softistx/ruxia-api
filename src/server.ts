@@ -78,6 +78,12 @@ if (interrupted > 0) console.warn(`${interrupted} interrupted runs ended`);
 
 if (redis === undefined) console.warn("rate limits off: no REDIS_URL");
 
+// An Ollama model searches the web through SearXNG; without it a persona's web
+// search gives an Ollama model nothing (a Claude model searches at its provider).
+if (env.SEARXNG_URL === undefined) {
+  console.warn("web search off for Ollama models: no SEARXNG_URL");
+}
+
 // The Ollama health probe (every 30 s, answer cached in Redis): never started
 // by a spec. Without OLLAMA_BASE_URL, or without Redis to keep its answer in,
 // it does not run and every Ollama model is unavailable.

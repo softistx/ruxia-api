@@ -24,12 +24,13 @@ import type {
   ConversationProjects,
 } from "../conversations.integrity";
 import { recorder } from "../conversations.recorder";
-import { systemOf } from "../conversations.rules";
+import { searchesAtProvider, systemOf } from "../conversations.rules";
 import {
   type ConversationsRuntime,
   ShutdownError,
 } from "../conversations.runtime";
 import { isPersonaMissing } from "../conversations.utils";
+import type { WebSearchTools } from "../conversations.web-search";
 import type { ConversationDocument, MessageDocument } from "../models";
 import type { ActionsService } from "./actions.service";
 import type { ConversationsService } from "./conversations.service";
@@ -53,6 +54,7 @@ export interface RunStartDeps {
   budgets: ConversationBudgets;
   personas: ConversationPersonas;
   adapters: ModelAdapters;
+  webSearch: WebSearchTools;
   attachments: Pick<ConversationAttachments, "expand">;
   memory: ConversationMemory;
   projects: ConversationProjects;
@@ -176,19 +178,29 @@ export class RunStartService {
   // handed to the runtime under the viewer's id. The persona's remembered
   // facts and the memory tools join the run when it keeps a memory, and the
   // project's instructions and `search_project` when it has a project; all are
-  // counted in the room the system prompt takes.
+  // counted in the room the system prompt takes. A persona with web search
+  // gives a Claude model the provider's search tool and an Ollama model the
+  // SearXNG `web_search` tool (when an instance is set); a Claude run counts as
+  // untrusted for the memory from the start.
   private async launch(exchange: Started, persona: PersonaDocument) {
     const { messages, adapters, attachments, runtime, observers, now } =
       this.deps;
     const { conversation, user, assistant, model } = exchange;
-    const adapter = adapters.adapterFor(model);
+    const adapter = adapters.adapterFor(model, {
+      webSearch: persona.tools.webSearch,
+    });
     const path = await messages.path(conversation, user._id);
     const kit = await this.deps.memory.kit(
       persona,
       path.flatMap((doc) => doc.parts),
+      { untrusted: searchesAtProvider(model, persona) },
     );
     const project = await this.deps.projects.kit(conversation, persona);
-    const tools = [...kit.tools, ...project.tools];
+    const tools = [
+      ...kit.tools,
+      ...project.tools,
+      ...this.deps.webSearch.toolsFor(model, persona, this.actor.locale),
+    ];
     const base = {
       personality: persona.personality,
       locale: this.actor.locale,

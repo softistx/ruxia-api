@@ -152,6 +152,14 @@ export const env = defineEnv(
       .transform((value) => value || undefined)
       .pipe(z.url({ protocol: /^https?$/ }).optional())
       .optional(),
+    // SEARXNG_URL: the SearXNG instance an Ollama model searches the web through
+    // (deploy/searxng), e.g. http://searxng:8080. Unset, a persona's web search
+    // gives an Ollama model no tool (a Claude model searches at its provider).
+    SEARXNG_URL: z
+      .string()
+      .transform((value) => value || undefined)
+      .pipe(z.url({ protocol: /^https?$/ }).optional())
+      .optional(),
     // EMBED_BASE_URL: the Ollama that embeds the documents of the projects with
     // `nomic-embed-text` (the VPS's `ollama-embed`, http://ruxia-ollama-embed:11434
     // in the deploy compose). Unset, documents are FAILED `EMBEDDINGS_UNAVAILABLE`
