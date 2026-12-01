@@ -47,6 +47,7 @@ export class MessagesService {
           {
             conversationId: { $in: wanted.map((id) => new ObjectId(id)) },
             ownerId: this.actor,
+            deletedAt: null,
           },
           {
             projection: {
@@ -72,7 +73,11 @@ export class MessagesService {
     leafId: ObjectId | null,
   ): Promise<MessageDocument[]> {
     if (leafId === null) return [];
-    const scope = { conversationId: conversation._id, ownerId: this.actor };
+    const scope = {
+      conversationId: conversation._id,
+      ownerId: this.actor,
+      deletedAt: null,
+    };
     const found = await this.mongo
       .as(this.actor)
       .db.messages.raw.aggregate<

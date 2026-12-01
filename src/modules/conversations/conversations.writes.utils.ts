@@ -261,3 +261,96 @@ export const claimPurgeWrite = (input: {
   },
   update: { $set: { purgingAt: input.at } },
 });
+
+// The conversation's shown leaf moved to `leafId` (null: none) for a deleted
+// message, only while no run is active: the same guard as a branch change.
+export const moveLeafWrite = (input: {
+  conversationId: ObjectId;
+  leafId: ObjectId | null;
+  actor: string;
+  at: Date;
+}) => ({
+  filter: {
+    _id: input.conversationId,
+    ownerId: input.actor,
+    deletedAt: null,
+    activeRunId: null,
+  },
+  update: {
+    $set: { activeLeafId: input.leafId, ...stamp(input.actor, input.at) },
+    ...bump,
+  },
+});
+
+// The shown leaf put back after a restore, only while it is still where the
+// delete left it (`from`): a branch the member chose since stays.
+export const putLeafBackWrite = (input: {
+  conversationId: ObjectId;
+  from: ObjectId | null;
+  leafId: ObjectId;
+  actor: string;
+  at: Date;
+}) => ({
+  filter: {
+    _id: input.conversationId,
+    ownerId: input.actor,
+    deletedAt: null,
+    activeRunId: null,
+    activeLeafId: input.from,
+  },
+  update: {
+    $set: { activeLeafId: input.leafId, ...stamp(input.actor, input.at) },
+    ...bump,
+  },
+});
+
+// The messages of `ids` soft-deleted with their first one, only the live ones
+// of this owner and conversation.
+export const deleteMessagesWrite = (input: {
+  ids: readonly ObjectId[];
+  conversationId: ObjectId;
+  rootId: ObjectId;
+  actor: string;
+  at: Date;
+}) => ({
+  filter: {
+    _id: { $in: [...input.ids] },
+    conversationId: input.conversationId,
+    ownerId: input.actor,
+    deletedAt: null,
+  },
+  update: {
+    $set: {
+      deletedAt: input.at,
+      deletedBy: input.actor,
+      deletedRootId: input.rootId,
+      ...stamp(input.actor, input.at),
+    },
+    ...bump,
+  },
+});
+
+// What a delete took, brought back: every message that went with `rootId`.
+export const restoreMessagesWrite = (input: {
+  rootId: ObjectId;
+  conversationId: ObjectId;
+  actor: string;
+  at: Date;
+}) => ({
+  filter: {
+    conversationId: input.conversationId,
+    ownerId: input.actor,
+    deletedRootId: input.rootId,
+    deletedAt: { $ne: null },
+  },
+  update: {
+    $set: {
+      deletedAt: null,
+      deletedBy: null,
+      deletedRootId: null,
+      restoreLeafId: null,
+      ...stamp(input.actor, input.at),
+    },
+    ...bump,
+  },
+});

@@ -65,7 +65,7 @@ export class SearchService {
         .toArray(),
       db.messages.raw
         .aggregate<{ _id: ObjectId; lastMessageAt: Date }>([
-          { $match: { ...owned, ...search } },
+          { $match: { ...owned, deletedAt: null, ...search } },
           { $group: { _id: "$conversationId" } },
           {
             $lookup: {

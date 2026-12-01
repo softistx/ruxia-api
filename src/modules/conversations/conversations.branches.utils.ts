@@ -44,3 +44,19 @@ export function deepestLeaf<T extends Node>(
     current = String(latest._id);
   }
 }
+
+// The ids of `startId` and of every message below it, the first one first.
+export function subtreeIds<T extends Node>(
+  nodes: readonly T[],
+  startId: string,
+) {
+  const children = new Map<string, string[]>();
+  for (const node of nodes) {
+    if (node.parentId === null) continue;
+    const key = String(node.parentId);
+    children.set(key, [...(children.get(key) ?? []), String(node._id)]);
+  }
+  const found = [startId];
+  for (const id of found) found.push(...(children.get(id) ?? []));
+  return found;
+}

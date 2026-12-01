@@ -70,6 +70,16 @@ const PIN = graphql(`
     pinMessage(messageId: $messageId, pinned: true) { id }
   }
 `);
+const DELETE_MESSAGE = graphql(`
+  mutation PrivateDeleteMessage($messageId: ID!) {
+    deleteMessage(messageId: $messageId) { id }
+  }
+`);
+const RESTORE_MESSAGE = graphql(`
+  mutation PrivateRestoreMessage($messageId: ID!) {
+    restoreMessage(messageId: $messageId) { id }
+  }
+`);
 const EXPORT = graphql(`
   mutation PrivateExport($id: ID!) {
     exportConversation(id: $id, format: JSON)
@@ -155,6 +165,7 @@ describe("a member's conversations are private", () => {
       "conversation",
       "conversations",
       "deleteConversation",
+      "deleteMessage",
       "editMessage",
       "markConversationRead",
       "pinMessage",
@@ -162,6 +173,7 @@ describe("a member's conversations are private", () => {
       "react",
       "regenerate",
       "restoreConversation",
+      "restoreMessage",
       "sendMessage",
       "setActiveBranch",
       "setConversationModel",
@@ -299,6 +311,11 @@ describe("a member's conversations are private", () => {
         [client.query(REGENERATE, { variables: { messageId } }), noMessage],
         [client.query(REACT, { variables: { messageId } }), noMessage],
         [client.query(PIN, { variables: { messageId } }), noMessage],
+        [client.query(DELETE_MESSAGE, { variables: { messageId } }), noMessage],
+        [
+          client.query(RESTORE_MESSAGE, { variables: { messageId } }),
+          noMessage,
+        ],
         [client.query(EXPORT, { variables: { id } }), notFound],
         [client.query(DELETE, { variables: { id } }), notFound],
         [client.query(RESTORE, { variables: { id } }), notFound],

@@ -22,6 +22,8 @@ export const codes = defineCodes("conversations", [
   "invalid-emoji",
   "reaction-limit",
   "restore-expired",
+  "message-restore-expired",
+  "parent-deleted",
   "too-many-exports",
   "action-not-found",
   "action-expired",
@@ -77,6 +79,14 @@ export const reactionLimit = () =>
 // The 30 days a deleted conversation can be restored in have passed.
 export const restoreExpired = () =>
   fail("conversations.errors.restore-expired", { status: 409 });
+
+// The 30 days a deleted message can be restored in have passed.
+export const messageRestoreExpired = () =>
+  fail("conversations.errors.message-restore-expired", { status: 409 });
+
+// The message to restore follows one that is deleted: restore that one first.
+export const parentDeleted = () =>
+  fail("conversations.errors.parent-deleted", { status: 409 });
 
 // Past the exports' limit: when to try again, in seconds and minutes.
 export const tooManyExports = (retryAfter: number) => {

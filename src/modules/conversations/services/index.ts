@@ -4,6 +4,7 @@ export * from "./conversations.service";
 export * from "./exports.service";
 export * from "./idle.service";
 export * from "./marks.service";
+export * from "./message-deletion.service";
 export * from "./messages.service";
 export * from "./reactions.service";
 export * from "./run-end.service";
