@@ -309,6 +309,18 @@ describe("MemoryService", () => {
     expect(taintedBy([{ type: "attachment", kind: "image" }])).toBe(false);
   });
 
+  test("a run that starts untrusted (a provider-side search) proposes remember even before any tool", async () => {
+    const ada = await memberOf(kit);
+    await ada.members.updateSettings({ rememberWithoutAsking: true });
+    const found = await ada.personas.find(await persona(ada));
+    const trusted = await ada.memory.kit(found, [], { untrusted: false });
+    const untrusted = await ada.memory.kit(found, [], { untrusted: true });
+    const confirm = (tools: { name: string; confirm?: unknown }[]) =>
+      tools.find((tool) => tool.name === "remember")?.confirm;
+    expect(confirm(trusted.tools)).toBe(false);
+    expect(confirm(untrusted.tools)).toBe(true);
+  });
+
   test("an uploaded document earlier in the conversation taints the next run; an image does not", async () => {
     const ada = await memberOf(kit);
     await ada.members.updateSettings({ rememberWithoutAsking: true });
