@@ -192,11 +192,6 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 // SIGINT and SIGTERM, listen drains the requests in flight and exits.
 app.listen({
   port: env.PORT,
-  // Above the longest transcription (TRANSCRIBE_DEADLINE_MS, 130 s): Bun's 10 s
-  // default cuts a request that is working. /speech asks for it per request
-  // (`allowSlow`); transcribe cannot.
-  // Temporary, until alxia#1005: transcribe's request is a limitBody clone, so server.timeout cannot reach it
-  idleTimeout: 150,
   onListen: ({ dev, table, url }) =>
     console.log(dev ? table : `listening on ${url}`),
 });

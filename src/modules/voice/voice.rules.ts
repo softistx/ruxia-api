@@ -60,3 +60,11 @@ export function pickVoice(
   const family = familyOf(language);
   return voices.find((v) => v.language === family) ?? voices[0];
 }
+
+// Idle seconds a request that waits on a model server asks for (Bun's default
+// is 10): above the Whisper deadline (130 s); Bun's own maximum is 255.
+export const SLOW_SECONDS = 150;
+
+// How long a `transcribe` may hold a clip before another may claim it again
+// (a request that died without giving it back): past the Whisper deadline.
+export const CLAIM_TTL_MS = 3 * 60 * 1000;

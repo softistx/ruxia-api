@@ -1,6 +1,6 @@
 import type { Viewer } from "../../auth/viewer";
-import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
+import type { ConversationsService } from "../conversations";
 import type { MessageDocument } from "../conversations/models";
 import {
   limitedSpeech,
@@ -26,7 +26,7 @@ export type Speech = {
 export class SpeechService {
   constructor(
     private readonly ports: {
-      mongo: Pick<AppMongo, "db">;
+      conversations: Pick<ConversationsService, "find" | "personaOf">;
       messages: { find(id: string): Promise<MessageDocument> };
       speaker: Speaker;
       throttle: Pick<Throttle, "speeches">;
@@ -40,18 +40,14 @@ export class SpeechService {
   }
 
   // The voice of the persona the conversation was held with, null when it has
-  // none, its persona is gone, or the conversation is not the member's (a
-  // deleted persona keeps its voice, personas are soft-deleted).
+  // none, its persona is gone or no longer readable by the member (a deleted
+  // persona keeps its voice, personas are soft-deleted). Read through the
+  // conversations' and personas' own services, as the viewer.
   private async personaVoice(message: MessageDocument) {
-    const conversation = await this.ports.mongo.db.conversations.raw.findOne({
-      _id: message.conversationId,
-      ownerId: this.actor.id,
-    });
-    if (conversation === null) return null;
-    const persona = await this.ports.mongo.db.personas.raw.findOne(
-      { _id: conversation.personaId },
-      { projection: { voiceId: 1 } },
+    const conversation = await this.ports.conversations.find(
+      String(message.conversationId),
     );
+    const persona = await this.ports.conversations.personaOf(conversation);
     return persona?.voiceId ?? null;
   }
 

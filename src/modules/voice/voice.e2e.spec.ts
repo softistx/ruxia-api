@@ -9,7 +9,7 @@ import { appMongo } from "../../config/db";
 import { TranscribeGate } from "./voice.gate";
 import type { VoicePorts } from "./voice.integrity";
 import { VoiceUnavailable } from "./voice.integrity";
-import { CLIP_TTL_MS, MAX_CLIPS } from "./voice.rules";
+import { CLIP_TTL_MS, MAX_CLIPS, SLOW_SECONDS } from "./voice.rules";
 
 const TRANSCRIBE_MUTATION = graphql(`
   mutation Transcribe($mediaKey: String!) {
@@ -73,7 +73,13 @@ const upload = (kit: Kit, token: string, body: Uint8Array = webm) =>
     }),
   );
 
-const speech = (kit: Kit, id: string, token: string | null, client = true) =>
+const speech = (
+  kit: Kit,
+  id: string,
+  token: string | null,
+  client = true,
+  server?: unknown,
+) =>
   kit.app.fetch(
     new Request(`https://api.ruxia.test/speech/${id}`, {
       headers: {
@@ -81,7 +87,20 @@ const speech = (kit: Kit, id: string, token: string | null, client = true) =>
         ...(token && { authorization: `Bearer ${token}` }),
       },
     }),
+    server as never,
   );
+
+// A stand-in for Bun's server: records the idle time each request asks for.
+function timeouts() {
+  const asked: number[] = [];
+  return {
+    asked,
+    server: {
+      timeout: (_: Request, seconds: number) => asked.push(seconds),
+      requestIP: () => ({ address: "203.0.113.7", family: "IPv4", port: 1 }),
+    },
+  };
+}
 
 describe("transcribe over /graphql", () => {
   test("a member uploads a clip, transcribes it, and the clip is gone", async () => {
@@ -196,6 +215,52 @@ describe("transcribe over /graphql", () => {
   });
 });
 
+describe("idle time for the slow requests", () => {
+  test("transcribe asks for 150 s on its own request", async () => {
+    const kit = authApp(undefined, { voice: servers().ports });
+    const ada = await signedInAccount(kit);
+    const { asked, server } = timeouts();
+    const res = await kit.app.fetch(
+      new Request("https://api.ruxia.test/graphql", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-ruxia-client": "spec",
+          authorization: `Bearer ${ada.token}`,
+        },
+        body: JSON.stringify({
+          query: "mutation($k: String!) { transcribe(mediaKey: $k) { text } }",
+          variables: { k: crypto.randomUUID() },
+        }),
+      }),
+      server as never,
+    );
+    // The key names no clip (404): the timeout was asked before the service.
+    expect(res.status).toBe(404);
+    expect(asked).toEqual([SLOW_SECONDS]);
+    expect(SLOW_SECONDS).toBe(150);
+  });
+
+  test("a query does not ask for more time", async () => {
+    const kit = authApp(undefined, { voice: servers().ports });
+    const ada = await signedInAccount(kit);
+    const { asked, server } = timeouts();
+    await kit.app.fetch(
+      new Request("https://api.ruxia.test/graphql", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-ruxia-client": "spec",
+          authorization: `Bearer ${ada.token}`,
+        },
+        body: JSON.stringify({ query: "{ voices { id } }" }),
+      }),
+      server as never,
+    );
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("voices over /graphql", () => {
   test("lists the voices, or those of one language", async () => {
     const kit = authApp(undefined, { voice: servers().ports });
@@ -240,6 +305,15 @@ describe("GET /speech/:messageId", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
     expect(spoken).toEqual([{ text: "Bonjour le monde", voice: "fr_FR-a" }]);
+  });
+
+  test("asks for 150 s of idle time for its own request", async () => {
+    const kit = authApp(undefined, { voice: servers().ports });
+    const { ada, messageId } = await answered(kit);
+    const { asked, server } = timeouts();
+    const res = await speech(kit, messageId, ada.token, true, server);
+    expect(res.status).toBe(200);
+    expect(asked).toEqual([SLOW_SECONDS]);
   });
 
   test("needs the client header, a session and a role", async () => {

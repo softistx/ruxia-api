@@ -149,6 +149,7 @@ export function services(deps: ServiceDeps) {
     voice: deps.voice,
     throttle: deps.throttle,
     messages: chat.messages,
+    conversations: chat.conversations,
     viewer: deps.viewer,
     signal: deps.request.signal,
   });
