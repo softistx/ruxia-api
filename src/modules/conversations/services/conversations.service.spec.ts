@@ -320,6 +320,7 @@ describe("ConversationsService: projects", () => {
     expect((await ada.conversations.setProject(id, null)).projectId).toBeNull();
     await ada.conversations.setProject(id, project);
     await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hi",

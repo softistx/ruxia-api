@@ -46,6 +46,23 @@ type Conversation {
     "The `endCursor` of the previous page."
     after: String @constraint(maxLength: 500)
   ): MessageConnection!
+  """
+  Whether the member pinned it: pinned conversations come first in
+  `conversations` (then by last message). The member's own mark: nobody else
+  sees it.
+  """
+  pinned: Boolean!
+  """
+  When the member last read it (set by `markConversationRead`, and by starting
+  a conversation or sending a message in it); null for a conversation written
+  before read marks existed, which counts as read.
+  """
+  lastReadAt: DateTime
+  """
+  True when an answer was written after `lastReadAt`: the UI's unread dot. A
+  conversation the member is writing in is read, since sending marks it.
+  """
+  unread: Boolean!
   "When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live."
   deletedAt: DateTime
   "When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live."
@@ -93,6 +110,11 @@ input ConversationFilter {
   to it. False or left out lists the live ones.
   """
   deleted: Boolean
+  """
+  True lists only the unread conversations (see `Conversation.unread`). Left
+  out or false lists them all; it does not apply to the trash.
+  """
+  unreadOnly: Boolean
 }
 
 "How an export is written."
@@ -113,8 +135,8 @@ input StartConversationInput {
 
 extend type Query {
   """
-  The signed-in member's conversations, most recently written first, with the
-  empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
+  The signed-in member's conversations, the pinned ones first and then the
+  others, each group most recently written first, with the empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
   of another list.
   """
   conversations(
@@ -125,6 +147,11 @@ extend type Query {
     "What to narrow to."
     filter: ConversationFilter
   ): ConversationConnection!
+
+  """
+  How many of the member's live conversations are unread (the shell's badge).
+  """
+  unreadConversationCount: Int!
 
   """
   One of the member's conversations. 404 `conversations.errors.not-found` for
@@ -173,6 +200,26 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 64)
     "The project, or null for none."
     projectId: ID @constraint(maxLength: 64)
+  ): Conversation!
+
+  """
+  Marks one of the member's conversations as read up to now (the mark only
+  moves forward). 404 `conversations.errors.not-found`.
+  """
+  markConversationRead(
+    "The conversation's id."
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+
+  """
+  Pins or unpins one of the member's conversations (idempotent). 404
+  `conversations.errors.not-found`.
+  """
+  setConversationPinned(
+    "The conversation's id."
+    id: ID! @constraint(maxLength: 64)
+    "True to pin it, false to unpin it."
+    pinned: Boolean!
   ): Conversation!
 
   """

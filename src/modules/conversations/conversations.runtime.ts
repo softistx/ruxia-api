@@ -20,8 +20,12 @@ export class ShutdownError extends Error {
   }
 }
 
-// How long `abortAll` waits for the sends still preparing a run.
-const CLAIM_WAIT_MS = 3_000;
+// How long `abortAll` waits, by default, for the sends still preparing a run.
+// Past it the shutdown goes on: a send still preparing is not waited for, and
+// fails fast (`launch` checks `stopped`) as soon as it reaches its model call.
+// If the process exits first, the message it wrote stays STREAMING until the
+// boot `sweepRuns` ends it INTERRUPTED.
+export const CLAIM_WAIT_MS = 3_000;
 
 // Where the answers are written while the clients come and go: ai-alxia's
 // detached runs over its in-memory log. There is one API process, so the runs
@@ -31,8 +35,10 @@ export function conversationsRuntime(options: {
   maxRunMs: number;
   retainMs?: number;
   idleMs?: number;
+  // The bound of `abortAll`'s wait for the sends still preparing (3 s).
+  claimWaitMs?: number;
 }) {
-  const { maxRunMs, ...logOptions } = options;
+  const { maxRunMs, claimWaitMs = CLAIM_WAIT_MS, ...logOptions } = options;
   const runs = detachedRuns({ log: memoryRunLog(), ...logOptions });
   const active = new Map<string, RecordedRun>();
   // Runs a send has written and is still preparing (the context may take a
@@ -76,13 +82,15 @@ export function conversationsRuntime(options: {
       claimed.add(runId);
     },
     unclaim: (runId: string) => void claimed.delete(runId),
+    // Whether the shutdown has begun: a send still preparing stops there.
+    stopped: () => stopping,
     // The server is going down: aborts every run for `INTERRUPTED` (one a
     // member already stopped stays stopped) and waits for their answers.
     async abortAll() {
       stopping = true;
       // The sends still preparing a run finish (or fail on the refused start)
       // first, so none is left holding a conversation.
-      const until = Date.now() + CLAIM_WAIT_MS;
+      const until = Date.now() + claimWaitMs;
       while (claimed.size > 0 && Date.now() < until) await Bun.sleep(10);
       const running = [...active.values()];
       for (const run of running) run.abort(INTERRUPTED);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeModel } from "@softistx/ai-testing";
+import { ObjectId } from "mongodb";
 import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
@@ -322,6 +323,7 @@ describe("projects over /graphql", () => {
     ).toBe("projects.errors.not-found");
     // A conversation nobody wrote in is not listed: give it a message.
     await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hi",

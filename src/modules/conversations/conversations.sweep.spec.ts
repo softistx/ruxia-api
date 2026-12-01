@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { appMongo } from "../../config/db";
@@ -28,6 +29,7 @@ describe("sweepRuns", () => {
         member,
         id: String(started._id),
         made: await member.runMessages.insertExchange({
+          assistantId: new ObjectId(),
           conversation: started,
           parentId: null,
           text: "Hello",

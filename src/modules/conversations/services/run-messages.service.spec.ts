@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { clearBudgets } from "~/budgets";
 import { memberOf, sonnet } from "~/conversations";
@@ -40,6 +41,7 @@ describe("RunMessagesService: an exchange", () => {
     const id = await started(ada);
     const conversation = await ada.conversations.find(id);
     const first = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",
@@ -55,6 +57,7 @@ describe("RunMessagesService: an exchange", () => {
     expect(running.activeLeafId).toEqual(first.assistant._id);
     await expect(
       ada.runMessages.insertExchange({
+        assistantId: new ObjectId(),
         conversation: running,
         parentId: first.assistant._id,
         text: "again",
@@ -74,6 +77,7 @@ describe("RunMessagesService: an exchange", () => {
     const conversation = await ada.conversations.find(id);
     const send = (text: string) =>
       ada.runMessages.insertExchange({
+        assistantId: new ObjectId(),
         conversation,
         parentId: null,
         text,
@@ -95,6 +99,7 @@ describe("RunMessagesService: an exchange", () => {
     const id = await started(ada);
     const conversation = await ada.conversations.find(id);
     const { assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",
@@ -119,6 +124,7 @@ describe("RunMessagesService: an exchange", () => {
     const id = await started(ada);
     const conversation = await ada.conversations.find(id);
     const { user, assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",
@@ -140,6 +146,7 @@ describe("RunMessagesService: release", () => {
     const id = await started(ada);
     const conversation = await ada.conversations.find(id);
     const { assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",
@@ -165,6 +172,7 @@ describe("RunMessagesService: release", () => {
     const id = await started(ada);
     const conversation = await ada.conversations.find(id);
     const { assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",
@@ -172,6 +180,7 @@ describe("RunMessagesService: release", () => {
     });
     await ada.runMessages.finalise(assistant, finish);
     const second = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation: await ada.conversations.find(id),
       parentId: assistant._id,
       text: "again",
@@ -203,6 +212,7 @@ const usage = {
 async function ended(ada: Member, end: Partial<Finish>) {
   const conversation = await ada.conversations.find(await started(ada));
   const { assistant } = await ada.runMessages.insertExchange({
+    assistantId: new ObjectId(),
     conversation,
     parentId: null,
     text: "hello",
@@ -245,6 +255,7 @@ describe("RunMessagesService: the spend ledger", () => {
     const ada = await memberOf(kit);
     const conversation = await ada.conversations.find(await started(ada));
     const { assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "hello",

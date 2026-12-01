@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
 import { appMongo } from "../../../config/db";
@@ -23,6 +24,7 @@ async function saying(ada: Member, text: string, at: Date) {
   const id = await startedBy(ada);
   const conversation = await ada.conversations.find(id);
   await ada.runMessages.insertExchange({
+    assistantId: new ObjectId(),
     conversation,
     parentId: null,
     text,

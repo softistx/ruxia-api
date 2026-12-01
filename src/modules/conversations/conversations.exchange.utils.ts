@@ -28,9 +28,8 @@ export interface Finish {
 export type Exchange = {
   conversation: ConversationDocument;
   modelId: string;
-  // The run's id, made by the send before it claims the run; made here when
-  // left out.
-  assistantId?: ObjectId;
+  // The run's id, made by the send before it claims the run.
+  assistantId: ObjectId;
 } & (
   | {
       parentId: ObjectId | null;

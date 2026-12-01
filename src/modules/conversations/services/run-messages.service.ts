@@ -62,7 +62,7 @@ export class RunMessagesService {
   // second call is `run-in-progress` and writes nothing.
   async insertExchange(input: Exchange) {
     const at = this.now();
-    const assistantId = input.assistantId ?? new ObjectId();
+    const { assistantId } = input;
     return retryWriteConflicts(
       () =>
         this.mongo.as(this.actor).transaction(async (tx) => {

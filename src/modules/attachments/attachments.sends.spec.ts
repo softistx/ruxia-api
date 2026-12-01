@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { fakeModel } from "@softistx/ai-testing";
-import type { ObjectId } from "mongodb";
+import { ObjectId } from "mongodb";
 import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { clearBudgets, spent } from "~/budgets";
@@ -320,6 +320,7 @@ describe("the model context", () => {
     const conversation = await ada.conversations.find(id);
     const file = await uploaded(ada, bucket, pdf);
     const made = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: null,
       text: "Read this",

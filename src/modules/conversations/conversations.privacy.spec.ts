@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { isObjectType } from "graphql";
+import { ObjectId } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
@@ -104,6 +105,7 @@ describe("a member's conversations are private", () => {
       personaId: String(sage._id),
     });
     await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation: started,
       parentId: null,
       text: "a secret",
@@ -274,6 +276,7 @@ describe("a member's conversations are private", () => {
       personaId: String(sage._id),
     });
     const { user, assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation: started,
       parentId: null,
       text: "narwhal secret",
@@ -327,6 +330,7 @@ describe("a member's conversations are private", () => {
         personaId: String(sage._id),
       });
       await member.runMessages.insertExchange({
+        assistantId: new ObjectId(),
         conversation: started,
         parentId: null,
         text: "in the trash",

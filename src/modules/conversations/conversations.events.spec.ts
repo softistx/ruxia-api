@@ -99,6 +99,42 @@ describe("GET /runs/:runId/events", () => {
     });
   });
 
+  test("a client cancelling the body releases the follower of the log", async () => {
+    const { kit, ada, send } = await setup([
+      { text: "Hello there, Ada", chunk: 4, delayMs: 150 },
+    ]);
+    const sent = await send();
+    // The follower the route opened, seen from its end: the stream's `finally`.
+    const original = ada.runtime.stream;
+    let opened = 0;
+    let released = 0;
+    ada.runtime.stream = (...args: Parameters<typeof original>) => {
+      opened++;
+      const source = original(...args);
+      return (async function* () {
+        try {
+          yield* source;
+        } finally {
+          released++;
+        }
+      })();
+    };
+    try {
+      const response = await streamRun(kit, sent.runId, { token: ada.token });
+      const reader = response.body?.getReader();
+      expect((await reader?.read())?.done).toBe(false);
+      await reader?.cancel();
+      for (let i = 0; i < 100 && released < opened; i++) await Bun.sleep(20);
+      expect({ opened, released }).toEqual({ opened: 1, released: 1 });
+    } finally {
+      ada.runtime.stream = original;
+    }
+    await ada.runtime.settled(sent.runId);
+    expect(await ada.runMessages.ofRun(sent.runId)).toMatchObject({
+      status: "done",
+    });
+  });
+
   test("a quiet run sends heartbeat comments", async () => {
     const { kit, ada, send } = await setup(
       [{ text: "Slow", delayMs: 400 }],
