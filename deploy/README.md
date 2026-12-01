@@ -4,6 +4,14 @@
 component `mongot`, redis, minio, `ollama-embed`, `searxng`, the API and its
 migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
 
+## Mail
+
+Production mail leaves through bumail: its SMTP submission (`SMTP_HOST` set to the host
+bumail gives the app, port 465 or 587, `SMTP_USER` and `SMTP_PASSWORD` of the app's
+bumail account, `SMTP_TLS_SERVERNAME` when the host is an internal alias) or its Mail API
+(`@softistx/mail-bumail`). `MAIL_URL` is for development and Mailpit only; do not set it in
+`deploy/.env`. No other mail provider or relay.
+
 ## Pinned images and where the tags come from
 
 Checked on 2026-11-26 on Docker Hub.
