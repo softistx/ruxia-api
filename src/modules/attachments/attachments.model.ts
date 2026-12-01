@@ -30,7 +30,9 @@ export type AttachmentPart = z.infer<typeof attachmentPart>;
 // belongs to that message's conversation; an unlinked one older than 24 hours
 // is swept, and a linked one goes with its conversation's purge.
 // `extractedText` is a text file's content, cut at `TEXT_LIMIT` characters
-// (`truncated` says it was); no PDF has one (no extractor is available).
+// (`truncated` says it was). A PDF's is filled the first time a model that
+// cannot read documents is sent it (`AttachmentsService.prepare`, `pdfText`),
+// and kept for the next send.
 export const attachments = defineCollection({
   name: "attachments",
   schema: z.object({

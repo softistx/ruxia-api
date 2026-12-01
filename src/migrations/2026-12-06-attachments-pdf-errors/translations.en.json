@@ -1,0 +1,5 @@
+{
+  "attachments.errors.pdf-no-text": "This PDF has no text this model can read (it may be a scan). Choose a model that reads PDF files, or send a PDF with selectable text.",
+  "attachments.errors.pdf-too-large": "This PDF is too large for this model to read as text: at most 100 pages and 20 MB. Choose a model that reads PDF files, or send a shorter PDF.",
+  "attachments.errors.pdf-unreadable": "This PDF could not be read as text (it may be damaged or protected). Choose a model that reads PDF files, or send another file."
+}

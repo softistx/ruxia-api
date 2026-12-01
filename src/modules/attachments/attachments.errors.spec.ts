@@ -4,6 +4,7 @@ import {
   attachmentNotFound,
   codes,
   notAttachable,
+  pdfRefused,
 } from "./attachments.errors";
 
 describe("attachments errors", () => {
@@ -22,5 +23,14 @@ describe("attachments errors", () => {
       code: "attachments.errors.not-attachable",
     });
     expect(codes).toContain("attachments.errors.not-attachable");
+  });
+
+  test("each PDF refusal is 422 and listed", () => {
+    for (const reason of ["no-text", "too-large", "unreadable"] as const) {
+      const error = pdfRefused(reason).extensions;
+      expect(error["code"]).toBe(`attachments.errors.pdf-${reason}`);
+      expect(error["http"]).toEqual({ status: 422 });
+      expect(codes).toContain(`attachments.errors.pdf-${reason}`);
+    }
   });
 });
