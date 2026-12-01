@@ -25,8 +25,6 @@ tracking issue lists the v1 slices.
 - **v1.1: persona groups**: a conversation with several personas, each answering in turn
   or when named, with its own model, tools and memory.
 
-- **Push through `@softistx/notify`**: notices, Web Push and per-type preferences on the house package, adopted second after the rouvix pilot (spec 4.14).
-
 - **House stack**: feedback through the pulsarix widget, mail through bumail (Mail API or SMTP), Clavix identity after its pilot (#36).
 
 ## Later
