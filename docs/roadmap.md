@@ -22,6 +22,20 @@ tracking issue lists the v1 slices.
 
 ## Next
 
+- **Companions**: companion personas (AI-companion style) in the same app, as a persona
+  type: Assistant or Compagnon. Starts after v1 reaches staging; the v1 data model
+  (ruxia-api#48) lands before. Tracking: [ruxia-api#49](https://github.com/softistx/ruxia-api/issues/49),
+  slices #50 to #58. A member gets:
+  - a structured profile compiled into the prompt;
+  - media: avatar, cover, a chat background with a veil, and a gallery whose sensitive
+    photos are blurred;
+  - an 18+ gate for mature personas, with an admin team policy and unfiltered models only;
+  - a relationship journal the member can edit;
+  - presence: typing, online status and a mood on each reply;
+  - photos sent by the model (`send_photo`) and voice messages;
+  - opt-in proactive messages through notify (at most one a day, with quiet hours);
+  - sharing with the team, and an admin catalogue.
+
 - **v1.1: persona groups**: a conversation with several personas, each answering in turn
   or when named, with its own model, tools and memory.
 
