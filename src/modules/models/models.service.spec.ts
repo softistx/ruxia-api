@@ -162,6 +162,19 @@ describe("ModelsService", () => {
     expect(await service.enabled("nope")).toBe(false);
   });
 
+  test("requireEnabled answers an enabled model, offline or not, and refuses a disabled or unknown one", async () => {
+    const service = serviceOf(ollamaDown);
+    expect((await service.requireEnabled("spec-svc:mac"))._id).toBe(
+      "spec-svc:mac",
+    );
+    await expect(service.requireEnabled("spec-svc:off")).rejects.toMatchObject(
+      refused("models.errors.disabled"),
+    );
+    await expect(service.requireEnabled("nope")).rejects.toMatchObject(
+      refused("models.errors.not-found"),
+    );
+  });
+
   test("providerOf names the provider of a model of the catalogue, undefined for an unknown id", async () => {
     const service = serviceOf(ollamaDown);
     expect(await service.providerOf("claude-sonnet-5-5")).toBe("anthropic");

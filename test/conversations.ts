@@ -20,6 +20,7 @@ export function fakeAdapters(script: Script = []): ModelAdapters & {
 import type { MediaBucket } from "@softistx/alxia-media";
 import { appMongo } from "../src/config/db";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
+import { AdminSettingsService, AuditService } from "../src/modules/admin";
 import {
   ArtifactsRunsService,
   ArtifactsService,
@@ -239,6 +240,17 @@ function servicesOfMember(
     now,
   };
   return {
+    adminSettings: new AdminSettingsService(
+      appMongo,
+      budgets,
+      core.models,
+      viewer,
+    ),
+    audit: new AuditService(
+      appMongo,
+      { namesOf: (ids) => members.namesOf(ids) },
+      viewer,
+    ),
     personas: core.personas,
     projects: core.projects,
     projectSearch: deps.projects,

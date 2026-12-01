@@ -78,6 +78,16 @@ export class ModelsService {
     return model?.enabled === true;
   }
 
+  // The model, or `not-found` for an id the catalogue lacks and `disabled` for
+  // one an administrator has not enabled: what the team's default model must
+  // be. Availability is not asked.
+  async requireEnabled(id: string): Promise<ModelDocument> {
+    const model = await this.mongo.db.models.findById(id);
+    if (!model) throw notFound();
+    if (!model.enabled) throw disabled(model);
+    return model;
+  }
+
   // The provider of a model of the catalogue, undefined for an id that names
   // none: what a send reads to tell a paid model from a free one, before
   // `requireAvailable` refuses the unknown, disabled or offline ones.

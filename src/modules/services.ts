@@ -13,6 +13,7 @@ import {
   SignInService,
   StepUpService,
 } from "./accounts";
+import { AdminSettingsService, AuditService } from "./admin";
 import { ArtifactsRunsService, ArtifactsService } from "./artifacts";
 import { AttachmentsService } from "./attachments";
 import { BudgetsService, noPush } from "./budgets";
@@ -163,6 +164,17 @@ export function services(deps: ServiceDeps) {
       limit,
     ),
     members,
+    adminSettings: new AdminSettingsService(
+      appMongo,
+      budgets,
+      modelCatalogue,
+      deps.viewer,
+    ),
+    audit: new AuditService(
+      appMongo,
+      { namesOf: (ids) => members.namesOf(ids) },
+      deps.viewer,
+    ),
     invitations: new InvitationsService(
       appMongo,
       deps.auth,

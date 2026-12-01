@@ -1,0 +1,66 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { authApp } from "~/auth";
+import { clearBudgets } from "~/budgets";
+import { memberOf } from "~/conversations";
+import { appMongo } from "../../config/db";
+
+const refused = (code: string) => ({ extensions: { code } });
+const ids = ["spec-admin:on", "spec-admin:off"];
+
+afterAll(() => appMongo.db.models.raw.deleteMany({ _id: { $in: ids } }));
+await appMongo.db.models.createMany(
+  ids.map((_id) => ({
+    _id,
+    provider: "ollama" as const,
+    providerModel: `${_id.slice(11)}:1`,
+    label: _id,
+    capabilities: ["vision" as const],
+    contextWindow: 32_768,
+    enabled: _id.endsWith("on"),
+  })),
+);
+
+beforeEach(async () => {
+  await appMongo.db.adminSettings.raw.deleteMany({});
+  await clearBudgets();
+});
+
+describe("AdminSettingsService", () => {
+  test("answers the defaults until set, the budget's included", async () => {
+    const zoe = await memberOf(authApp(), { role: "admin" });
+    expect(await zoe.adminSettings.get()).toEqual({
+      defaultMonthlyUsd: 20,
+      defaultModelId: null,
+      purgeDelayDays: 30,
+    });
+    await zoe.budgets.setDefault(35);
+    expect((await zoe.adminSettings.get()).defaultMonthlyUsd).toBe(35);
+  });
+
+  test("changes the model and the delay, each on its own, and clears the model", async () => {
+    const zoe = await memberOf(authApp(), { role: "admin" });
+    expect(
+      await zoe.adminSettings.update({ defaultModelId: "spec-admin:on" }),
+    ).toMatchObject({ defaultModelId: "spec-admin:on", purgeDelayDays: 30 });
+    expect(
+      await zoe.adminSettings.update({ purgeDelayDays: 90 }),
+    ).toMatchObject({ defaultModelId: "spec-admin:on", purgeDelayDays: 90 });
+    expect(
+      await zoe.adminSettings.update({ defaultModelId: null }),
+    ).toMatchObject({ defaultModelId: null, purgeDelayDays: 90 });
+    expect(await zoe.adminSettings.update({})).toMatchObject({
+      purgeDelayDays: 90,
+    });
+  });
+
+  test("the default model is an enabled model of the catalogue", async () => {
+    const zoe = await memberOf(authApp(), { role: "admin" });
+    await expect(
+      zoe.adminSettings.update({ defaultModelId: "spec-admin:off" }),
+    ).rejects.toMatchObject(refused("models.errors.disabled"));
+    await expect(
+      zoe.adminSettings.update({ defaultModelId: "nope" }),
+    ).rejects.toMatchObject(refused("models.errors.not-found"));
+    expect((await zoe.adminSettings.get()).defaultModelId).toBeNull();
+  });
+});

@@ -1,0 +1,77 @@
+"""
+The administrators' views beyond the members, budgets, models and MCP servers
+(docs/spec.md, section 4.15): the team's default settings and the audit log of
+every administrator mutation. Administrators only: 403
+`auth.errors.forbidden`. Neither ever reaches a member's conversations,
+messages, attachments, memory or projects.
+"""
+type AdminSettings {
+  "The monthly budget of a member with none of its own, in USD (`setDefaultBudget` sets it)."
+  defaultMonthlyUsd: Float!
+  "The model a persona starts with; null while none is chosen."
+  defaultModelId: String
+  "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set)."
+  purgeDelayDays: Int!
+}
+
+"What `updateAdminSettings` changes; a field left out stays."
+input AdminSettingsInput {
+  "An enabled model of the catalogue; null clears it."
+  defaultModelId: String @constraint(maxLength: 100)
+  "The days a deleted conversation or project is kept, 7 to 365."
+  purgeDelayDays: Int @constraint(min: 7, max: 365)
+}
+
+"One administrator action: who, what, when. Never a value, so never a secret or a content."
+type AuditEntry {
+  "The entry's id."
+  id: ID!
+  "The administrator's id."
+  actorId: ID!
+  "The administrator's name."
+  actorName: String!
+  "The mutation's name, e.g. `setMemberRole`."
+  action: String!
+  "The id the action named (a member, a model, a server...); null when it names none."
+  targetId: String
+  "When it happened."
+  createdAt: DateTime!
+}
+
+"One entry of a page."
+type AuditEntryEdge {
+  "The entry."
+  node: AuditEntry!
+}
+
+"A page of the audit log."
+type AuditEntryConnection {
+  "The entries of the page."
+  edges: [AuditEntryEdge!]!
+  "Where the page stands."
+  pageInfo: PageInfo!
+  "How many entries there are in all."
+  totalCount: Int!
+}
+
+extend type Query {
+  "The team's default settings. Administrators only."
+  adminSettings: AdminSettings!
+
+  "A page of the audit log, the latest first. Administrators only. 400 `admin.errors.invalid-cursor`."
+  auditLog(
+    "How many entries to return, at most 100."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The cursor of the previous page's end."
+    after: String @constraint(maxLength: 500)
+  ): AuditEntryConnection!
+}
+
+extend type Mutation {
+  """
+  Changes the team's default model and purge delay. The model must be enabled:
+  404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
+  only; recorded in the audit log.
+  """
+  updateAdminSettings(input: AdminSettingsInput!): AdminSettings!
+}
