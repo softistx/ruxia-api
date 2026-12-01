@@ -1,0 +1,70 @@
+import { describe, expect, test } from "bun:test";
+import { Throttled } from "../../limits/ports";
+import {
+  clipNotFound,
+  clipTooLong,
+  codes,
+  limitedSpeech,
+  limitedTranscription,
+  messageNotReady,
+  messageTooLong,
+  nothingToSay,
+  voiceUnavailable,
+} from "./voice.errors";
+
+const code = (error: { extensions: Record<string, unknown> }) =>
+  error.extensions["code"];
+const status = (error: { extensions: Record<string, unknown> }) =>
+  error.extensions["http"];
+
+describe("voice errors", () => {
+  test("each refusal has its code and status", () => {
+    expect([code(voiceUnavailable()), status(voiceUnavailable())]).toEqual([
+      "voice.errors.unavailable",
+      { status: 503 },
+    ]);
+    expect(status(clipNotFound())).toEqual({ status: 404 });
+    expect(status(nothingToSay())).toEqual({ status: 422 });
+    expect(status(messageNotReady())).toEqual({ status: 409 });
+  });
+
+  test("the long ones carry their bound", () => {
+    expect(clipTooLong().extensions["params"]).toEqual({ max: 5 });
+    expect(messageTooLong().extensions["params"]).toEqual({ max: 5000 });
+  });
+
+  test("declares its eight codes", () => {
+    expect([...codes]).toEqual([
+      "voice.errors.unavailable",
+      "voice.errors.clip-not-found",
+      "voice.errors.clip-too-long",
+      "voice.errors.nothing-to-say",
+      "voice.errors.message-not-ready",
+      "voice.errors.message-too-long",
+      "voice.errors.too-many-transcriptions",
+      "voice.errors.too-many-speeches",
+    ]);
+  });
+});
+
+describe("limitedTranscription and limitedSpeech", () => {
+  test("pass when the limit allows", async () => {
+    await limitedTranscription(async () => {});
+    await limitedSpeech(async () => {});
+  });
+
+  test("turn a Throttled into a 429 with the wait", async () => {
+    const throttled = () => Promise.reject(new Throttled("transcriptions", 90));
+    const a = await limitedTranscription(throttled).catch((e) => e);
+    expect(code(a)).toBe("voice.errors.too-many-transcriptions");
+    expect(status(a)).toEqual({ status: 429 });
+    expect(a.extensions["params"]).toEqual({ retryAfter: 90, minutes: 2 });
+    const b = await limitedSpeech(throttled).catch((e) => e);
+    expect(code(b)).toBe("voice.errors.too-many-speeches");
+  });
+
+  test("let any other failure through", async () => {
+    const boom = new Error("boom");
+    expect(limitedSpeech(() => Promise.reject(boom))).rejects.toBe(boom);
+  });
+});

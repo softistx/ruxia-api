@@ -154,6 +154,15 @@ describe("the persona avatars over /media", () => {
             throw new Error("db down");
           },
         },
+        clips: {
+          mayRead: async () => false,
+          count: async () => 0,
+          record: async () => {
+            throw new Error("db down");
+          },
+          sweep: async () => {},
+          forget: async () => {},
+        },
         warn: () => {},
         throttle: unthrottled,
       },

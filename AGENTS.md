@@ -20,7 +20,7 @@ member owns them, but they never expose content: nothing they read is logged,
 returned or mailed beyond ids and counts. The purge takes each conversation by a
 conditional claim (`purgingAt`) that a restore cannot pass. The purge never touches
 `spend` (the figures ledger that budgets read).
-The projects add two more system jobs, started from `server.ts` only: the
+The voice module adds one more, the daily `VoiceClipsPurge` (same ticker port): it deletes the clips older than the retention across owners (raw, `voiceClips` only, no viewer), and logs and returns no content. The projects add two more system jobs, started from `server.ts` only: the
 `IndexingWorker` (the `indexing` queue of `@softistx/redis`, or `localQueues` in
 this process without `REDIS_URL`) and the daily `ProjectsPurge` (same ticker port
 and `purgingAt` claim as the conversations'). They read and write across owners
@@ -54,11 +54,12 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
 - **AI through `@softistx/ai-*` only**: no provider SDK, no hand-made SSE writer, no
   app-side embeddings or search client (`$vectorSearch` of our own MongoDB is not a
   search client). A gap is filed on softistx/ai and the slice waits.
-- **Transports**: `/graphql` is the entry point; `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents` and `conversation-exports`) and
-  `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) are the transports
-  beside it, through `@softistx/alxia-media` and `@softistx/ai-alxia`. Any other route is
+- **Transports**: `/graphql` is the entry point; `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
+  `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) and
+  `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13) are the transports
+  beside it, through `@softistx/alxia-media`, `@softistx/ai-alxia` and `@softistx/alxia`. Any other route is
   asked about first.
 - **Writes by a model are proposed actions** confirmed by the user (MCP, memory). The one departure is the artifact tools (`create_artifact`, `update_artifact`): they write only the member's own conversation, as text the API never runs, so they run inside the run.
 - **Dynamic `import()` in `src/scripts/admin-create`** is deliberate (a bad argument is refused before the env or the database is loaded) and exempt from the static-import rule.
-- **Entry-point defaults**: `createApp` may default `adapters` (the provider seam, `serverModels`), beside `throttle`, `now`, `titleModelId`, `runtime` (the runs' host, one per app), `observers` (`aiTelemetry`, no content), `heartbeatMs` and `maxRunMs` (10 minutes), and the ports of the infrastructure it hands to the services: `media` (the private bucket), `statuses` (the Ollama probe's store), `mcp` (the MCP connector, `serverMcp`: the SSRF-guarded http transport), `webSearch` (`WebSearchTools`, an Ollama model's SearXNG tool, `SEARXNG_URL`), `embedder` (the embeddings, `EMBED_BASE_URL`), `vectors` (the `VectorIndex`) and `indexQueue` (the indexing queue) (Assumed, not answered: the recommended option, taken in the night window, with `media` and `statuses` as precedent); no module defaults a port.
+- **Entry-point defaults**: `createApp` may default `adapters` (the provider seam, `serverModels`), beside `throttle`, `now`, `titleModelId`, `runtime` (the runs' host, one per app), `observers` (`aiTelemetry`, no content), `heartbeatMs` and `maxRunMs` (10 minutes), and the ports of the infrastructure it hands to the services: `media` (the private bucket), `statuses` (the Ollama probe's store), `mcp` (the MCP connector, `serverMcp`: the SSRF-guarded http transport), `webSearch` (`WebSearchTools`, an Ollama model's SearXNG tool, `SEARXNG_URL`), `embedder` (the embeddings, `EMBED_BASE_URL`), `vectors` (the `VectorIndex`) and `indexQueue` (the indexing queue) and `voice` (`VoicePorts`: the Whisper and Piper servers of `WHISPER_URL` and `PIPER_URL` and the `gate` that bounds concurrent transcriptions, `serverVoice`, unavailable when unset) (Assumed, not answered: the recommended option, taken in the night window, with `media` and `statuses` as precedent); no module defaults a port.
 - **CI**: no workflow yet; the local green bar is the proof until one is added.

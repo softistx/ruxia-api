@@ -18,6 +18,7 @@ import { personas } from "./personas/resolvers/personas.resolver";
 import { projects } from "./projects/resolvers/projects.resolver";
 import { systemResolvers } from "./system/system.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
+import { voice } from "./voice/voice.resolver";
 
 // The registry: every module's resolvers, merged. A module is added here.
 // The resolver files are imported directly, not through the modules' barrels:
@@ -42,4 +43,5 @@ export const resolvers = mergeResolvers([
   runs,
   systemResolvers,
   translationResolvers,
+  voice,
 ]) as Resolvers;

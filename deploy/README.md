@@ -1,7 +1,7 @@
 # Deploying ruxia-api
 
 `deploy.sh` builds the image and runs `docker-compose.yaml` (mongo with its search
-component `mongot`, redis, minio, `ollama-embed`, `searxng`, the API and its
+component `mongot`, redis, minio, `ollama-embed`, `searxng`, `whisper`, `piper`, the API and its
 migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
 
 ## Pinned images and where the tags come from
@@ -55,7 +55,7 @@ None of these has been run: the compose was only validated with
    about 140 chunks; time one indexing against the queue's 10 minute timeout.
 8. **Egress.** `ollama-embed` and `ollama-pull` join the non-internal `egress`
    network to pull `nomic-embed-text` once. Check `docker exec ruxia-ollama-embed
-   ollama list` shows it, and that nothing else is on `egress`.
+   ollama list` shows it, and that nothing else but `whisper-model` is on `egress`.
 9. **The model is pulled after the API starts.** The API does not wait for
    `ollama-pull`; a document indexed before it ends is retried, then FAILED
    `EMBEDDINGS_UNAVAILABLE` (the member reindexes it). Check the first upload.
@@ -86,3 +86,36 @@ None of these has been run: the compose was only validated with
     - A persona on an Ollama model with web search on, asked for something
       recent, answers with sources: its message shows web citations
       (`MessageWebCitationPart`) and its `usage.webSearches` is at least 1.
+
+## Voice: to check before the first deploy
+
+`whisper` (speech to text) and `piper` (text to speech) were only validated with
+`docker compose config`; their image names and endpoints are from the projects'
+documentation, not from a run.
+
+1. **Whisper image and tag.** `ghcr.io/speaches-ai/speaches:0.8.3-cpu` (the
+   OpenAI-shaped `POST /v1/audio/transcriptions`, `GET /health`). Check the tag
+   exists, that `curl` is in the image (its healthcheck), that `WHISPER__MODEL`
+   is the variable it reads for the default model, and where it keeps its
+   Hugging Face cache (`whisper-data` is mounted at
+   `/home/ubuntu/.cache/huggingface/hub`). `whisper` is on `voice` only, read-only
+   with no capability: check it starts with a read-only root and `/tmp` as tmpfs,
+   and that `HF_HUB_OFFLINE=1` finds the model. The model is fetched by the
+   one-shot `whisper-model` (on `egress`, `huggingface_hub` `snapshot_download`
+   into `whisper-data`): it runs as root (`user: "0:0"`, no capability, read-only
+   root) because a fresh named volume is root-owned 755 and uid 1000 cannot write
+   it. Check it ends 0 and that the cache layout is the one `whisper` reads.
+   **Reverse proxy.** `transcribe` and `GET /speech/:messageId` wait on the voice
+   servers for up to 130 s (the API sets a global 150 s idle timeout for now,
+   per request later, until softistx/alxia#1005): the reverse proxy must allow more than 130 s (read timeout) on those
+   routes, or it cuts them first.
+2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]==1.8.0` (the base image is pinned by digest), downloads
+   `fr_FR-siwis-medium` and `en_US-lessac-medium` at build time and starts
+   `python -m piper.http_server`. Check the flags (`--data-dir`, `-m`), that
+   `GET /voices` lists both voices as an object keyed by id with `language.code`
+   and `language.family`, and that `POST /` with `{ text, voice }` answers audio
+   for the voice named (not only the one started with `-m`).
+3. **Resources.** whisper 2 CPU / 2 GB and piper 1 CPU / 512 MB are my own
+   figures; time a one-minute clip with the small model.
+4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
+   `whisper-model` is on `egress` alone.

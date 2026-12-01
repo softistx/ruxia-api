@@ -43,6 +43,7 @@ import {
   type VectorIndex,
 } from "./projects";
 import { loadedCatalogues, TranslationsService } from "./translations";
+import { clipsOf, type VoicePorts, voiceServices } from "./voice";
 
 // One logger for every request: a down status store is said once a minute.
 const statusWarning = oncePerMinute(
@@ -72,6 +73,8 @@ export type ServiceDeps = {
   indexQueue: IndexQueue;
   // The network side of the MCP servers (connects and lists their tools).
   mcp: McpConnector;
+  // The voice servers (Whisper and Piper).
+  voice: VoicePorts;
   now: () => Date;
 };
 
@@ -137,6 +140,18 @@ export function services(deps: ServiceDeps) {
     chat.conversations,
     deps.viewer,
   );
+  const { voice, speech } = voiceServices({
+    clips: clipsOf(
+      deps.media,
+      (message) => statusWarning("voice", message),
+      deps.now,
+    ),
+    voice: deps.voice,
+    throttle: deps.throttle,
+    messages: chat.messages,
+    viewer: deps.viewer,
+    signal: deps.request.signal,
+  });
   return {
     signIn: new SignInService(deps.auth, deps.request, limit),
     passkeys: new PasskeysService(deps.auth, deps.request, deps.viewer, limit),
@@ -161,6 +176,8 @@ export function services(deps: ServiceDeps) {
     personas,
     memory,
     artifacts,
+    voice,
+    speech,
     mcpServers,
     projects,
     documents,

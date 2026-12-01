@@ -68,3 +68,23 @@ export const conversationExports = defineRateLimit({
   per: hour,
   burst: 3,
 });
+
+// What a member may have transcribed: per account, counted before the audio is
+// read (60 an hour, a burst of 20).
+export const voiceTranscriptions = defineRateLimit({
+  name: "voice-transcriptions",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 60,
+  per: hour,
+  burst: 20,
+});
+
+// What a member may have read aloud: per account, counted before the voice
+// server is called (120 an hour, a burst of 30).
+export const voiceSpeeches = defineRateLimit({
+  name: "voice-speeches",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 120,
+  per: hour,
+  burst: 30,
+});

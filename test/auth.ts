@@ -21,6 +21,7 @@ import {
 import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
+import { noVoice, type VoicePorts } from "../src/modules/voice";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
 import { noMcpConnector } from "./mcp";
@@ -58,6 +59,7 @@ export function authApp(
     now,
     projects = projectPorts(),
     mcp = noMcpConnector,
+    voice = noVoice,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -81,6 +83,8 @@ export function authApp(
     projects?: ReturnType<typeof projectPorts>;
     // The MCP servers' connector: fail-closed by default (no network).
     mcp?: McpConnector;
+    // The Whisper and Piper servers: unconfigured by default (no network).
+    voice?: VoicePorts;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -111,6 +115,7 @@ export function authApp(
     vectors: projects.vectors,
     indexQueue: projects.queue,
     mcp,
+    voice,
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });
