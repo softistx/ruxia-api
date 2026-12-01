@@ -161,6 +161,24 @@ describe("costFor", () => {
     expect(usageOf(usage).webSearches).toBe(0);
     expect(usageOf({ ...usage, webSearches: 2 }).webSearches).toBe(2);
   });
+
+  test("usageOf adds the web_search tool calls of the run to the provider's count", () => {
+    const call = (name: string) => ({
+      type: "tool-call" as const,
+      id: name,
+      name,
+      input: {},
+    });
+    const messages = [
+      {
+        role: "assistant" as const,
+        parts: [call("web_search"), call("remember")],
+      },
+      { role: "assistant" as const, parts: [call("web_search")] },
+    ];
+    expect(usageOf(usage, messages).webSearches).toBe(2);
+    expect(usageOf({ ...usage, webSearches: 1 }, messages).webSearches).toBe(3);
+  });
 });
 
 describe("the path", () => {

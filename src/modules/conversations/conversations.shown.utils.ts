@@ -1,5 +1,6 @@
 import { isAttachment } from "../attachments";
 import { citationsOf } from "../projects/projects.utils";
+import { webCitationsOf } from "./conversations.citations.utils";
 import type { ActionStatus, MessageDocument, StoredPart } from "./models";
 
 // The parts a client may see: text and thinking, tagged for the union (the
@@ -14,6 +15,12 @@ export type ShownPart =
       name: string;
       snippet: string;
       score: number;
+    }
+  | {
+      __typename: "MessageWebCitationPart";
+      url: string;
+      title: string | null;
+      snippet: string | null;
     }
   | {
       __typename: "MessageProposedActionPart";
@@ -40,8 +47,17 @@ export const actionIdsOf = (parts: readonly StoredPart[]) =>
 export const shownParts = (
   parts: readonly StoredPart[],
   statuses: ReadonlyMap<string, ActionStatus>,
-) =>
-  parts.flatMap((part): ShownPart[] => {
+) => {
+  // A source cited again (the same address and passage) is shown once.
+  const seen = new Set<string>();
+  const webSources = (part: StoredPart): ShownPart[] =>
+    webCitationsOf(part).flatMap((cited) => {
+      const key = `${cited.url}\n${cited.snippet}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ __typename: "MessageWebCitationPart" as const, ...cited }];
+    });
+  return parts.flatMap((part): ShownPart[] => {
     if (part.type === "proposed-action") {
       return [
         {
@@ -56,7 +72,10 @@ export const shownParts = (
       ];
     }
     if (part.type === "text") {
-      return [{ __typename: "MessageTextPart" as const, text: part.text }];
+      return [
+        { __typename: "MessageTextPart" as const, text: part.text },
+        ...webSources(part),
+      ];
     }
     if (part.type === "thinking") {
       return part.redacted === undefined
@@ -64,10 +83,13 @@ export const shownParts = (
         : [];
     }
     if (part.type === "tool-result") {
-      return citationsOf(part).map((cited) => ({
-        __typename: "MessageCitationPart" as const,
-        ...cited,
-      }));
+      return [
+        ...citationsOf(part).map((cited) => ({
+          __typename: "MessageCitationPart" as const,
+          ...cited,
+        })),
+        ...webSources(part),
+      ];
     }
     if (isAttachment(part)) {
       return [
@@ -83,6 +105,7 @@ export const shownParts = (
     }
     return [];
   });
+};
 
 export const shownRole = (role: MessageDocument["role"]) =>
   role === "user" ? ("USER" as const) : ("ASSISTANT" as const);

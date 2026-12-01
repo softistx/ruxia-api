@@ -784,9 +784,9 @@ type MessageEdge {
 }
 
 """
-A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or a proposed action to confirm. Tool calls and results are not shown.
+A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, or a proposed action to confirm. Tool calls and results are not shown.
 """
-union MessagePart = MessageAttachmentPart | MessageCitationPart | MessageProposedActionPart | MessageTextPart | MessageThinkingPart
+union MessagePart = MessageAttachmentPart | MessageCitationPart | MessageProposedActionPart | MessageTextPart | MessageThinkingPart | MessageWebCitationPart
 
 """A proposed action of a message, as the confirmation card shows it."""
 type MessageProposedActionPart {
@@ -836,6 +836,22 @@ The model's reasoning, as far as the provider shows it (its signature is never e
 type MessageThinkingPart {
   """The reasoning."""
   text: String!
+}
+
+"""
+A web page the reply rests on (spec 4.10): a source Claude cited for its text, or
+a result of the search an Ollama model made, in the order found and once each.
+Only the address, the title and a short passage are kept, never the page.
+"""
+type MessageWebCitationPart {
+  """
+  The passage cited (Claude) or the search engine's snippet (Ollama), up to 400 characters; null when there is none.
+  """
+  snippet: String
+  """The page's title; null when the search gave none."""
+  title: String
+  """The page's address, always http or https."""
+  url: String!
 }
 
 """

@@ -22,7 +22,27 @@ export type MessageStatus = (typeof messageStatuses)[number];
 // The parts of a message, flat, in the shapes of `@softistx/ai-core`'s `Part`
 // (a member's message also holds `attachment` references, see the attachments module). A tool result is the SDK's union of a
 // value and an error.
-const textPart = z.object({ type: z.literal("text"), text: z.string() });
+// A web source a provider cited for a text (`Citation`): `raw` is the provider's
+// own object, kept so that the text goes back to it unchanged, and never shown.
+const webCitation = z.object({
+  type: z.literal("web"),
+  url: z.string(),
+  title: z.string().optional(),
+  citedText: z.string().optional(),
+  raw: z.unknown().optional(),
+});
+const textPart = z.object({
+  type: z.literal("text"),
+  text: z.string(),
+  citations: z.array(webCitation).optional(),
+});
+// A block of a tool the provider ran itself (Claude's web search): the call and
+// its result, opaque, sent back to the provider unchanged and never shown.
+const serverToolPart = z.object({
+  type: z.literal("server-tool"),
+  provider: z.string(),
+  block: z.record(z.string(), z.unknown()),
+});
 const thinkingPart = z.object({
   type: z.literal("thinking"),
   text: z.string(),
@@ -71,6 +91,7 @@ export const messagePart = z.union([
   thinkingPart,
   toolCallPart,
   toolResultPart,
+  serverToolPart,
   proposedActionPart,
   attachmentPart,
 ]);
