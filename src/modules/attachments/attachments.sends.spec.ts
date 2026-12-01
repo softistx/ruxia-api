@@ -6,6 +6,7 @@ import { authApp } from "~/auth";
 import { clearBudgets, spent } from "~/budgets";
 import { memberOf, sonnet } from "~/conversations";
 import { memoryBucket, png } from "~/media";
+import { makePdf } from "~/pdf";
 import { memoryStatuses, ollamaUp } from "~/statuses";
 import { appMongo } from "../../config/db";
 import type { MessageDocument } from "../conversations";
@@ -72,6 +73,30 @@ async function uploaded(
   });
 }
 
+// A member whose Ollama model `att:blind` takes no document, and Claude's two
+// scripted models; `blind` and `claude` record what they are sent.
+async function pdfMember() {
+  const { bucket } = memoryBucket();
+  const blind = fakeModel([
+    { text: "ok", usage },
+    { text: "ok", usage },
+  ]);
+  const claude = fakeModel([{ text: "ok", usage }]);
+  const ada = await memberOf(kit, {
+    media: bucket,
+    statuses: memoryStatuses(ollamaUp(["att:blind"])),
+    adapters: adaptersByModel({
+      "att:blind": blind,
+      [sonnet]: claude,
+      [haiku]: fakeModel([
+        { object: { title: "T" } },
+        { object: { title: "T" } },
+      ]),
+    }),
+  });
+  return { bucket, ada, blind, claude };
+}
+
 async function conversationOf(ada: Member, modelId = sonnet) {
   const sage = await ada.personas.create({
     name: "Sage",
@@ -96,6 +121,13 @@ const pdf = {
   name: "doc.pdf",
   body: new TextEncoder().encode("%PDF-1.4"),
 };
+// A real PDF holding the given page texts, for a model without document input.
+const textPdf = (pages: string[]) => ({
+  kind: "pdf" as const,
+  mime: "application/pdf",
+  name: "report.pdf",
+  body: makePdf(pages),
+});
 const notes = {
   kind: "text" as const,
   mime: "text/plain",
@@ -213,11 +245,10 @@ describe("a send with attachments", () => {
       extensions: { code: "validation.errors.invalid-input" },
     });
     const fresh = await uploaded(ada, bucket, image("dog.png"));
-    const pdfFresh = await uploaded(ada, bucket, pdf);
     const c = await ada.runs.send({
       conversationId: second,
       text: "Look",
-      attachmentIds: [String(fresh._id), String(pdfFresh._id)],
+      attachmentIds: [String(fresh._id)],
     });
     await ada.runtime.settled(c.runId);
     const request = blind.requests.at(-1);
@@ -225,8 +256,83 @@ describe("a send with attachments", () => {
     expect(types).not.toContain("image");
     expect(types).not.toContain("document");
     expect(JSON.stringify(request?.messages)).toContain("cannot see images");
-    expect(JSON.stringify(request?.messages)).toContain("cannot read PDF");
   });
+
+  test("a model without document input gets a PDF's text with a marker, and the text is kept on the attachment", async () => {
+    const { bucket, ada, blind } = await pdfMember();
+    const id = await conversationOf(ada, blindId);
+    const file = await uploaded(ada, bucket, textPdf(["Quarterly figures"]));
+    const sent = await ada.runs.send({
+      conversationId: id,
+      text: "Summarise",
+      attachmentIds: [String(file._id)],
+    });
+    await ada.runtime.settled(sent.runId);
+    const request = JSON.stringify(blind.requests.at(-1)?.messages);
+    expect(partTypes(blind.requests.at(-1))).not.toContain("document");
+    expect(request).toContain("text extracted from the file");
+    expect(request).toContain("Quarterly figures");
+    const kept = await appMongo.db.attachments.raw.findOne({ _id: file._id });
+    expect(kept?.extractedText).toContain("Quarterly figures");
+    const again = await ada.runs.send({
+      conversationId: id,
+      text: "And?",
+      attachmentIds: [],
+    });
+    await ada.runtime.settled(again.runId);
+    expect(JSON.stringify(blind.requests.at(-1)?.messages)).toContain(
+      "Quarterly figures",
+    );
+  });
+
+  test("Claude still gets the whole PDF as a document, with no extraction", async () => {
+    const { bucket, ada, claude } = await pdfMember();
+    const id = await conversationOf(ada);
+    const file = await uploaded(ada, bucket, textPdf(["Quarterly figures"]));
+    const sent = await ada.runs.send({
+      conversationId: id,
+      text: "Summarise",
+      attachmentIds: [String(file._id)],
+    });
+    await ada.runtime.settled(sent.runId);
+    expect(partTypes(claude.requests.at(-1))).toContain("document");
+    const kept = await appMongo.db.attachments.raw.findOne({ _id: file._id });
+    expect(kept?.extractedText).toBeNull();
+  });
+
+  test.each([
+    ["a scan with no text", textPdf([""]), "attachments.errors.pdf-no-text"],
+    ["damaged bytes", pdf, "attachments.errors.pdf-unreadable"],
+    [
+      "more than 100 pages",
+      textPdf(Array.from({ length: 101 }, () => "x")),
+      "attachments.errors.pdf-too-large",
+    ],
+  ])(
+    "%s sent to a model without document input is refused whole, writing nothing",
+    async (_name, file, code) => {
+      const { bucket, ada } = await pdfMember();
+      const id = await conversationOf(ada, blindId);
+      const upload = await uploaded(ada, bucket, file);
+      await expect(
+        ada.runs.send({
+          conversationId: id,
+          text: "Read",
+          attachmentIds: [String(upload._id)],
+        }),
+      ).rejects.toMatchObject({ extensions: { code } });
+      const kept = await appMongo.db.attachments.raw.findOne({
+        _id: upload._id,
+      });
+      expect(kept?.messageId).toBeNull();
+      expect(kept?.extractedText).toBeNull();
+      expect(
+        await appMongo.db.messages.raw.countDocuments({
+          conversationId: new ObjectId(id),
+        }),
+      ).toBe(0);
+    },
+  );
 
   test("all or nothing: one id that is not the member's own refuses the send, writes nothing and links nothing", async () => {
     const { bucket } = memoryBucket();

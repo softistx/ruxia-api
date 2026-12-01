@@ -140,7 +140,8 @@ probe, the price table (from upstream; overridable by a migration).
 - Upload through `@alxia/media` over a private `@softistx/s3` bucket: images (jpeg, png,
   webp, gif, ≤ 10 MB), PDF and text files (≤ 20 MB). MIME type sniffed server side.
 - Images go to the model as `image` parts (Claude; Ollama vision once upstream). PDF:
-  text extracted for every model; sent whole to Claude once softistx/ai#154 ships.
+  sent whole to Claude; for a model without document input its text is extracted (bounded,
+  cached on the attachment) and a PDF with no readable text is refused.
 - Per-user upload throttle; keys only in the schema.
 
 ### 4.7 `projects` and RAG

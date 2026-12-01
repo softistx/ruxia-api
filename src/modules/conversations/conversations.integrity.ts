@@ -36,10 +36,10 @@ export type ConversationPersonas = Pick<
 
 // What the sends and the runs need of the attachments: the ids a send names
 // checked (`require`), linked to the message in its transaction (`link`), and
-// read for the model (`expand`). `AttachmentsService` implements it.
+// read for the model (`expand`, after `prepare` gave a PDF its text). `AttachmentsService` implements it.
 export type ConversationAttachments = Pick<
   AttachmentsService,
-  "require" | "link" | "expand"
+  "require" | "link" | "expand" | "prepare"
 >;
 
 // What a run takes of the memory: the facts for the system prompt and the

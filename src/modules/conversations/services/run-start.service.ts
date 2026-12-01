@@ -58,7 +58,7 @@ export interface RunStartDeps {
   personas: ConversationPersonas;
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
-  attachments: Pick<ConversationAttachments, "expand">;
+  attachments: Pick<ConversationAttachments, "expand" | "prepare">;
   memory: ConversationMemory;
   artifacts: ConversationArtifacts;
   projects: ConversationProjects;
@@ -125,6 +125,12 @@ export class RunStartService {
     const modelId = modelOverride ?? conversation.modelId;
     const model = await models.requireAvailable(modelId);
     const persona = await this.persona(conversation);
+    // A PDF for a model that cannot read documents becomes text, or the send
+    // is refused, before anything is claimed or written.
+    await this.deps.attachments.prepare(
+      "user" in write ? write.user.parts : (write.attachments ?? []),
+      readerOf(model),
+    );
     // The run is claimed before the exchange is written: from the insert on
     // another send that reads this `activeRunId` must find it held, not stale.
     const assistantId = new ObjectId();

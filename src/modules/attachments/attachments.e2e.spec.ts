@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { fakeModel } from "@softistx/ai-testing";
 import { ObjectId } from "mongodb";
 import { adaptersByModel } from "~/ai";
@@ -7,6 +7,8 @@ import { memberOf, sonnet } from "~/conversations";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
 import { memoryBucket } from "~/media";
+import { makePdf } from "~/pdf";
+import { memoryStatuses, ollamaUp } from "~/statuses";
 import { appMongo } from "../../config/db";
 
 const ATTACHMENT_QUERY = graphql(`
@@ -39,14 +41,15 @@ const SEND_WITH_FILES_MUTATION = graphql(`
 const upload = (
   kit: ReturnType<typeof authApp>,
   token: string,
-  body: string,
+  body: string | Uint8Array<ArrayBuffer>,
   name: string,
+  type = "text/plain",
 ) =>
   kit.app.fetch(
     new Request("https://ui.ruxia.test/media/attachments", {
       method: "PUT",
       headers: {
-        "content-type": "text/plain",
+        "content-type": type,
         "content-length": String(Buffer.byteLength(body)),
         "x-file-name": name,
         authorization: `Bearer ${token}`,
@@ -189,5 +192,74 @@ describe("attachments over /graphql", () => {
       variables: { id: linked.id },
     });
     expect(codeOf(refused)).toBe("attachments.errors.in-use");
+  });
+});
+
+const blindId = "spec-att-e2e:blind";
+beforeAll(() =>
+  appMongo.db.models.create({
+    _id: blindId,
+    provider: "ollama",
+    providerModel: "att-e2e:blind",
+    label: "Local",
+    capabilities: [],
+    contextWindow: 32_768,
+    enabled: true,
+  }),
+);
+afterAll(() => appMongo.db.models.raw.deleteMany({ _id: blindId }));
+
+describe("PDF text over /graphql", () => {
+  test("a PDF sent to a model without document input reaches it as text; a scan is refused with its code", async () => {
+    const { bucket } = memoryBucket();
+    const blind = fakeModel([{ text: "ok" }]);
+    const kit = authApp(undefined, {
+      media: bucket,
+      statuses: memoryStatuses(ollamaUp(["att-e2e:blind"])),
+      adapters: adaptersByModel({
+        "att-e2e:blind": blind,
+        "claude-haiku-5-5": fakeModel([{ object: { title: "T" } }]),
+      }),
+    });
+    const ada = await memberOf(kit, { media: bucket });
+    const client = kit.client(ada.token);
+    const sage = await ada.personas.create({
+      name: "Sage",
+      defaultModelId: sonnet,
+    });
+    const conversation = await ada.conversations.start({
+      personaId: String(sage._id),
+      modelId: blindId,
+    });
+    const send = async (pdf: Uint8Array<ArrayBuffer>, text: string) => {
+      const sent = (await (
+        await upload(kit, ada.token, pdf, "r.pdf", "application/pdf")
+      ).json()) as { id: string };
+      return client.query(SEND_WITH_FILES_MUTATION, {
+        variables: {
+          input: {
+            conversationId: String(conversation._id),
+            text,
+            attachmentIds: [sent.id],
+          },
+        },
+      });
+    };
+    const scan = await send(makePdf([""]), "Read the scan");
+    expect(codeOf(scan)).toBe("attachments.errors.pdf-no-text");
+    const sent = await send(makePdf(["Annual report"]), "Summarise");
+    expect(sent.data?.sendMessage.userMessage.id).toBeDefined();
+    await ada.runtime.settled(
+      String(
+        (
+          await appMongo.db.messages.raw
+            .find({ conversationId: conversation._id, role: "assistant" })
+            .toArray()
+        )[0]?._id,
+      ),
+    );
+    expect(JSON.stringify(blind.requests.at(-1)?.messages)).toContain(
+      "Annual report",
+    );
   });
 });

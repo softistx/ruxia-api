@@ -33,6 +33,11 @@ export const isAttachment = (part: { type: string }): part is AttachmentPart =>
 // an Ollama model reads images only when it has the `vision` capability.
 export type Reader = { provider: "anthropic" | "ollama"; sees: boolean };
 
+// Whether this reader takes a PDF as a document (Claude); any other needs its
+// text.
+export const readsDocuments = (reader: Reader) =>
+  reader.provider === "anthropic";
+
 export const readerOf = (model: {
   provider: "anthropic" | "ollama";
   capabilities: readonly string[];
@@ -45,8 +50,9 @@ export const readerOf = (model: {
 // blank line).
 const block = (text: string): TextPart => ({ type: "text", text });
 
-// The parts a text file becomes: its content under its name, bounded, with a
-// note when it was cut.
+// The parts a text file or a PDF's extracted text becomes: its content under
+// its name, bounded, with a note when it was cut. A PDF's text says so (it is
+// text taken from the file, without images, layout or tables).
 function textParts(part: AttachmentPart, file: AttachmentDocument): Part[] {
   if (file.extractedText === null) {
     return [block(`[File "${part.name}" has no readable text.]`)];
@@ -54,14 +60,18 @@ function textParts(part: AttachmentPart, file: AttachmentDocument): Part[] {
   const tail = file.truncated
     ? `\n[Truncated: only the first ${TEXT_LIMIT} characters of the file are shown.]`
     : "";
-  return [block(`File "${part.name}":\n${file.extractedText}${tail}`)];
+  const head =
+    part.kind === "pdf"
+      ? `PDF "${part.name}" (text extracted from the file; images and layout are not included):`
+      : `File "${part.name}":`;
+  return [block(`${head}\n${file.extractedText}${tail}`)];
 }
 
 // What a model request needs of one attachment's bytes: whether this reader
 // takes the file itself (an image it can see, a PDF Claude reads).
 export const needsBytes = (part: AttachmentPart, reader: Reader) =>
   (part.kind === "image" && reader.sees) ||
-  (part.kind === "pdf" && reader.provider === "anthropic");
+  (part.kind === "pdf" && readsDocuments(reader));
 
 // What `modelParts` is given of the file's bytes: the base64 read (undefined
 // when the bucket no longer holds the object) and whether the request's size
@@ -86,7 +96,7 @@ export function modelParts(
       block(`[Image "${part.name}" omitted: this model cannot see images.]`),
     ];
   }
-  if (part.kind === "pdf" && reader.provider !== "anthropic") {
+  if (part.kind === "pdf" && !readsDocuments(reader)) {
     if (file.extractedText !== null) return textParts(part, file);
     return [
       block(`[PDF "${part.name}" omitted: this model cannot read PDF files.]`),

@@ -1,0 +1,5 @@
+{
+  "attachments.errors.pdf-no-text": "Ce PDF ne contient aucun texte que ce modèle puisse lire (c'est peut-être un scan). Choisissez un modèle qui lit les PDF, ou envoyez un PDF au texte sélectionnable.",
+  "attachments.errors.pdf-too-large": "Ce PDF est trop volumineux pour être lu comme texte par ce modèle : 100 pages et 20 Mo au plus. Choisissez un modèle qui lit les PDF, ou envoyez un PDF plus court.",
+  "attachments.errors.pdf-unreadable": "Ce PDF n'a pas pu être lu comme texte (il est peut-être endommagé ou protégé). Choisissez un modèle qui lit les PDF, ou envoyez un autre fichier."
+}

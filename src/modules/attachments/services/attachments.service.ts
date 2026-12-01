@@ -5,15 +5,19 @@ import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { invalidInput } from "../../../shared/errors";
+import { boundedBytes } from "../../../shared/streams";
 import type { Tx } from "../../../shared/tx";
 import {
   attachmentInUse,
   attachmentNotFound,
   notAttachable,
+  pdfRefused,
 } from "../attachments.errors";
 import { filePlace } from "../attachments.media";
 import type { AttachmentDocument, AttachmentPart } from "../attachments.model";
+import { type PdfRefusal, type PdfText, pdfText } from "../attachments.pdf";
 import {
+  FILE_MAX_BYTES,
   MAX_IMAGES_PER_REQUEST,
   MAX_PAGES_PER_REQUEST,
   MAX_PER_MESSAGE,
@@ -27,6 +31,7 @@ import {
   needsBytes,
   partOf,
   type Reader,
+  readsDocuments,
 } from "../attachments.utils";
 
 // The bucket calls an attachment makes: reading and removing a stored file.
@@ -175,6 +180,73 @@ export class AttachmentsService {
     }
   }
 
+  // The text of the PDFs among `parts`, for a model that cannot read
+  // documents, extracted (bounded, see `pdfText`) and kept on the attachment
+  // for the next send. A PDF that has no text, is past the caps or cannot be
+  // read refuses the send (`attachments.errors.pdf-*`, nothing written). A
+  // reader that takes documents needs none.
+  async prepare(parts: readonly { type: string }[], reader: Reader) {
+    if (readsDocuments(reader)) return;
+    const keys = parts
+      .filter(isAttachment)
+      .filter((part) => part.kind === "pdf")
+      .map((part) => part.key);
+    if (keys.length === 0) return;
+    const found = await this.files.findMany({
+      filter: { key: { $in: keys }, ownerId: this.actor },
+      limit: keys.length,
+    });
+    await mapLimit(
+      found.filter((file) => file.extractedText === null),
+      READ_CONCURRENCY,
+      async (file) => {
+        if (file.textRefusal !== null) throw pdfRefused(file.textRefusal);
+        const text = await this.extract(file);
+        if (!text.ok) throw pdfRefused(text.reason);
+      },
+    );
+  }
+
+  // The text of a stored PDF, read once: the first extraction, or the reason
+  // there is none, is kept on the record (two sends racing both read it; the
+  // conditional write keeps the first answer, which is intended).
+  private async extract(file: AttachmentDocument) {
+    const refuse = (reason: PdfRefusal) =>
+      ({ ok: false, reason }) as const satisfies PdfText;
+    if (file.bytes > FILE_MAX_BYTES)
+      return this.keep(file, refuse("too-large"));
+    const opened = await this.bucket.open(filePlace(file));
+    if (opened === undefined) return refuse("unreadable");
+    const bytes = await boundedBytes(opened.stream, FILE_MAX_BYTES);
+    const text =
+      bytes === undefined ? refuse("too-large") : await pdfText(bytes);
+    return this.keep(file, text);
+  }
+
+  private async keep(file: AttachmentDocument, text: PdfText) {
+    // A timeout is load, not the file: this send is refused, the next retries.
+    if (!text.ok && text.transient) return text;
+    const set = text.ok
+      ? { extractedText: text.text, truncated: text.truncated }
+      : { textRefusal: text.reason };
+    await this.files.raw.updateOne(
+      {
+        _id: file._id,
+        ownerId: this.actor,
+        extractedText: null,
+        textRefusal: null,
+      },
+      { $set: { ...set, updatedAt: new Date() } },
+    );
+    if (text.ok) {
+      file.extractedText = text.text;
+      file.truncated = text.truncated;
+    } else {
+      file.textRefusal = text.reason;
+    }
+    return text;
+  }
+
   // The parts of several messages as the model reads them: every attachment
   // reference becomes what the model can take (see `modelParts`), the other
   // parts pass through. The files are read from the bucket now, once each and
@@ -198,6 +270,7 @@ export class AttachmentsService {
             limit: refs.length,
           });
     const byKey = new Map(found.map((file) => [file.key, file]));
+    await this.fill(byKey, refs, reader);
     const { read, skipped } = this.budgeted(refs, byKey, reader);
     const loaded = new Map(
       await mapLimit(
@@ -216,6 +289,31 @@ export class AttachmentsService {
           skipped: skipped.has(at),
         });
       }),
+    );
+  }
+
+  // Gives the PDFs of older messages their text when the model cannot read
+  // documents (the model changed since they were sent). One that yields none
+  // stays a note: only the send itself refuses (`prepare`).
+  private async fill(
+    byKey: ReadonlyMap<string, AttachmentDocument>,
+    refs: readonly AttachmentPart[],
+    reader: Reader,
+  ) {
+    if (readsDocuments(reader)) return;
+    const pdfs = new Map<string, AttachmentDocument>();
+    for (const ref of refs) {
+      const file = byKey.get(ref.key);
+      if (
+        ref.kind === "pdf" &&
+        file?.extractedText === null &&
+        file.textRefusal === null
+      ) {
+        pdfs.set(ref.key, file);
+      }
+    }
+    await mapLimit([...pdfs.values()], READ_CONCURRENCY, (file) =>
+      this.extract(file),
     );
   }
 

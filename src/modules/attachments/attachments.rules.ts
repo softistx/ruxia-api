@@ -62,6 +62,10 @@ export const READ_CONCURRENCY = 4;
 // The characters of a text file the model reads (about 25 000 tokens).
 export const TEXT_LIMIT = 100_000;
 
+// The longest the text of a PDF may take to extract before the PDF is
+// refused as unreadable.
+export const PDF_TEXT_TIMEOUT_MS = 10_000;
+
 // The kind of a content type; undefined for a type no upload may have.
 export function kindOfType(type: string): AttachmentKind | undefined {
   const known = (list: readonly string[]) => list.includes(type);

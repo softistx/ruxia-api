@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
+import { makePdf } from "~/pdf";
 import { appMongo } from "../../../config/db";
 import { attachmentPlace, filePlace } from "../attachments.media";
+import * as pdfModule from "../attachments.pdf";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });
@@ -462,5 +464,137 @@ describe("AttachmentsService: link", () => {
     const byKey = new Map(after.map((f) => [f.key, f]));
     expect(String(byKey.get(inside.key)?.messageId)).toBe(String(first));
     expect(String(byKey.get(free.key)?.messageId)).toBe(String(second));
+  });
+});
+
+const blindReader = { provider: "ollama" as const, sees: false };
+
+describe("AttachmentsService: PDF text", () => {
+  const pdfFile = async (
+    ada: Awaited<ReturnType<typeof setup>>["ada"],
+    bucket: Awaited<ReturnType<typeof setup>>["bucket"],
+    body: Uint8Array,
+  ) => {
+    const file = await appMongo.as(ada.id).db.attachments.create({
+      ownerId: ada.id,
+      key: crypto.randomUUID(),
+      kind: "pdf",
+      mime: "application/pdf",
+      bytes: body.byteLength,
+      name: "r.pdf",
+    });
+    await bucket.put(filePlace(file), body, { type: "application/pdf" });
+    return file;
+  };
+  const stored = (id: ObjectId) =>
+    appMongo.db.attachments.raw.findOne({ _id: id });
+
+  test("prepare reads the text once and keeps it on the attachment", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["Budget 2027"]));
+    await ada.attachments.prepare([refOf(file)], blindReader);
+    expect((await stored(file._id))?.extractedText).toContain("Budget 2027");
+    // Kept: with the object gone, a second prepare needs no read.
+    await bucket.delete(filePlace(file));
+    await ada.attachments.prepare([refOf(file)], blindReader);
+  });
+
+  test("prepare does nothing for a reader that takes documents, and for other kinds", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf([""]));
+    await ada.attachments.prepare([refOf(file)], claude);
+    await ada.attachments.prepare([{ type: "text" }], blindReader);
+    expect((await stored(file._id))?.extractedText).toBeNull();
+  });
+
+  test("prepare refuses a PDF with no text, a damaged one and a missing object, keeping nothing", async () => {
+    const { ada, bucket } = await setup();
+    const scan = await pdfFile(ada, bucket, makePdf([""]));
+    const damaged = await pdfFile(ada, bucket, new Uint8Array([1, 2, 3]));
+    const gone = await pdfFile(ada, bucket, makePdf(["x"]));
+    await bucket.delete(filePlace(gone));
+    for (const [file, code] of [
+      [scan, "attachments.errors.pdf-no-text"],
+      [damaged, "attachments.errors.pdf-unreadable"],
+      [gone, "attachments.errors.pdf-unreadable"],
+    ] as const) {
+      await expect(
+        ada.attachments.prepare([refOf(file)], blindReader),
+      ).rejects.toMatchObject(refused(code));
+      expect((await stored(file._id))?.extractedText).toBeNull();
+    }
+  });
+
+  test("a refusal is kept: the next prepare and expand do not read the file again", async () => {
+    const { ada, bucket } = await setup();
+    const scan = await pdfFile(ada, bucket, makePdf([""]));
+    await expect(
+      ada.attachments.prepare([refOf(scan)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-no-text"));
+    expect((await stored(scan._id))?.textRefusal).toBe("no-text");
+    await bucket.delete(filePlace(scan));
+    await expect(
+      ada.attachments.prepare([refOf(scan)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-no-text"));
+    const [[note]] = (await ada.attachments.expand(
+      [[refOf(scan)]],
+      blindReader,
+    )) as unknown as [[{ text: string }]];
+    expect(note.text).toContain("cannot read PDF");
+  });
+
+  test("a timeout is refused for this send but not kept: the next send reads the PDF again", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["Slow report"]));
+    const slow = spyOn(pdfModule, "pdfText").mockResolvedValueOnce({
+      ok: false,
+      reason: "unreadable",
+      transient: true,
+    });
+    await expect(
+      ada.attachments.prepare([refOf(file)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-unreadable"));
+    slow.mockRestore();
+    expect((await stored(file._id))?.textRefusal).toBeNull();
+    await ada.attachments.prepare([refOf(file)], blindReader);
+    expect((await stored(file._id))?.extractedText).toContain("Slow report");
+  });
+
+  test("two sends racing on one PDF keep one text", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["Shared"]));
+    await Promise.all([
+      ada.attachments.prepare([refOf(file)], blindReader),
+      ada.attachments.prepare([refOf(file)], blindReader),
+    ]);
+    expect((await stored(file._id))?.extractedText).toContain("Shared");
+  });
+
+  test("a PDF recorded past the byte cap is too-large without being read", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["x"]));
+    await appMongo.db.attachments.raw.updateOne(
+      { _id: file._id },
+      { $set: { bytes: 21 * 1024 * 1024 } },
+    );
+    await expect(
+      ada.attachments.prepare(
+        [refOf({ ...file, bytes: 21 * 1024 * 1024 })],
+        blindReader,
+      ),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-too-large"));
+  });
+
+  test("expand gives an older PDF its text when the model changed, and a note when it has none", async () => {
+    const { ada, bucket } = await setup();
+    const text = await pdfFile(ada, bucket, makePdf(["Older report"]));
+    const scan = await pdfFile(ada, bucket, makePdf([""]));
+    const [[read, note]] = (await ada.attachments.expand(
+      [[refOf(text), refOf(scan)]],
+      blindReader,
+    )) as unknown as [[{ text: string }, { text: string }]];
+    expect(read.text).toContain("Older report");
+    expect(note.text).toContain("cannot read PDF");
+    expect((await stored(text._id))?.extractedText).toContain("Older report");
   });
 });

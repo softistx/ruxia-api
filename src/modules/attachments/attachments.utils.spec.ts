@@ -102,6 +102,25 @@ describe("modelParts", () => {
     });
   });
 
+  test("a PDF with extracted text is sent as text under a marker, with a note when it was cut", () => {
+    const pdf = part("pdf", "application/pdf");
+    const text = file({ kind: "pdf", extractedText: "page one" });
+    const out = modelParts(pdf, text, seeing, data);
+    expect(out).toEqual([
+      {
+        type: "text",
+        text: 'PDF "f" (text extracted from the file; images and layout are not included):\npage one',
+      },
+    ]);
+    const cut = modelParts(pdf, { ...text, truncated: true }, blind, data);
+    expect(cut[0]).toMatchObject({
+      text: expect.stringContaining("Truncated"),
+    });
+    expect(modelParts(pdf, text, claude, data)[0]).toMatchObject({
+      type: "document",
+    });
+  });
+
   test("a text file is sent as a block of its own, with a note when it was cut", () => {
     const text = part("text", "text/plain");
     expect(modelParts(text, file(), blind, data)).toEqual([
