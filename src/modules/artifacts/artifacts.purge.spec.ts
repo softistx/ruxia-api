@@ -9,14 +9,26 @@ describe("ArtifactsPurge", () => {
     const kept = new ObjectId();
     const doc = (conversationId: ObjectId) => ({
       _id: new ObjectId(),
-      ownerId: new ObjectId(),
+      ownerId: "0190a000-0000-7000-8000-000000000001",
       conversationId,
       messageId: new ObjectId(),
       kind: "html",
       title: "x",
       language: null,
       latest: 1,
-      versions: [],
+      versions: [
+        {
+          number: 1,
+          content: "x",
+          messageId: new ObjectId(),
+          createdAt: new Date(),
+        },
+      ],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdBy: "0190a000-0000-7000-8000-000000000001",
+      updatedBy: "0190a000-0000-7000-8000-000000000001",
+      deletedBy: null,
     });
     await appMongo.db.artifacts.raw.insertMany([
       doc(gone),

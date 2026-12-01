@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { artifactRefOf, isConversationMissing, refOf } from "./artifacts.utils";
 
-const output = { artifactId: "a1", version: 2, kind: "html", title: "Page" };
+const output = {
+  artifactId: "a1",
+  version: 2,
+  kind: "html" as const,
+  title: "Page",
+};
 const result = (over: Record<string, unknown> = {}) => ({
   type: "tool-result",
   name: "update_artifact",

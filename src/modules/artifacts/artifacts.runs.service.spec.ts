@@ -193,9 +193,19 @@ describe("ArtifactsRunsService writes", () => {
         title: "x",
         language: null,
         latest: 1,
-        versions: [],
+        versions: [
+          {
+            number: 1,
+            content: "x",
+            messageId: run.messageId,
+            createdAt: new Date(),
+          },
+        ],
         createdAt: new Date(),
         updatedAt: new Date(),
+        createdBy: conversation.ownerId,
+        updatedBy: conversation.ownerId,
+        deletedBy: null,
       })) as never,
     );
     await expect(

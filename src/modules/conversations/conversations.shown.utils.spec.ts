@@ -69,7 +69,7 @@ describe("proposed actions in parts", () => {
             callId: "d",
             name: "create_artifact",
             isError: true,
-            output,
+            error: { code: "TOOL_FAILED", message: "no" },
           },
         ],
         new Map(),

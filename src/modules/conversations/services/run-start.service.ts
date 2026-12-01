@@ -6,12 +6,12 @@ import {
 } from "@softistx/ai-core";
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
+import { type AttachmentPart, readerOf } from "@/modules/attachments";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
-import { type AttachmentPart, readerOf } from "@/modules/attachments";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import type { ModelAdapters } from "../conversations.adapters";
 import { limitedSend, personaUnavailable } from "../conversations.errors";
@@ -185,7 +185,7 @@ export class RunStartService {
   // connections close once the run ended, or at once when it never started.
   private async launch(exchange: Started, persona: PersonaDocument) {
     const { messages, adapters } = this.deps;
-    const { conversation, user, model } = exchange;
+    const { conversation, user, assistant, model } = exchange;
     const adapter = adapters.adapterFor(model, {
       webSearch: searchesAtProvider(model, persona),
     });

@@ -150,7 +150,13 @@ export class ArtifactsRunsService {
         },
         { returnDocument: "after" },
       );
-      if (done !== null) return { artifact: done, version };
+      if (done === null) continue;
+      const artifact = await this.items.findFirst({
+        _id: found._id,
+        ownerId: this.actor,
+      });
+      if (artifact === undefined) throw artifactNotFound();
+      return { artifact, version };
     }
     throw unavailable();
   }
