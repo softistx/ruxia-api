@@ -58,6 +58,8 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
   `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) are the transports
   beside it, through `@softistx/alxia-media` and `@softistx/ai-alxia`. Any other route is
   asked about first.
-- **Writes by a model are proposed actions** confirmed by the user (MCP, memory).
+- **Writes by a model are proposed actions** confirmed by the user (MCP, memory). The one departure is the artifact tools (`create_artifact`, `update_artifact`): they write only the member's own conversation, as text the API never runs, so they run inside the run.
+- **Janus is interim**: sign-in is janus until Clavix replaces it (roadmap #36); the swap is planned before real members exist.
+- **Dynamic `import()` in `src/scripts/admin-create`** is deliberate (a bad argument is refused before the env or the database is loaded) and exempt from the static-import rule.
 - **Entry-point defaults**: `createApp` may default `adapters` (the provider seam, `serverModels`), beside `throttle`, `now`, `titleModelId`, `runtime` (the runs' host, one per app), `observers` (`aiTelemetry`, no content), `heartbeatMs` and `maxRunMs` (10 minutes), and the ports of the infrastructure it hands to the services: `media` (the private bucket), `statuses` (the Ollama probe's store), `mcp` (the MCP connector, `serverMcp`: the SSRF-guarded http transport), `webSearch` (`WebSearchTools`, an Ollama model's SearXNG tool, `SEARXNG_URL`), `embedder` (the embeddings, `EMBED_BASE_URL`), `vectors` (the `VectorIndex`) and `indexQueue` (the indexing queue) (Assumed, not answered: the recommended option, taken in the night window, with `media` and `statuses` as precedent); no module defaults a port.
 - **CI**: no workflow yet; the local green bar is the proof until one is added.
