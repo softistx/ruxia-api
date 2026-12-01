@@ -16,6 +16,7 @@ import {
   type ConversationsRuntime,
   conversationsRuntime,
   type ModelAdapters,
+  type WebSearchTools,
 } from "../src/modules/conversations";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
@@ -23,6 +24,7 @@ import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
 import { memoryBucket } from "./media";
 import { projectPorts } from "./projects";
+import { noWebSearch } from "./web-search";
 
 export const uiOrigin = "https://ui.ruxia.test";
 
@@ -47,6 +49,7 @@ export function authApp(
     statuses,
     media = memoryBucket().bucket,
     adapters = fakeAdapters(),
+    webSearch = noWebSearch,
     runtime = conversationsRuntime({ maxRunMs: 60_000 }),
     observers = [],
     heartbeatMs,
@@ -63,6 +66,8 @@ export function authApp(
     // The provider adapters the runs call: an unscripted fake by default (any
     // call fails), so no provider is reached; a spec that sends scripts it.
     adapters?: ModelAdapters;
+    // The search an Ollama model is offered: none by default.
+    webSearch?: WebSearchTools;
     // The runs' host, to wait for a run (`runtime.settled(runId)`); no
     // observers by default.
     runtime?: ConversationsRuntime;
@@ -96,6 +101,7 @@ export function authApp(
     runtime,
     observers,
     adapters,
+    webSearch,
     embedder: projects.embedder,
     vectors: projects.vectors,
     indexQueue: projects.queue,

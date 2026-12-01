@@ -1,4 +1,5 @@
 import type { AgentEvent, AgentResult, AgentRun } from "@softistx/ai-core";
+import { taintedByEvent } from "../memory/memory.rules";
 
 // A run that writes its own end: an `AgentRun` the detached runs pump, whose
 // `settled` resolves once `finalise` ran.
@@ -24,6 +25,7 @@ export function recorder(
     result: AgentResult | undefined,
     events: readonly AgentEvent[],
     abortReason: unknown,
+    untrusted: boolean,
   ) => Promise<void>,
 ): RecordedRun {
   const events: AgentEvent[] = [];
@@ -31,6 +33,9 @@ export function recorder(
   // decides, so a stop that came before the shutdown stays a stop.
   let aborted = false;
   let abortReason: unknown;
+  // Whether any event of the run was outside input (the whole stream, not only
+  // the kept deltas).
+  let untrusted = false;
   let finished: Promise<void> | undefined;
   let settle: () => void = () => {};
   const settled = new Promise<void>((resolve) => {
@@ -44,6 +49,7 @@ export function recorder(
           thrown ? undefined : await inner.result,
           events,
           abortReason,
+          untrusted,
         );
       } finally {
         settle();
@@ -56,6 +62,7 @@ export function recorder(
     try {
       for await (const event of inner) {
         if (kept(event)) events.push(event);
+        if (taintedByEvent(event)) untrusted = true;
         if (event.type === "done") await finish(false);
         yield event;
       }

@@ -14,6 +14,7 @@ const asParts = (parts: readonly StoredPart[]) =>
   ) as unknown as Part[];
 
 const isToolPart = (part: StoredPart) =>
+  part.type === "server-tool" ||
   part.type === "tool-call" ||
   part.type === "tool-result" ||
   part.type === "proposed-action";

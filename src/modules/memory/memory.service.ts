@@ -135,15 +135,19 @@ export class MemoryService {
   // tools, only when the persona enables memory. `remember` runs without a
   // proposal when the member chose to remember without asking, unless the
   // conversation so far (`history`, the parts of the path) or the run holds
-  // output of a tool that is not the memory's.
+  // output of a tool that is not the memory's. `untrusted` starts the run
+  // tainted: a run that searches the web at the provider (Claude's server tool)
+  // reads pages whose results fire no observer hook, so nothing would taint it
+  // as the search happens; it is conservatively untrusted from the start.
   async kit(
     persona: Pick<PersonaDocument, "_id" | "tools">,
     history: readonly { type: string; name?: string; kind?: string }[] = [],
+    options: { untrusted: boolean } = { untrusted: false },
   ): Promise<MemoryKit> {
     if (!persona.tools.memory) return { facts: null, tools: [], observer: {} };
     const items = await this.itemsOf(persona._id);
     const { settings } = await this.members.mine();
-    const run = { tainted: taintedBy(history) };
+    const run = { tainted: options.untrusted || taintedBy(history) };
     const taint = (call: { name: string }) => {
       if (!(MEMORY_TOOLS as readonly string[]).includes(call.name)) {
         run.tainted = true;

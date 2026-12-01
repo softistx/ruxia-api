@@ -18,6 +18,8 @@ export interface Finish {
   cost: number | null;
   finishReason: string | null;
   errorCode: string | null;
+  // The run read outside text (`taintsRun`): set at every end.
+  untrusted?: boolean;
 }
 
 // What a send writes: the member's text under `parentId` (or, for a

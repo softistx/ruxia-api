@@ -234,6 +234,17 @@ test("EMBED_BASE_URL is optional, empty is unset, and must be an http(s) URL", a
   await expect(load({ EMBED_BASE_URL: "embed.local" })).rejects.toThrow();
 });
 
+test("SEARXNG_URL is optional, empty is unset, and must be an http(s) URL", async () => {
+  expect((await load({ SEARXNG_URL: undefined })).env.SEARXNG_URL).toBe(
+    undefined,
+  );
+  expect((await load({ SEARXNG_URL: "" })).env.SEARXNG_URL).toBe(undefined);
+  expect(
+    (await load({ SEARXNG_URL: "http://searxng:8080" })).env.SEARXNG_URL,
+  ).toBe("http://searxng:8080");
+  await expect(load({ SEARXNG_URL: "searxng" })).rejects.toThrow();
+});
+
 test("OLLAMA_BASE_URL is optional, empty is unset, and must be an http(s) URL", async () => {
   expect((await load({ OLLAMA_BASE_URL: undefined })).env.OLLAMA_BASE_URL).toBe(
     undefined,

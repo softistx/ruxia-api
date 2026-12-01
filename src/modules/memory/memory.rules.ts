@@ -33,6 +33,23 @@ export const taintedBy = (
         !(MEMORY_TOOLS as readonly string[]).includes(part.name ?? "")),
   );
 
+// Whether an event of a run is outside input: a provider's own tool block or
+// citation (a search it ran), or a call or result of a tool that is not the
+// memory's. Kept for every end of a run, because a stopped or failed run keeps
+// no such part (`taintedBy` reads parts only).
+export const taintedByEvent = (event: {
+  type: string;
+  call?: unknown;
+  name?: string;
+  result?: { name?: string };
+}): boolean =>
+  event.type === "server-tool" ||
+  event.type === "citation" ||
+  ((event.type === "tool-call" || event.type === "tool-result") &&
+    !(MEMORY_TOOLS as readonly string[]).includes(
+      (event.type === "tool-call" ? event.name : event.result?.name) ?? "",
+    ));
+
 // The text of an item, on the field `text`: not blank, at most 500 characters.
 export function textIssues(text: string): FieldIssue[] {
   if (text.trim() === "") {

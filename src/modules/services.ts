@@ -19,6 +19,7 @@ import {
   conversationsServices,
   type ModelAdapters,
   SpendService,
+  type WebSearchTools,
 } from "./conversations";
 import { InvitationsService } from "./invitations";
 import { MembersService, memberRenamer } from "./members";
@@ -50,6 +51,7 @@ export type ServiceDeps = {
   clientIp: string | undefined;
   statuses: StatusStore;
   adapters: ModelAdapters;
+  webSearch: WebSearchTools;
   titleModelId: string;
   // Where the runs live (one per app) and what watches each of them.
   runtime: ConversationsRuntime;
@@ -204,6 +206,7 @@ function chatSide(
     projectLookup: projects,
     actionTools: memoryActionTools(memory, personas),
     adapters: deps.adapters,
+    webSearch: deps.webSearch,
     titleModelId: deps.titleModelId,
     runtime: deps.runtime,
     observers: deps.observers,

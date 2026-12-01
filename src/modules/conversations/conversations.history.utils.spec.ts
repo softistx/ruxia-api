@@ -307,3 +307,21 @@ describe("startOnMember", () => {
     expect(startOnMember([m("tool")])).toEqual([]);
   });
 });
+
+describe("a provider's server-tool part", () => {
+  test("is a tool part: left out of a message stored without turns, kept in a run's turns", () => {
+    const block: StoredPart = {
+      type: "server-tool",
+      provider: "anthropic",
+      block: { type: "server_tool_use" },
+    };
+    expect(toModelMessages([message("assistant", [block, text("a")])])).toEqual(
+      [{ role: "assistant", parts: [{ type: "text", text: "a" }] }],
+    );
+    const turns = [{ role: "assistant" as const, count: 2 }];
+    expect(
+      toModelMessages([message("assistant", [block, text("a")], { turns })])[0]
+        ?.parts,
+    ).toHaveLength(2);
+  });
+});

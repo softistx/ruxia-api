@@ -17,6 +17,19 @@ import type {
 } from "./models";
 import type { Finish } from "./services/run-messages.service";
 
+// Whether a run searches at the provider (Claude's server tool): the persona
+// enables the search and the model is a Claude one that has the `webSearch`
+// capability. Both the adapter and the memory read this one rule. Its searches
+// fire no observer hook, so the memory counts such a run as untrusted from the
+// start.
+export const searchesAtProvider = (
+  model: Pick<ModelDocument, "provider" | "capabilities">,
+  persona: { tools: { webSearch: boolean } },
+) =>
+  persona.tools.webSearch &&
+  model.provider === "anthropic" &&
+  model.capabilities.includes("webSearch");
+
 // How a run's end reason is kept on the assistant message: an answer that
 // reached an end (even a refusal or a cut-off one) is DONE, a stopped one
 // STOPPED, one that errored or ran out of budget FAILED.
@@ -110,7 +123,7 @@ export function finishOf(input: {
   if (result === undefined) {
     return failed("MODEL_ERROR", partialParts(events), null, null);
   }
-  const usage = usageOf(result.usage);
+  const usage = usageOf(result.usage, result.messages);
   const cost = costFor(model, result.usage, warn);
   const status = statusOf(result.reason);
   if (status === "done") {

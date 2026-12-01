@@ -14,5 +14,6 @@ export * from "./conversations.runtime";
 export * from "./conversations.sweep";
 export * from "./conversations.transport";
 export * from "./conversations.utils";
+export * from "./conversations.web-search";
 export * from "./models";
 export * from "./services";

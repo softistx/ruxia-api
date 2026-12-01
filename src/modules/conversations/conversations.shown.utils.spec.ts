@@ -66,6 +66,62 @@ describe("proposed actions in parts", () => {
   });
 });
 
+describe("web citations in parts", () => {
+  const cited = (url: string, citedText?: string) => ({
+    type: "text" as const,
+    text: "Said.",
+    citations: [{ type: "web" as const, url, ...(citedText && { citedText }) }],
+  });
+
+  test("a text shows its sources right after it, once each", () => {
+    const shown = shownParts(
+      [cited("https://a.test/", "Seen."), cited("https://a.test/", "Seen.")],
+      new Map(),
+    ).map((part) => part.__typename);
+    expect(shown).toEqual([
+      "MessageTextPart",
+      "MessageWebCitationPart",
+      "MessageTextPart",
+    ]);
+  });
+
+  test("a web_search result shows its results", () => {
+    expect(
+      shownParts(
+        [
+          {
+            type: "tool-result",
+            callId: "c",
+            name: "web_search",
+            isError: false,
+            output: {
+              source: "web-search",
+              results: [{ type: "web", url: "https://a.test/", title: "A" }],
+            },
+          },
+        ],
+        new Map(),
+      ),
+    ).toEqual([
+      {
+        __typename: "MessageWebCitationPart",
+        url: "https://a.test/",
+        title: "A",
+        snippet: null,
+      },
+    ]);
+  });
+
+  test("the provider's blocks are never shown", () => {
+    expect(
+      shownParts(
+        [{ type: "server-tool", provider: "anthropic", block: { a: 1 } }],
+        new Map(),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("role and status", () => {
   test("map to the schema's enums", () => {
     expect(shownRole("user")).toBe("USER");

@@ -3,6 +3,7 @@ import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf } from "~/conversations";
 import { memoryBucket } from "~/media";
+import { noWebSearch } from "~/web-search";
 import { appMongo } from "../../config/db";
 import { unthrottled } from "../../limits/throttle";
 import { memoryActionTools } from "../memory";
@@ -23,6 +24,7 @@ test("builds the ten conversations services, wired to the viewer", async () => {
     projectLookup: ada.projects,
     actionTools: memoryActionTools(ada.memory, ada.deps.personas),
     adapters: adaptersByModel({}),
+    webSearch: noWebSearch,
     titleModelId: "claude-haiku-5-5",
     runtime: kit.runtime,
     observers: [],

@@ -130,7 +130,13 @@ export const failMessage = (
 ) => ({
   filter: { _id: messageId, ownerId: actor, status: "streaming" as const },
   update: {
-    $set: { status: "failed" as const, errorCode: code, ...stamp(actor, at) },
+    // A run that could not end lost what it read: untrusted, to be safe.
+    $set: {
+      status: "failed" as const,
+      errorCode: code,
+      untrusted: true,
+      ...stamp(actor, at),
+    },
     ...bump,
   },
 });

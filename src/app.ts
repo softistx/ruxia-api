@@ -15,6 +15,7 @@ import { serverMedia } from "./config/media";
 import { serverModels } from "./config/models";
 import { redis, serverStatuses, serverThrottle } from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
+import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
 import { graphqlPlugins } from "./http/graphql-plugins";
@@ -27,6 +28,7 @@ import {
   type RunOptions,
   runEvents,
   runTransport,
+  type WebSearchTools,
 } from "./modules/conversations";
 import { appMedia } from "./modules/media";
 import type { StatusStore } from "./modules/models";
@@ -90,6 +92,8 @@ export type AppOptions = BaseOptions &
     statuses?: StatusStore;
     // The provider adapters conversations call: `serverModels` by default.
     adapters?: ModelAdapters;
+    // The web search an Ollama model is given: `SEARXNG_URL`'s by default.
+    webSearch?: WebSearchTools;
     // The one clock of the services: the real now by default.
     now?: () => Date;
     // The cheap model that titles conversations: `TITLE_MODEL_ID` by default.
@@ -125,6 +129,7 @@ export function createApp(options: AppOptions = {}) {
   const vectors = options.vectors ?? serverVectors;
   const indexQueue = options.indexQueue ?? serverIndexQueue;
   const adapters = options.adapters ?? serverModels;
+  const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
   const titleModelId = options.titleModelId ?? env.TITLE_MODEL_ID;
   const { runtime, observers, heartbeatMs } = runTransport(options);
@@ -134,6 +139,7 @@ export function createApp(options: AppOptions = {}) {
     throttle,
     statuses,
     adapters,
+    webSearch,
     titleModelId,
     runtime,
     observers,

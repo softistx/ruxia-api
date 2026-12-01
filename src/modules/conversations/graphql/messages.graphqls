@@ -59,12 +59,27 @@ type MessageCitationPart {
   score: Float!
 }
 
-"A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or a proposed action to confirm. Tool calls and results are not shown."
+"""
+A web page the reply rests on (spec 4.10): a source Claude cited for its text, or
+a result of the search an Ollama model made, in the order found and once each.
+Only the address, the title and a short passage are kept, never the page.
+"""
+type MessageWebCitationPart {
+  "The page's address, always http or https."
+  url: String!
+  "The page's title; null when the search gave none."
+  title: String
+  "The passage cited (Claude) or the search engine's snippet (Ollama), up to 400 characters; null when there is none."
+  snippet: String
+}
+
+"A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, or a proposed action to confirm. Tool calls and results are not shown."
 union MessagePart =
   | MessageTextPart
   | MessageThinkingPart
   | MessageAttachmentPart
   | MessageCitationPart
+  | MessageWebCitationPart
   | MessageProposedActionPart
 
 """

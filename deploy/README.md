@@ -1,18 +1,19 @@
 # Deploying ruxia-api
 
 `deploy.sh` builds the image and runs `docker-compose.yaml` (mongo with its search
-component `mongot`, redis, minio, `ollama-embed`, the API and its migration
-one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
+component `mongot`, redis, minio, `ollama-embed`, `searxng`, the API and its
+migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
 
 ## Pinned images and where the tags come from
 
 Checked on 2026-11-26 on Docker Hub.
 
-| Image                              | Tag       | Source                                                                                              |
-| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `mongo`                            | `8.3.17`  | https://hub.docker.com/_/mongo/tags (the docs ask for MongoDB 8.3 or later for self-managed Search) |
-| `mongodb/mongodb-community-search` | `1.79.1`  | https://hub.docker.com/r/mongodb/mongodb-community-search/tags                                      |
-| `ollama/ollama`                    | `0.40.18` | https://hub.docker.com/r/ollama/ollama/tags (the newest tag that is not a release candidate)        |
+| Image                              | Tag                    | Source                                                                                                     |
+| ---------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `mongo`                            | `8.3.17`               | https://hub.docker.com/_/mongo/tags (the docs ask for MongoDB 8.3 or later for self-managed Search)        |
+| `mongodb/mongodb-community-search` | `1.79.1`               | https://hub.docker.com/r/mongodb/mongodb-community-search/tags                                             |
+| `ollama/ollama`                    | `0.40.18`              | https://hub.docker.com/r/ollama/ollama/tags (the newest tag that is not a release candidate)               |
+| `searxng/searxng`                  | `2026.11.30-ac80ddb03` | https://hub.docker.com/r/searxng/searxng/tags (the newest dated tag on 2026-12-01; `latest` is not pinned) |
 
 The search component's setup follows
 https://www.mongodb.com/docs/search/self-managed/current/installation/docker/.
@@ -62,3 +63,26 @@ None of these has been run: the compose was only validated with
     `ollama-data` (the model, about 300 MB) are new; `deploy.sh`'s image pruning
     must not remove them or the old images the next deploy needs. Check
     `docker system df` after a deploy.
+11. **SearXNG (web search of the Ollama models).** `searxng` is on `search` (an
+    internal network only the API and it share: the API reaches it at
+    `http://searxng:8080`, `SEARXNG_URL`) and on `egress` (it queries the
+    engines); it is not on `data` and publishes no port. Its settings are
+    `deploy/searxng/settings.yml` (the `json` format on, the limiter off) and
+    `SEARXNG_SECRET` comes from `.env`. **Tried on 2026-12-01** with
+    `docker compose up -d --no-deps searxng` and a throwaway secret: it went
+    `healthy` (the `wget` on `/healthz` works), under `read_only`, the three
+    capabilities and `pids: 200`, and `/search?q=test&format=json` answered a
+    JSON `results` list from inside the container and from a container on the
+    `search` network; no port is published. The API itself was not started.
+    Check, once deployed:
+    - `docker logs ruxia-searxng`: the wikipedia, wikidata and openstreetmap
+      engines say they need `general.contact_url` and stay off (the default
+      engines still answer), and `update-ca-certificates` cannot write under the
+      read-only root: both are harmless. Set `SEARXNG_CONTACT_URL` in the
+      compose if those engines are wanted.
+    - From the host the instance is not reachable (`docker port ruxia-searxng`
+      prints nothing), and from `mongo`, `redis` and `minio` neither.
+    - The API's logs at boot do not say `web search off for Ollama models`.
+    - A persona on an Ollama model with web search on, asked for something
+      recent, answers with sources: its message shows web citations
+      (`MessageWebCitationPart`) and its `usage.webSearches` is at least 1.
