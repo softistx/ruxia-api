@@ -106,8 +106,8 @@ documentation, not from a run.
    root) because a fresh named volume is root-owned 755 and uid 1000 cannot write
    it. Check it ends 0 and that the cache layout is the one `whisper` reads.
    **Reverse proxy.** `transcribe` and `GET /speech/:messageId` wait on the voice
-   servers for up to 130 s (the API sets a global 150 s idle timeout for now,
-   per request later, until softistx/alxia#1005): the reverse proxy must allow more than 130 s (read timeout) on those
+   servers for up to 130 s (each asks Bun for 150 s of idle time on its own
+   request): the reverse proxy must allow more than 130 s (read timeout) on those
    routes, or it cuts them first.
 2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]==1.8.0` (the base image is pinned by digest), downloads
    `fr_FR-siwis-medium` and `en_US-lessac-medium` at build time and starts

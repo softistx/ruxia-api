@@ -39,7 +39,7 @@ export type Transcription = {
 export class VoiceService {
   constructor(
     private readonly ports: {
-      clips: Pick<VoiceClips, "read" | "forget">;
+      clips: Pick<VoiceClips, "read" | "forget" | "release">;
       transcriber: Transcriber;
       speaker: Pick<Speaker, "voices">;
       throttle: Pick<Throttle, "transcriptions">;
@@ -76,12 +76,33 @@ export class VoiceService {
     }
   }
 
+  // The clip is claimed by `read` and held until this call forgets it (done)
+  // or gives it back (kept for another try), so a second `transcribe` of it
+  // meanwhile is `clip-not-found`.
   private async run(actor: string, mediaKey: string): Promise<Transcription> {
     const clip = await this.ports.clips.read(actor, mediaKey);
     if (clip === undefined) throw clipNotFound();
+    let settled = false;
+    const forget = async () => {
+      settled = true;
+      await this.ports.clips.forget(actor, mediaKey);
+    };
+    try {
+      return await this.transcribeClaimed(clip, forget);
+    } finally {
+      if (!settled) {
+        await this.ports.clips.release(actor, mediaKey).catch(() => undefined);
+      }
+    }
+  }
+
+  private async transcribeClaimed(
+    clip: { bytes: Uint8Array; type: string },
+    forget: () => Promise<void>,
+  ): Promise<Transcription> {
     const checked = inspectClip(clip.bytes, clip.type);
     if (!checked.ok) {
-      await this.ports.clips.forget(actor, mediaKey);
+      await forget();
       throw checked.reason === "long" ? clipTooLong() : clipNotFound();
     }
     const deadline = AbortSignal.timeout(TRANSCRIBE_DEADLINE_MS);
@@ -95,7 +116,7 @@ export class VoiceService {
       );
     } catch (error) {
       if (deadline.aborted || error instanceof VoiceTimeout) {
-        await this.ports.clips.forget(actor, mediaKey);
+        await forget();
         throw clipTooLong();
       }
       if (error instanceof VoiceUnavailable) throw voiceUnavailable();
@@ -103,7 +124,7 @@ export class VoiceService {
     }
     // Removed once the answer can be delivered, kept when the member left.
     if (this.signal.aborted) return heard;
-    await this.ports.clips.forget(actor, mediaKey);
+    await forget();
     if (heard.durationSeconds > CLIP_MAX_SECONDS) throw clipTooLong();
     return heard;
   }

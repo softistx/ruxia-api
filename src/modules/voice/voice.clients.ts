@@ -1,4 +1,5 @@
 import { MiB } from "../../shared/sizes";
+import { boundedBytes, cappedStream } from "../../shared/streams";
 import {
   type Speaker,
   type Transcriber,
@@ -6,7 +7,6 @@ import {
   VoiceUnavailable,
 } from "./voice.integrity";
 import { familyOf, type Voice } from "./voice.rules";
-import { boundedBytes } from "./voice.utils";
 
 // Calls to the two voice servers, which are services of the deploy's own
 // network at a URL the operator sets (`WHISPER_URL`, `PIPER_URL`), never a
@@ -23,6 +23,9 @@ export const MAX_AUDIO_BYTES = 50 * MiB;
 export const AUDIO_STREAM_MS = 120_000;
 // How long the list of voices is remembered.
 export const VOICES_TTL_MS = 5 * 60 * 1000;
+// How long a failed list is remembered: while Piper is down, the voices are
+// refused at once instead of each request waiting for the headers deadline.
+export const VOICES_DOWN_MS = 30 * 1000;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -166,45 +169,6 @@ export function voicesOf(body: unknown): Voice[] {
   });
 }
 
-// The audio stream, cut off with an error once it passes `limit` bytes or
-// `ms` since it began, so a server that does not stop (or stalls) cannot hold
-// the response open.
-export function capped(
-  source: ReadableStream<Uint8Array>,
-  limit: number,
-  ms: number,
-) {
-  let size = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return source.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      start(controller) {
-        timer = setTimeout(() => {
-          try {
-            controller.error(new VoiceUnavailable("the audio took too long"));
-          } catch {
-            // already closed
-          }
-        }, ms);
-        // A stream the reader cancelled leaves nothing waiting on the timer.
-        timer.unref();
-      },
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit) {
-          clearTimeout(timer);
-          controller.error(new VoiceUnavailable("the audio is too large"));
-          return;
-        }
-        controller.enqueue(chunk);
-      },
-      flush() {
-        clearTimeout(timer);
-      },
-    }),
-  );
-}
-
 // The Piper server of `PIPER_URL` (`python -m piper.http_server`): `GET
 // /voices` lists the installed voices, `POST /` with `{ text, voice }` answers
 // the audio (WAV). The list is remembered for five minutes.
@@ -212,21 +176,34 @@ export function piperSpeaker(options: ClientOptions): Speaker {
   const fetcher = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
   let remembered: { voices: Voice[]; at: number } | undefined;
+  // When the server last failed to list its voices (not when the caller left).
+  let downAt: number | undefined;
   return {
     async voices(signal) {
       if (remembered !== undefined && now() - remembered.at < VOICES_TTL_MS) {
         return remembered.voices;
       }
-      const response = await call(
-        fetcher,
-        join(options.baseUrl, "/voices"),
-        { method: "GET" },
-        signal,
-        HEADERS_MS,
-      );
-      const voices = voicesOf(await jsonOf(response));
-      if (voices.length > 0) remembered = { voices, at: now() };
-      return voices;
+      if (downAt !== undefined && now() - downAt < VOICES_DOWN_MS) {
+        throw new VoiceUnavailable("the voice server is down");
+      }
+      try {
+        const response = await call(
+          fetcher,
+          join(options.baseUrl, "/voices"),
+          { method: "GET" },
+          signal,
+          HEADERS_MS,
+        );
+        const voices = voicesOf(await jsonOf(response));
+        downAt = undefined;
+        if (voices.length > 0) remembered = { voices, at: now() };
+        return voices;
+      } catch (error) {
+        if (!signal.aborted && error instanceof VoiceUnavailable) {
+          downAt = now();
+        }
+        throw error;
+      }
     },
     async speak(input, signal) {
       const response = await call(
@@ -250,7 +227,12 @@ export function piperSpeaker(options: ClientOptions): Speaker {
         throw new VoiceUnavailable("the answer is not audio");
       }
       return {
-        stream: capped(response.body, MAX_AUDIO_BYTES, AUDIO_STREAM_MS),
+        stream: cappedStream(response.body, {
+          limit: MAX_AUDIO_BYTES,
+          tooLarge: () => new VoiceUnavailable("the audio is too large"),
+          ms: AUDIO_STREAM_MS,
+          tooSlow: () => new VoiceUnavailable("the audio took too long"),
+        }),
         type,
       };
     },

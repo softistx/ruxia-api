@@ -3,8 +3,8 @@ import type { GraphQLError } from "graphql";
 import type { Viewer } from "../../auth/viewer";
 import type { Base } from "../../http/context";
 import { clientHeader } from "../../http/csrf";
-import { allowSlow } from "../../http/timeout";
 import { fail } from "../../shared/errors";
+import { SLOW_SECONDS } from "./voice.rules";
 import type { SpeechService } from "./voice.speech.service";
 
 // `GET /speech/:messageId`: the audio of a message read aloud, beside
@@ -42,7 +42,7 @@ export function speechRoute(
         429: unchecked,
         503: unchecked,
       }),
-      async ({ request, server, params, viewer, ip, reply, set }) => {
+      async ({ request, timeout, params, viewer, ip, reply, set }) => {
         if (!request.headers.get(clientHeader)?.trim()) {
           return reply(403, {
             errors: [
@@ -65,7 +65,7 @@ export function speechRoute(
             errors: [fail("auth.errors.forbidden", { status: 403 }).toJSON()],
           });
         }
-        allowSlow(server, request);
+        timeout(SLOW_SECONDS);
         try {
           const speech = await speechFor(viewer, request, ip).speak(
             params.messageId,

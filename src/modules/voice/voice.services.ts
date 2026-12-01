@@ -2,6 +2,7 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import type { Viewer } from "../../auth/viewer";
 import { appMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
+import type { ConversationsService } from "../conversations";
 import type { MessageDocument } from "../conversations/models";
 import { VoiceClips } from "./voice.clips.service";
 import type { VoicePorts } from "./voice.integrity";
@@ -23,6 +24,7 @@ export function voiceServices(deps: {
   voice: VoicePorts;
   throttle: Throttle;
   messages: { find(id: string): Promise<MessageDocument> };
+  conversations: Pick<ConversationsService, "find" | "personaOf">;
   viewer: Viewer | null;
   signal: AbortSignal;
 }) {
@@ -40,7 +42,7 @@ export function voiceServices(deps: {
     ),
     speech: new SpeechService(
       {
-        mongo: appMongo,
+        conversations: deps.conversations,
         messages: deps.messages,
         speaker: deps.voice.speaker,
         throttle: deps.throttle,

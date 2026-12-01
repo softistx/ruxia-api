@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { cappedStream } from "../../shared/streams";
 import { HEADERS_MS, MAX_RESPONSE_BYTES } from "./mcp-servers.limits";
 
 // Where a server may be: the exact hostnames the operator allows to be private
@@ -195,37 +196,15 @@ function capped(
     release();
     return response;
   }
-  const reader = response.body.getReader();
-  let seen = 0;
-  const body = new ReadableStream<Uint8Array>({
-    async pull(stream) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          release();
-          stream.close();
-          return;
-        }
-        seen += value.byteLength;
-        if (seen > MAX_RESPONSE_BYTES) {
-          ports.onRefused("RESPONSE_TOO_LARGE");
-          release();
-          request.abort();
-          stream.error(new McpGuardError("RESPONSE_TOO_LARGE"));
-          return;
-        }
-        stream.enqueue(value);
-      } catch (error) {
-        release();
-        stream.error(error);
-      }
+  const body = cappedStream(response.body, {
+    limit: MAX_RESPONSE_BYTES,
+    tooLarge: () => {
+      ports.onRefused("RESPONSE_TOO_LARGE");
+      request.abort();
+      return new McpGuardError("RESPONSE_TOO_LARGE");
     },
-    cancel(reason) {
-      release();
-      const done = reader.cancel(reason).catch(() => undefined);
-      request.abort(reason);
-      return done;
-    },
+    onEnd: release,
+    onCancel: (reason) => request.abort(reason),
   });
   return new Response(body, {
     status: response.status,

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
-  capped,
   MAX_AUDIO_BYTES,
   piperSpeaker,
+  VOICES_DOWN_MS,
   VOICES_TTL_MS,
   voicesOf,
   whisperTranscriber,
@@ -137,6 +137,38 @@ describe("piperSpeaker", () => {
     expect(f.calls).toHaveLength(2);
   });
 
+  test("a server that is down is not asked again for 30 seconds", async () => {
+    let at = 1_000;
+    let up = false;
+    const f = fake(() => (up ? json(list) : json({}, 503)));
+    const s = piperSpeaker({
+      baseUrl: "http://piper:5000",
+      fetch: f.fetch,
+      now: () => at,
+    });
+    await expect(s.voices(signal())).rejects.toBeInstanceOf(VoiceUnavailable);
+    await expect(s.voices(signal())).rejects.toBeInstanceOf(VoiceUnavailable);
+    expect(f.calls).toHaveLength(1);
+    up = true;
+    at += VOICES_DOWN_MS;
+    expect(await s.voices(signal())).toHaveLength(1);
+    expect(f.calls).toHaveLength(2);
+  });
+
+  test("a caller who left does not mark the server down", async () => {
+    const f = fake(() => Promise.reject(new Error("aborted")));
+    const s = piperSpeaker({
+      baseUrl: "http://piper:5000",
+      fetch: f.fetch,
+      now: () => 1_000,
+    });
+    await expect(s.voices(AbortSignal.abort())).rejects.toBeInstanceOf(
+      VoiceUnavailable,
+    );
+    await expect(s.voices(signal())).rejects.toBeInstanceOf(VoiceUnavailable);
+    expect(f.calls).toHaveLength(2);
+  });
+
   test("streams the audio of a text", async () => {
     const f = fake(
       () =>
@@ -215,26 +247,6 @@ describe("piperSpeaker", () => {
     expect(new Response(out.stream).arrayBuffer()).rejects.toBeInstanceOf(
       VoiceUnavailable,
     );
-  });
-});
-
-describe("capped", () => {
-  test("cuts an audio stream that stalls past its deadline", async () => {
-    const stalled = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new Uint8Array([1]));
-      },
-    });
-    const out = capped(stalled, 1000, 20);
-    expect(new Response(out).arrayBuffer()).rejects.toBeInstanceOf(
-      VoiceUnavailable,
-    );
-  });
-
-  test("passes a stream that ends in time", async () => {
-    const body = new Blob([new Uint8Array([1, 2, 3])]).stream();
-    const bytes = await new Response(capped(body, 1000, 1000)).arrayBuffer();
-    expect(bytes.byteLength).toBe(3);
   });
 });
 

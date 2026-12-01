@@ -19,12 +19,13 @@ function kit(
   options: {
     message?: Partial<MessageDocument>;
     voiceId?: string | null;
-    conversation?: boolean;
+    persona?: boolean;
     voices?: Voice[] | Error;
     throttled?: boolean;
   } = {},
 ) {
   const spoken: { text: string; voice: string }[] = [];
+  const asked: string[] = [];
   const message = {
     _id: new ObjectId(),
     conversationId: new ObjectId(),
@@ -32,21 +33,21 @@ function kit(
     parts: [{ type: "text", text: "Bonjour" }],
     ...options.message,
   } as MessageDocument;
+  // The conversations' own reads: `find` refuses what is not the member's,
+  // `personaOf` answers the persona (null once it is not readable).
   const conversations = {
-    raw: {
-      findOne: async () =>
-        options.conversation === false ? null : { personaId: new ObjectId() },
+    find: async (id: string) => {
+      asked.push(id);
+      return { personaId: new ObjectId() } as never;
     },
-  };
-  const personas = {
-    raw: {
-      findOne: async () =>
-        options.voiceId === undefined ? null : { voiceId: options.voiceId },
-    },
+    personaOf: async () =>
+      options.persona === false || options.voiceId === undefined
+        ? null
+        : ({ voiceId: options.voiceId } as never),
   };
   const service = new SpeechService(
     {
-      mongo: { db: { conversations, personas } } as never,
+      conversations,
       messages: { find: async () => message },
       speaker: {
         voices: async () => {
@@ -67,7 +68,7 @@ function kit(
     },
     viewer,
   );
-  return { service, spoken };
+  return { service, spoken, asked, message };
 }
 
 const signal = new AbortController().signal;
@@ -80,13 +81,19 @@ describe("SpeechService.speak", () => {
     expect(spoken).toEqual([{ text: "Bonjour", voice: "fr-b" }]);
   });
 
+  test("the persona is read through the conversations' own service", async () => {
+    const { service, asked, message } = kit({ voiceId: "fr-b" });
+    await service.speak("m1", signal);
+    expect(asked).toEqual([String(message.conversationId)]);
+  });
+
   test("falls back to a voice of the member's language, then the first", async () => {
     const a = kit({ voiceId: null });
     await a.service.speak("m", signal);
     expect(a.spoken[0]?.voice).toBe("fr-a");
     const b = kit({
       voiceId: "gone",
-      conversation: false,
+      persona: false,
       voices: voices.slice(0, 1),
     });
     await b.service.speak("m", signal);

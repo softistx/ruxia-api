@@ -26,6 +26,7 @@ function kit(
 ) {
   const log = {
     forgotten: [] as string[],
+    released: [] as string[],
     sent: [] as string[],
     limited: 0,
   };
@@ -35,6 +36,9 @@ function kit(
         read: async () => ("clip" in options ? options.clip : undefined),
         forget: async (_owner, key) => {
           log.forgotten.push(key);
+        },
+        release: async (_owner, key) => {
+          log.released.push(key);
         },
       },
       transcriber: {
@@ -114,6 +118,14 @@ describe("VoiceService.transcribe", () => {
       refused("voice.errors.unavailable"),
     );
     expect(log.forgotten).toEqual([]);
+    expect(log.released).toEqual(["k1"]);
+  });
+
+  test("a clip transcribed is forgotten, not given back", async () => {
+    const { service, log } = kit({ clip });
+    await service.transcribe("k1");
+    expect(log.forgotten).toEqual(["k1"]);
+    expect(log.released).toEqual([]);
   });
 
   test("audio over five minutes is refused and the clip removed", async () => {
@@ -246,6 +258,7 @@ describe("VoiceService.transcribe", () => {
     });
     await service.transcribe("k1");
     expect(log.forgotten).toEqual([]);
+    expect(log.released).toEqual(["k1"]);
   });
 });
 

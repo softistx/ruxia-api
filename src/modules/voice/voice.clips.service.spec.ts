@@ -3,7 +3,7 @@ import { memoryBucket } from "~/media";
 import { appMongo } from "../../config/db";
 import { VoiceClips } from "./voice.clips.service";
 import { clipPlace } from "./voice.media";
-import { CLIP_MAX_BYTES, CLIP_TTL_MS } from "./voice.rules";
+import { CLAIM_TTL_MS, CLIP_MAX_BYTES, CLIP_TTL_MS } from "./voice.rules";
 
 beforeAll(async () => {
   await appMongo.db.voiceClips.raw.deleteMany({});
@@ -67,6 +67,29 @@ describe("VoiceClips", () => {
     expect(kit.objects.size).toBe(0);
     await kit.service.forget(owner, key("k-read"));
     expect(kit.warnings).toEqual([]);
+  });
+
+  test("of two concurrent reads exactly one claims the clip", async () => {
+    const kit = clips();
+    await stored(kit, owner, key("k-race"));
+    const reads = await Promise.all(
+      Array.from({ length: 8 }, () => kit.service.read(owner, key("k-race"))),
+    );
+    expect(reads.filter((read) => read !== undefined)).toHaveLength(1);
+  });
+
+  test("a released clip can be claimed again; a stale claim too", async () => {
+    let elapsed = 0;
+    const kit = clips(() => new Date(Date.now() + elapsed));
+    await stored(kit, owner, key("k-release"));
+    expect(await kit.service.read(owner, key("k-release"))).toBeDefined();
+    expect(await kit.service.read(owner, key("k-release"))).toBeUndefined();
+    await kit.service.release(owner, key("k-release"));
+    expect(await kit.service.read(owner, key("k-release"))).toBeDefined();
+    // The claim of a request that died is taken over once it is stale.
+    expect(await kit.service.read(owner, key("k-release"))).toBeUndefined();
+    elapsed = CLAIM_TTL_MS + 1000;
+    expect(await kit.service.read(owner, key("k-release"))).toBeDefined();
   });
 
   test("a record whose file is gone reads as missing", async () => {

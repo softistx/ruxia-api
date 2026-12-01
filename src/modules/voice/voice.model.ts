@@ -15,6 +15,8 @@ export const voiceClips = defineCollection({
     ownerId: accountId,
     mime: z.string().min(1).max(100),
     bytes: z.number().int().min(0),
+    // Set while a `transcribe` holds the clip (see `VoiceClips.read`).
+    claimedAt: z.date().optional(),
   }),
   timestamps: true,
   actors,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { boundedBytes, speechText } from "./voice.utils";
+import { speechText } from "./voice.utils";
 
 describe("speechText", () => {
   test("joins the text parts, one paragraph each", () => {
@@ -20,25 +20,5 @@ describe("speechText", () => {
         { type: "text", text: 4 } as never,
       ]),
     ).toBe("");
-  });
-});
-
-describe("boundedBytes", () => {
-  const streamOf = (...chunks: number[][]) =>
-    new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (const chunk of chunks) controller.enqueue(Uint8Array.from(chunk));
-        controller.close();
-      },
-    });
-
-  test("reads a stream within the limit", async () => {
-    expect([...((await boundedBytes(streamOf([1, 2], [3]), 3)) ?? [])]).toEqual(
-      [1, 2, 3],
-    );
-  });
-
-  test("past the limit it is undefined", async () => {
-    expect(await boundedBytes(streamOf([1, 2], [3]), 2)).toBeUndefined();
   });
 });
