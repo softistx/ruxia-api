@@ -1,6 +1,7 @@
 import { mergeResolvers } from "@graphql-tools/merge";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { accounts } from "./accounts/accounts.resolver";
+import { artifacts } from "./artifacts/artifacts.resolver";
 import { attachments } from "./attachments/resolvers/attachments.resolver";
 import { budgets } from "./budgets/budgets.resolver";
 import { actions } from "./conversations/resolvers/actions.resolver";
@@ -25,6 +26,7 @@ import { translationResolvers } from "./translations/translations.resolver";
 export const resolvers = mergeResolvers([
   accounts,
   actions,
+  artifacts,
   attachments,
   branches,
   budgets,

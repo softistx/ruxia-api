@@ -11,7 +11,7 @@ import type { MemoryItemDocument, MemorySource } from "./memory.model";
 import {
   factsOf,
   MAX_ITEMS,
-  MEMORY_TOOLS,
+  OWN_TOOLS,
   taintedBy,
   textIssues,
 } from "./memory.rules";
@@ -149,7 +149,7 @@ export class MemoryService {
     const { settings } = await this.members.mine();
     const run = { tainted: options.untrusted || taintedBy(history) };
     const taint = (call: { name: string }) => {
-      if (!(MEMORY_TOOLS as readonly string[]).includes(call.name)) {
+      if (!OWN_TOOLS.includes(call.name)) {
         run.tainted = true;
       }
     };

@@ -1,4 +1,5 @@
 import type { FieldIssue } from "../../shared/errors";
+import { ARTIFACT_TOOLS } from "../artifacts/artifacts.rules";
 import { attachmentKinds } from "../attachments/attachments.model";
 
 // The longest a remembered fact may be, and the most a member keeps per persona.
@@ -9,8 +10,16 @@ export const MAX_ITEMS = 200;
 export const INJECT_ITEMS = 50;
 export const INJECT_CHARS = 4000;
 
-// The tools the memory gives a run; any other tool's output is outside input.
+// The tools the memory gives a run.
 export const MEMORY_TOOLS = ["remember", "forget"] as const;
+
+// The tools whose output is not outside input: the memory's, and the artifacts'
+// (their answer is an id and a version, never text from elsewhere). Any other
+// tool's output is outside input.
+export const OWN_TOOLS: readonly string[] = [
+  ...MEMORY_TOOLS,
+  ...ARTIFACT_TOOLS,
+];
 
 // The kinds of upload read as text: every kind but an image.
 const documentKinds: readonly string[] = attachmentKinds.filter(
@@ -29,13 +38,12 @@ export const taintedBy = (
     (part) =>
       part.type === "server-tool" ||
       (part.type === "attachment" && documentKinds.includes(part.kind ?? "")) ||
-      (part.type === "tool-result" &&
-        !(MEMORY_TOOLS as readonly string[]).includes(part.name ?? "")),
+      (part.type === "tool-result" && !OWN_TOOLS.includes(part.name ?? "")),
   );
 
 // Whether an event of a run is outside input: a provider's own tool block or
 // citation (a search it ran), or a call or result of a tool that is not the
-// memory's. Kept for every end of a run, because a stopped or failed run keeps
+// memory's or the artifacts'. Kept for every end of a run, because a stopped or failed run keeps
 // no such part (`taintedBy` reads parts only).
 export const taintedByEvent = (event: {
   type: string;
@@ -46,7 +54,7 @@ export const taintedByEvent = (event: {
   event.type === "server-tool" ||
   event.type === "citation" ||
   ((event.type === "tool-call" || event.type === "tool-result") &&
-    !(MEMORY_TOOLS as readonly string[]).includes(
+    !OWN_TOOLS.includes(
       (event.type === "tool-call" ? event.name : event.result?.name) ?? "",
     ));
 

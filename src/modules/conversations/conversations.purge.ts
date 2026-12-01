@@ -1,6 +1,7 @@
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { ObjectId } from "mongodb";
 import type { AppMongo } from "../../config/db";
+import type { ArtifactsPurge } from "../artifacts";
 import { type AttachmentsPurge, UNLINKED_TTL_MS } from "../attachments";
 import type { Ticker } from "../models";
 import { exportPlace } from "./conversations.media";
@@ -20,6 +21,7 @@ export interface PurgePorts {
   mongo: Pick<AppMongo, "db">;
   media: Pick<MediaBucket, "delete">;
   attachments: Pick<AttachmentsPurge, "ofConversation" | "sweepUnlinked">;
+  artifacts: Pick<ArtifactsPurge, "ofConversation">;
   ticker: Ticker;
   now: () => Date;
   intervalMs: number;
@@ -32,7 +34,7 @@ export interface PurgePorts {
 }
 
 // Hard-deletes the conversations soft-deleted more than 30 days ago, with
-// their messages, proposed actions, exports and attachments (the files and their records), and
+// their messages, proposed actions, artifacts, exports and attachments (the files and their records), and
 // the uploads no message carried within 24 hours. Started daily from
 // src/server.ts only, never in tests, which call `tick` themselves. It is a
 // system job: it reads and deletes across owners (raw, no viewer), and exposes
@@ -134,7 +136,7 @@ export class ConversationsPurge {
   // Takes the conversation, then deletes: files, records, messages, and the
   // conversation last, so a failure leaves it held and retried later.
   private async purge(conversationId: ObjectId) {
-    const { mongo, media, attachments, log, now } = this.ports;
+    const { mongo, media, attachments, artifacts, log, now } = this.ports;
     try {
       const at = now();
       const claim = claimPurgeWrite({
@@ -154,6 +156,7 @@ export class ConversationsPurge {
       }
       await exports.deleteMany({ conversationId });
       await attachments.ofConversation(conversationId);
+      await artifacts.ofConversation(conversationId);
       await mongo.db.proposedActions.raw.deleteMany({ conversationId });
       await mongo.db.messages.raw.deleteMany({ conversationId });
       await mongo.db.conversations.raw.deleteOne({

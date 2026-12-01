@@ -73,13 +73,30 @@ type MessageWebCitationPart {
   snippet: String
 }
 
-"A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, or a proposed action to confirm. Tool calls and results are not shown."
+"""
+An artifact the reply made or updated (spec 4.11): one per successful
+`create_artifact` or `update_artifact` call, in order. Read its content with
+`artifact(id)`.
+"""
+type MessageArtifactPart {
+  "The artifact."
+  artifactId: ID!
+  "The version this call wrote, from 1."
+  version: Int!
+  "Its kind."
+  kind: ArtifactKind!
+  "Its title."
+  title: String!
+}
+
+"A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, an artifact the reply made, or a proposed action to confirm. Tool calls and results are not shown."
 union MessagePart =
   | MessageTextPart
   | MessageThinkingPart
   | MessageAttachmentPart
   | MessageCitationPart
   | MessageWebCitationPart
+  | MessageArtifactPart
   | MessageProposedActionPart
 
 """

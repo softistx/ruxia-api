@@ -8,6 +8,7 @@ import { clearBudgets } from "~/budgets";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
 import { appMongo } from "../../config/db";
+import { ArtifactsPurge } from "../artifacts";
 import { AttachmentsPurge, attachmentPlace } from "../attachments";
 import {
   ConversationsPurge,
@@ -34,6 +35,7 @@ const purgeOf = (ports: Partial<PurgePorts> & Pick<PurgePorts, "media">) =>
   new ConversationsPurge({
     mongo: appMongo,
     attachments: new AttachmentsPurge(appMongo, ports.media, () => {}),
+    artifacts: new ArtifactsPurge(appMongo),
     ticker: () => () => {},
     now: () => new Date(),
     intervalMs: 1,

@@ -13,6 +13,7 @@ import {
   SignInService,
   StepUpService,
 } from "./accounts";
+import { ArtifactsRunsService, ArtifactsService } from "./artifacts";
 import { AttachmentsService } from "./attachments";
 import { BudgetsService, noPush } from "./budgets";
 import {
@@ -129,6 +130,13 @@ export function services(deps: ServiceDeps) {
     mcpServers,
     projects,
   );
+  // The artifacts' reads need the member's conversations, which the chat side
+  // built with the artifacts' run service: two services, one collection.
+  const artifacts = new ArtifactsService(
+    appMongo,
+    chat.conversations,
+    deps.viewer,
+  );
   return {
     signIn: new SignInService(deps.auth, deps.request, limit),
     passkeys: new PasskeysService(deps.auth, deps.request, deps.viewer, limit),
@@ -152,6 +160,7 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     memory,
+    artifacts,
     mcpServers,
     projects,
     documents,
@@ -219,6 +228,7 @@ function chatSide(
     personas,
     attachments,
     memory,
+    artifacts: new ArtifactsRunsService(appMongo, deps.viewer, deps.now),
     projects: new ProjectSearchService(
       { mongo: appMongo, embedder: deps.embedder, vectors: deps.vectors },
       projects,

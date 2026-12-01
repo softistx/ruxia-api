@@ -1,3 +1,5 @@
+import type { ArtifactKind } from "../artifacts/artifacts.rules";
+import { artifactRefOf } from "../artifacts/artifacts.utils";
 import { isAttachment } from "../attachments";
 import { citationsOf } from "../projects/projects.utils";
 import { webCitationsOf } from "./conversations.citations.utils";
@@ -21,6 +23,13 @@ export type ShownPart =
       url: string;
       title: string | null;
       snippet: string | null;
+    }
+  | {
+      __typename: "MessageArtifactPart";
+      artifactId: string;
+      version: number;
+      kind: Uppercase<ArtifactKind>;
+      title: string;
     }
   | {
       __typename: "MessageProposedActionPart";
@@ -83,7 +92,17 @@ export const shownParts = (
         : [];
     }
     if (part.type === "tool-result") {
+      const artifact = artifactRefOf(part);
       return [
+        ...(artifact === null
+          ? []
+          : [
+              {
+                __typename: "MessageArtifactPart" as const,
+                ...artifact,
+                kind: artifact.kind.toUpperCase() as Uppercase<ArtifactKind>,
+              },
+            ]),
         ...citationsOf(part).map((cited) => ({
           __typename: "MessageCitationPart" as const,
           ...cited,

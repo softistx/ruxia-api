@@ -102,6 +102,63 @@ directive @listSize(
 ) on FIELD_DEFINITION
 
 """
+A document a model made in a conversation (spec 4.11). Only its owner reads it:
+another member gets `artifacts.errors.not-found`, and so does the admin.
+"""
+type Artifact {
+  """The conversation it was made in."""
+  conversationId: ID!
+  """When it was made."""
+  createdAt: DateTime!
+  """The artifact's id."""
+  id: ID!
+  """Its kind."""
+  kind: ArtifactKind!
+  """The programming language, for a CODE artifact; null otherwise."""
+  language: String
+  """The number of its last version."""
+  latestVersion: Int!
+  """The assistant message whose run made it."""
+  messageId: ID!
+  """Its title, up to 120 characters."""
+  title: String!
+  """When its last version was written."""
+  updatedAt: DateTime!
+  """Every version, oldest first (at most 50)."""
+  versions: [ArtifactVersion!]!
+}
+
+"""
+The kinds of artifact a model makes. The API stores them as text and never runs them.
+"""
+enum ArtifactKind {
+  """A source file; `language` names it."""
+  CODE
+  """A web page. Shown in a sandboxed frame only."""
+  HTML
+  """A text in Markdown."""
+  MARKDOWN
+  """A Mermaid diagram."""
+  MERMAID
+  """A vector image. Shown in a sandboxed frame only."""
+  SVG
+}
+
+"""One version of an artifact: versions are appended, never changed."""
+type ArtifactVersion {
+  """
+  The content, up to 100,000 characters. Text: never run it outside a sandbox.
+  """
+  content: String!
+  """When it was written."""
+  createdAt: DateTime!
+  """The assistant message whose run wrote it."""
+  messageId: ID!
+  """Its number, from 1."""
+  number: Int!
+}
+
+"""
 A file the member uploaded to send with a message (spec 4.6): `PUT /media/attachments`
 with the file as the body and its name in `x-file-name` answers `{ id, key, contentType,
 size, kind, name }`; the file is read at `GET /media/attachments/<key>`, by its owner
@@ -871,6 +928,22 @@ type Message {
   usage: Usage
 }
 
+"""
+An artifact the reply made or updated (spec 4.11): one per successful
+`create_artifact` or `update_artifact` call, in order. Read its content with
+`artifact(id)`.
+"""
+type MessageArtifactPart {
+  """The artifact."""
+  artifactId: ID!
+  """Its kind."""
+  kind: ArtifactKind!
+  """Its title."""
+  title: String!
+  """The version this call wrote, from 1."""
+  version: Int!
+}
+
 """An attachment as a message holds it: its key, never its file or a URL."""
 type MessageAttachmentPart {
   """Its size in bytes."""
@@ -917,9 +990,9 @@ type MessageEdge {
 }
 
 """
-A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, or a proposed action to confirm. Tool calls and results are not shown.
+A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, an artifact the reply made, or a proposed action to confirm. Tool calls and results are not shown.
 """
-union MessagePart = MessageAttachmentPart | MessageCitationPart | MessageProposedActionPart | MessageTextPart | MessageThinkingPart | MessageWebCitationPart
+union MessagePart = MessageArtifactPart | MessageAttachmentPart | MessageCitationPart | MessageProposedActionPart | MessageTextPart | MessageThinkingPart | MessageWebCitationPart
 
 """A proposed action of a message, as the confirmation card shows it."""
 type MessageProposedActionPart {
@@ -2083,6 +2156,14 @@ an unauthenticated call is 401 `auth.errors.unauthenticated`.
 """
 type Query {
   """
+  One of the member's artifacts, with its versions. 404
+  `artifacts.errors.not-found` for any other, or one of a deleted conversation.
+  """
+  artifact(
+    """The artifact."""
+    id: ID!
+  ): Artifact!
+  """
   One of the member's attachments. 404 `attachments.errors.not-found` for another member's (the admin's too), an unknown one, or one whose conversation is deleted.
   """
   attachment(
@@ -2113,6 +2194,14 @@ type Query {
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  The artifacts of one of the member's conversations, oldest first (at most
+  50). 404 `conversations.errors.not-found` for any other conversation.
+  """
+  conversationArtifacts(
+    """The conversation."""
+    conversationId: ID!
+  ): [Artifact!]!
   """
   The signed-in member's conversations, most recently written first, with the
   empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
