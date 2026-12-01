@@ -1,3 +1,5 @@
+// Temporary, until softistx/ai#220: unpdf stands in for the SDK's missing PDF
+// text extractor.
 import { getDocumentProxy } from "unpdf";
 import {
   FILE_MAX_BYTES,
@@ -28,7 +30,9 @@ export async function pdfText(
   if (bytes.byteLength > FILE_MAX_BYTES) {
     return { ok: false, reason: "too-large" };
   }
-  return within(read(bytes), options.timeoutMs ?? PDF_TEXT_TIMEOUT_MS);
+  const ms = options.timeoutMs ?? PDF_TEXT_TIMEOUT_MS;
+  const deadline = Date.now() + ms;
+  return within(read(bytes, deadline), ms);
 }
 
 // `work`'s answer, or `unreadable` once `ms` have passed. It stops waiting for
@@ -49,7 +53,7 @@ export async function within(
   }
 }
 
-async function read(bytes: Uint8Array): Promise<PdfText> {
+async function read(bytes: Uint8Array, deadline: number): Promise<PdfText> {
   let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | undefined;
   try {
     // pdf.js may keep and transfer the buffer: it gets a copy.
@@ -57,12 +61,15 @@ async function read(bytes: Uint8Array): Promise<PdfText> {
       disableFontFace: true,
       useSystemFonts: false,
       verbosity: 0,
+      // Not in unpdf's typings: no Type 4 function is compiled with `new Function`.
+      ...({ isEvalSupported: false } as object),
     });
     if (pdf.numPages > MAX_PDF_PAGES) {
       return { ok: false, reason: "too-large" };
     }
     let text = "";
     for (let at = 1; at <= pdf.numPages && text.length <= TEXT_LIMIT; at += 1) {
+      if (Date.now() > deadline) return { ok: false, reason: "unreadable" };
       const page = await pdf.getPage(at);
       const content = await page.getTextContent();
       for (const item of content.items as Item[]) {

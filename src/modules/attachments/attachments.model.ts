@@ -45,6 +45,11 @@ export const attachments = defineCollection({
     name: z.string().min(1).max(200),
     extractedText: z.string().nullable().default(null),
     truncated: z.boolean().default(false),
+    // Why a PDF gave no text, kept so it is not read again (see `prepare`).
+    textRefusal: z
+      .enum(["no-text", "too-large", "unreadable"])
+      .nullable()
+      .default(null),
     pages: z.number().int().min(1).nullable().default(null),
     conversationId: objectId().nullable().default(null),
     messageId: objectId().nullable().default(null),

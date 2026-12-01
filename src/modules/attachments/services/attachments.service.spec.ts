@@ -524,6 +524,49 @@ describe("AttachmentsService: PDF text", () => {
     }
   });
 
+  test("a refusal is kept: the next prepare and expand do not read the file again", async () => {
+    const { ada, bucket } = await setup();
+    const scan = await pdfFile(ada, bucket, makePdf([""]));
+    await expect(
+      ada.attachments.prepare([refOf(scan)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-no-text"));
+    expect((await stored(scan._id))?.textRefusal).toBe("no-text");
+    await bucket.delete(filePlace(scan));
+    await expect(
+      ada.attachments.prepare([refOf(scan)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-no-text"));
+    const [[note]] = (await ada.attachments.expand(
+      [[refOf(scan)]],
+      blindReader,
+    )) as unknown as [[{ text: string }]];
+    expect(note.text).toContain("cannot read PDF");
+  });
+
+  test("two sends racing on one PDF keep one text", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["Shared"]));
+    await Promise.all([
+      ada.attachments.prepare([refOf(file)], blindReader),
+      ada.attachments.prepare([refOf(file)], blindReader),
+    ]);
+    expect((await stored(file._id))?.extractedText).toContain("Shared");
+  });
+
+  test("a PDF recorded past the byte cap is too-large without being read", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["x"]));
+    await appMongo.db.attachments.raw.updateOne(
+      { _id: file._id },
+      { $set: { bytes: 21 * 1024 * 1024 } },
+    );
+    await expect(
+      ada.attachments.prepare(
+        [refOf({ ...file, bytes: 21 * 1024 * 1024 })],
+        blindReader,
+      ),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-too-large"));
+  });
+
   test("expand gives an older PDF its text when the model changed, and a note when it has none", async () => {
     const { ada, bucket } = await setup();
     const text = await pdfFile(ada, bucket, makePdf(["Older report"]));
