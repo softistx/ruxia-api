@@ -269,6 +269,29 @@ describe("RunsService: the exchange", () => {
   });
 });
 
+describe("RunsService: a mature persona", () => {
+  test("never runs on a model that is not unfiltered", async () => {
+    const ada = await memberOf(kit, {
+      adapters: adaptersByModel({ [sonnet]: fakeModel([{ text: "Hi" }]) }),
+    });
+    const made = await appMongo.db.personas.create({
+      ownerId: ada.id,
+      name: "Held",
+      defaultModelId: sonnet,
+      mature: true,
+      age: 30,
+    });
+    const started = await ada.conversations.start({
+      personaId: String(made._id),
+    });
+    await expect(
+      ada.runs.send({ conversationId: String(started._id), text: "Hi" }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-model-filtered"));
+    const conversation = await ada.conversations.find(String(started._id));
+    expect(conversation.activeLeafId).toBeNull();
+  });
+});
+
 describe("RunsService: a run that cannot end or start", () => {
   // The answer of a model that finishes at once.
   const quick = () =>

@@ -17,7 +17,7 @@ import type { ConversationDocument } from "./models";
 // `providerOf` tells a paid model from a free one before the budget check.
 export type ConversationModels = Pick<
   ModelsService,
-  "enabled" | "requireAvailable" | "providerOf"
+  "enabled" | "requireAvailable" | "providerOf" | "unfiltered"
 >;
 
 // What the runs need of the budgets: the send stop (a paid model is refused

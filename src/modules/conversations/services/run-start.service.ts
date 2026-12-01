@@ -7,7 +7,7 @@ import {
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
-import { promptOf } from "@/modules/personas";
+import { matureModelFiltered, promptOf } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
@@ -126,6 +126,11 @@ export class RunStartService {
     const modelId = modelOverride ?? conversation.modelId;
     const model = await models.requireAvailable(modelId);
     const persona = await this.persona(conversation);
+    // An administrator may unmark the model after the persona was made: a
+    // mature persona never runs on a filtered one.
+    if (persona.mature && !(await models.unfiltered(modelId))) {
+      throw matureModelFiltered();
+    }
     // A PDF for a model that cannot read documents becomes text, or the send
     // is refused, before anything is claimed or written.
     await this.deps.attachments.prepare(
