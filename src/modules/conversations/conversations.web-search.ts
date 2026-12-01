@@ -9,7 +9,7 @@ import type { PersonaDocument } from "../personas/models";
 // given none here.
 export interface WebSearchTools {
   toolsFor(
-    model: Pick<ModelDocument, "provider">,
+    model: Pick<ModelDocument, "provider" | "capabilities">,
     persona: { tools: Pick<PersonaDocument["tools"], "webSearch"> },
     locale: string,
   ): AnyTool[];
@@ -28,6 +28,7 @@ export function searxngWebSearch(options: {
     toolsFor: (model, persona, locale) =>
       baseUrl === undefined ||
       model.provider !== "ollama" ||
+      !model.capabilities.includes("tools") ||
       !persona.tools.webSearch
         ? []
         : [

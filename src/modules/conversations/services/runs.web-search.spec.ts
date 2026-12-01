@@ -152,6 +152,38 @@ describe("web search on an Ollama model (SearXNG)", () => {
     }
   });
 
+  test("an Ollama model without the tools capability is offered no search tool", async () => {
+    const blindId = "spec-web:blind";
+    await appMongo.db.models.createMany([
+      {
+        _id: blindId,
+        provider: "ollama" as const,
+        providerModel: "web:blind",
+        label: "Blind",
+        capabilities: [],
+        contextWindow: 32_768,
+        enabled: true,
+      },
+    ]);
+    try {
+      const { search } = searxng();
+      const model = fakeModel([{ text: "ok", usage }]);
+      const ada = await memberOf(kit, {
+        statuses: memoryStatuses(ollamaUp(["web:blind"])),
+        webSearch: search,
+        adapters: adaptersByModel({ "web:blind": model, [haiku]: titles }),
+      });
+      const { id } = await conversationOf(ada, {
+        modelId: blindId,
+        webSearch: true,
+      });
+      expect((await ask(ada, id)).status).toBe("done");
+      expect(toolNames(model)).not.toContain("web_search");
+    } finally {
+      await appMongo.db.models.raw.deleteMany({ _id: blindId });
+    }
+  });
+
   test("without SEARXNG_URL there is no tool, and the run is not an error", async () => {
     const model = fakeModel([{ text: "ok", usage }]);
     const ada = await memberOf(kit, {
@@ -285,6 +317,51 @@ describe("web search on an Ollama model (SearXNG)", () => {
 });
 
 describe("web search on a Claude model (the provider's tool)", () => {
+  test("a Claude model without the webSearch capability is offered no server tool and starts trusted", async () => {
+    const plainId = "spec-web:plain";
+    await appMongo.db.models.createMany([
+      {
+        _id: plainId,
+        provider: "anthropic" as const,
+        providerModel: "claude-sonnet-5-5",
+        label: "Plain",
+        capabilities: ["tools" as const],
+        contextWindow: 200_000,
+        enabled: true,
+      },
+    ]);
+    try {
+      const asked: unknown[] = [];
+      const ada = await memberOf(kit, {
+        adapters: {
+          adapterFor: (model, options) => {
+            asked.push(options?.webSearch);
+            return adaptersByModel({
+              [sonnet]: fakeModel([
+                {
+                  toolCalls: [
+                    { name: "remember", input: { text: "Likes tea" } },
+                  ],
+                },
+                { text: "Done", usage },
+              ]),
+              [haiku]: titles,
+            }).adapterFor(model, options);
+          },
+        },
+      });
+      const { id, personaId } = await conversationOf(ada, {
+        modelId: plainId,
+        webSearch: true,
+      });
+      expect(proposals(await ask(ada, id))).toEqual([]);
+      expect(asked[0]).toBe(false);
+      expect(await ada.memory.list(personaId)).toHaveLength(1);
+    } finally {
+      await appMongo.db.models.raw.deleteMany({ _id: plainId });
+    }
+  });
+
   const citations = [
     {
       url: "https://example.com/bun",

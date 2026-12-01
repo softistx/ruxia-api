@@ -187,7 +187,7 @@ export class RunStartService {
       this.deps;
     const { conversation, user, assistant, model } = exchange;
     const adapter = adapters.adapterFor(model, {
-      webSearch: persona.tools.webSearch,
+      webSearch: searchesAtProvider(model, persona),
     });
     const path = await messages.path(conversation, user._id);
     const kit = await this.deps.memory.kit(
