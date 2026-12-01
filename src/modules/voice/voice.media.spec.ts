@@ -7,7 +7,11 @@ const viewer = (role: "member" | "admin" | null = "member") =>
 
 function kind(counts = 0, mayRead = true) {
   return voiceClipKind({
-    clips: { mayRead: async () => mayRead, count: async () => counts },
+    clips: {
+      mayRead: async () => mayRead,
+      count: async () => counts,
+      sweep: async () => {},
+    },
     throttle: { uploads: () => async () => {} },
   });
 }
@@ -43,6 +47,23 @@ describe("voiceClipKind", () => {
         "k" as never,
       ),
     ).toBe(false);
+  });
+
+  test("the quota sweeps the stale clips before it counts", async () => {
+    const order: string[] = [];
+    const k = voiceClipKind({
+      clips: {
+        mayRead: async () => true,
+        sweep: async () => void order.push("sweep"),
+        count: async () => {
+          order.push("count");
+          return 0;
+        },
+      },
+      throttle: { uploads: () => async () => {} },
+    });
+    expect(await k.quota?.(viewer() as never, {} as never)).toBe(true);
+    expect(order).toEqual(["sweep", "count"]);
   });
 
   test("the quota is twenty clips held", async () => {

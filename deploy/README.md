@@ -55,7 +55,7 @@ None of these has been run: the compose was only validated with
    about 140 chunks; time one indexing against the queue's 10 minute timeout.
 8. **Egress.** `ollama-embed` and `ollama-pull` join the non-internal `egress`
    network to pull `nomic-embed-text` once. Check `docker exec ruxia-ollama-embed
-   ollama list` shows it, and that nothing else is on `egress`.
+   ollama list` shows it, and that nothing else but `whisper-model` is on `egress`.
 9. **The model is pulled after the API starts.** The API does not wait for
    `ollama-pull`; a document indexed before it ends is retried, then FAILED
    `EMBEDDINGS_UNAVAILABLE` (the member reindexes it). Check the first upload.
@@ -98,9 +98,13 @@ documentation, not from a run.
    exists, that `curl` is in the image (its healthcheck), that `WHISPER__MODEL`
    is the variable it reads for the default model, and where it keeps its
    Hugging Face cache (`whisper-data` is mounted at
-   `/home/ubuntu/.cache/huggingface/hub`). The model is downloaded on first use,
-   so `whisper` joins `egress`; the first transcription is slow.
-2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]`, downloads
+   `/home/ubuntu/.cache/huggingface/hub`). `whisper` is on `voice` only, read-only
+   with no capability: check it starts with a read-only root and `/tmp` as tmpfs,
+   and that `HF_HUB_OFFLINE=1` finds the model. The model is fetched by the
+   one-shot `whisper-model` (on `egress`, `huggingface_hub` `snapshot_download`
+   into `whisper-data`, as uid 1000): check it ends 0 and that the cache layout
+   is the one `whisper` reads.
+2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]==1.8.0` (the base image is pinned by digest), downloads
    `fr_FR-siwis-medium` and `en_US-lessac-medium` at build time and starts
    `python -m piper.http_server`. Check the flags (`--data-dir`, `-m`), that
    `GET /voices` lists both voices as an object keyed by id with `language.code`
@@ -108,4 +112,5 @@ documentation, not from a run.
    for the voice named (not only the one started with `-m`).
 3. **Resources.** whisper 2 CPU / 2 GB and piper 1 CPU / 512 MB are my own
    figures; time a one-minute clip with the small model.
-4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it.
+4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
+   `whisper-model` is on `egress` alone.

@@ -5,8 +5,8 @@ import { accountId, actors } from "../../shared/actors";
 // A clip a member recorded and uploaded to be transcribed (docs/spec.md, section
 // 4.13): `key` is its media key (a UUID), read at `/media/voice-clips/<key>` by
 // its owner alone. `transcribe` reads it once and removes it, file and record;
-// one that is never transcribed is swept by the member's next upload after an
-// hour.
+// one that is never transcribed is swept after an hour, by the member's next
+// upload or the daily purge.
 export const voiceClips = defineCollection({
   name: "voiceClips",
   schema: z.object({

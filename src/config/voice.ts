@@ -1,5 +1,11 @@
 import type { VoicePorts } from "../modules/voice";
-import { noVoice, piperSpeaker, whisperTranscriber } from "../modules/voice";
+import {
+  MAX_PARALLEL_TRANSCRIPTIONS,
+  noVoice,
+  piperSpeaker,
+  TranscribeGate,
+  whisperTranscriber,
+} from "../modules/voice";
 import { env } from "./env";
 
 // The voice servers of `WHISPER_URL` and `PIPER_URL` (deploy/docker-compose):
@@ -17,4 +23,5 @@ export const serverVoice: VoicePorts = {
     env.PIPER_URL === undefined
       ? noVoice.speaker
       : piperSpeaker({ baseUrl: env.PIPER_URL }),
+  gate: new TranscribeGate(MAX_PARALLEL_TRANSCRIPTIONS),
 };

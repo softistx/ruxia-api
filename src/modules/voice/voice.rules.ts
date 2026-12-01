@@ -6,6 +6,15 @@ export const CLIP_MAX_BYTES = 10 * MiB;
 // The longest speech Whisper is given (the server's own answer says how long
 // the audio was; a longer one is refused after the call).
 export const CLIP_MAX_SECONDS = 300;
+// The most bytes of a clip whose header does not say how long it lasts (a
+// browser's WebM, an MP3): five minutes at 192 kbit/s, past which it is refused.
+// A best-effort pre-filter: Opus speech is far lighter, so the Whisper deadline
+// and the duration Whisper reports are the real bound.
+export const CLIP_UNTIMED_MAX_BYTES = CLIP_MAX_SECONDS * 24_000;
+// How many transcriptions run at once for the whole server, and the seconds a
+// member who tried a second one at the same time is told to wait.
+export const MAX_PARALLEL_TRANSCRIPTIONS = 2;
+export const BUSY_RETRY_SECONDS = 10;
 // How many clips a member may hold unread, and how long one is kept before the
 // next upload sweeps it.
 export const MAX_CLIPS = 20;

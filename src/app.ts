@@ -44,7 +44,7 @@ import {
 } from "./modules/projects";
 import { type Services, services } from "./modules/services";
 import { cataloguesLoaded } from "./modules/translations";
-import { speechRoute, VoiceClips, type VoicePorts } from "./modules/voice";
+import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
 
 // The largest body /graphql reads.
 export const BODY_LIMIT = 100 * 1024;
@@ -222,12 +222,7 @@ function filesOf(
       documents: new DocumentFiles(appMongo, indexQueue, (message) =>
         console.warn(message),
       ),
-      clips: new VoiceClips(
-        appMongo,
-        media,
-        (message) => console.warn(message),
-        now,
-      ),
+      clips: clipsOf(media, (message) => console.warn(message), now),
       warn: (message) => console.warn(message),
       throttle,
     },

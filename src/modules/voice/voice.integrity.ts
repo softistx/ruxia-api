@@ -1,3 +1,4 @@
+import { TranscribeGate } from "./voice.gate";
 import type { Voice } from "./voice.rules";
 
 // A voice server that is not configured, down, or that answered nonsense. The
@@ -6,6 +7,15 @@ export class VoiceUnavailable extends Error {
   constructor(reason: string) {
     super(`voice unavailable: ${reason}`);
     this.name = "VoiceUnavailable";
+  }
+}
+
+// A voice server that did not answer within its deadline: a clip that long to
+// transcribe is too long.
+export class VoiceTimeout extends VoiceUnavailable {
+  constructor() {
+    super("the server took too long");
+    this.name = "VoiceTimeout";
   }
 }
 
@@ -38,7 +48,12 @@ export interface Speaker {
 
 // The two servers a request reaches. `createApp` defaults it to `serverVoice`;
 // a spec gives its own.
-export type VoicePorts = { transcriber: Transcriber; speaker: Speaker };
+export type VoicePorts = {
+  transcriber: Transcriber;
+  speaker: Speaker;
+  // Who is transcribing: one at a time per member, a few for the server.
+  gate: Pick<TranscribeGate, "enter">;
+};
 
 const unconfigured = (name: string) => () =>
   Promise.reject(new VoiceUnavailable(`${name} is not configured`));
@@ -51,4 +66,5 @@ export const noVoice: VoicePorts = {
     voices: unconfigured("PIPER_URL"),
     speak: unconfigured("PIPER_URL"),
   },
+  gate: new TranscribeGate(1),
 };

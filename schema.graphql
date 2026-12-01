@@ -1748,7 +1748,7 @@ type Mutation {
   removes it. At most 5 minutes of speech. Refusals: 404
   `voice.errors.clip-not-found` (unknown, another member's, the admin's, or
   already transcribed); 413 `voice.errors.clip-too-long`; 429
-  `voice.errors.too-many-transcriptions`; 503 `voice.errors.unavailable` (the
+  `voice.errors.too-many-transcriptions` (also when one is already running for the member); 503 `voice.errors.unavailable` (the
   clip is kept, the member may try again).
   """
   transcribe(

@@ -83,6 +83,9 @@ describe("VoiceClips", () => {
     const kit = clips();
     await stored(kit, owner, key("k-big"), new Uint8Array(CLIP_MAX_BYTES + 1));
     expect(await kit.service.read(owner, key("k-big"))).toBeUndefined();
+    // A file that cannot be read is not kept: record and file are removed.
+    expect(await kit.service.mayRead(owner, key("k-big"))).toBe(false);
+    expect(kit.objects.size).toBe(0);
   });
 
   test("a file that cannot be removed is logged, the record is gone", async () => {
@@ -107,5 +110,23 @@ describe("VoiceClips", () => {
     await stored(fresh, owner, key("k-fresh"));
     await fresh.service.sweep(owner);
     expect(await fresh.service.mayRead(owner, key("k-fresh"))).toBe(true);
+  });
+
+  test("sweepAll removes the stale clips of every member, at most a batch", async () => {
+    const kit = clips(() => new Date(Date.now() + CLIP_TTL_MS + 1000));
+    await kit.service.sweepAll(10_000);
+    await stored(kit, owner, key("k-all-1"));
+    await stored(kit, other, key("k-all-2"));
+    await stored(kit, owner, key("k-all-3"));
+    const taken = await kit.service.sweepAll(2);
+    expect(taken).toBe(2);
+    let left = 0;
+    for (const name of ["k-all-1", "k-all-2", "k-all-3"]) {
+      const who = name === "k-all-2" ? other : owner;
+      if (await kit.service.mayRead(who, key(name))) left += 1;
+    }
+    expect(left).toBeLessThanOrEqual(1);
+    await kit.service.sweepAll(100);
+    expect(await kit.service.mayRead(owner, key("k-all-3"))).toBe(false);
   });
 });

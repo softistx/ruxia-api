@@ -43,12 +43,7 @@ import {
   type VectorIndex,
 } from "./projects";
 import { loadedCatalogues, TranslationsService } from "./translations";
-import {
-  SpeechService,
-  VoiceClips,
-  type VoicePorts,
-  VoiceService,
-} from "./voice";
+import { clipsOf, type VoicePorts, voiceServices } from "./voice";
 
 // One logger for every request: a down status store is said once a minute.
 const statusWarning = oncePerMinute(
@@ -145,29 +140,18 @@ export function services(deps: ServiceDeps) {
     chat.conversations,
     deps.viewer,
   );
-  const voice = new VoiceService(
-    {
-      clips: new VoiceClips(
-        appMongo,
-        deps.media,
-        (message) => statusWarning("voice", message),
-        deps.now,
-      ),
-      transcriber: deps.voice.transcriber,
-      speaker: deps.voice.speaker,
-      throttle: deps.throttle,
-    },
-    deps.viewer,
-  );
-  const speech = new SpeechService(
-    {
-      mongo: appMongo,
-      messages: chat.messages,
-      speaker: deps.voice.speaker,
-      throttle: deps.throttle,
-    },
-    deps.viewer,
-  );
+  const { voice, speech } = voiceServices({
+    clips: clipsOf(
+      deps.media,
+      (message) => statusWarning("voice", message),
+      deps.now,
+    ),
+    voice: deps.voice,
+    throttle: deps.throttle,
+    messages: chat.messages,
+    viewer: deps.viewer,
+    signal: deps.request.signal,
+  });
   return {
     signIn: new SignInService(deps.auth, deps.request, limit),
     passkeys: new PasskeysService(deps.auth, deps.request, deps.viewer, limit),

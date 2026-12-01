@@ -1,18 +1,27 @@
 import type { Viewer } from "../../auth/viewer";
 import type { Throttle } from "../../limits/throttle";
+import { inspectClip } from "./voice.audio";
 import type { VoiceClips } from "./voice.clips.service";
 import {
   clipNotFound,
   clipTooLong,
   limitedTranscription,
+  tooManyTranscriptions,
   voiceUnavailable,
 } from "./voice.errors";
+import type { TranscribeGate } from "./voice.gate";
 import {
   type Speaker,
   type Transcriber,
+  VoiceTimeout,
   VoiceUnavailable,
 } from "./voice.integrity";
-import { CLIP_MAX_SECONDS, familyOf, type Voice } from "./voice.rules";
+import {
+  BUSY_RETRY_SECONDS,
+  CLIP_MAX_SECONDS,
+  familyOf,
+  type Voice,
+} from "./voice.rules";
 
 // How long a transcription may take before the request gives up.
 export const TRANSCRIBE_DEADLINE_MS = 130_000;
@@ -34,8 +43,11 @@ export class VoiceService {
       transcriber: Transcriber;
       speaker: Pick<Speaker, "voices">;
       throttle: Pick<Throttle, "transcriptions">;
+      gate: Pick<TranscribeGate, "enter">;
     },
     private readonly viewer: Viewer | null,
+    // The request's: aborted when the client leaves.
+    private readonly signal: AbortSignal,
   ) {}
 
   private get actor() {
@@ -45,25 +57,52 @@ export class VoiceService {
 
   // Transcribes the member's clip `mediaKey` and removes it. Refusals, in
   // order: 429 `voice.errors.too-many-transcriptions` (counted before the clip
-  // is read); 404 `voice.errors.clip-not-found` (unknown, another member's,
-  // already transcribed); 503 `voice.errors.unavailable` (the clip is kept, the
-  // member may try again); 413 `voice.errors.clip-too-long` (the clip is
-  // removed).
+  // is read; also when this member already has one running or the server is
+  // full); 404 `voice.errors.clip-not-found` (unknown, another member's,
+  // already transcribed, or audio that is not what it declares); 503
+  // `voice.errors.unavailable` (the clip is kept, the member may try again);
+  // 413 `voice.errors.clip-too-long` (over five minutes by its header, its
+  // size, or the time it took; the clip is removed). A member who leaves
+  // before the answer keeps the clip.
   async transcribe(mediaKey: string): Promise<Transcription> {
-    await limitedTranscription(this.ports.throttle.transcriptions(this.actor));
-    const clip = await this.ports.clips.read(this.actor, mediaKey);
+    const actor = this.actor;
+    await limitedTranscription(this.ports.throttle.transcriptions(actor));
+    const leave = this.ports.gate.enter(actor);
+    if (leave === undefined) throw tooManyTranscriptions(BUSY_RETRY_SECONDS);
+    try {
+      return await this.run(actor, mediaKey);
+    } finally {
+      leave();
+    }
+  }
+
+  private async run(actor: string, mediaKey: string): Promise<Transcription> {
+    const clip = await this.ports.clips.read(actor, mediaKey);
     if (clip === undefined) throw clipNotFound();
+    const checked = inspectClip(clip.bytes, clip.type);
+    if (!checked.ok) {
+      await this.ports.clips.forget(actor, mediaKey);
+      throw checked.reason === "long" ? clipTooLong() : clipNotFound();
+    }
+    const deadline = AbortSignal.timeout(TRANSCRIBE_DEADLINE_MS);
     let heard: Awaited<ReturnType<Transcriber["transcribe"]>>;
     try {
       heard = await this.ports.transcriber.transcribe(
         { bytes: clip.bytes, type: clip.type },
-        AbortSignal.timeout(TRANSCRIBE_DEADLINE_MS),
+        AbortSignal.any([this.signal, deadline]),
       );
     } catch (error) {
+      if (this.signal.aborted) throw error;
+      if (deadline.aborted || error instanceof VoiceTimeout) {
+        await this.ports.clips.forget(actor, mediaKey);
+        throw clipTooLong();
+      }
       if (error instanceof VoiceUnavailable) throw voiceUnavailable();
       throw error;
     }
-    await this.ports.clips.forget(this.actor, mediaKey);
+    // Removed once the answer can be delivered, kept when the member left.
+    if (this.signal.aborted) return heard;
+    await this.ports.clips.forget(actor, mediaKey);
     if (heard.durationSeconds > CLIP_MAX_SECONDS) throw clipTooLong();
     return heard;
   }

@@ -34,6 +34,15 @@ import {
   ProjectsPurge,
 } from "./modules/projects";
 import { bootCatalogues } from "./modules/translations";
+import {
+  clipsOf,
+  VOICE_PURGE_BATCH,
+  VOICE_PURGE_INTERVAL_MS,
+  VoiceClipsPurge,
+} from "./modules/voice";
+
+// Seconds a connection may stay quiet (Bun's own maximum is 255).
+const IDLE_TIMEOUT_SECONDS = 150;
 
 // In development, janus's collections, indexes and validators are synced at
 // startup, as the app's are on first use (autoSync); in production
@@ -161,8 +170,22 @@ const projectsPurge = new ProjectsPurge({
   log: (message) => console.warn(message),
 });
 projectsPurge.start();
+// The daily purge of the voice clips nobody transcribed.
+const voicePurge = new VoiceClipsPurge({
+  clips: clipsOf(
+    serverMedia,
+    (message) => console.warn(message),
+    () => new Date(),
+  ),
+  ticker: intervalTicker,
+  intervalMs: VOICE_PURGE_INTERVAL_MS,
+  batch: VOICE_PURGE_BATCH,
+  log: (message) => console.warn(message),
+});
+voicePurge.start();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
+    voicePurge.stop();
     projectsPurge.stop();
     void indexing.stop();
   });
@@ -172,6 +195,9 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 // SIGINT and SIGTERM, listen drains the requests in flight and exits.
 app.listen({
   port: env.PORT,
+  // Above the longest transcription (TRANSCRIBE_DEADLINE_MS, 130 s) and the
+  // voice streams: Bun's 10 s default cuts a request that is working.
+  idleTimeout: IDLE_TIMEOUT_SECONDS,
   onListen: ({ dev, table, url }) =>
     console.log(dev ? table : `listening on ${url}`),
 });

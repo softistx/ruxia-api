@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  capped,
   MAX_AUDIO_BYTES,
   piperSpeaker,
   VOICES_TTL_MS,
   voicesOf,
   whisperTranscriber,
 } from "./voice.clients";
-import { VoiceUnavailable } from "./voice.integrity";
+import { VoiceTimeout, VoiceUnavailable } from "./voice.integrity";
 
 const signal = () => new AbortController().signal;
 
@@ -214,5 +215,49 @@ describe("piperSpeaker", () => {
     expect(new Response(out.stream).arrayBuffer()).rejects.toBeInstanceOf(
       VoiceUnavailable,
     );
+  });
+});
+
+describe("capped", () => {
+  test("cuts an audio stream that stalls past its deadline", async () => {
+    const stalled = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+      },
+    });
+    const out = capped(stalled, 1000, 20);
+    expect(new Response(out).arrayBuffer()).rejects.toBeInstanceOf(
+      VoiceUnavailable,
+    );
+  });
+
+  test("passes a stream that ends in time", async () => {
+    const body = new Blob([new Uint8Array([1, 2, 3])]).stream();
+    const bytes = await new Response(capped(body, 1000, 1000)).arrayBuffer();
+    expect(bytes.byteLength).toBe(3);
+  });
+});
+
+describe("a Whisper that does not answer in time", () => {
+  test("is a VoiceTimeout, a caller who left is not", async () => {
+    const slow = (_: string, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        if (init?.signal?.aborted) reject(new Error("x"));
+        init?.signal?.addEventListener("abort", () => reject(new Error("x")));
+      });
+    const t = whisperTranscriber({
+      baseUrl: "http://w",
+      model: "m",
+      fetch: slow,
+      transcribeMs: 10,
+    });
+    const audio = { bytes: new Uint8Array([1]), type: "audio/webm" };
+    await expect(t.transcribe(audio, signal())).rejects.toBeInstanceOf(
+      VoiceTimeout,
+    );
+    const left = AbortSignal.abort();
+    const caught = await t.transcribe(audio, left).catch((e) => e);
+    expect(caught).toBeInstanceOf(VoiceUnavailable);
+    expect(caught).not.toBeInstanceOf(VoiceTimeout);
   });
 });

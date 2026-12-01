@@ -24,7 +24,7 @@ export const clipPlace = (key: MediaKey | string) => ({
 export type MediaViewer = { viewer: Viewer | null };
 
 export type ClipPorts = {
-  clips: Pick<VoiceClips, "mayRead" | "count">;
+  clips: Pick<VoiceClips, "mayRead" | "count" | "sweep">;
   throttle: Pick<Throttle, "uploads">;
 };
 
@@ -47,6 +47,9 @@ export function voiceClipKind(ports: ClipPorts) {
     throttle: uploadThrottle(ports.throttle),
     quota: async ({ viewer }) => {
       if (viewer === null) return true;
+      // The quota runs before the upload: the stale clips go first, or a
+      // member who holds a full set of them could never record again.
+      await ports.clips.sweep(viewer.id);
       if ((await ports.clips.count(viewer.id)) < MAX_CLIPS) return true;
       return { code: "quota_exceeded", status: 402 };
     },

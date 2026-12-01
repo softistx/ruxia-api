@@ -6,8 +6,10 @@ import { graphql } from "~/generated/graphql";
 import { memoryBucket } from "~/media";
 import { countingThrottle } from "~/throttle";
 import { appMongo } from "../../config/db";
+import { TranscribeGate } from "./voice.gate";
 import type { VoicePorts } from "./voice.integrity";
 import { VoiceUnavailable } from "./voice.integrity";
+import { CLIP_TTL_MS, MAX_CLIPS } from "./voice.rules";
 
 const TRANSCRIBE_MUTATION = graphql(`
   mutation Transcribe($mediaKey: String!) {
@@ -27,6 +29,7 @@ function servers(options: { down?: boolean } = {}) {
   const heard: number[] = [];
   const spoken: { text: string; voice: string }[] = [];
   const ports: VoicePorts = {
+    gate: new TranscribeGate(2),
     transcriber: {
       transcribe: async ({ bytes }) => {
         if (options.down) throw new VoiceUnavailable("down");
@@ -105,6 +108,37 @@ describe("transcribe over /graphql", () => {
       .client(ada.token)
       .query(TRANSCRIBE_MUTATION, { variables: { mediaKey: key } });
     expect(codeOf(again)).toBe("voice.errors.clip-not-found");
+  });
+
+  test("a member holding a full set of stale clips can upload again", async () => {
+    const { bucket } = memoryBucket();
+    const kit = authApp(undefined, { voice: servers().ports, media: bucket });
+    const ada = await signedInAccount(kit);
+    const first = await upload(kit, ada.token);
+    expect(first.status).toBe(200);
+    const owner = (
+      await appMongo.db.voiceClips.raw.findOne({}, { sort: { _id: -1 } })
+    )?.ownerId as string;
+    await appMongo.db.voiceClips.raw.deleteMany({ ownerId: owner });
+    const old = new Date(Date.now() - 2 * CLIP_TTL_MS);
+    for (let i = 0; i < MAX_CLIPS; i += 1) {
+      await appMongo.as(owner).db.voiceClips.create({
+        ownerId: owner,
+        key: crypto.randomUUID(),
+        mime: "audio/webm",
+        bytes: 1,
+      });
+    }
+    await appMongo.db.voiceClips.raw.updateMany(
+      { ownerId: owner },
+      { $set: { createdAt: old } },
+    );
+    expect(await appMongo.db.voiceClips.count({ ownerId: owner })).toBe(
+      MAX_CLIPS,
+    );
+    const again = await upload(kit, ada.token);
+    expect(again.status).toBe(200);
+    expect(await appMongo.db.voiceClips.count({ ownerId: owner })).toBe(1);
   });
 
   test("another member and the admin never read a clip", async () => {
@@ -229,6 +263,21 @@ describe("GET /speech/:messageId", () => {
         "conversations.errors.message-not-found",
       );
     }
+  });
+
+  test("a message of a deleted conversation is message-not-found", async () => {
+    const kit = authApp(undefined, { voice: servers().ports });
+    const { ada, id, messageId } = await answered(kit);
+    const { ObjectId } = await import("mongodb");
+    await appMongo.db.conversations.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { deletedAt: new Date() } },
+    );
+    const res = await speech(kit, messageId, ada.token);
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(await res.json())).toContain(
+      "conversations.errors.message-not-found",
+    );
   });
 
   test("without PIPER_URL it answers 503 unavailable", async () => {

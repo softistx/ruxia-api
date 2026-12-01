@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { Viewer } from "../../auth/viewer";
 import { Throttled } from "../../limits/ports";
-import { type Transcript, VoiceUnavailable } from "./voice.integrity";
-import type { Voice } from "./voice.rules";
+import { TranscribeGate } from "./voice.gate";
+import {
+  type Transcript,
+  VoiceTimeout,
+  VoiceUnavailable,
+} from "./voice.integrity";
+import { CLIP_UNTIMED_MAX_BYTES, type Voice } from "./voice.rules";
 import { VoiceService } from "./voice.service";
 
 const viewer = { id: "u1" } as Viewer;
@@ -14,6 +19,9 @@ function kit(
     heard?: Transcript | Error;
     voices?: Voice[] | Error;
     throttled?: boolean;
+    gate?: TranscribeGate;
+    signal?: AbortSignal;
+    onTranscribe?: () => Promise<void> | void;
   } = {},
 ) {
   const log = { forgotten: [] as string[], sent: [] as string[], limited: 0 };
@@ -28,6 +36,7 @@ function kit(
       transcriber: {
         transcribe: async () => {
           log.sent.push("sent");
+          await options.onTranscribe?.();
           const heard = options.heard ?? {
             text: "hi",
             language: "en",
@@ -50,13 +59,18 @@ function kit(
           if (options.throttled) throw new Throttled("transcriptions", 61);
         },
       },
+      gate: options.gate ?? new TranscribeGate(2),
     },
     viewer,
+    options.signal ?? new AbortController().signal,
   );
   return { service, log };
 }
 
-const clip = { bytes: new Uint8Array([1]), type: "audio/webm" };
+const clip = {
+  bytes: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0]),
+  type: "audio/webm",
+};
 const voice = (id: string, language: string): Voice => ({
   id,
   language,
@@ -117,10 +131,93 @@ describe("VoiceService.transcribe", () => {
 
   test("an operation needs a viewer", async () => {
     const service = new VoiceService(
-      { throttle: { transcriptions: () => async () => {} } } as never,
+      {} as never,
       null,
+      new AbortController().signal,
     );
     await expect(service.transcribe("k")).rejects.toThrow("needs a viewer");
+  });
+
+  test("audio that is not what it declares is not-found and removed", async () => {
+    const { service, log } = kit({
+      clip: { bytes: new Uint8Array([1, 2, 3, 4]), type: "audio/webm" },
+    });
+    await expect(service.transcribe("k1")).rejects.toMatchObject(
+      refused("voice.errors.clip-not-found"),
+    );
+    expect(log.forgotten).toEqual(["k1"]);
+    expect(log.sent).toEqual([]);
+  });
+
+  test("a clip with no length that weighs over five minutes is refused before Whisper", async () => {
+    const { service, log } = kit({
+      clip: {
+        bytes: new Uint8Array(CLIP_UNTIMED_MAX_BYTES + 1)
+          .fill(0, 0)
+          .map((_, i) =>
+            i === 0
+              ? 0x1a
+              : i === 1
+                ? 0x45
+                : i === 2
+                  ? 0xdf
+                  : i === 3
+                    ? 0xa3
+                    : 0,
+          ),
+        type: "audio/webm",
+      },
+    });
+    await expect(service.transcribe("k1")).rejects.toMatchObject(
+      refused("voice.errors.clip-too-long"),
+    );
+    expect(log.forgotten).toEqual(["k1"]);
+    expect(log.sent).toEqual([]);
+  });
+
+  test("a deadline timeout is too long and removes the clip", async () => {
+    const { service, log } = kit({ clip, heard: new VoiceTimeout() });
+    await expect(service.transcribe("k1")).rejects.toMatchObject(
+      refused("voice.errors.clip-too-long"),
+    );
+    expect(log.forgotten).toEqual(["k1"]);
+  });
+
+  test("a second transcription at once is refused, and the place is given back", async () => {
+    const gate = new TranscribeGate(2);
+    let release: () => void = () => {};
+    const first = kit({
+      clip,
+      gate,
+      onTranscribe: () => new Promise<void>((resolve) => (release = resolve)),
+    });
+    const running = first.service.transcribe("k1");
+    await Bun.sleep(5);
+    const second = kit({ clip, gate });
+    await expect(second.service.transcribe("k2")).rejects.toMatchObject(
+      refused("voice.errors.too-many-transcriptions"),
+    );
+    release();
+    await running;
+    expect((await second.service.transcribe("k2")).text).toBe("hi");
+  });
+
+  test("a failure gives the place back too", async () => {
+    const gate = new TranscribeGate(1);
+    const failing = kit({ clip, gate, heard: new VoiceUnavailable("down") });
+    await expect(failing.service.transcribe("k1")).rejects.toBeDefined();
+    expect(gate.enter("u1")).toBeDefined();
+  });
+
+  test("a member who leaves keeps the clip", async () => {
+    const leaving = new AbortController();
+    const { service, log } = kit({
+      clip,
+      signal: leaving.signal,
+      onTranscribe: () => leaving.abort(),
+    });
+    await service.transcribe("k1");
+    expect(log.forgotten).toEqual([]);
   });
 });
 

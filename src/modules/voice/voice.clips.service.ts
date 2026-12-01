@@ -39,8 +39,7 @@ export class VoiceClips {
 
   // Removes the clips of `ownerId` older than the retention (record first, then
   // file; a file that cannot be removed is logged and left, nothing reads it).
-  // Called by an upload, so a member who never transcribes leaves nothing for
-  // more than a window of their own next recording.
+  // Called before every upload (the quota's check) and after it.
   async sweep(ownerId: string) {
     const before = new Date(this.now().getTime() - CLIP_TTL_MS);
     const raw = this.mongo.db.voiceClips.raw;
@@ -52,6 +51,18 @@ export class VoiceClips {
     }
   }
 
+  // Removes the clips of every member older than the retention, at most
+  // `limit` of them; returns how many (the daily purge's batch).
+  async sweepAll(limit: number) {
+    const before = new Date(this.now().getTime() - CLIP_TTL_MS);
+    const stale = await this.mongo.db.voiceClips.raw
+      .find({ createdAt: { $lt: before } })
+      .limit(limit)
+      .toArray();
+    for (const clip of stale) await this.forget(clip.ownerId, clip.key);
+    return stale.length;
+  }
+
   // The bytes of the clip, read once into memory (at most `CLIP_MAX_BYTES`), or
   // undefined when it is not `ownerId`'s or its file is gone.
   async read(ownerId: string, key: string): Promise<ClipAudio | undefined> {
@@ -60,7 +71,11 @@ export class VoiceClips {
     const opened = await this.bucket.open(clipPlace(key));
     if (opened === undefined) return undefined;
     const bytes = await boundedBytes(opened.stream, CLIP_MAX_BYTES);
-    return bytes === undefined ? undefined : { bytes, type: clip.mime };
+    if (bytes === undefined) {
+      await this.forget(ownerId, key);
+      return undefined;
+    }
+    return { bytes, type: clip.mime };
   }
 
   // Removes the clip: the record is claimed first, then the file.

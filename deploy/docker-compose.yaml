@@ -21,11 +21,12 @@ networks:
   # other service of the stack (mongo, redis, minio) is on a network it shares.
   search:
     internal: true
-  # Only the API, whisper and piper: the voice servers answer the API and no one else.
+  # Only the API, whisper and piper: the voice servers answer the API and no one else
+  # (whisper-model, which fetches the model, is on `egress` alone).
   voice:
     internal: true
-  # Outbound only: ollama-embed pulls its model from the Ollama registry, and
-  # searxng queries the search engines.
+  # Outbound only: ollama-embed pulls its model from the Ollama registry,
+  # whisper-model from Hugging Face, and searxng queries the search engines.
   egress: {}
 
 volumes:
@@ -272,19 +273,62 @@ services:
           memory: 512M
           pids: 200
 
+  # The Whisper model, fetched once (a no-op when it is there), then the job
+  # ends. It is the only one of the voice services on `egress`: whisper itself
+  # runs on `voice` alone and reads the model from `whisper-data`.
+  whisper-model:
+    image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    container_name: ruxia-whisper-model
+    restart: "no"
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        pip install --no-cache-dir --target /tmp/py huggingface_hub==1.9.2 &&
+        PYTHONPATH=/tmp/py python -c
+        "from huggingface_hub import snapshot_download; import os; snapshot_download(os.environ['WHISPER_MODEL'])"
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      HF_HUB_CACHE: /cache
+      HOME: /tmp
+    networks: [egress]
+    volumes:
+      - whisper-data:/cache
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+          pids: 100
+
   # Speech to text: faster-whisper behind an OpenAI-shaped
-  # `/v1/audio/transcriptions` (speaches), on the CPU. The model is downloaded
-  # from Hugging Face on first use, so it joins `egress` once to fetch it and
-  # keeps it in `whisper-data`.
+  # `/v1/audio/transcriptions` (speaches), on the CPU. No outbound network: the
+  # model is in `whisper-data` (whisper-model above), and the Hugging Face hub
+  # is not reached. Read-only, no capability, like searxng.
   whisper:
     image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
     container_name: ruxia-whisper
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       WHISPER__MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
-    networks: [voice, egress]
+      HF_HUB_OFFLINE: "1"
+    networks: [voice]
     volumes:
       - whisper-data:/home/ubuntu/.cache/huggingface/hub
+    tmpfs:
+      - /tmp
+    depends_on:
+      whisper-model:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health"]
       interval: 30s
@@ -297,6 +341,7 @@ services:
         limits:
           cpus: "2"
           memory: 2G
+          pids: 200
 
   # Text to speech: Piper's HTTP server with the voices baked into the image
   # (deploy/piper/Dockerfile), no outbound network once built.
@@ -324,6 +369,7 @@ services:
         limits:
           cpus: "1"
           memory: 512M
+          pids: 100
 
   api-migrate:
     build:

@@ -2,9 +2,11 @@ import { MiB } from "../../shared/sizes";
 import {
   type Speaker,
   type Transcriber,
+  VoiceTimeout,
   VoiceUnavailable,
 } from "./voice.integrity";
 import { familyOf, type Voice } from "./voice.rules";
+import { boundedBytes } from "./voice.utils";
 
 // Calls to the two voice servers, which are services of the deploy's own
 // network at a URL the operator sets (`WHISPER_URL`, `PIPER_URL`), never a
@@ -17,6 +19,8 @@ export const TRANSCRIBE_MS = 120_000;
 export const MAX_JSON_BYTES = 1 * MiB;
 // The longest audio streamed back (a few minutes of 22 kHz speech).
 export const MAX_AUDIO_BYTES = 50 * MiB;
+// The longest the audio may take to arrive, once it begins.
+export const AUDIO_STREAM_MS = 120_000;
 // How long the list of voices is remembered.
 export const VOICES_TTL_MS = 5 * 60 * 1000;
 
@@ -51,6 +55,7 @@ async function call(
       signal: AbortSignal.any([signal, waiting.signal]),
     });
   } catch {
+    if (waiting.signal.aborted && !signal.aborted) throw new VoiceTimeout();
     throw new VoiceUnavailable("the server did not answer");
   } finally {
     clearTimeout(timer);
@@ -64,26 +69,16 @@ async function call(
 
 // A body read up to `limit` bytes; more is a refusal and the stream is closed.
 async function boundedText(response: Response, limit: number) {
-  const reader = response.body?.getReader();
-  if (reader === undefined) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
+  if (response.body === null) return "";
+  let bytes: Uint8Array | undefined;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) throw new VoiceUnavailable("the answer is too large");
-      chunks.push(value);
-    }
-  } catch (error) {
-    if (error instanceof VoiceUnavailable) {
-      await reader.cancel().catch(() => {});
-      throw error;
-    }
+    bytes = await boundedBytes(response.body, limit);
+  } catch {
     throw new VoiceUnavailable("the answer was cut");
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  if (bytes === undefined)
+    throw new VoiceUnavailable("the answer is too large");
+  return new TextDecoder().decode(bytes);
 }
 
 async function jsonOf(response: Response) {
@@ -106,7 +101,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 // `response_format=verbose_json`, an optional `language`), answering `{ text,
 // language, duration }`.
 export function whisperTranscriber(
-  options: ClientOptions & { model: string },
+  options: ClientOptions & { model: string; transcribeMs?: number },
 ): Transcriber {
   const fetcher = options.fetch ?? fetch;
   return {
@@ -127,7 +122,7 @@ export function whisperTranscriber(
         join(options.baseUrl, "/v1/audio/transcriptions"),
         { method: "POST", body: form },
         signal,
-        TRANSCRIBE_MS,
+        options.transcribeMs ?? TRANSCRIBE_MS,
       );
       const body = await jsonOf(response);
       if (
@@ -171,19 +166,40 @@ export function voicesOf(body: unknown): Voice[] {
   });
 }
 
-// The audio stream, cut off with an error once it passes `limit` bytes, so a
-// server that does not stop cannot fill the response.
-function capped(source: ReadableStream<Uint8Array>, limit: number) {
+// The audio stream, cut off with an error once it passes `limit` bytes or
+// `ms` since it began, so a server that does not stop (or stalls) cannot hold
+// the response open.
+export function capped(
+  source: ReadableStream<Uint8Array>,
+  limit: number,
+  ms: number,
+) {
   let size = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return source.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
+      start(controller) {
+        timer = setTimeout(() => {
+          try {
+            controller.error(new VoiceUnavailable("the audio took too long"));
+          } catch {
+            // already closed
+          }
+        }, ms);
+        // A stream the reader cancelled leaves nothing waiting on the timer.
+        timer.unref();
+      },
       transform(chunk, controller) {
         size += chunk.byteLength;
         if (size > limit) {
+          clearTimeout(timer);
           controller.error(new VoiceUnavailable("the audio is too large"));
           return;
         }
         controller.enqueue(chunk);
+      },
+      flush() {
+        clearTimeout(timer);
       },
     }),
   );
@@ -233,7 +249,10 @@ export function piperSpeaker(options: ClientOptions): Speaker {
         await response.body?.cancel().catch(() => {});
         throw new VoiceUnavailable("the answer is not audio");
       }
-      return { stream: capped(response.body, MAX_AUDIO_BYTES), type };
+      return {
+        stream: capped(response.body, MAX_AUDIO_BYTES, AUDIO_STREAM_MS),
+        type,
+      };
     },
   };
 }
