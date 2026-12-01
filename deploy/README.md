@@ -63,27 +63,26 @@ None of these has been run: the compose was only validated with
     `ollama-data` (the model, about 300 MB) are new; `deploy.sh`'s image pruning
     must not remove them or the old images the next deploy needs. Check
     `docker system df` after a deploy.
-11. **SearXNG (web search of the Ollama models).** `searxng` is on `data` (the
-    API reaches it at `http://searxng:8080`, `SEARXNG_URL`) and on `egress` (it
-    queries the engines); it publishes no port. Its settings are
+11. **SearXNG (web search of the Ollama models).** `searxng` is on `search` (an
+    internal network only the API and it share: the API reaches it at
+    `http://searxng:8080`, `SEARXNG_URL`) and on `egress` (it queries the
+    engines); it is not on `data` and publishes no port. Its settings are
     `deploy/searxng/settings.yml` (the `json` format on, the limiter off) and
-    `SEARXNG_SECRET` comes from `.env`. Nothing here has been run. Check, once
-    deployed:
-    - `docker inspect --format '{{.State.Health.Status}}' ruxia-searxng` is
-      `healthy` (the check is `wget` on `/healthz`: if the image has no `wget`,
-      use a TCP probe).
-    - `docker logs ruxia-searxng` shows no write error: the container is
-      `read_only` with `tmpfs` on `/tmp` and `/var/cache/searxng`, and the
-      settings mounted read-only. If its entrypoint needs another writable path,
-      add a `tmpfs` for it rather than dropping `read_only`.
-    - The JSON answer, from the API container: `docker exec ruxia-api wget -q -O -
-      'http://searxng:8080/search?q=bun&format=json'` answers a JSON object with
-      a `results` list (a 403 means the `json` format is off in the settings).
-    - From the host the instance is not reachable: `curl -m 3
-      localhost:8080` fails, and `docker port ruxia-searxng` prints nothing.
+    `SEARXNG_SECRET` comes from `.env`. **Tried on 2026-12-01** with
+    `docker compose up -d --no-deps searxng` and a throwaway secret: it went
+    `healthy` (the `wget` on `/healthz` works), under `read_only`, the three
+    capabilities and `pids: 200`, and `/search?q=test&format=json` answered a
+    JSON `results` list from inside the container and from a container on the
+    `search` network; no port is published. The API itself was not started.
+    Check, once deployed:
+    - `docker logs ruxia-searxng`: the wikipedia, wikidata and openstreetmap
+      engines say they need `general.contact_url` and stay off (the default
+      engines still answer), and `update-ca-certificates` cannot write under the
+      read-only root: both are harmless. Set `SEARXNG_CONTACT_URL` in the
+      compose if those engines are wanted.
+    - From the host the instance is not reachable (`docker port ruxia-searxng`
+      prints nothing), and from `mongo`, `redis` and `minio` neither.
     - The API's logs at boot do not say `web search off for Ollama models`.
     - A persona on an Ollama model with web search on, asked for something
       recent, answers with sources: its message shows web citations
       (`MessageWebCitationPart`) and its `usage.webSearches` is at least 1.
-    - The capabilities: if the container restarts in a loop on `operation not
-      permitted`, the entrypoint needs one more of `cap_add`.
