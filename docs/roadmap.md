@@ -18,7 +18,9 @@ tracking issue lists the v1 slices.
   - reactions, pins, a typing state, push notifications and voice (speech to text, text
     to speech);
   - a monthly budget per member with an alert at 80 % and a stop at 100 % for paid
-    models, and team usage figures for the admin, who never reads members' conversations.
+    models, and team usage figures for the admin, who never reads members' conversations;
+  - team settings the admin sets (default model, how long deleted items are kept before
+    their purge) and an audit log of every admin action.
 
 ## Next
 
