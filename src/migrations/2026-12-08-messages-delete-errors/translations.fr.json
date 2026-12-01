@@ -1,0 +1,4 @@
+{
+  "conversations.errors.message-restore-expired": "Ce message a été supprimé il y a plus de 30 jours et ne peut plus être restauré.",
+  "conversations.errors.parent-deleted": "Le message qui précède celui-ci est supprimé : restaurez-le d'abord."
+}

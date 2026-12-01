@@ -23,5 +23,13 @@ export const branches: Resolvers = {
       requireMember(ctx);
       return ctx.services.reactions.pin(messageId, pinned);
     },
+    deleteMessage: (_, { messageId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.deletion.delete(messageId);
+    },
+    restoreMessage: (_, { messageId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.deletion.restore(messageId);
+    },
   },
 };

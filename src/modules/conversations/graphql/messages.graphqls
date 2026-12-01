@@ -136,6 +136,8 @@ type Message {
   pinned: Boolean!
   "When it was written."
   createdAt: DateTime!
+  "When the member deleted it; null while it is live. Only `deleteMessage` and `restoreMessage` return a deleted message."
+  deletedAt: DateTime
 }
 
 "One message of a page."

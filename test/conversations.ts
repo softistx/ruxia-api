@@ -41,6 +41,7 @@ import {
   ExportsService,
   IdleService,
   MarksService,
+  MessageDeletionService,
   MessagesService,
   type ModelAdapters,
   ReactionsService,
@@ -310,6 +311,15 @@ function servicesOfMember(
       messages,
       viewer,
       now,
+    ),
+    deletion: new MessageDeletionService(
+      appMongo,
+      conversations,
+      messages,
+      idle,
+      viewer,
+      now,
+      new TeamDefaults(appMongo).restoreWindowMs,
     ),
     exports: new ExportsService(
       appMongo,

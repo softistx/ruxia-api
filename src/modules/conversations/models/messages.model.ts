@@ -118,8 +118,8 @@ export type MessageUsage = z.infer<typeof messageUsage>;
 
 // A node of a conversation's tree (docs/spec.md, section 4.5): a user message
 // or an assistant reply, `parentId` the message it answers (null for the
-// first). A message is written in place while it streams (`status`), and never
-// deleted. `contextSummary` is the summary of the path from the root through
+// first). A message is written in place while it streams (`status`), and is
+// soft deleted with what follows it (`deleteMessage`, restorable). `contextSummary` is the summary of the path from the root through
 // this message (`@softistx/ai-memory`'s `compact`): the path to a message is
 // unique in the tree, so the summary holds for every branch below it. `cost`
 // is in USD, null when the model's price is unknown. `reactions` holds the
@@ -160,8 +160,16 @@ export const messages = defineCollection({
     // failed run keeps only its text. Older messages have none: false, and their
     // parts still go through `taintedBy`.
     untrusted: z.boolean().optional(),
+    // Set on the message `deleteMessage` was called on and on each message
+    // below it that went with it: the id of that first message, so a restore
+    // brings back exactly what the delete took. `restoreLeafId` is on the
+    // first message only: the conversation's shown leaf, when it was in what
+    // went (the restore puts it back).
+    deletedRootId: objectId().nullable().default(null),
+    restoreLeafId: objectId().nullable().default(null),
   }),
   timestamps: true,
+  softDelete: true,
   optimisticLock: true,
   actors,
   indexes: [

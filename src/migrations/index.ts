@@ -17,6 +17,7 @@ import { voiceErrors } from "./2026-12-04-voice-errors.migration";
 import { adminErrors } from "./2026-12-05-admin-errors.migration";
 import { attachmentsPdfErrors } from "./2026-12-06-attachments-pdf-errors.migration";
 import { personasMatureErrors } from "./2026-12-07-personas-mature-errors.migration";
+import { messagesDeleteErrors } from "./2026-12-08-messages-delete-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -39,4 +40,5 @@ export const migrations: Migration[] = [
   adminErrors,
   attachmentsPdfErrors,
   personasMatureErrors,
+  messagesDeleteErrors,
 ];
