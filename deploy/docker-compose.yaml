@@ -1,7 +1,7 @@
 # ruxia-api, production: mongo (a one-node replica set) with its search
 # component (mongot, for the projects' vector index), redis, minio, ollama-embed
 # (the documents' embeddings), searxng (the web search of the personas on Ollama
-# models), the API and its migration one-shot. Run from this folder (deploy.sh does):
+# models), whisper and piper (the voice: speech to text and text to speech), the API and its migration one-shot. Run from this folder (deploy.sh does):
 #
 #   cp .env.example .env     # fill every value, mode 600
 #   ./deploy.sh
@@ -21,6 +21,9 @@ networks:
   # other service of the stack (mongo, redis, minio) is on a network it shares.
   search:
     internal: true
+  # Only the API, whisper and piper: the voice servers answer the API and no one else.
+  voice:
+    internal: true
   # Outbound only: ollama-embed pulls its model from the Ollama registry, and
   # searxng queries the search engines.
   egress: {}
@@ -31,6 +34,7 @@ volumes:
   minio-data:
   mongot-data:
   ollama-data:
+  whisper-data:
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -41,6 +45,9 @@ x-api-env: &api-env
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
   EMBED_BASE_URL: http://ruxia-ollama-embed:11434
   SEARXNG_URL: http://searxng:8080
+  WHISPER_URL: http://ruxia-whisper:8000
+  WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+  PIPER_URL: http://ruxia-piper:5000
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   TITLE_MODEL_ID: ${TITLE_MODEL_ID:-claude-haiku-5-5}
   UI_ORIGIN: ${UI_ORIGIN:?}
@@ -265,6 +272,59 @@ services:
           memory: 512M
           pids: 200
 
+  # Speech to text: faster-whisper behind an OpenAI-shaped
+  # `/v1/audio/transcriptions` (speaches), on the CPU. The model is downloaded
+  # from Hugging Face on first use, so it joins `egress` once to fetch it and
+  # keeps it in `whisper-data`.
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    container_name: ruxia-whisper
+    restart: unless-stopped
+    environment:
+      WHISPER__MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+    networks: [voice, egress]
+    volumes:
+      - whisper-data:/home/ubuntu/.cache/huggingface/hub
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+
+  # Text to speech: Piper's HTTP server with the voices baked into the image
+  # (deploy/piper/Dockerfile), no outbound network once built.
+  piper:
+    build:
+      context: ./piper
+    image: ruxia-piper:latest
+    container_name: ruxia-piper
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    networks: [voice]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5000/voices > /dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
   api-migrate:
     build:
       context: ..
@@ -297,7 +357,7 @@ services:
     container_name: ruxia-api
     restart: unless-stopped
     environment: *api-env
-    networks: [data, search, proxy]
+    networks: [data, search, voice, proxy]
     depends_on:
       api-migrate:
         condition: service_completed_successfully

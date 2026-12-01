@@ -16,6 +16,7 @@ import { serverMedia } from "./config/media";
 import { serverModels } from "./config/models";
 import { redis, serverStatuses, serverThrottle } from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
+import { serverVoice } from "./config/voice";
 import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
@@ -43,6 +44,7 @@ import {
 } from "./modules/projects";
 import { type Services, services } from "./modules/services";
 import { cataloguesLoaded } from "./modules/translations";
+import { speechRoute, VoiceClips, type VoicePorts } from "./modules/voice";
 
 // The largest body /graphql reads.
 export const BODY_LIMIT = 100 * 1024;
@@ -109,6 +111,8 @@ export type AppOptions = BaseOptions &
     indexQueue?: IndexQueue;
     // The MCP servers' connector: `serverMcp` by default.
     mcp?: McpConnector;
+    // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
+    voice?: VoicePorts;
     catalogues?: () => boolean;
   };
 
@@ -133,6 +137,7 @@ export function createApp(options: AppOptions = {}) {
   const vectors = options.vectors ?? serverVectors;
   const indexQueue = options.indexQueue ?? serverIndexQueue;
   const mcp = options.mcp ?? serverMcp;
+  const voice = options.voice ?? serverVoice;
   const adapters = options.adapters ?? serverModels;
   const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
@@ -153,6 +158,7 @@ export function createApp(options: AppOptions = {}) {
     vectors,
     indexQueue,
     mcp,
+    voice,
     now,
   });
   return (
@@ -164,10 +170,16 @@ export function createApp(options: AppOptions = {}) {
       // The answers being written, beside /graphql: the same viewer and client
       // header, the events of a run a client follows and resumes.
       .plugin(runEvents(runtime, heartbeatMs))
+      // The audio of a message read aloud, beside /graphql too.
+      .plugin(
+        speechRoute(
+          (viewer, request, ip) => servicesOf(viewer, request, ip).speech,
+        ),
+      )
       // The files, beside /graphql (the persona avatars and the exports of
       // conversations): the viewer is resolved above, the kinds' callbacks
       // read it. Mounted before the body limit, which is /graphql's.
-      .plugin(filesOf(throttle, media, indexQueue))
+      .plugin(filesOf(throttle, media, indexQueue, now))
       // A body past 100 KiB is refused (413) before it is read, for /graphql
       // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
       .bodyLimit(BODY_LIMIT)
@@ -200,6 +212,7 @@ function filesOf(
   throttle: Throttle,
   media: MediaBucket,
   indexQueue: IndexQueue,
+  now: () => Date,
 ) {
   return appMedia(
     {
@@ -208,6 +221,12 @@ function filesOf(
       attachments: new AttachmentFiles(appMongo),
       documents: new DocumentFiles(appMongo, indexQueue, (message) =>
         console.warn(message),
+      ),
+      clips: new VoiceClips(
+        appMongo,
+        media,
+        (message) => console.warn(message),
+        now,
       ),
       warn: (message) => console.warn(message),
       throttle,

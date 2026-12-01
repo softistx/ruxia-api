@@ -1,0 +1,10 @@
+{
+  "voice.errors.unavailable": "La voix n'est pas disponible pour le moment. Réessayez plus tard.",
+  "voice.errors.clip-not-found": "Cet enregistrement n'existe pas, ou il a déjà été transcrit.",
+  "voice.errors.clip-too-long": "Cet enregistrement dure plus de {max, plural, one {# minute} other {# minutes}}. Enregistrez-en un plus court.",
+  "voice.errors.nothing-to-say": "Ce message n'a pas de texte à lire à voix haute.",
+  "voice.errors.message-not-ready": "Ce message est encore en cours d'écriture. Réessayez quand il sera terminé.",
+  "voice.errors.message-too-long": "Ce message est trop long pour être lu à voix haute (plus de {max} caractères).",
+  "voice.errors.too-many-transcriptions": "Vous transcrivez trop souvent : réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+  "voice.errors.too-many-speeches": "Vous faites lire des messages trop souvent : réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
+}

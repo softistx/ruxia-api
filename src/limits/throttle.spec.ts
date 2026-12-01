@@ -41,6 +41,8 @@ function fakeLimits() {
     mediaUploads: bound("mediaUploads"),
     messageSends: bound("messageSends"),
     conversationExports: bound("conversationExports"),
+    voiceTranscriptions: bound("voiceTranscriptions"),
+    voiceSpeeches: bound("voiceSpeeches"),
   };
   return { limits, calls, answers, broken };
 }
@@ -194,5 +196,33 @@ describe("the exports limit", () => {
       new GuardError("TIMEOUT", "conversation-exports", "timed out"),
     );
     await throttle().exports("viewer-1")();
+  });
+});
+
+describe("the voice limits", () => {
+  test("count one transcription and one speech per account", async () => {
+    await throttle().transcriptions("viewer-1")();
+    await throttle().speeches("viewer-1")();
+    expect(fake.calls.map((call) => call.limit)).toEqual([
+      "voiceTranscriptions",
+      "voiceSpeeches",
+    ]);
+  });
+
+  test("a refusal is Throttled with its own kind, and a store that is down fails open", async () => {
+    fake.answers["voiceTranscriptions"] = 2_500;
+    const error = await refusal(throttle().transcriptions("viewer-1")());
+    expect(error).toMatchObject({ limit: "transcriptions", retryAfter: 3 });
+    fake.answers["voiceSpeeches"] = 4_000;
+    expect(await refusal(throttle().speeches("viewer-1")())).toMatchObject({
+      limit: "speeches",
+      retryAfter: 4,
+    });
+    fake.answers["voiceSpeeches"] = 0;
+    fake.broken.set(
+      "voiceSpeeches",
+      new GuardError("TIMEOUT", "voice-speeches", "timed out"),
+    );
+    await throttle().speeches("viewer-1")();
   });
 });

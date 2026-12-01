@@ -1,0 +1,57 @@
+"""
+What a clip of speech says (spec 4.13): the text the Whisper server heard, the
+language it detected and how long the audio lasts.
+"""
+type Transcription {
+  "The transcribed text, trimmed. Empty when the clip holds no speech."
+  text: String!
+  "The language the server detected (`fr`, `en`); null when it did not say."
+  language: String
+  "How long the audio lasts, in seconds."
+  durationSeconds: Float!
+}
+
+"""
+A voice the Piper server has installed (spec 4.13). A persona's `voiceId` names
+one; a message is read with its persona's voice, or a default one of the
+member's language when the persona has none or its voice is gone.
+"""
+type Voice {
+  "The voice's id, as the server names it (`fr_FR-siwis-medium`)."
+  id: String!
+  "The language family, lower case (`fr`, `en`)."
+  language: String!
+  "The region the voice was made for (`fr_FR`)."
+  locale: String!
+  "The voice's quality tier (`low`, `medium`, `high`); null when not listed."
+  quality: String
+}
+
+extend type Query {
+  """
+  The voices installed on the voice server, by id, those of one language when
+  `language` is given (`fr`, `fr_FR` and `fr-CA` all read `fr`). 503
+  `voice.errors.unavailable` when no voice server is configured or it does not
+  answer.
+  """
+  voices(
+    "Keeps the voices of this language."
+    language: String @constraint(maxLength: 16)
+  ): [Voice!]!
+}
+
+extend type Mutation {
+  """
+  Transcribes a recording the member uploaded (`PUT /media/voice-clips` with
+  the audio as the body, up to 10 MiB, answers `{ key, contentType, size }`) and
+  removes it. At most 5 minutes of speech. Refusals: 404
+  `voice.errors.clip-not-found` (unknown, another member's, the admin's, or
+  already transcribed); 413 `voice.errors.clip-too-long`; 429
+  `voice.errors.too-many-transcriptions`; 503 `voice.errors.unavailable` (the
+  clip is kept, the member may try again).
+  """
+  transcribe(
+    "The media key the upload answered."
+    mediaKey: String! @constraint(maxLength: 64)
+  ): Transcription!
+}

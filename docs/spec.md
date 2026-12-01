@@ -218,7 +218,7 @@ probe, the price table (from upstream; overridable by a migration).
   (faster-whisper HTTP, compose with limits).
 - **Text to speech**: `GET /speech/:messageId` streams audio from Piper on the VPS with
   the persona's `voiceId` (a list of installed Piper voices per language).
-- Audio files are attachments (owner-scoped, throttled).
+- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments.
 
 ### 4.14 Push
 

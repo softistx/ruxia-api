@@ -1,0 +1,10 @@
+{
+  "voice.errors.unavailable": "Voice is not available right now. Try again later.",
+  "voice.errors.clip-not-found": "This recording does not exist, or it was already transcribed.",
+  "voice.errors.clip-too-long": "This recording lasts more than {max, plural, one {# minute} other {# minutes}}. Record a shorter one.",
+  "voice.errors.nothing-to-say": "This message has no text to read aloud.",
+  "voice.errors.message-not-ready": "This message is still being written. Try again when it is finished.",
+  "voice.errors.message-too-long": "This message is too long to read aloud (more than {max} characters).",
+  "voice.errors.too-many-transcriptions": "You are transcribing too often: try again in {minutes, plural, one {# minute} other {# minutes}}.",
+  "voice.errors.too-many-speeches": "You are reading messages aloud too often: try again in {minutes, plural, one {# minute} other {# minutes}}."
+}

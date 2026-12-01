@@ -6,6 +6,7 @@ import { unthrottled } from "../src/limits/throttle";
 import { conversationsRuntime } from "../src/modules/conversations";
 import { noStatuses } from "../src/modules/models";
 import { services } from "../src/modules/services";
+import { noVoice } from "../src/modules/voice";
 import type { AuthApp } from "./auth";
 import { fakeAdapters } from "./conversations";
 import { noMcpConnector } from "./mcp";
@@ -44,6 +45,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         vectors: kit.projects.vectors,
         indexQueue: kit.projects.queue,
         mcp: noMcpConnector,
+        voice: noVoice,
         now: () => new Date(),
       }),
     },

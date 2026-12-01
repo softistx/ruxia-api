@@ -37,6 +37,13 @@ leaves is the gap between its DNS check and the connection's own (over https a r
 comma list of exact hostnames, empty by default) lets a host be plain http or private.
 The auth header is sealed with `TOTP_KEYS`.
 
+## Voice
+
+`transcribe` (speech to text) calls a Whisper server and `GET /speech/:messageId`
+(text to speech) a Piper server: `WHISPER_URL` and `WHISPER_MODEL`, `PIPER_URL` (optional,
+http(s) URLs of the servers `deploy/docker-compose.yaml` starts). Unset or down, the
+API answers `voice.errors.unavailable` (503) and nothing else changes. See CONTEXT.md, "Voice".
+
 ## Checks
 
 `bun run verify` runs generation, the schema check, Biome, `bun check` and the tests.

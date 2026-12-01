@@ -2,6 +2,7 @@ import type { BoundRateLimit } from "@softistx/redis";
 import type { IpParams, ViewerParams } from "./limits";
 import {
   type ClientFamily,
+  type LimitKind,
   LimitsUnavailable,
   type Throttle,
   Throttled,
@@ -18,6 +19,8 @@ export type BoundLimits = {
   mediaUploads: Bound<ViewerParams>;
   messageSends: Bound<ViewerParams>;
   conversationExports: Bound<ViewerParams>;
+  voiceTranscriptions: Bound<ViewerParams>;
+  voiceSpeeches: Bound<ViewerParams>;
 };
 
 const seconds = (ms: number) => Math.ceil(ms / 1000);
@@ -168,6 +171,34 @@ function exportLimit(
   };
 }
 
+// The member's voice calls: one limit by account each, failing open.
+function voiceLimit(
+  limits: BoundLimits,
+  call: ReturnType<typeof guards>["call"],
+): Pick<Throttle, "transcriptions" | "speeches"> {
+  const counted =
+    (name: "voiceTranscriptions" | "voiceSpeeches", kind: LimitKind) =>
+    (viewerId: string) =>
+    async () => {
+      let verdict: Verdict;
+      try {
+        verdict = await call(name, () =>
+          limits[name].consume({ viewerId }, 1, deadline),
+        );
+      } catch (error) {
+        if (error instanceof LimitsUnavailable) return;
+        throw error;
+      }
+      if (!verdict.allowed) {
+        throw new Throttled(kind, seconds(verdict.retryAfter));
+      }
+    };
+  return {
+    transcriptions: counted("voiceTranscriptions", "transcriptions"),
+    speeches: counted("voiceSpeeches", "speeches"),
+  };
+}
+
 // The real Throttle, over the limits `openRedis` wired (`redis.limits`).
 export function redisThrottle(
   redis: { limits: BoundLimits },
@@ -180,5 +211,6 @@ export function redisThrottle(
     ...uploadLimit(limits, call),
     ...sendLimit(limits, call),
     ...exportLimit(limits, call),
+    ...voiceLimit(limits, call),
   };
 }

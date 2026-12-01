@@ -1,7 +1,7 @@
 # Deploying ruxia-api
 
 `deploy.sh` builds the image and runs `docker-compose.yaml` (mongo with its search
-component `mongot`, redis, minio, `ollama-embed`, `searxng`, the API and its
+component `mongot`, redis, minio, `ollama-embed`, `searxng`, `whisper`, `piper`, the API and its
 migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
 
 ## Pinned images and where the tags come from
@@ -86,3 +86,26 @@ None of these has been run: the compose was only validated with
     - A persona on an Ollama model with web search on, asked for something
       recent, answers with sources: its message shows web citations
       (`MessageWebCitationPart`) and its `usage.webSearches` is at least 1.
+
+## Voice: to check before the first deploy
+
+`whisper` (speech to text) and `piper` (text to speech) were only validated with
+`docker compose config`; their image names and endpoints are from the projects'
+documentation, not from a run.
+
+1. **Whisper image and tag.** `ghcr.io/speaches-ai/speaches:0.8.3-cpu` (the
+   OpenAI-shaped `POST /v1/audio/transcriptions`, `GET /health`). Check the tag
+   exists, that `curl` is in the image (its healthcheck), that `WHISPER__MODEL`
+   is the variable it reads for the default model, and where it keeps its
+   Hugging Face cache (`whisper-data` is mounted at
+   `/home/ubuntu/.cache/huggingface/hub`). The model is downloaded on first use,
+   so `whisper` joins `egress`; the first transcription is slow.
+2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]`, downloads
+   `fr_FR-siwis-medium` and `en_US-lessac-medium` at build time and starts
+   `python -m piper.http_server`. Check the flags (`--data-dir`, `-m`), that
+   `GET /voices` lists both voices as an object keyed by id with `language.code`
+   and `language.family`, and that `POST /` with `{ text, voice }` answers audio
+   for the voice named (not only the one started with `-m`).
+3. **Resources.** whisper 2 CPU / 2 GB and piper 1 CPU / 512 MB are my own
+   figures; time a one-minute clip with the small model.
+4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it.

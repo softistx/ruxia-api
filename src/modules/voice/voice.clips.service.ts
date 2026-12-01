@@ -1,0 +1,79 @@
+import type { MediaBucket } from "@softistx/alxia-media";
+import type { AppMongo } from "../../config/db";
+import { clipPlace } from "./voice.media";
+import { CLIP_MAX_BYTES, CLIP_TTL_MS, MAX_CLIPS } from "./voice.rules";
+import { boundedBytes } from "./voice.utils";
+
+// The bucket calls a clip makes: reading it once and removing it.
+export type ClipBucket = Pick<MediaBucket, "open" | "delete">;
+
+// A clip that was read.
+export type ClipAudio = { bytes: Uint8Array; type: string };
+
+// The voice clips, for the media routes and `transcribe`, with no viewer (the
+// caller gives the account's id): who may read a clip, the record of a new
+// upload, and the read-and-remove of a clip. A clip is its uploader's alone,
+// never an admin's.
+export class VoiceClips {
+  constructor(
+    private readonly mongo: Pick<AppMongo, "as" | "db">,
+    private readonly bucket: ClipBucket,
+    private readonly warn: (message: string) => void,
+    private readonly now: () => Date,
+  ) {}
+
+  // Whether `ownerId` uploaded the clip `key`.
+  mayRead(ownerId: string, key: string) {
+    return this.mongo.db.voiceClips.exists({ key, ownerId });
+  }
+
+  // How many clips `ownerId` holds.
+  count(ownerId: string) {
+    return this.mongo.db.voiceClips.count({ ownerId });
+  }
+
+  // Remembers that `ownerId` uploaded a clip.
+  record(ownerId: string, clip: { key: string; mime: string; bytes: number }) {
+    return this.mongo.as(ownerId).db.voiceClips.create({ ownerId, ...clip });
+  }
+
+  // Removes the clips of `ownerId` older than the retention (record first, then
+  // file; a file that cannot be removed is logged and left, nothing reads it).
+  // Called by an upload, so a member who never transcribes leaves nothing for
+  // more than a window of their own next recording.
+  async sweep(ownerId: string) {
+    const before = new Date(this.now().getTime() - CLIP_TTL_MS);
+    const raw = this.mongo.db.voiceClips.raw;
+    for (const clip of await raw
+      .find({ ownerId, createdAt: { $lt: before } })
+      .limit(MAX_CLIPS)
+      .toArray()) {
+      await this.forget(ownerId, clip.key);
+    }
+  }
+
+  // The bytes of the clip, read once into memory (at most `CLIP_MAX_BYTES`), or
+  // undefined when it is not `ownerId`'s or its file is gone.
+  async read(ownerId: string, key: string): Promise<ClipAudio | undefined> {
+    const clip = await this.mongo.db.voiceClips.findFirst({ key, ownerId });
+    if (clip === undefined) return undefined;
+    const opened = await this.bucket.open(clipPlace(key));
+    if (opened === undefined) return undefined;
+    const bytes = await boundedBytes(opened.stream, CLIP_MAX_BYTES);
+    return bytes === undefined ? undefined : { bytes, type: clip.mime };
+  }
+
+  // Removes the clip: the record is claimed first, then the file.
+  async forget(ownerId: string, key: string) {
+    const claimed = await this.mongo.db.voiceClips.raw.deleteOne({
+      key,
+      ownerId,
+    });
+    if (claimed.deletedCount !== 1) return;
+    try {
+      await this.bucket.delete(clipPlace(key));
+    } catch {
+      this.warn("voice clip not removed, its file is left");
+    }
+  }
+}
