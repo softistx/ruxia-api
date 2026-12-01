@@ -151,7 +151,7 @@ describe("a send with attachments", () => {
     expect(partTypes(request)).toEqual(["text", "image", "document", "text"]);
     const text = request?.messages[0]?.parts.at(-1);
     expect(text).toMatchObject({
-      text: '\n\nFile "notes.txt":\nline one',
+      text: 'File "notes.txt":\nline one',
     });
     const linked = await appMongo.db.attachments.findMany({
       filter: { ownerId: ada.id },

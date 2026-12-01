@@ -77,7 +77,7 @@ describe("modelParts", () => {
     expect(out).toEqual([
       {
         type: "text",
-        text: '\n\n[Image "f" omitted: this model cannot see images.]',
+        text: '[Image "f" omitted: this model cannot see images.]',
       },
     ]);
   });
@@ -105,7 +105,7 @@ describe("modelParts", () => {
   test("a text file is sent as a block of its own, with a note when it was cut", () => {
     const text = part("text", "text/plain");
     expect(modelParts(text, file(), blind, data)).toEqual([
-      { type: "text", text: '\n\nFile "f":\nhello' },
+      { type: "text", text: 'File "f":\nhello' },
     ]);
     const cut = modelParts(text, file({ truncated: true }), blind, data);
     expect(cut[0]).toMatchObject({
