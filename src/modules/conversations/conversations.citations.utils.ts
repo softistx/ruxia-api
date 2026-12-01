@@ -13,18 +13,24 @@ export type WebCitation = {
   snippet: string | null;
 };
 
-// An http(s) address only: a source a search engine or a model names could be
-// `javascript:` or a file, which a client must never be handed as a link.
-const webUrl = (url: string) => {
+// The longest address kept, in characters.
+export const URL_CHARS = 2048;
+
+// An http(s) address only, normalised and at most 2048 characters: a source a
+// search engine or a model names could be `javascript:` or a file, which a
+// client must never be handed as a link.
+export const webUrl = (raw: string) => {
   try {
-    const { protocol } = new URL(url);
-    return protocol === "http:" || protocol === "https:" ? url : undefined;
+    const url = new URL(raw.trim());
+    const ok = url.protocol === "http:" || url.protocol === "https:";
+    return ok && url.href.length <= URL_CHARS ? url.href : undefined;
   } catch {
     return undefined;
   }
 };
 
-const shown = (source: {
+// A source as a client may read it (none when its address is refused).
+export const webSource = (source: {
   url: string;
   title?: string | undefined;
   text?: string | undefined;
@@ -44,6 +50,7 @@ const shown = (source: {
 
 const searchOutput = z.object({
   source: z.literal("web-search"),
+  query: z.string().optional(),
   results: z.array(
     z.object({
       url: z.string(),
@@ -52,6 +59,19 @@ const searchOutput = z.object({
     }),
   ),
 });
+
+// The query and the results of a `web_search` output, as a client may read
+// them (undefined for any other shape).
+export function searchResultsOf(output: unknown) {
+  const parsed = searchOutput.safeParse(output);
+  if (!parsed.success) return undefined;
+  return {
+    query: parsed.data.query ?? "",
+    results: parsed.data.results.flatMap((result) =>
+      webSource({ url: result.url, title: result.title, text: result.snippet }),
+    ),
+  };
+}
 
 // The web sources a stored part holds: the citations of a Claude text (the
 // provider's own `raw` object is never read) and the results of a stored
@@ -72,14 +92,10 @@ export function webCitationsOf(part: {
 }): WebCitation[] {
   if (part.type === "text") {
     return (part.citations ?? []).flatMap((cited) =>
-      shown({ url: cited.url, title: cited.title, text: cited.citedText }),
+      webSource({ url: cited.url, title: cited.title, text: cited.citedText }),
     );
   }
   if (part.type !== "tool-result" || part.name !== WEB_SEARCH_TOOL) return [];
   if (part.isError === true) return [];
-  const parsed = searchOutput.safeParse(part.output);
-  if (!parsed.success) return [];
-  return parsed.data.results.flatMap((result) =>
-    shown({ url: result.url, title: result.title, text: result.snippet }),
-  );
+  return searchResultsOf(part.output)?.results ?? [];
 }

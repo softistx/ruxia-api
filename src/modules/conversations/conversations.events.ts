@@ -4,6 +4,7 @@ import type { Base } from "../../http/context";
 import { clientHeader } from "../../http/csrf";
 import { fail } from "../../shared/errors";
 import type { ConversationsRuntime } from "./conversations.runtime";
+import { wireSafe } from "./conversations.wire.utils";
 
 // A quiet stream sends a `: heartbeat` comment this often (ms): Bun closes a
 // connection idle for 10 s, and a proxy a little longer.
@@ -63,12 +64,14 @@ export function runEvents(runtime: ConversationsRuntime, heartbeatMs: number) {
             ],
           });
         }
-        const stream = runtime.stream(params.runId, {
-          lastEventId: request.headers.get("last-event-id"),
-          ownerId: viewer.id,
-          signal: request.signal,
-          heartbeatMs,
-        });
+        const stream = safe(
+          runtime.stream(params.runId, {
+            lastEventId: request.headers.get("last-event-id"),
+            ownerId: viewer.id,
+            signal: request.signal,
+            heartbeatMs,
+          }),
+        );
         // The first item is read before the 200 is committed: a run whose
         // retention ran out between `has` and here is a 404, not a stream that
         // ends at once. (It waits at most one heartbeat.)
@@ -88,6 +91,19 @@ export function runEvents(runtime: ConversationsRuntime, heartbeatMs: number) {
         return reply(200, resumed(first, stream));
       },
     );
+}
+
+// The log's items without what a provider or a tool said (`wireSafe`): the
+// stream a client reads holds neither a provider's blocks nor an unsafe address.
+async function* safe<T>(source: AsyncGenerator<T, void, undefined>) {
+  try {
+    for await (const item of source) {
+      const shown = wireSafe(item);
+      if (shown !== undefined) yield shown;
+    }
+  } finally {
+    await source.return(undefined);
+  }
 }
 
 // The stream with the item already read put back in front.

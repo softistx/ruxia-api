@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { webCitationsOf } from "./conversations.citations.utils";
+import { webCitationsOf, webUrl } from "./conversations.citations.utils";
 
 const result = (output: unknown, extra = {}) => ({
   type: "tool-result",
@@ -70,5 +70,13 @@ describe("webCitationsOf", () => {
       [],
     );
     expect(webCitationsOf({ type: "thinking" })).toEqual([]);
+  });
+});
+
+describe("webUrl", () => {
+  test("is trimmed and normalised, and refused past 2048 characters", () => {
+    expect(webUrl(" https://A.test/x ")).toBe("https://a.test/x");
+    expect(webUrl(`https://a.test/${"x".repeat(2100)}`)).toBeUndefined();
+    expect(webUrl("ftp://a.test/")).toBeUndefined();
   });
 });
