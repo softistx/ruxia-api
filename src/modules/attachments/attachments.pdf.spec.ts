@@ -48,8 +48,16 @@ describe("pdfText", () => {
     if (result.ok) expect(result.text.length).toBe(TEXT_LIMIT);
   });
 
-  test("a read that stalls past the timeout is unreadable", async () => {
+  test("a read that stalls past the timeout is unreadable and transient", async () => {
     expect(await within(new Promise(() => undefined), 5)).toEqual({
+      ok: false,
+      reason: "unreadable",
+      transient: true,
+    });
+  });
+
+  test("a damaged file is unreadable for good, not transient", async () => {
+    expect(await pdfText(new Uint8Array([1, 2, 3]))).toEqual({
       ok: false,
       reason: "unreadable",
     });

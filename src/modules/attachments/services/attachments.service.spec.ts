@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, startedBy } from "~/conversations";
@@ -6,6 +6,7 @@ import { memoryBucket } from "~/media";
 import { makePdf } from "~/pdf";
 import { appMongo } from "../../../config/db";
 import { attachmentPlace, filePlace } from "../attachments.media";
+import * as pdfModule from "../attachments.pdf";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });
@@ -540,6 +541,23 @@ describe("AttachmentsService: PDF text", () => {
       blindReader,
     )) as unknown as [[{ text: string }]];
     expect(note.text).toContain("cannot read PDF");
+  });
+
+  test("a timeout is refused for this send but not kept: the next send reads the PDF again", async () => {
+    const { ada, bucket } = await setup();
+    const file = await pdfFile(ada, bucket, makePdf(["Slow report"]));
+    const slow = spyOn(pdfModule, "pdfText").mockResolvedValueOnce({
+      ok: false,
+      reason: "unreadable",
+      transient: true,
+    });
+    await expect(
+      ada.attachments.prepare([refOf(file)], blindReader),
+    ).rejects.toMatchObject(refused("attachments.errors.pdf-unreadable"));
+    slow.mockRestore();
+    expect((await stored(file._id))?.textRefusal).toBeNull();
+    await ada.attachments.prepare([refOf(file)], blindReader);
+    expect((await stored(file._id))?.extractedText).toContain("Slow report");
   });
 
   test("two sends racing on one PDF keep one text", async () => {

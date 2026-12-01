@@ -224,6 +224,8 @@ export class AttachmentsService {
   }
 
   private async keep(file: AttachmentDocument, text: PdfText) {
+    // A timeout is load, not the file: this send is refused, the next retries.
+    if (!text.ok && text.transient) return text;
     const set = text.ok
       ? { extractedText: text.text, truncated: text.truncated }
       : { textRefusal: text.reason };

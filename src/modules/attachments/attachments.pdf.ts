@@ -9,12 +9,13 @@ import {
 } from "./attachments.rules";
 
 // Why a PDF gave no text: nothing to read in it (a scan), past the caps (bytes
-// or pages), or not readable (damaged, encrypted, too slow).
+// or pages), or not readable (damaged, encrypted, too slow). A refusal that
+// ran out of time is `transient`: another try, on a quieter machine, may read it.
 export type PdfRefusal = "no-text" | "too-large" | "unreadable";
 
 export type PdfText =
   | { ok: true; text: string; truncated: boolean; pages: number }
-  | { ok: false; reason: PdfRefusal };
+  | { ok: false; reason: PdfRefusal; transient?: true };
 
 type Item = { str?: string; hasEOL?: boolean };
 
@@ -38,13 +39,19 @@ export async function pdfText(
 // `work`'s answer, or `unreadable` once `ms` have passed. It stops waiting for
 // a read that stalls; the parser runs on this thread, so the caps above are
 // what bound its CPU.
+const slow = {
+  ok: false,
+  reason: "unreadable",
+  transient: true,
+} as const satisfies PdfText;
+
 export async function within(
   work: Promise<PdfText>,
   ms: number,
 ): Promise<PdfText> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<PdfText>((resolve) => {
-    timer = setTimeout(() => resolve({ ok: false, reason: "unreadable" }), ms);
+    timer = setTimeout(() => resolve(slow), ms);
   });
   try {
     return await Promise.race([work, late]);
@@ -69,7 +76,7 @@ async function read(bytes: Uint8Array, deadline: number): Promise<PdfText> {
     }
     let text = "";
     for (let at = 1; at <= pdf.numPages && text.length <= TEXT_LIMIT; at += 1) {
-      if (Date.now() > deadline) return { ok: false, reason: "unreadable" };
+      if (Date.now() > deadline) return slow;
       const page = await pdf.getPage(at);
       const content = await page.getTextContent();
       for (const item of content.items as Item[]) {
