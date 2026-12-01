@@ -233,16 +233,7 @@ describe("guardedFetch", () => {
   });
 
   test("an outer abort after the headers ends the body", async () => {
-    const { guard } = ports(
-      () =>
-        new Response(
-          new ReadableStream({
-            pull(c) {
-              c.enqueue(new Uint8Array([1]));
-            },
-          }),
-        ),
-    );
+    const { guard } = ports(() => new Response("x"));
     const controller = new AbortController();
     let aborted = false;
     const response = await guardedFetch(none, {
@@ -266,6 +257,33 @@ describe("guardedFetch", () => {
     const reader = response.body?.getReader();
     await reader?.read();
     controller.abort();
+    expect(aborted).toBe(true);
+  });
+
+  test("cancelling a streaming body aborts the request and resolves", async () => {
+    let aborted = false;
+    const { guard } = ports(() => new Response("x"));
+    const response = await guardedFetch(none, {
+      ...guard,
+      fetch: ((_: unknown, init?: RequestInit) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull(c) {
+                if (aborted) c.error(new Error("aborted"));
+                else c.enqueue(new Uint8Array([1]));
+              },
+            }),
+          ),
+        );
+      }) as typeof fetch,
+    })("https://mcp.example.com");
+    const reader = response.body?.getReader();
+    await reader?.read();
+    await reader?.cancel();
     expect(aborted).toBe(true);
   });
 

@@ -222,8 +222,9 @@ function capped(
     },
     cancel(reason) {
       release();
+      const done = reader.cancel(reason).catch(() => undefined);
       request.abort(reason);
-      return reader.cancel(reason);
+      return done;
     },
   });
   return new Response(body, {
