@@ -5,6 +5,7 @@ import type {
   RunEndReason,
   Usage,
 } from "@softistx/ai-core";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import {
   compactionBudget,
   emojiIssues,
@@ -12,7 +13,6 @@ import {
   languageName,
   parentIssues,
   purgeAt,
-  RESTORE_WINDOW_MS,
   statusOf,
   systemOf,
 } from "./conversations.rules";
@@ -243,8 +243,8 @@ describe("emojiIssues", () => {
 describe("purgeAt", () => {
   test("is 30 days after the deletion", () => {
     const deleted = new Date("2030-01-01T00:00:00Z");
-    expect(purgeAt(deleted).getTime() - deleted.getTime()).toBe(
-      RESTORE_WINDOW_MS,
-    );
+    expect(
+      purgeAt(deleted, RESTORE_WINDOW_MS).getTime() - deleted.getTime(),
+    ).toBe(RESTORE_WINDOW_MS);
   });
 });

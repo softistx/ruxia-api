@@ -8,6 +8,7 @@ import { clearBudgets } from "~/budgets";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
 import { appMongo } from "../../config/db";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import { ArtifactsPurge } from "../artifacts";
 import { AttachmentsPurge, attachmentPlace } from "../attachments";
 import {
@@ -17,7 +18,7 @@ import {
   PURGE_DEADLINE_MS,
   type PurgePorts,
 } from "./conversations.purge";
-import { PURGE_HOLD_MS, RESTORE_WINDOW_MS } from "./conversations.rules";
+import { PURGE_HOLD_MS } from "./conversations.rules";
 
 const kit = authApp();
 const day = 24 * 60 * 60 * 1000;
@@ -38,6 +39,7 @@ const purgeOf = (ports: Partial<PurgePorts> & Pick<PurgePorts, "media">) =>
     artifacts: new ArtifactsPurge(appMongo),
     ticker: () => () => {},
     now: () => new Date(),
+    restoreWindowMs: async () => RESTORE_WINDOW_MS,
     intervalMs: 1,
     batch: PURGE_BATCH,
     budgetMs: PURGE_BUDGET_MS,
@@ -63,6 +65,19 @@ const live = (id: ObjectId) =>
   appMongo.db.conversations.raw.findOne({ _id: id });
 
 describe("ConversationsPurge", () => {
+  test("the team's purge delay decides when a deleted conversation goes", async () => {
+    const { bucket } = memoryBucket();
+    const ada = await memberOf(kit, { adapters: scripted("a"), media: bucket });
+    const tenDays = await deletedAgo(ada, 10 * day);
+    await purgeOf({ media: bucket }).tick();
+    expect(await live(tenDays)).not.toBeNull();
+    await purgeOf({
+      media: bucket,
+      restoreWindowMs: async () => 7 * day,
+    }).tick();
+    expect(await live(tenDays)).toBeNull();
+  });
+
   test("the member's spend survives the purge of the conversations behind it", async () => {
     await clearBudgets();
     const { bucket } = memoryBucket();

@@ -1,6 +1,8 @@
 import { mergeResolvers } from "@graphql-tools/merge";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { accounts } from "./accounts/accounts.resolver";
+import { admin } from "./admin/admin.resolver";
+import { auditedResolvers } from "./admin/admin.utils";
 import { artifacts } from "./artifacts/artifacts.resolver";
 import { attachments } from "./attachments/resolvers/attachments.resolver";
 import { budgets } from "./budgets/budgets.resolver";
@@ -20,28 +22,32 @@ import { systemResolvers } from "./system/system.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
 import { voice } from "./voice/voice.resolver";
 
-// The registry: every module's resolvers, merged. A module is added here.
+// The registry: every module's resolvers, merged, the administrator mutations
+// recording their audit entry. A module is added here.
 // The resolver files are imported directly, not through the modules' barrels:
 // a barrel also exports what opens the database, and `schema:print` (run by
 // `verify`, with no MongoDB) loads this file.
-export const resolvers = mergeResolvers([
-  accounts,
-  actions,
-  artifacts,
-  attachments,
-  branches,
-  budgets,
-  conversations,
-  invitations,
-  mcpServers,
-  members,
-  memory,
-  messages,
-  models,
-  personas,
-  projects,
-  runs,
-  systemResolvers,
-  translationResolvers,
-  voice,
-]) as Resolvers;
+export const resolvers = auditedResolvers(
+  mergeResolvers([
+    accounts,
+    admin,
+    actions,
+    artifacts,
+    attachments,
+    branches,
+    budgets,
+    conversations,
+    invitations,
+    mcpServers,
+    members,
+    memory,
+    messages,
+    models,
+    personas,
+    projects,
+    runs,
+    systemResolvers,
+    translationResolvers,
+    voice,
+  ]) as Resolvers,
+);

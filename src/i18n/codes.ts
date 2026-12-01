@@ -1,3 +1,4 @@
+import { codes as admin } from "../modules/admin/admin.errors";
 import { codes as artifacts } from "../modules/artifacts/artifacts.errors";
 import { codes as attachments } from "../modules/attachments/attachments.errors";
 import { codes as budgets } from "../modules/budgets/budgets.errors";
@@ -54,6 +55,7 @@ export const validation = defineCodes("validation", [
 // consistency spec checks against the database's texts (src/i18n/codes.spec.ts).
 export const errorCodes = [
   ...auth,
+  ...admin,
   ...artifacts,
   ...attachments,
   ...budgets,

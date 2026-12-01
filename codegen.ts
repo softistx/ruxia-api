@@ -34,6 +34,7 @@ const config: CodegenConfig = {
         // The role enum resolves to the stored role names (src/auth/access.ts).
         enumValues: { Role: { ADMIN: "admin", MEMBER: "member" } },
         mappers: {
+          AuditEntry: "@/modules/admin#AuditEntryView",
           Passkey: "@softistx/janus#Passkey as JanusPasskey",
           Viewer: "@/auth/viewer#ViewerModel",
           Member: "@/modules/members#MemberDocument",

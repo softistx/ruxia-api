@@ -9,6 +9,7 @@ import { serverMedia } from "./config/media";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
 import { MigrationsOutOfSyncError } from "./migrations/status";
+import { TeamDefaults } from "./modules/admin";
 import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
 import {
@@ -120,6 +121,7 @@ if (env.OLLAMA_BASE_URL === undefined) {
 // The daily purge of the conversations deleted more than 30 days ago, with
 // their messages and exports: started here only, never by a spec. Its timer is
 // unref'd; stopping it is for the tidy shutdown.
+const teamDefaults = new TeamDefaults(appMongo);
 const purge = new ConversationsPurge({
   mongo: appMongo,
   media: serverMedia,
@@ -129,6 +131,7 @@ const purge = new ConversationsPurge({
   artifacts: new ArtifactsPurge(appMongo),
   ticker: intervalTicker,
   now: () => new Date(),
+  restoreWindowMs: teamDefaults.restoreWindowMs,
   intervalMs: PURGE_INTERVAL_MS,
   batch: PURGE_BATCH,
   budgetMs: PURGE_BUDGET_MS,
@@ -162,6 +165,7 @@ const projectsPurge = new ProjectsPurge({
   vectors: serverVectors,
   ticker: intervalTicker,
   now: () => new Date(),
+  restoreWindowMs: teamDefaults.restoreWindowMs,
   intervalMs: PROJECTS_PURGE_INTERVAL_MS,
   batch: PROJECTS_PURGE_BATCH,
   log: (message) => console.warn(message),
