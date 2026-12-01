@@ -14,6 +14,7 @@ import { projectsErrors } from "./2026-12-01-projects-errors.migration";
 import { mcpServersErrors } from "./2026-12-02-mcp-servers-errors.migration";
 import { artifactsErrors } from "./2026-12-03-artifacts-errors.migration";
 import { voiceErrors } from "./2026-12-04-voice-errors.migration";
+import { adminErrors } from "./2026-12-05-admin-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -33,4 +34,5 @@ export const migrations: Migration[] = [
   mcpServersErrors,
   artifactsErrors,
   voiceErrors,
+  adminErrors,
 ];

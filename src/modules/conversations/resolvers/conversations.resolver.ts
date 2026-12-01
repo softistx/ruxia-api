@@ -51,8 +51,13 @@ export const conversations: Resolvers = {
         ? null
         : String(conversation.activeLeafId),
     deletedAt: (conversation) => conversation.deletedAt,
-    purgeAt: (conversation) =>
-      conversation.deletedAt === null ? null : purgeAt(conversation.deletedAt),
+    purgeAt: async (conversation, _, ctx) =>
+      conversation.deletedAt === null
+        ? null
+        : purgeAt(
+            conversation.deletedAt,
+            await ctx.services.teamDefaults.restoreWindowMs(),
+          ),
     messages: (conversation, args, ctx) =>
       ctx.services.messages.page(conversation, args),
   },

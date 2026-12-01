@@ -51,8 +51,13 @@ export const projects: Resolvers = {
       ).map((document) => String(document._id)),
     personaIds: (project, _, ctx) =>
       ctx.services.projectLoaders.personaIds.load(String(project._id)),
-    purgeAt: (project) =>
-      project.deletedAt === null ? null : purgeAt(project.deletedAt),
+    purgeAt: async (project, _, ctx) =>
+      project.deletedAt === null
+        ? null
+        : purgeAt(
+            project.deletedAt,
+            await ctx.services.teamDefaults.restoreWindowMs(),
+          ),
   },
   ProjectDocument: {
     id: (document) => String(document._id),

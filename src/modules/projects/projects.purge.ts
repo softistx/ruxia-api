@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb";
 import type { AppMongo } from "../../config/db";
+import type { RestoreWindow } from "../../shared/retention";
 import type { Ticker } from "../models";
 import type { ProjectFiles } from "./projects.integrity";
 import { projectDocumentPlace } from "./projects.media";
-import { RESTORE_WINDOW_MS } from "./projects.rules";
 import type { VectorIndex } from "./projects.vector";
 
 export const PROJECTS_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -19,12 +19,14 @@ export interface ProjectsPurgePorts {
   vectors: Pick<VectorIndex, "remove">;
   ticker: Ticker;
   now: () => Date;
+  // How long a deleted project stays restorable (the purge delay).
+  restoreWindowMs: RestoreWindow;
   intervalMs: number;
   batch: number;
   log: (message: string) => void;
 }
 
-// Hard-deletes the projects soft-deleted more than 30 days ago, with their
+// Hard-deletes the projects soft-deleted more than the team's purge delay ago, with their
 // documents, chunks and files. Started daily from src/server.ts only, never in
 // tests, which call `tick` themselves. A system job: it reads and deletes
 // across owners (raw, no viewer) and exposes no content. Each project is taken
@@ -58,9 +60,10 @@ export class ProjectsPurge {
     let purged = 0;
     try {
       const now = this.ports.now().getTime();
+      const window = await this.ports.restoreWindowMs();
       const due = await this.ports.mongo.db.projects.raw
         .find({
-          deletedAt: { $lt: new Date(now - RESTORE_WINDOW_MS) },
+          deletedAt: { $lt: new Date(now - window) },
           $or: [
             { purgingAt: null },
             { purgingAt: { $lt: new Date(now - HOLD_MS) } },
@@ -83,10 +86,11 @@ export class ProjectsPurge {
   private async purge(id: string) {
     const { mongo, files, vectors, now } = this.ports;
     const at = now();
+    const window = await this.ports.restoreWindowMs();
     const taken = await mongo.db.projects.raw.findOneAndUpdate(
       {
         _id: new ObjectId(id),
-        deletedAt: { $lt: new Date(at.getTime() - RESTORE_WINDOW_MS) },
+        deletedAt: { $lt: new Date(at.getTime() - window) },
         $or: [
           { purgingAt: null },
           { purgingAt: { $lt: new Date(at.getTime() - HOLD_MS) } },

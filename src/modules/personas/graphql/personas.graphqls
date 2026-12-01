@@ -112,7 +112,7 @@ input CreatePersonaInput {
   "The system prompt; empty by default."
   personality: String @constraint(maxLength: 20000)
   "The model a new conversation starts on: an enabled model."
-  defaultModelId: String! @constraint(minLength: 1, maxLength: 200)
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
   "What it may use; nothing by default."
   tools: PersonaToolsInput
   "The projects it may read (at most 50, each up to 64 characters)."

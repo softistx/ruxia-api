@@ -102,6 +102,36 @@ directive @listSize(
 ) on FIELD_DEFINITION
 
 """
+The administrators' views beyond the members, budgets, models and MCP servers
+(docs/spec.md, section 4.15): the team's default settings and the audit log of
+every administrator mutation. Administrators only: 403
+`auth.errors.forbidden`. Neither ever reaches a member's conversations,
+messages, attachments, memory or projects.
+"""
+type AdminSettings {
+  """
+  The model a new persona gets when it names none; null while none is chosen.
+  """
+  defaultModelId: String
+  """
+  The monthly budget of a member with none of its own, in USD (`setDefaultBudget` sets it).
+  """
+  defaultMonthlyUsd: Float!
+  """
+  How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge.
+  """
+  purgeDelayDays: Int!
+}
+
+"""What `updateAdminSettings` changes; a field left out stays."""
+input AdminSettingsInput {
+  """An enabled model of the catalogue; null clears it."""
+  defaultModelId: String @constraint(maxLength: 100)
+  """The days a deleted conversation or project is kept, 7 to 365."""
+  purgeDelayDays: Int @constraint(min: 7, max: 365)
+}
+
+"""
 A document a model made in a conversation (spec 4.11). Only its owner reads it:
 another member gets `artifacts.errors.not-found`, and so does the admin.
 """
@@ -196,6 +226,42 @@ enum AttachmentKind {
   TEXT
 }
 
+"""
+One administrator action: who, what, when. Never a value, so never a secret or a content.
+"""
+type AuditEntry {
+  """The mutation's name, e.g. `setMemberRole`."""
+  action: String!
+  """The administrator's id."""
+  actorId: ID!
+  """The administrator's name."""
+  actorName: String!
+  """When it happened."""
+  createdAt: DateTime!
+  """The entry's id."""
+  id: ID!
+  """
+  The id the action named (a member, a model, a server...); null when it names none.
+  """
+  targetId: String
+}
+
+"""A page of the audit log."""
+type AuditEntryConnection {
+  """The entries of the page."""
+  edges: [AuditEntryEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many entries there are in all."""
+  totalCount: Int!
+}
+
+"""One entry of a page."""
+type AuditEntryEdge {
+  """The entry."""
+  node: AuditEntry!
+}
+
 """Standard base64 with padding, in its canonical spelling."""
 scalar Base64 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4648#section-4")
 
@@ -264,7 +330,9 @@ type Conversation {
   activeRunId: ID
   """When it was created."""
   createdAt: DateTime!
-  """When it was deleted (restorable for 30 days); null while it is live."""
+  """
+  When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live.
+  """
   deletedAt: DateTime
   """The conversation's id."""
   id: ID!
@@ -297,7 +365,7 @@ type Conversation {
   """
   projectId: ID
   """
-  When it will be purged for good (30 days after it was deleted); null while it is live.
+  When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live.
   """
   purgeAt: DateTime
   """A short title written after the first exchange; null until then."""
@@ -329,8 +397,8 @@ type ConversationEdge {
 """What `conversations` narrows to."""
 input ConversationFilter {
   """
-  True lists the trash instead: the member's conversations deleted less than
-  30 days ago (restorable), the latest deletion first. A search does not apply
+  True lists the trash instead: the member's conversations deleted within
+  the purge delay (restorable), the latest deletion first. A search does not apply
   to it. False or left out lists the live ones.
   """
   deleted: Boolean
@@ -377,7 +445,7 @@ input CreatePersonaInput {
   """An avatar key the member uploaded to `/media/persona-avatars`."""
   avatarKey: String @constraint(maxLength: 64)
   """The model a new conversation starts on: an enabled model."""
-  defaultModelId: String! @constraint(minLength: 1, maxLength: 200)
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
   """The system prompt; empty by default."""
@@ -1290,7 +1358,7 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): ID!
   """
-  Soft-deletes a project; it can be restored for 30 days, then it is purged with
+  Soft-deletes a project; it can be restored within the purge delay, then it is purged with
   its documents, chunks and files. Runs stop searching it at once. 404
   `projects.errors.not-found`.
   """
@@ -1555,7 +1623,7 @@ type Mutation {
     token: String! @constraint(maxLength: 200)
   ): Boolean!
   """
-  Brings back a conversation deleted less than 30 days ago (a live one is
+  Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
   `conversations.errors.restore-expired`.
   """
@@ -1564,7 +1632,7 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
   """
-  Brings back a project deleted less than 30 days ago (a live one is returned as it is). 404 `projects.errors.not-found` for an unknown one or one past the window.
+  Brings back a project deleted within the purge delay (a live one is returned as it is). 404 `projects.errors.not-found` for an unknown one or one past the window.
   """
   restoreProject(
     """The project's id."""
@@ -1755,6 +1823,15 @@ type Mutation {
     """The media key the upload answered."""
     mediaKey: String! @constraint(maxLength: 64)
   ): Transcription!
+  """
+  Changes the team's default model and purge delay. The model must be enabled:
+  404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
+  only; recorded in the audit log.
+  """
+  updateAdminSettings(
+    """The fields to change; a field left out stays."""
+    input: AdminSettingsInput!
+  ): AdminSettings!
   """
   Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`.
   """
@@ -2168,6 +2245,8 @@ Read operations. A signed-in viewer is needed unless a field says otherwise;
 an unauthenticated call is 401 `auth.errors.unauthenticated`.
 """
 type Query {
+  """The team's default settings. Administrators only."""
+  adminSettings: AdminSettings!
   """
   One of the member's artifacts, with its versions. 404
   `artifacts.errors.not-found` for any other, or one of a deleted conversation.
@@ -2183,6 +2262,15 @@ type Query {
     """The attachment's id."""
     id: ID! @constraint(maxLength: 64)
   ): Attachment!
+  """
+  A page of the audit log, the latest first. Administrators only. 400 `admin.errors.invalid-cursor`.
+  """
+  auditLog(
+    """The cursor of the previous page's end."""
+    after: String @constraint(maxLength: 500)
+    """How many entries to return, at most 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): AuditEntryConnection!
   """The team's budget settings. Administrators only."""
   budgetSettings: BudgetSettings!
   """

@@ -13,6 +13,7 @@ import {
   SignInService,
   StepUpService,
 } from "./accounts";
+import { AdminSettingsService, AuditService, TeamDefaults } from "./admin";
 import { ArtifactsRunsService, ArtifactsService } from "./artifacts";
 import { AttachmentsService } from "./attachments";
 import { BudgetsService, noPush } from "./budgets";
@@ -84,6 +85,9 @@ export type ServiceDeps = {
 export function services(deps: ServiceDeps) {
   const limit = deps.throttle.client(deps.clientIp);
   const members = new MembersService(appMongo, deps.auth, deps.viewer);
+  // The team's settings the other modules read: the purge delay and the
+  // default model.
+  const teamDefaults = new TeamDefaults(appMongo);
   const owners = new DataLoader((ids: readonly string[]) =>
     members.namesOf(ids),
   );
@@ -107,6 +111,7 @@ export function services(deps: ServiceDeps) {
     mcpServers,
     deps.viewer,
     (id) => owners.load(id),
+    () => teamDefaults.defaultModelId(),
   );
   // The month's spend is conversations' aggregate; the budgets read it through
   // their port and the runs ask the budgets back (the send stop, the alert).
@@ -163,6 +168,18 @@ export function services(deps: ServiceDeps) {
       limit,
     ),
     members,
+    teamDefaults,
+    adminSettings: new AdminSettingsService(
+      appMongo,
+      budgets,
+      modelCatalogue,
+      deps.viewer,
+    ),
+    audit: new AuditService(
+      appMongo,
+      { namesOf: (ids) => members.namesOf(ids) },
+      deps.viewer,
+    ),
     invitations: new InvitationsService(
       appMongo,
       deps.auth,
@@ -191,7 +208,13 @@ export function services(deps: ServiceDeps) {
 
 // The projects and their documents, for a request.
 function projectsSide(deps: ServiceDeps) {
-  const projects = new ProjectsService(appMongo, deps.viewer, deps.now);
+  const teamDefaults = new TeamDefaults(appMongo);
+  const projects = new ProjectsService(
+    appMongo,
+    deps.viewer,
+    deps.now,
+    teamDefaults.restoreWindowMs,
+  );
   const documents = new DocumentsService(
     appMongo,
     projects,
@@ -260,6 +283,7 @@ function chatSide(
     adapters: deps.adapters,
     webSearch: deps.webSearch,
     titleModelId: deps.titleModelId,
+    restoreWindowMs: new TeamDefaults(appMongo).restoreWindowMs,
     runtime: deps.runtime,
     observers: deps.observers,
     background: deps.auth.background,
