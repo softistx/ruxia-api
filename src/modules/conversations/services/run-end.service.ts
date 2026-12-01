@@ -54,6 +54,7 @@ export class RunEndService {
     events: readonly AgentEvent[],
     abortReason: unknown,
     error?: unknown,
+    untrusted = false,
   ) {
     const { runMessages, warn } = this.deps;
     const runId = String(exchange.assistant._id);
@@ -65,6 +66,7 @@ export class RunEndService {
         abortReason,
         warn,
       });
+      finish.untrusted = untrusted;
       if (error instanceof AiError) finish.errorCode = error.code;
       if (error instanceof ShutdownError) finish.errorCode = INTERRUPTED;
       const { parts, proposed } = proposalsIn(

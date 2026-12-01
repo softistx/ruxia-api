@@ -6,7 +6,7 @@ import { z } from "zod";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { appMongo } from "../../config/db";
-import { taintedBy } from "./memory.rules";
+import { taintedBy, taintedByEvent } from "./memory.rules";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });
@@ -319,6 +319,22 @@ describe("MemoryService", () => {
       tools.find((tool) => tool.name === "remember")?.confirm;
     expect(confirm(trusted.tools)).toBe(false);
     expect(confirm(untrusted.tools)).toBe(true);
+  });
+
+  test("events that taint a run, kept for a stopped or failed one", () => {
+    expect(taintedByEvent({ type: "server-tool" })).toBe(true);
+    expect(taintedByEvent({ type: "citation" })).toBe(true);
+    expect(taintedByEvent({ type: "tool-call", name: "web_search" })).toBe(
+      true,
+    );
+    expect(
+      taintedByEvent({ type: "tool-result", result: { name: "lookup" } }),
+    ).toBe(true);
+    expect(taintedByEvent({ type: "tool-call", name: "remember" })).toBe(false);
+    expect(
+      taintedByEvent({ type: "tool-result", result: { name: "forget" } }),
+    ).toBe(false);
+    expect(taintedByEvent({ type: "text-delta" })).toBe(false);
   });
 
   test("an uploaded document earlier in the conversation taints the next run; an image does not", async () => {

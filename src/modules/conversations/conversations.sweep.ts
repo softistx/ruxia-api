@@ -21,6 +21,8 @@ export async function sweepRuns(
       $set: {
         status: "failed",
         errorCode: INTERRUPTED,
+        // What the run read is lost with its events: untrusted, to be safe.
+        untrusted: true,
         updatedAt: at,
       },
       $inc: { version: 1 },

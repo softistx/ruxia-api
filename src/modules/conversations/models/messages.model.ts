@@ -155,6 +155,11 @@ export const messages = defineCollection({
     // The text a member may search: the text parts joined (never the model's
     // reasoning). Written with the message (a user's) or at the end of a run.
     searchText: z.string().default(""),
+    // Whether the run read outside text (a web search, a provider block, a tool
+    // that is not the memory's), kept apart from the parts because a stopped or
+    // failed run keeps only its text. Older messages have none: false, and their
+    // parts still go through `taintedBy`.
+    untrusted: z.boolean().optional(),
   }),
   timestamps: true,
   optimisticLock: true,

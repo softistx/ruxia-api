@@ -29,6 +29,7 @@ import {
   type ConversationsRuntime,
   ShutdownError,
 } from "../conversations.runtime";
+import { kitOf } from "../conversations.tools";
 import { isPersonaMissing } from "../conversations.utils";
 import type { WebSearchTools } from "../conversations.web-search";
 import type { ConversationDocument, MessageDocument } from "../models";
@@ -174,38 +175,29 @@ export class RunStartService {
     }
   }
 
-  // The context folded to the model's window, the run over it, and the run
-  // handed to the runtime under the viewer's id. The persona's remembered
-  // facts and the memory tools join the run when it keeps a memory, and the
-  // project's instructions and `search_project` when it has a project; all are
-  // counted in the room the system prompt takes. A persona with web search
-  // gives a Claude model the provider's search tool and an Ollama model the
-  // SearXNG `web_search` tool (when an instance is set); a Claude run counts as
-  // untrusted for the memory from the start.
+  // The context folded to the model's window, the run over its kit (`kitOf`:
+  // memory, project and web search, counted in the system prompt's room), and
+  // the run handed to the runtime under the viewer's id.
   private async launch(exchange: Started, persona: PersonaDocument) {
-    const { messages, adapters, attachments, runtime, observers, now } =
-      this.deps;
+    const { messages, adapters, attachments, runtime, observers } = this.deps;
     const { conversation, user, assistant, model } = exchange;
     const adapter = adapters.adapterFor(model, {
       webSearch: searchesAtProvider(model, persona),
     });
     const path = await messages.path(conversation, user._id);
-    const kit = await this.deps.memory.kit(
+    const kit = await kitOf(this.deps, {
+      conversation,
       persona,
-      path.flatMap((doc) => doc.parts),
-      { untrusted: searchesAtProvider(model, persona) },
-    );
-    const project = await this.deps.projects.kit(conversation, persona);
-    const tools = [
-      ...kit.tools,
-      ...project.tools,
-      ...this.deps.webSearch.toolsFor(model, persona, this.actor.locale),
-    ];
+      model,
+      path,
+      locale: this.actor.locale,
+    });
+    const { tools } = kit;
     const base = {
       personality: persona.personality,
       locale: this.actor.locale,
       memory: kit.facts,
-      project: project.instructions,
+      project: kit.instructions,
     };
     const blocks = systemOf({ ...base, summary: null });
     const context = await messages.context(path, {
@@ -227,10 +219,10 @@ export class RunStartService {
       tools,
       proposalTtlMs: PROPOSAL_TTL_MS,
       observers: [...observers, kit.observer],
-      now: () => now().getTime(),
+      now: () => this.deps.now().getTime(),
     });
-    const recorded = recorder(run, (result, events, abortReason) =>
-      this.ender.end(exchange, result, events, abortReason),
+    const recorded = recorder(run, (result, events, reason, untrusted) =>
+      this.ender.end(exchange, result, events, reason, undefined, untrusted),
     );
     if (
       !(await runtime.start(String(assistant._id), recorded, this.actor.id))

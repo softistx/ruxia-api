@@ -101,3 +101,49 @@ export function searchedModel(options: {
     },
   };
 }
+
+// A model that answers its calls in turn with `models` (call 1 with the first,
+// call 2 with the second...; the last answers any later call): a run that
+// searches, is stopped, and a later turn, each with its own script.
+export function inSequence(...models: ModelAdapter[]): ModelAdapter {
+  let calls = 0;
+  return {
+    provider: "test",
+    model: "in-sequence",
+    stream: (request, signal) => {
+      const model = models[Math.min(calls, models.length - 1)];
+      calls += 1;
+      if (model === undefined) throw new Error("no model in the sequence");
+      return model.stream(request, signal);
+    },
+  };
+}
+
+// A model that writes `text`, after the provider blocks of a search when
+// `searched`, then waits until it is aborted; `ready` settles once it waits.
+export function stallingAfter(text = "partial", searched = true) {
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const model: ModelAdapter = {
+    provider: "anthropic",
+    model: "stalling-after",
+    async *stream(_request, signal): AsyncGenerator<ModelEvent> {
+      if (searched) {
+        yield {
+          type: "server-tool",
+          provider: "anthropic",
+          block: { type: "server_tool_use", id: "srv_1", name: "web_search" },
+        };
+      }
+      yield { type: "text-delta", text, start: true };
+      started();
+      await new Promise<void>((resolve) => {
+        if (signal.aborted) resolve();
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+    },
+  };
+  return { model, ready };
+}
