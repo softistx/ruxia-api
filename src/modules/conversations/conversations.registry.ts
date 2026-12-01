@@ -6,6 +6,7 @@ import type { Background } from "../../shared/background";
 import type { ModelAdapters } from "./conversations.adapters";
 import type {
   ConversationActionTools,
+  ConversationArtifacts,
   ConversationAttachments,
   ConversationBudgets,
   ConversationMcp,
@@ -39,6 +40,7 @@ export type ConversationsDeps = {
   personas: ConversationPersonas;
   attachments: ConversationAttachments;
   memory: ConversationMemory;
+  artifacts: ConversationArtifacts;
   projects: ConversationProjects;
   mcp: ConversationMcp;
   projectLookup: ConversationProjectLookup;
@@ -87,6 +89,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       personas,
       attachments: deps.attachments,
       memory: deps.memory,
+      artifacts: deps.artifacts,
       projects: deps.projects,
       mcp: deps.mcp,
       adapters: deps.adapters,

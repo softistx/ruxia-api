@@ -20,6 +20,7 @@ test("builds the ten conversations services, wired to the viewer", async () => {
     personas: ada.deps.personas,
     attachments: ada.attachments,
     memory: ada.memory,
+    artifacts: ada.artifactRuns,
     projects: ada.deps.projects,
     projectLookup: ada.projects,
     mcp: ada.mcpServers,

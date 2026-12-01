@@ -189,9 +189,13 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.11 Artifacts
 
-- A tool `create_artifact({ kind: HTML | SVG | MARKDOWN | CODE | MERMAID, title, content })`
-  and `update_artifact(id, content)`; each update is a new version.
-- `Artifact { id, conversationId, messageId, kind, title, versions[] }`; served to the UI
+- A tool `create_artifact({ kind: HTML | SVG | MARKDOWN | CODE | MERMAID, title, language?, content })`
+  and `update_artifact(id, content)`; each update is a new version (at most 50 versions,
+  100,000 characters, 50 artifacts per conversation). Offered when the persona has
+  `tools.artifacts`; not a confirmed action (it writes the member's own conversation).
+- `Artifact { id, conversationId, messageId, kind, title, language, latestVersion, versions[] }`
+  with `artifact(id)` and `conversationArtifacts(conversationId)`, owner only; a message
+  shows an artifact part (`MessageArtifactPart`); served to the UI
   as content (never executed by the API). The UI renders HTML and SVG in a sandboxed
   iframe on a separate origin-less `srcdoc` with a strict CSP (see UI spec).
 

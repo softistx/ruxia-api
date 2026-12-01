@@ -1,0 +1,65 @@
+"The kinds of artifact a model makes. The API stores them as text and never runs them."
+enum ArtifactKind {
+  "A web page. Shown in a sandboxed frame only."
+  HTML
+  "A vector image. Shown in a sandboxed frame only."
+  SVG
+  "A text in Markdown."
+  MARKDOWN
+  "A source file; `language` names it."
+  CODE
+  "A Mermaid diagram."
+  MERMAID
+}
+
+"One version of an artifact: versions are appended, never changed."
+type ArtifactVersion {
+  "Its number, from 1."
+  number: Int!
+  "The content, up to 100,000 characters. Text: never run it outside a sandbox."
+  content: String!
+  "The assistant message whose run wrote it."
+  messageId: ID!
+  "When it was written."
+  createdAt: DateTime!
+}
+
+"""
+A document a model made in a conversation (spec 4.11). Only its owner reads it:
+another member gets `artifacts.errors.not-found`, and so does the admin.
+"""
+type Artifact {
+  "The artifact's id."
+  id: ID!
+  "The conversation it was made in."
+  conversationId: ID!
+  "The assistant message whose run made it."
+  messageId: ID!
+  "Its kind."
+  kind: ArtifactKind!
+  "Its title, up to 120 characters."
+  title: String!
+  "The programming language, for a CODE artifact; null otherwise."
+  language: String
+  "The number of its last version."
+  latestVersion: Int!
+  "Every version, oldest first (at most 50)."
+  versions: [ArtifactVersion!]!
+  "When it was made."
+  createdAt: DateTime!
+  "When its last version was written."
+  updatedAt: DateTime!
+}
+
+extend type Query {
+  """
+  One of the member's artifacts, with its versions. 404
+  `artifacts.errors.not-found` for any other, or one of a deleted conversation.
+  """
+  artifact("The artifact." id: ID!): Artifact!
+  """
+  The artifacts of one of the member's conversations, oldest first (at most
+  50). 404 `conversations.errors.not-found` for any other conversation.
+  """
+  conversationArtifacts("The conversation." conversationId: ID!): [Artifact!]!
+}

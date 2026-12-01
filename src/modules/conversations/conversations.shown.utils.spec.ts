@@ -47,6 +47,44 @@ describe("proposed actions in parts", () => {
     ]);
   });
 
+  test("an artifact tool's result shows as an artifact card, never its content", () => {
+    const output = {
+      artifactId: "a1",
+      version: 2,
+      kind: "html",
+      title: "Page",
+    };
+    expect(
+      shownParts(
+        [
+          {
+            type: "tool-result",
+            callId: "c",
+            name: "update_artifact",
+            isError: false,
+            output,
+          },
+          {
+            type: "tool-result",
+            callId: "d",
+            name: "create_artifact",
+            isError: true,
+            output,
+          },
+        ],
+        new Map(),
+      ),
+    ).toEqual([
+      {
+        __typename: "MessageArtifactPart",
+        artifactId: "a1",
+        version: 2,
+        kind: "HTML",
+        title: "Page",
+      },
+    ]);
+  });
+
   test("tool calls and results are not shown", () => {
     expect(
       shownParts(

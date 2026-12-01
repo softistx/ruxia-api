@@ -1,0 +1,5 @@
+{
+  "artifacts.errors.not-found": "This artifact does not exist.",
+  "artifacts.errors.too-many": "This conversation already holds {max, plural, one {# artifact} other {# artifacts}}, the most it can keep.",
+  "artifacts.errors.too-many-versions": "This artifact already has {max, plural, one {# version} other {# versions}}, the most it can keep. Create a new artifact instead."
+}

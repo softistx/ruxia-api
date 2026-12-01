@@ -42,6 +42,7 @@ const config: CodegenConfig = {
           ProjectDocument: "@/modules/projects/models#FileRecord",
           Conversation: "@/modules/conversations/models#ConversationDocument",
           Message: "@/modules/conversations/models#MessageDocument",
+          Artifact: "@/modules/artifacts/artifacts.model#ArtifactDocument",
           MemoryItem: "@/modules/memory/memory.model#MemoryItemDocument",
           McpServer:
             "@/modules/mcp-servers/mcp-servers.model#McpServerDocument",

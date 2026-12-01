@@ -9,6 +9,7 @@ import { serverMedia } from "./config/media";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
 import { MigrationsOutOfSyncError } from "./migrations/status";
+import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
 import {
   ConversationsPurge,
@@ -119,6 +120,7 @@ const purge = new ConversationsPurge({
   attachments: new AttachmentsPurge(appMongo, serverMedia, (message) =>
     console.warn(message),
   ),
+  artifacts: new ArtifactsPurge(appMongo),
   ticker: intervalTicker,
   now: () => new Date(),
   intervalMs: PURGE_INTERVAL_MS,

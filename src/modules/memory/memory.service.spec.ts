@@ -302,6 +302,12 @@ describe("MemoryService", () => {
     expect(taintedBy([{ type: "text" }])).toBe(false);
     expect(taintedBy([{ type: "tool-result", name: "remember" }])).toBe(false);
     expect(taintedBy([{ type: "tool-result", name: "forget" }])).toBe(false);
+    expect(taintedBy([{ type: "tool-result", name: "create_artifact" }])).toBe(
+      false,
+    );
+    expect(taintedBy([{ type: "tool-result", name: "update_artifact" }])).toBe(
+      false,
+    );
     expect(taintedBy([{ type: "tool-result", name: "web_search" }])).toBe(true);
     expect(taintedBy([{ type: "server-tool" }])).toBe(true);
     expect(taintedBy([{ type: "attachment", kind: "pdf" }])).toBe(true);
@@ -331,6 +337,12 @@ describe("MemoryService", () => {
       taintedByEvent({ type: "tool-result", result: { name: "lookup" } }),
     ).toBe(true);
     expect(taintedByEvent({ type: "tool-call", name: "remember" })).toBe(false);
+    expect(
+      taintedByEvent({
+        type: "tool-result",
+        result: { name: "update_artifact" },
+      }),
+    ).toBe(false);
     expect(
       taintedByEvent({ type: "tool-result", result: { name: "forget" } }),
     ).toBe(false);

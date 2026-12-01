@@ -16,6 +16,7 @@ import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import type { ModelAdapters } from "../conversations.adapters";
 import { limitedSend, personaUnavailable } from "../conversations.errors";
 import type {
+  ConversationArtifacts,
   ConversationAttachments,
   ConversationBudgets,
   ConversationMcp,
@@ -59,6 +60,7 @@ export interface RunStartDeps {
   webSearch: WebSearchTools;
   attachments: Pick<ConversationAttachments, "expand">;
   memory: ConversationMemory;
+  artifacts: ConversationArtifacts;
   projects: ConversationProjects;
   mcp: ConversationMcp;
   runtime: ConversationsRuntime;
@@ -193,6 +195,7 @@ export class RunStartService {
       persona,
       model,
       path,
+      messageId: assistant._id,
       locale: this.actor.locale,
     });
     try {

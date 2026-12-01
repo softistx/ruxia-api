@@ -1,4 +1,5 @@
 import type { AnyTool } from "@softistx/ai-core";
+import type { ArtifactsRunsService } from "../artifacts";
 import type { AttachmentsService } from "../attachments";
 import type { BudgetsService } from "../budgets/budgets.service";
 import type { McpServersService } from "../mcp-servers";
@@ -44,6 +45,11 @@ export type ConversationAttachments = Pick<
 // What a run takes of the memory: the facts for the system prompt and the
 // tools, when the persona enables memory. `MemoryService` implements it.
 export type ConversationMemory = Pick<MemoryService, "kit">;
+
+// What a run takes of the artifacts: the `create_artifact` and
+// `update_artifact` tools, when the persona enables them.
+// `ArtifactsRunsService` implements it.
+export type ConversationArtifacts = Pick<ArtifactsRunsService, "kit">;
 
 // What a run takes of the projects: the instructions for the system prompt and
 // the `search_project` tool, when the conversation (or its persona) has a

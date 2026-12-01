@@ -20,6 +20,10 @@ export function fakeAdapters(script: Script = []): ModelAdapters & {
 import type { MediaBucket } from "@softistx/alxia-media";
 import { appMongo } from "../src/config/db";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
+import {
+  ArtifactsRunsService,
+  ArtifactsService,
+} from "../src/modules/artifacts";
 import { AttachmentsService } from "../src/modules/attachments";
 import { type AlertHook, BudgetsService, noPush } from "../src/modules/budgets";
 import {
@@ -201,6 +205,7 @@ function servicesOfMember(
     },
     viewer,
   );
+  const artifactRuns = new ArtifactsRunsService(appMongo, viewer, now);
   const deps = {
     conversations,
     budgets,
@@ -212,6 +217,7 @@ function servicesOfMember(
     personas: core.personas,
     attachments: core.attachments,
     memory,
+    artifacts: artifactRuns,
     mcp: core.mcpServers,
     projects: new ProjectSearchService(
       {
@@ -249,6 +255,8 @@ function servicesOfMember(
     mcpServers: core.mcpServers,
     members,
     memory,
+    artifacts: new ArtifactsService(appMongo, conversations, viewer),
+    artifactRuns,
     actions,
     budgets,
     conversations,
