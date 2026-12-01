@@ -41,12 +41,9 @@ export const readerOf = (model: {
   sees: model.provider === "anthropic" || model.capabilities.includes("vision"),
 });
 
-// A block of text that starts a paragraph of its own: ai-ollama joins the text
-// parts of a message with nothing, so none may run into the member's text.
-const block = (text: string): TextPart => ({
-  type: "text",
-  text: `\n\n${text}`,
-});
+// A block of text of its own (ai-ollama joins a message's text parts with a
+// blank line).
+const block = (text: string): TextPart => ({ type: "text", text });
 
 // The parts a text file becomes: its content under its name, bounded, with a
 // note when it was cut.

@@ -25,6 +25,8 @@ tracking issue lists the v1 slices.
 - **v1.1: persona groups**: a conversation with several personas, each answering in turn
   or when named, with its own model, tools and memory.
 
+- **House stack**: feedback through the pulsarix widget, mail through bumail (Mail API or SMTP), Clavix identity after its pilot (#36).
+
 ## Later
 
 - **v2: humans**: messaging between members and groups that mix members and personas.

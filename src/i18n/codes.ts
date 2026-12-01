@@ -2,6 +2,7 @@ import { codes as attachments } from "../modules/attachments/attachments.errors"
 import { codes as budgets } from "../modules/budgets/budgets.errors";
 import { codes as conversations } from "../modules/conversations/conversations.errors";
 import { codes as invitations } from "../modules/invitations/invitations.errors";
+import { codes as mcpServers } from "../modules/mcp-servers/mcp-servers.errors";
 import { codes as members } from "../modules/members/members.errors";
 import { codes as memory } from "../modules/memory/memory.errors";
 import { codes as models } from "../modules/models/models.errors";
@@ -59,6 +60,7 @@ export const errorCodes = [
   ...memory,
   ...models,
   ...personas,
+  ...mcpServers,
   ...projects,
   ...operator,
   ...validation,

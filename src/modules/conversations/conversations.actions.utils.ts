@@ -6,6 +6,10 @@ import {
 } from "@softistx/ai-core";
 import type { ObjectId } from "mongodb";
 import type {
+  ActionToolKit,
+  ConversationActionTools,
+} from "./conversations.integrity";
+import type {
   ActionStatus,
   MessageDocument,
   ProposedActionDocument,
@@ -171,4 +175,30 @@ export function prefaceOf(
     ]);
   }
   return preface;
+}
+
+// Several sources of action tools as one: the tools of every source, and one
+// close that closes every kit (a failed source is the caller's: a throw here is
+// the action's `TOOL_FAILED`, after the kits already opened are closed).
+export function combinedActionTools(
+  sources: readonly ConversationActionTools[],
+): ConversationActionTools {
+  return {
+    toolsFor: async (conversation) => {
+      const kits: ActionToolKit[] = [];
+      try {
+        for (const source of sources)
+          kits.push(await source.toolsFor(conversation));
+      } catch (error) {
+        await Promise.allSettled(kits.map((kit) => kit.close()));
+        throw error;
+      }
+      return {
+        tools: kits.flatMap((kit) => kit.tools),
+        close: async () => {
+          await Promise.allSettled(kits.map((kit) => kit.close()));
+        },
+      };
+    },
+  };
 }

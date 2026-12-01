@@ -169,12 +169,16 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.9 `mcp-servers`
 
-- Admin registers servers: `McpServer { id, name, url (Streamable HTTP), authHeaderSecret
-  (encrypted at rest), allowList[], enabled }`; stdio servers are not allowed on the VPS.
-- `testMcpServer(id)` lists its tools. Each persona enables the servers it uses.
-- Tools come from `@softistx/ai-mcp/client` (`mcpTools`) with a name prefix; **every tool
-  that is not annotated read-only is proposed and runs only once the user confirms**
-  (`confirmAction(actionId)`, `rejectAction(actionId)`; TTL 15 min).
+- Admin registers servers: `McpServer { id, name, slug, url (Streamable HTTP), authHeader
+  (sealed at rest, never returned), allowList[], enabled }`; stdio servers are not allowed
+  on the VPS. A member reads the enabled ones; `url` and the header's name are the admin's.
+- `testMcpServer(id)` lists its tools (never throws; a failure is the answer). Each persona
+  enables the servers it uses (`tools.mcpServerIds`), for its owner's own conversations only.
+- Tools come from `@softistx/ai-mcp/client` (`mcpTools`) with the prefix `mcp_<slug>_`;
+  **every tool that is not annotated read-only is proposed and runs only once the user
+  confirms** (`confirmAction(actionId)`, `rejectAction(actionId)`; TTL 15 min).
+- Outbound requests go through an SSRF guard: https only, no private address after the DNS,
+  no redirect, a 4 MiB body cap; `MCP_ALLOWED_HOSTS` lists the exceptions.
 - Output framed as untrusted data (the SDK does it).
 
 ### 4.10 Web search

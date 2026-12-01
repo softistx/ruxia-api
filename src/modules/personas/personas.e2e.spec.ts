@@ -19,6 +19,12 @@ const UPDATE_PERSONA_MUTATION = graphql(`
   }
 `);
 
+const CREATE_MCP_SERVER_MUTATION = graphql(`
+  mutation CreateMcpForPersona($input: CreateMcpServerInput!) {
+    createMcpServer(input: $input) { id }
+  }
+`);
+
 const DUPLICATE_PERSONA_MUTATION = graphql(`
   mutation DuplicatePersona($id: ID!) {
     duplicatePersona(id: $id) { id name mine visibility }
@@ -344,6 +350,21 @@ describe("what a persona points at is its owner's", () => {
     const kit = authApp();
     const ada = await signedInAccount(kit);
     const bea = await signedInAccount(kit);
+    const admin = await signedInAccount(kit, { role: "admin" });
+    const server = await kit
+      .client(admin.token)
+      .query(CREATE_MCP_SERVER_MUTATION, {
+        variables: {
+          input: {
+            name: "Docs",
+            slug: `p${Date.now().toString(36)}`.slice(0, 12),
+            url: "https://mcp.example.com/mcp",
+            enabled: true,
+          },
+        },
+      });
+    const serverId = server.data?.createMcpServer.id ?? "";
+    expect(serverId).not.toBe("");
     const owner = kit.client(ada.token);
     const project = await owner.query(CREATE_PROJECT_MUTATION, {
       variables: { name: "Secret" },
@@ -356,7 +377,7 @@ describe("what a persona points at is its owner's", () => {
           defaultModelId: model,
           visibility: "TEAM",
           projectIds: [projectId],
-          tools: { mcpServerIds: ["server-1"] },
+          tools: { mcpServerIds: [serverId] },
         },
       },
     });
@@ -364,7 +385,7 @@ describe("what a persona points at is its owner's", () => {
     const mine = await owner.query(READ_BOUND, { variables: { id } });
     expect(mine.data?.persona).toMatchObject({
       projectIds: [projectId],
-      tools: { mcpServerIds: ["server-1"] },
+      tools: { mcpServerIds: [serverId] },
     });
     const theirs = await kit
       .client(bea.token)

@@ -4,6 +4,7 @@ import DataLoader from "dataloader";
 import type { Auth } from "../auth/auth";
 import type { Viewer } from "../auth/viewer";
 import { appMongo } from "../config/db";
+import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
 import { i18n } from "../i18n";
 import type { Throttle } from "../limits/throttle";
 import {
@@ -16,12 +17,18 @@ import { AttachmentsService } from "./attachments";
 import { BudgetsService, noPush } from "./budgets";
 import {
   type ConversationsRuntime,
+  combinedActionTools,
   conversationsServices,
   type ModelAdapters,
   SpendService,
   type WebSearchTools,
 } from "./conversations";
 import { InvitationsService } from "./invitations";
+import {
+  type McpConnector,
+  McpServersService,
+  mcpActionTools,
+} from "./mcp-servers";
 import { MembersService, memberRenamer } from "./members";
 import { MemoryService, memoryActionTools } from "./memory";
 import { ModelsService, oncePerMinute, type StatusStore } from "./models";
@@ -62,6 +69,8 @@ export type ServiceDeps = {
   embedder: ProjectEmbedder;
   vectors: VectorIndex;
   indexQueue: IndexQueue;
+  // The network side of the MCP servers (connects and lists their tools).
+  mcp: McpConnector;
   now: () => Date;
 };
 
@@ -78,11 +87,20 @@ export function services(deps: ServiceDeps) {
     statusWarning("status", message),
   );
   const { projects, documents } = projectsSide(deps);
+  const mcpServers = new McpServersService(
+    appMongo,
+    deps.mcp,
+    mcpHeaderSealer,
+    mcpHostPolicy,
+    deps.viewer,
+    (message) => statusWarning("mcp", message),
+  );
   const personas = new PersonasService(
     appMongo,
     modelCatalogue,
     new AvatarsService(appMongo),
     projects,
+    mcpServers,
     deps.viewer,
     (id) => owners.load(id),
   );
@@ -108,6 +126,7 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     memory,
+    mcpServers,
     projects,
   );
   return {
@@ -133,6 +152,7 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     memory,
+    mcpServers,
     projects,
     documents,
     projectLoaders: projectLoaders(documents, personas),
@@ -182,6 +202,7 @@ function chatSide(
   budgets: BudgetsService,
   personas: PersonasService,
   memory: MemoryService,
+  mcpServers: McpServersService,
   projects: ProjectsService,
 ) {
   const attachments = new AttachmentsService(
@@ -204,7 +225,11 @@ function chatSide(
       deps.viewer,
     ),
     projectLookup: projects,
-    actionTools: memoryActionTools(memory, personas),
+    mcp: mcpServers,
+    actionTools: combinedActionTools([
+      memoryActionTools(memory, personas),
+      mcpActionTools(mcpServers, personas),
+    ]),
     adapters: deps.adapters,
     webSearch: deps.webSearch,
     titleModelId: deps.titleModelId,

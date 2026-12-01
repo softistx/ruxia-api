@@ -258,3 +258,14 @@ test("OLLAMA_BASE_URL is optional, empty is unset, and must be an http(s) URL", 
   ).toBe("http://100.64.0.2:11434");
   await expect(load({ OLLAMA_BASE_URL: "mac.local" })).rejects.toThrow();
 });
+
+test("MCP_ALLOWED_HOSTS is a lowercase comma list, empty by default", async () => {
+  expect(
+    (await load({ MCP_ALLOWED_HOSTS: undefined })).env.MCP_ALLOWED_HOSTS,
+  ).toEqual([]);
+  expect(
+    (await load({ MCP_ALLOWED_HOSTS: " MCP.Internal, 10.0.0.5 ,," })).env
+      .MCP_ALLOWED_HOSTS,
+  ).toEqual(["mcp.internal", "10.0.0.5"]);
+  await expect(load({ MCP_ALLOWED_HOSTS: "bad host" })).rejects.toThrow();
+});

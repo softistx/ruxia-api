@@ -1,3 +1,4 @@
+import { isMcpToolName } from "../mcp-servers/mcp-servers.rules";
 import { searchResultsOf, webSource } from "./conversations.citations.utils";
 import { WEB_SEARCH_TOOL } from "./conversations.utils";
 
@@ -24,9 +25,25 @@ const safeCitation = (citation: unknown): Obj[] => {
   }));
 };
 
+// An MCP tool's result reduced to its outcome: a server's output is its own
+// text, which a client never reads (the model has it); a failure keeps only the
+// SDK's code.
+const mcpResult = (result: Obj): Obj => {
+  const { output: _output, error, ...rest } = result;
+  if (result["isError"] !== true) return { ...rest, output: { source: "mcp" } };
+  const code =
+    isObj(error) && typeof error["code"] === "string"
+      ? error["code"]
+      : "TOOL_FAILED";
+  return { ...rest, error: { code, message: code } };
+};
+
 // A `web_search` result reduced to what a client reads: the query and the
 // http(s) results with their title and snippet, whatever else the tool said.
 const safeResult = (result: Obj): Obj => {
+  if (typeof result["name"] === "string" && isMcpToolName(result["name"])) {
+    return mcpResult(result);
+  }
   if (result["name"] !== WEB_SEARCH_TOOL || result["isError"] === true) {
     return result;
   }

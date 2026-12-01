@@ -8,6 +8,7 @@ import { noStatuses } from "../src/modules/models";
 import { services } from "../src/modules/services";
 import type { AuthApp } from "./auth";
 import { fakeAdapters } from "./conversations";
+import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { noWebSearch } from "./web-search";
 
@@ -42,6 +43,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         embedder: kit.projects.embedder,
         vectors: kit.projects.vectors,
         indexQueue: kit.projects.queue,
+        mcp: noMcpConnector,
         now: () => new Date(),
       }),
     },

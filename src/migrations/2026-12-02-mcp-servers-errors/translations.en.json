@@ -1,0 +1,8 @@
+{
+  "mcp-servers.errors.not-found": "This MCP server does not exist.",
+  "mcp-servers.errors.slug-taken": "Another server already uses this short name.",
+  "mcp-servers.errors.version-conflict": "This server changed since you opened it. Reload it and try again.",
+  "mcp-servers.errors.address-refused": "This address is not accepted: use a public https address, with no user name or password.",
+  "mcp-servers.errors.header-not-allowed": "This header cannot be used for authentication.",
+  "mcp-servers.errors.too-many": "You already have {max, plural, one {# server} other {# servers}}, the most you can keep. Delete one to add another."
+}

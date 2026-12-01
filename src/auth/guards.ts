@@ -36,3 +36,8 @@ export function requireAdmin(ctx: ViewerContext) {
   }
   return member;
 }
+
+// Whether the viewer is an administrator, for a field that shows more to one
+// (never throws; the operation's own guard has run).
+export const viewerIsAdmin = (ctx: ViewerContext) =>
+  isAdmin(ctx.viewer?.role ?? null);

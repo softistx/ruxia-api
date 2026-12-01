@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import {
   actionDocs,
+  combinedActionTools,
   decisionAt,
   PROPOSAL_TTL_MS,
   placementsOf,
@@ -225,5 +226,40 @@ describe("the SDK's view", () => {
 
   test("a proposal lives 15 minutes", () => {
     expect(PROPOSAL_TTL_MS).toBe(900_000);
+  });
+});
+
+describe("combinedActionTools", () => {
+  const source = (name: string, log: string[], fail = false) => ({
+    toolsFor: async () => {
+      if (fail) throw new Error("boom");
+      return {
+        tools: [{ name }] as never,
+        close: async () => {
+          log.push(`close ${name}`);
+        },
+      };
+    },
+  });
+
+  test("merges the tools and closes every kit once", async () => {
+    const log: string[] = [];
+    const kit = await combinedActionTools([
+      source("a", log),
+      source("b", log),
+    ]).toolsFor({} as never);
+    expect(kit.tools.map((t) => t.name)).toEqual(["a", "b"]);
+    await kit.close();
+    expect(log.sort()).toEqual(["close a", "close b"]);
+  });
+
+  test("closes the kits already opened when a source throws", async () => {
+    const log: string[] = [];
+    const combined = combinedActionTools([
+      source("a", log),
+      source("b", log, true),
+    ]);
+    await expect(combined.toolsFor({} as never)).rejects.toThrow("boom");
+    expect(log).toEqual(["close a"]);
   });
 });

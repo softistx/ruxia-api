@@ -9,6 +9,7 @@ import DataLoader from "dataloader";
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
+import { CONFIRM_TIMEOUT_MS } from "../../mcp-servers/mcp-servers.limits";
 import {
   refusedResult,
   sdkAction,
@@ -172,12 +173,17 @@ export class ActionsService {
       const conversation = await this.conversations.find(
         String(action.conversationId),
       );
-      const tools = await this.tools.toolsFor(conversation);
-      const done = await runConfirmedAction(
-        sdkAction(action, "running"),
-        tools,
-      );
-      return { status: done.status, result: done.result ?? null };
+      const kit = await this.tools.toolsFor(conversation);
+      try {
+        const done = await runConfirmedAction(
+          sdkAction(action, "running"),
+          kit.tools,
+          { signal: AbortSignal.timeout(CONFIRM_TIMEOUT_MS) },
+        );
+        return { status: done.status, result: done.result ?? null };
+      } finally {
+        await kit.close();
+      }
     } catch (error) {
       const code = error instanceof AiError ? error.code : "TOOL_FAILED";
       return { status: "failed" as const, result: refusedResult(action, code) };

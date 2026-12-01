@@ -8,6 +8,7 @@ import type {
   ConversationActionTools,
   ConversationAttachments,
   ConversationBudgets,
+  ConversationMcp,
   ConversationMemory,
   ConversationModels,
   ConversationPersonas,
@@ -39,6 +40,7 @@ export type ConversationsDeps = {
   attachments: ConversationAttachments;
   memory: ConversationMemory;
   projects: ConversationProjects;
+  mcp: ConversationMcp;
   projectLookup: ConversationProjectLookup;
   // The tools a proposed action is looked up in when it is confirmed.
   actionTools: ConversationActionTools;
@@ -86,6 +88,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       attachments: deps.attachments,
       memory: deps.memory,
       projects: deps.projects,
+      mcp: deps.mcp,
       adapters: deps.adapters,
       webSearch: deps.webSearch,
       runtime: deps.runtime,

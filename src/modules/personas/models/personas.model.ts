@@ -6,8 +6,8 @@ export const personaVisibilities = ["private", "team"] as const;
 export type PersonaVisibility = (typeof personaVisibilities)[number];
 
 // What a persona may use in a conversation (docs/spec.md, section 4.3).
-// `mcpServerIds` names MCP servers of the owner, whose module lands later:
-// the ids are stored as given and not looked up yet.
+// `mcpServerIds` names the enabled MCP servers it may call (the mcp-servers
+// module checks them on every write).
 export const personaTools = z.object({
   webSearch: z.boolean().default(false),
   artifacts: z.boolean().default(false),

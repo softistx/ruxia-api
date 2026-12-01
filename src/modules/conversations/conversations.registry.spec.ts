@@ -22,6 +22,7 @@ test("builds the ten conversations services, wired to the viewer", async () => {
     memory: ada.memory,
     projects: ada.deps.projects,
     projectLookup: ada.projects,
+    mcp: ada.mcpServers,
     actionTools: memoryActionTools(ada.memory, ada.deps.personas),
     adapters: adaptersByModel({}),
     webSearch: noWebSearch,

@@ -101,10 +101,13 @@ export const memoryActionTools = (
 ) => ({
   toolsFor: async (conversation: {
     personaId: { toString(): string };
-  }): Promise<AnyTool[]> => {
+  }): Promise<{ tools: AnyTool[]; close(): Promise<void> }> => {
     const persona = await personas.findIncludingDeleted(
       String(conversation.personaId),
     );
-    return (await memory.kit(persona)).tools;
+    return {
+      tools: (await memory.kit(persona)).tools,
+      close: () => Promise.resolve(),
+    };
   },
 });

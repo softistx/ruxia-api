@@ -293,6 +293,28 @@ input ConversationFilter {
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
+"""A server to register."""
+input CreateMcpServerInput {
+  """
+  The server's own tool names to offer; none by default, so none are used.
+  """
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """The authentication header, when the server needs one."""
+  authHeader: McpAuthHeaderInput
+  """Whether personas may use it; false by default."""
+  enabled: Boolean = false
+  """A name for people."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  The short name: 2 to 12 lowercase letters or digits, starting with a letter. Immutable.
+  """
+  slug: String! @constraint(minLength: 2, maxLength: 12)
+  """
+  The Streamable HTTP address: https, a public host, no user name or password.
+  """
+  url: String! @constraint(minLength: 1, maxLength: 2000)
+}
+
 """The persona to create. The owner is the signed-in member."""
 input CreatePersonaInput {
   """An avatar key the member uploaded to `/media/persona-avatars`."""
@@ -573,6 +595,117 @@ scalar Longitude
 A MAC address: six hex pairs separated by colons (not the IEEE hyphen form).
 """
 scalar MAC
+
+"""
+The header sent to the server on every request, for its authentication.
+"""
+input McpAuthHeaderInput {
+  """
+  The header's name; not one the transport needs (Host, Content-Type, Cookie…).
+  """
+  name: String! = "Authorization" @constraint(minLength: 1, maxLength: 64)
+  """The header's value, sealed at rest and never returned."""
+  value: String! @constraint(minLength: 1, maxLength: 4096)
+}
+
+"""
+An MCP server of the team (spec 4.9), registered by an administrator. A persona
+enables the servers it uses; only the persona's owner uses them, in their own
+conversations. The authentication header's value is in no type.
+"""
+type McpServer {
+  """
+  The server's own tool names a persona may use; empty means none, and the server is not connected.
+  """
+  allowList: [String!]!
+  """
+  The name of the authentication header; null for anyone but an administrator.
+  """
+  authHeaderName: String
+  """When it was registered."""
+  createdAt: DateTime!
+  """Whether personas use it. A new server is disabled."""
+  enabled: Boolean!
+  """Whether an authentication header is set."""
+  hasAuthHeader: Boolean!
+  """The server's id."""
+  id: ID!
+  """A name for people."""
+  name: String!
+  """
+  The short name that prefixes the model's tool names (`mcp_<slug>_<tool>`); never changes.
+  """
+  slug: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """The Streamable HTTP address; null for anyone but an administrator."""
+  url: String
+  """The version an update names to detect a concurrent change."""
+  version: Int!
+}
+
+"""
+What a test of a server found. A connection error is an answer, never an error.
+"""
+type McpServerTest {
+  """How long the test took, in milliseconds."""
+  durationMs: Int!
+  """The tool at fault, for INVALID_TOOL_DEFINITION and DUPLICATE_TOOL."""
+  failedTool: String
+  """Why it failed, when it did."""
+  failure: McpTestFailure
+  """Allow-listed names the server does not list."""
+  missing: [String!]!
+  """Whether the server answered and listed its tools."""
+  ok: Boolean!
+  """Every tool the server lists, allowed or not."""
+  tools: [McpServerTool!]!
+}
+
+"""One tool a test found on a server."""
+type McpServerTool {
+  """Whether the allow-list names it."""
+  allowed: Boolean!
+  """The server's description, the first 300 characters, as untrusted text."""
+  description: String!
+  """
+  The name the model sees (`mcp_<slug>_<name>`); null when it would not fit in 64 characters.
+  """
+  modelName: String
+  """The server's own name for the tool."""
+  name: String!
+  """
+  Whether the server marks the tool read-only; any other tool asks the member to confirm each call.
+  """
+  readOnly: Boolean!
+}
+
+"""
+Why a test of an MCP server failed. The details of the server's own error are
+never shown.
+"""
+enum McpTestFailure {
+  """The address is, or resolves to, a private or reserved one."""
+  ADDRESS_REFUSED
+  """
+  The stored authentication header cannot be opened (a key rotation lost it): set it again.
+  """
+  AUTH_HEADER_UNREADABLE
+  """Two tools of the server have the same name."""
+  DUPLICATE_TOOL
+  """A tool of the server has a definition that cannot be used."""
+  INVALID_TOOL_DEFINITION
+  """The connection worked but the tool list could not be read."""
+  LIST_FAILED
+  """The server answered with a redirect, which is refused."""
+  REDIRECT_REFUSED
+  """A response was larger than the 4 MiB limit."""
+  RESPONSE_TOO_LARGE
+  """The test took longer than its 10 seconds."""
+  TIMEOUT
+  """The server did not answer, or its connection was refused."""
+  UNREACHABLE
+}
 
 """
 A person with an account on this ruxia. Members are invited, never
@@ -1014,6 +1147,17 @@ type Mutation {
     code: String! @constraint(maxLength: 20)
   ): DateTime!
   """
+  Registers a server, disabled unless `enabled`. Administrators only. 409
+  `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
+  `mcp-servers.errors.too-many` past 100; `url` is refused as
+  `mcp-servers.errors.address-refused` and the header name as
+  `mcp-servers.errors.header-not-allowed`.
+  """
+  createMcpServer(
+    """The server."""
+    input: CreateMcpServerInput!
+  ): McpServer!
+  """
   Creates a persona owned by the signed-in member. 409
   `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
   model; `validation.errors.invalid` on `avatarKey` for a key the member did
@@ -1050,6 +1194,14 @@ type Mutation {
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  Deletes a server (soft) and answers its id. Administrators only. Personas keep
+  the id, and the runs ignore it.
+  """
+  deleteMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
   """Deletes one of the member's facts and answers its id."""
   deleteMemoryItem(
     """The item."""
@@ -1411,6 +1563,15 @@ type Mutation {
     monthlyUsd: Float! @constraint(min: 0, max: 100000)
   ): BudgetSettings!
   """
+  Turns a server on or off for the personas. Administrators only; no test is required first.
+  """
+  setMcpServerEnabled(
+    """The new state."""
+    enabled: Boolean!
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServer!
+  """
   Sets a member's own monthly budget in USD, or null to follow the default.
   A raised budget lifts a refusal at once. Administrators only. 404
   `members.errors.not-found`.
@@ -1500,6 +1661,23 @@ type Mutation {
     """The run's id (the reply message's id)."""
     runId: ID! @constraint(maxLength: 64)
   ): Message!
+  """
+  Connects to a server, enabled or not, and lists all its tools (10 seconds).
+  Administrators only. A failure to connect is the answer, not an error.
+  """
+  testMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServerTest!
+  """
+  Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`.
+  """
+  updateMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+    """What to change."""
+    input: UpdateMcpServerInput!
+  ): McpServer!
   """Changes the signed-in member's own settings and answers them."""
   updateMemberSettings(
     """The settings to change."""
@@ -1727,9 +1905,7 @@ type PersonaSnapshot {
 type PersonaTools {
   """Whether it may produce artifacts."""
   artifacts: Boolean!
-  """
-  Ids of the owner's MCP servers it may call (stored as given, not looked up yet).
-  """
+  """Ids of the enabled MCP servers it may call."""
   mcpServerIds: [String!]!
   """Whether it keeps a long-term memory."""
   memory: Boolean!
@@ -1989,6 +2165,21 @@ type Query {
     """Only the invitations in this state."""
     status: InvitationStatus
   ): InvitationConnection!
+  """
+  One server. 404 `mcp-servers.errors.not-found` for a disabled one when the viewer is a member.
+  """
+  mcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServer!
+  """
+  The team's enabled servers, by name. `includeDisabled` is for administrators
+  (403 `auth.errors.forbidden` for a member).
+  """
+  mcpServers(
+    """Also the disabled ones; administrators only."""
+    includeDisabled: Boolean = false
+  ): [McpServer!]!
   """One member. Administrators only. 404 `members.errors.not-found`."""
   member(
     """The member's id."""
@@ -2322,6 +2513,24 @@ scalar UUIDv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
 
 """A version 7 (time-ordered) UUID."""
 scalar UUIDv7 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
+
+"""
+What to change on a server: a field left out stays. The slug cannot change.
+"""
+input UpdateMcpServerInput {
+  """The new allow-list, replacing the stored one."""
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """A new authentication header, replacing the stored one."""
+  authHeader: McpAuthHeaderInput
+  """True removes the authentication header; not with `authHeader`."""
+  clearAuthHeader: Boolean
+  """The new name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """The new address."""
+  url: String @constraint(minLength: 1, maxLength: 2000)
+  """The version the client read: another write since is a 409."""
+  version: Int
+}
 
 """
 The changes to a persona. A field left out stays as it is; `avatarKey` and
