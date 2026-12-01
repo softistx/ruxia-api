@@ -4,6 +4,17 @@ export interface PersonaModels {
   // Whether the catalogue holds the model and an administrator enabled it.
   // Availability is not asked: an Ollama model that is offline is accepted.
   enabled(id: string): Promise<boolean>;
+  // Whether an administrator marked the model unfiltered: what a mature
+  // persona needs.
+  unfiltered(id: string): Promise<boolean>;
+}
+
+// What a mature persona asks of the team and of the viewer: whether the team's
+// administrators allow mature personas, and whether the viewer confirmed being
+// 18 or older. `TeamDefaults` and `MembersService` implement the two.
+export interface PersonaMaturity {
+  allowed(): Promise<boolean>;
+  confirmed(): Promise<boolean>;
 }
 
 // Who uploaded an avatar file, and who may use it: `AvatarsService`

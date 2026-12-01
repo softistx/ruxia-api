@@ -1,8 +1,15 @@
 import type { Viewer } from "../../../auth/viewer";
 import type { FieldIssue } from "../../../shared/errors";
-import { modelUnavailable } from "../personas.errors";
+import {
+  adultNotConfirmed,
+  matureAgeRequired,
+  matureModelFiltered,
+  matureNotAllowed,
+  modelUnavailable,
+} from "../personas.errors";
 import type {
   AvatarClaims,
+  PersonaMaturity,
   PersonaMcpServers,
   PersonaModels,
   PersonaProjects,
@@ -18,6 +25,7 @@ export class PersonaChecksService {
     private readonly projects: PersonaProjects,
     private readonly mcpServers: PersonaMcpServers,
     private readonly viewer: Viewer | null,
+    private readonly maturity: PersonaMaturity,
   ) {}
 
   private get actor() {
@@ -28,6 +36,30 @@ export class PersonaChecksService {
   // The default model must exist and be enabled; being offline is fine.
   async requireModel(id: string) {
     if (!(await this.models.enabled(id))) throw modelUnavailable();
+  }
+
+  // Opening a mature persona: the team allows them and the viewer confirmed
+  // being 18 or older.
+  async requireOpenable(persona: { mature: boolean }) {
+    if (!persona.mature) return;
+    if (!(await this.maturity.allowed())) throw matureNotAllowed();
+    if (!(await this.maturity.confirmed())) throw adultNotConfirmed();
+  }
+
+  // Making or keeping a persona mature: an age of 18 or more, a team that
+  // allows it, a viewer who confirmed being an adult and an unfiltered model.
+  // The first refusal wins, in that order.
+  async requireMature(persona: {
+    mature: boolean;
+    age: number | null;
+    modelId: string;
+  }) {
+    if (!persona.mature) return;
+    if (persona.age === null || persona.age < 18) throw matureAgeRequired();
+    await this.requireOpenable(persona);
+    if (!(await this.models.unfiltered(persona.modelId))) {
+      throw matureModelFiltered();
+    }
   }
 
   // An avatar key is the viewer's to link when they uploaded it.

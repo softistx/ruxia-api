@@ -18,5 +18,9 @@ export const models: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.models.setEnabled(id, enabled);
     },
+    setModelUnfiltered: (_, { id, unfiltered }, ctx) => {
+      requireAdmin(ctx);
+      return ctx.services.models.setUnfiltered(id, unfiltered);
+    },
   },
 };

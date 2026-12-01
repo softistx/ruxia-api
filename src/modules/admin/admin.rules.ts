@@ -29,6 +29,7 @@ export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   setMemberBudget: arg("memberId"),
   setMemberRole: arg("id"),
   setModelEnabled: arg("id"),
+  setModelUnfiltered: arg("id"),
   setPersonaFeatured: arg("id"),
   testMcpServer: arg("id"),
   updateAdminSettings: none,

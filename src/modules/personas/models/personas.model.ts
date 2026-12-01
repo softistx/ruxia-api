@@ -5,6 +5,20 @@ import { accountId, actors } from "../../../shared/actors";
 export const personaVisibilities = ["private", "team"] as const;
 export type PersonaVisibility = (typeof personaVisibilities)[number];
 
+export const personaTypes = ["assistant", "companion"] as const;
+export type PersonaType = (typeof personaTypes)[number];
+
+// One picture of a companion's gallery: a media key (never a URL), what it
+// shows, and whether it must be hidden until the member chooses to see it.
+export const personaGalleryItem = z.object({
+  key: z.string().max(64),
+  description: z.string().trim().max(200).default(""),
+  sensitive: z.boolean().default(false),
+});
+
+// The most pictures a gallery holds.
+export const MAX_GALLERY = 12;
+
 // What a persona may use in a conversation (docs/spec.md, section 4.3).
 // `mcpServerIds` names the enabled MCP servers it may call (the mcp-servers
 // module checks them on every write).
@@ -28,8 +42,26 @@ export const personas = defineCollection({
     ownerId: accountId,
     name: z.string().trim().min(1).max(80),
     avatarKey: z.string().max(64).nullable().default(null),
+    // `assistant` until chosen: a document written before the field reads so.
+    type: z.enum(personaTypes).default("assistant"),
+    // An adult persona: needs `age >= 18`, a team that allows it, a member who
+    // confirmed being 18 or older and an unfiltered model.
+    mature: z.boolean().default(false),
+    age: z.number().int().min(0).max(150).nullable().default(null),
     tagline: z.string().trim().max(160).default(""),
-    // The system prompt.
+    // The structured profile, compiled into the system prompt.
+    pronouns: z.string().trim().max(40).nullable().default(null),
+    role: z.string().trim().max(80).nullable().default(null),
+    traits: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+    interests: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+    story: z.string().max(4000).nullable().default(null),
+    speakingStyle: z.string().max(500).nullable().default(null),
+    greeting: z.string().max(500).nullable().default(null),
+    // Media keys, never URLs.
+    coverKey: z.string().max(64).nullable().default(null),
+    chatBackgroundKey: z.string().max(64).nullable().default(null),
+    gallery: z.array(personaGalleryItem).max(MAX_GALLERY).default([]),
+    // The free-text instructions, the last block of the system prompt.
     personality: z.string().max(20_000).default(""),
     defaultModelId: z.string().min(1).max(200),
     tools: personaTools.default(() => personaTools.parse({})),

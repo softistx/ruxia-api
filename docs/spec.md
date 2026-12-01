@@ -99,7 +99,13 @@ probe, the price table (from upstream; overridable by a migration).
   `featured` personas and their order (`setPersonaFeatured`, `reorderFeatured`).
 - A deleted persona keeps its past conversations readable (snapshot of name and avatar on
   the conversation).
-- Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`.
+- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, a structured profile
+  (`pronouns`, `role`, `traits`, `interests`, `story`, `speakingStyle`, `greeting`) compiled into
+  the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
+  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
+  called `confirmAdult` and a model an administrator marked `unfiltered`.
+- Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
+  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
 
 ### 4.4 `conversations`
 

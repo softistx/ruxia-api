@@ -1,6 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
-import { shownVisibility } from "../personas.utils";
+import { shownType, shownVisibility } from "../personas.utils";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
 // service decides what the member may read (their own and the team's).
@@ -12,7 +12,7 @@ export const personas: Resolvers = {
     },
     persona: (_, { id }, ctx) => {
       requireMember(ctx);
-      return ctx.services.personas.find(id);
+      return ctx.services.personas.view(id);
     },
     catalogue: (_, args, ctx) => {
       requireMember(ctx);
@@ -50,6 +50,7 @@ export const personas: Resolvers = {
     owner: (persona, _, ctx) => ctx.services.personas.ownerOf(persona.ownerId),
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
+    type: (persona) => shownType(persona.type),
     // What points at the owner's own things (their projects, their MCP
     // servers) is the owner's to read: a member who reads a TEAM persona sees
     // none.

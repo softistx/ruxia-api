@@ -39,6 +39,10 @@ export const models = defineCollection({
     capabilities: z.array(z.enum(modelCapabilities)).max(4),
     contextWindow: z.number().int().positive(),
     enabled: z.boolean().default(false),
+    // Whether the model answers adult content: what a mature persona needs
+    // (an administrator marks it). Absent on a row seeded before the field
+    // existed: read as false (the seed migration is frozen).
+    unfiltered: z.boolean().optional(),
     prices: modelPrices.nullable().default(null),
   }),
   timestamps: true,

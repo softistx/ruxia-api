@@ -14,20 +14,51 @@ const keptFields = [
   "tools",
   "projectIds",
   "visibility",
+  "type",
+  "mature",
+  "traits",
+  "interests",
+  "gallery",
 ] as const;
 
-// The checks both inputs share: a name that is only blanks, and an avatar key
-// that is not a media key (a UUID). Each issue is on its path.
+// The media keys of an input, by path: the avatar, the cover, the chat
+// background and each picture of the gallery. Shape only: the media kinds of
+// the cover, background and gallery (and their upload claims) come with the
+// upload pipeline.
+function mediaKeys(input: {
+  avatarKey?: string | null | undefined;
+  coverKey?: string | null | undefined;
+  chatBackgroundKey?: string | null | undefined;
+  gallery?: readonly { key: string }[] | null | undefined;
+}): [path: string, key: unknown][] {
+  return [
+    ["avatarKey", input.avatarKey],
+    ["coverKey", input.coverKey],
+    ["chatBackgroundKey", input.chatBackgroundKey],
+    ...(input.gallery ?? []).map((item, index): [string, unknown] => [
+      `gallery.${index}.key`,
+      item.key,
+    ]),
+  ];
+}
+
+// The checks both inputs share: a name that is only blanks, and a media key
+// that is not one (a UUID). Each issue is on its path.
 function sharedIssues(input: {
   name?: string | null | undefined;
   avatarKey?: string | null | undefined;
+  coverKey?: string | null | undefined;
+  chatBackgroundKey?: string | null | undefined;
+  gallery?: readonly { key: string }[] | null | undefined;
 }): FieldIssue[] {
   const issues: FieldIssue[] = [];
   if (typeof input.name === "string" && input.name.trim() === "") {
     issues.push({ path: "name", code: "validation.errors.required" });
   }
-  if (typeof input.avatarKey === "string" && !isMediaKey(input.avatarKey)) {
-    issues.push({ path: "avatarKey", code: "validation.errors.invalid" });
+  for (const [path, key] of mediaKeys(input)) {
+    if (typeof key === "string" && !isMediaKey(key)) {
+      issues.push({ path, code: "validation.errors.invalid" });
+    }
   }
   return issues;
 }

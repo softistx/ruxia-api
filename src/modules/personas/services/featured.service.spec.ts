@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
@@ -50,6 +51,7 @@ async function member(
         name: options.name ?? "Ada",
       }),
       async () => options.defaultModelId ?? null,
+      maturityOf(),
     ),
   };
 }
@@ -186,6 +188,7 @@ describe("PersonasService: the featured catalogue", () => {
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,
+      maturityOf(),
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
@@ -220,6 +223,7 @@ describe("PersonasService: the featured catalogue", () => {
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,
+      maturityOf(),
     );
     const out = await racy.reorderFeatured([b, a]);
     expect(out.map((p) => p.name)).toEqual(["Keep"]);

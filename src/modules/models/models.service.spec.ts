@@ -36,6 +36,28 @@ const installed = ollamaUp(["spec-on:1", "spec-off:1"]);
 const serviceOf = (status: OllamaStatus | undefined = installed) =>
   new ModelsService(appMongo, memoryStatuses(status), () => {});
 
+describe("ModelsService: unfiltered", () => {
+  test("is false until an administrator marks it, and marks it once", async () => {
+    const service = serviceOf();
+    expect(await service.unfiltered("spec-svc:on")).toBe(false);
+    expect(await service.unfiltered("nope")).toBe(false);
+    expect(await service.setUnfiltered("spec-svc:on", true)).toMatchObject({
+      unfiltered: true,
+      enabled: true,
+    });
+    expect(await service.unfiltered("spec-svc:on")).toBe(true);
+    expect((await service.setUnfiltered("spec-svc:on", true)).unfiltered).toBe(
+      true,
+    );
+    expect((await service.setUnfiltered("spec-svc:on", false)).unfiltered).toBe(
+      false,
+    );
+    await expect(service.setUnfiltered("nope", true)).rejects.toMatchObject(
+      refused("models.errors.not-found"),
+    );
+  });
+});
+
 describe("ModelsService", () => {
   test("lists the enabled models with their availability, Claude first", async () => {
     const list = await serviceOf().list({ includeDisabled: false });

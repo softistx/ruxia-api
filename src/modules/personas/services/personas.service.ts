@@ -21,6 +21,7 @@ import {
 } from "../personas.errors";
 import type {
   AvatarClaims,
+  PersonaMaturity,
   PersonaMcpServers,
   PersonaModels,
   PersonaOwner,
@@ -31,8 +32,10 @@ import {
   catalogueQuery,
   copyName,
   isPersonaId,
+  maturityAfter,
   mergedTools,
   ownedBy,
+  profileOf,
   readableBy,
   storedVisibility,
   uniqueIds,
@@ -71,6 +74,8 @@ export class PersonasService {
     private readonly owners: (id: string) => Promise<PersonaOwner>,
     // The model a new persona gets when none is chosen (admin settings).
     private readonly defaultModelId: () => Promise<string | null>,
+    // The team's and the viewer's answers a mature persona asks for.
+    maturity: PersonaMaturity,
   ) {
     this.checks = new PersonaChecksService(
       models,
@@ -78,6 +83,7 @@ export class PersonasService {
       projects,
       mcpServers,
       viewer,
+      maturity,
     );
     this.featured = new FeaturedService(mongo, viewer);
   }
@@ -122,8 +128,24 @@ export class PersonasService {
 
   // A persona the viewer may read and start a conversation with: their own or
   // a team one, not deleted. Anything else is 404, a PRIVATE one of someone
-  // else included.
+  // else included. A mature one is opened only when the team allows mature
+  // personas and the viewer confirmed being 18 or older (the owner's own edit
+  // does not open it: `owned` reads it without).
   async find(id: string): Promise<PersonaDocument> {
+    const found = await this.read(id);
+    await this.checks.requireOpenable(found);
+    return found;
+  }
+
+  // The persona's own page: the owner always reads theirs (to clear the flag
+  // when the team switched mature personas off); anyone else as `find`.
+  async view(id: string): Promise<PersonaDocument> {
+    const found = await this.read(id);
+    if (!ownedBy(found, this.actor)) await this.checks.requireOpenable(found);
+    return found;
+  }
+
+  private async read(id: string): Promise<PersonaDocument> {
     if (!isPersonaId(id)) throw notFound();
     const found = await this.personas.findById(id);
     if (!found || !readableBy(found, this.actor)) throw notFound();
@@ -157,7 +179,10 @@ export class PersonasService {
       ]);
     }
     await this.checks.requireModel(defaultModelId);
+    const profile = profileOf(input);
+    await this.checks.requireMature({ ...profile, modelId: defaultModelId });
     return this.personas.create({
+      ...profile,
       ownerId: this.actor,
       name: input.name.trim(),
       avatarKey: input.avatarKey ?? null,
@@ -196,6 +221,15 @@ export class PersonasService {
     ) {
       await this.checks.requireModel(input.defaultModelId);
     }
+    // Only an edit of the flag, the age or the model re-checks: a rename of a
+    // mature persona still works once the team switched mature personas off.
+    if (
+      input.mature !== undefined ||
+      input.age !== undefined ||
+      input.defaultModelId !== undefined
+    ) {
+      await this.checks.requireMature(maturityAfter(persona, input));
+    }
     try {
       return await this.personas.update(id, {
         ...updatePatch(persona, input),
@@ -215,7 +249,25 @@ export class PersonasService {
   async duplicate(id: string): Promise<PersonaDocument> {
     const source = await this.find(id);
     const own = ownedBy(source, this.actor);
+    await this.checks.requireMature({
+      mature: source.mature,
+      age: source.age,
+      modelId: source.defaultModelId,
+    });
     return this.personas.create({
+      type: source.type,
+      mature: source.mature,
+      age: source.age,
+      pronouns: source.pronouns,
+      role: source.role,
+      traits: source.traits,
+      interests: source.interests,
+      story: source.story,
+      speakingStyle: source.speakingStyle,
+      greeting: source.greeting,
+      coverKey: source.coverKey,
+      chatBackgroundKey: source.chatBackgroundKey,
+      gallery: source.gallery,
       ownerId: this.actor,
       name: copyName(source.name, this.viewer?.locale ?? "fr"),
       avatarKey: source.avatarKey,
@@ -261,7 +313,7 @@ export class PersonasService {
 
   // The persona the viewer owns; 403 for a team one of someone else.
   private async owned(id: string) {
-    const persona = await this.find(id);
+    const persona = await this.read(id);
     if (!ownedBy(persona, this.actor)) throw notOwner();
     return persona;
   }

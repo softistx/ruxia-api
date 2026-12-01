@@ -11,6 +11,10 @@ export const codes = defineCodes("personas", [
   "model-unavailable",
   "version-conflict",
   "invalid-cursor",
+  "mature-age-required",
+  "mature-not-allowed",
+  "adult-not-confirmed",
+  "mature-model-filtered",
 ]);
 
 // An id that names no persona the viewer may read (or a malformed one).
@@ -36,3 +40,25 @@ export const versionConflict = () =>
 // A cursor that does not belong to this list.
 export const invalidCursor = () =>
   fail("personas.errors.invalid-cursor", { status: 400 });
+
+// A mature persona needs an age of 18 or more.
+export const matureAgeRequired = () =>
+  fail("personas.errors.mature-age-required", {
+    status: 422,
+    field: "age",
+  });
+
+// The team's administrators do not allow mature personas.
+export const matureNotAllowed = () =>
+  fail("personas.errors.mature-not-allowed", { status: 403 });
+
+// The member has not confirmed being 18 or older (`confirmAdult`).
+export const adultNotConfirmed = () =>
+  fail("personas.errors.adult-not-confirmed", { status: 403 });
+
+// A mature persona only accepts a model an administrator marked unfiltered.
+export const matureModelFiltered = () =>
+  fail("personas.errors.mature-model-filtered", {
+    status: 409,
+    field: "defaultModelId",
+  });

@@ -109,6 +109,7 @@ export function viewOf(
     contextWindow: model.contextWindow,
     available: isAvailable(model, status),
     enabled: model.enabled,
+    unfiltered: model.unfiltered === true,
     inputPrice: price?.input ?? null,
     outputPrice: price?.output ?? null,
   };

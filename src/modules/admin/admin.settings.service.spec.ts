@@ -3,6 +3,7 @@ import { authApp } from "~/auth";
 import { clearBudgets } from "~/budgets";
 import { memberOf } from "~/conversations";
 import { appMongo } from "../../config/db";
+import { TeamDefaults } from "./admin.defaults";
 
 const refused = (code: string) => ({ extensions: { code } });
 const ids = ["spec-admin:on", "spec-admin:off"];
@@ -36,6 +37,7 @@ describe("AdminSettingsService", () => {
     expect(await zoe.adminSettings.get()).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: null,
+      allowMaturePersonas: false,
       purgeDelayDays: 30,
     });
     await zoe.budgets.setDefault(35);
@@ -56,6 +58,17 @@ describe("AdminSettingsService", () => {
     expect(await zoe.adminSettings.update({})).toMatchObject({
       purgeDelayDays: 90,
     });
+  });
+
+  test("the mature-persona switch is off until set, and TeamDefaults reads it", async () => {
+    const zoe = await memberOf(authApp(), { role: "admin" });
+    expect((await zoe.adminSettings.get()).allowMaturePersonas).toBe(false);
+    expect(
+      await zoe.adminSettings.update({ allowMaturePersonas: true }),
+    ).toMatchObject({ allowMaturePersonas: true, purgeDelayDays: 30 });
+    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
+    await zoe.adminSettings.update({ allowMaturePersonas: false });
+    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(false);
   });
 
   test("the default model is an enabled model of the catalogue", async () => {
