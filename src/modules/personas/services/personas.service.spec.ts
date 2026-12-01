@@ -12,7 +12,12 @@ import { PersonasService } from "./personas.service";
 
 const kit = authApp();
 const projectsOf = (viewer: Viewer | null) =>
-  new ProjectsService(appMongo, viewer, () => new Date());
+  new ProjectsService(
+    appMongo,
+    viewer,
+    () => new Date(),
+    async () => 0,
+  );
 const avatars = new AvatarsService(appMongo);
 const models = new ModelsService(appMongo, noStatuses, () => {});
 const model = "claude-sonnet-5-5";
@@ -50,7 +55,11 @@ async function enabledServer(mcp: ReturnType<typeof mcpServiceOf>) {
 }
 
 async function member(
-  options: { role?: "admin" | "member"; name?: string } = {},
+  options: {
+    role?: "admin" | "member";
+    name?: string;
+    defaultModelId?: string;
+  } = {},
 ) {
   const account = await signedInAccount(kit, options);
   const viewer = await sessionViewer(kit, account.token);
@@ -71,6 +80,7 @@ async function member(
         id,
         name: options.name ?? "Ada",
       }),
+      async () => options.defaultModelId ?? null,
     ),
   };
 }
@@ -188,6 +198,21 @@ describe("PersonasService: own personas", () => {
     const after = page.pageInfo.endCursor;
     await expect(bea.service.list({ first: 1, after })).rejects.toMatchObject(
       refused("personas.errors.invalid-cursor"),
+    );
+  });
+});
+
+describe("PersonasService: the team's default model", () => {
+  test("a persona created with no model gets it, and one that names a model keeps its own", async () => {
+    const ada = await member({ defaultModelId: model });
+    const given = await ada.service.create({ name: "Default" });
+    expect(given.defaultModelId).toBe(model);
+  });
+
+  test("with no model chosen and none set, the creation is refused on that field", async () => {
+    const ada = await member();
+    await expect(ada.service.create({ name: "Nothing" })).rejects.toMatchObject(
+      refused("validation.errors.invalid-input"),
     );
   });
 });
@@ -590,6 +615,7 @@ describe("PersonasService: the featured catalogue", () => {
       mcpServiceOf(viewer, noMcpConnector),
       viewer,
       async (i) => ({ id: i, name: "x" }),
+      async () => null,
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
@@ -623,6 +649,7 @@ describe("PersonasService: the featured catalogue", () => {
       mcpServiceOf(viewer, noMcpConnector),
       viewer,
       async (i) => ({ id: i, name: "x" }),
+      async () => null,
     );
     const out = await racy.reorderFeatured([b, a]);
     expect(out.map((p) => p.name)).toEqual(["Keep"]);

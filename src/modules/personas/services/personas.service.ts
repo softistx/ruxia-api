@@ -66,6 +66,8 @@ export class PersonasService {
     private readonly viewer: Viewer | null,
     // A member's id and name, batched per request (`PersonaOwner`).
     private readonly owners: (id: string) => Promise<PersonaOwner>,
+    // The model a new persona gets when none is chosen (admin settings).
+    private readonly defaultModelId: () => Promise<string | null>,
   ) {}
 
   // Who owns a persona the viewer already read.
@@ -135,14 +137,21 @@ export class PersonasService {
       ...(await this.mcpIssues(input.tools?.mcpServerIds, [])),
     ];
     if (issues.length > 0) throw invalidInput(issues);
-    await this.requireModel(input.defaultModelId);
+    const defaultModelId =
+      input.defaultModelId ?? (await this.defaultModelId());
+    if (defaultModelId === null) {
+      throw invalidInput([
+        { path: "defaultModelId", code: "validation.errors.required" },
+      ]);
+    }
+    await this.requireModel(defaultModelId);
     return this.personas.create({
       ownerId: this.actor,
       name: input.name.trim(),
       avatarKey: input.avatarKey ?? null,
       tagline: (input.tagline ?? "").trim(),
       personality: input.personality ?? "",
-      defaultModelId: input.defaultModelId,
+      defaultModelId,
       tools: mergedTools(
         { webSearch: false, artifacts: false, memory: false, mcpServerIds: [] },
         input.tools,

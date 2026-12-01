@@ -183,13 +183,13 @@ export function emojiIssues(emoji: string): FieldIssue[] {
     : [{ path: "emoji", code: "conversations.errors.invalid-emoji" }];
 }
 
-// How long a deleted conversation can be restored, and then purged after.
+// The default restore window (the team's purge delay starts at 30 days).
 export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 // How long a purge's hold lasts before another may take over a conversation a
 // crashed purge left.
 export const PURGE_HOLD_MS = 60 * 60 * 1000;
 
-// When a deleted conversation is purged for good.
-export const purgeAt = (deletedAt: Date) =>
-  new Date(deletedAt.getTime() + RESTORE_WINDOW_MS);
+// When a deleted conversation is purged for good, given the restore window.
+export const purgeAt = (deletedAt: Date, windowMs: number) =>
+  new Date(deletedAt.getTime() + windowMs);

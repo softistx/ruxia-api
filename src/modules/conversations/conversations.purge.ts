@@ -1,11 +1,12 @@
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { ObjectId } from "mongodb";
 import type { AppMongo } from "../../config/db";
+import type { RestoreWindow } from "../../shared/retention";
 import type { ArtifactsPurge } from "../artifacts";
 import { type AttachmentsPurge, UNLINKED_TTL_MS } from "../attachments";
 import type { Ticker } from "../models";
 import { exportPlace } from "./conversations.media";
-import { PURGE_HOLD_MS, RESTORE_WINDOW_MS } from "./conversations.rules";
+import { PURGE_HOLD_MS } from "./conversations.rules";
 import { claimPurgeWrite } from "./conversations.writes.utils";
 
 export const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -24,6 +25,8 @@ export interface PurgePorts {
   artifacts: Pick<ArtifactsPurge, "ofConversation">;
   ticker: Ticker;
   now: () => Date;
+  // How long a deleted conversation stays restorable (the purge delay).
+  restoreWindowMs: RestoreWindow;
   intervalMs: number;
   // Conversations taken per batch (PURGE_BATCH), and the time one tick may spend.
   batch: number;
@@ -117,10 +120,11 @@ export class ConversationsPurge {
 
   private async due(): Promise<ObjectId[]> {
     const now = this.ports.now().getTime();
+    const window = await this.ports.restoreWindowMs();
     const found = await this.ports.mongo.db.conversations.raw
       .find(
         {
-          deletedAt: { $lt: new Date(now - RESTORE_WINDOW_MS) },
+          deletedAt: { $lt: new Date(now - window) },
           $or: [
             { purgingAt: null },
             { purgingAt: { $lt: new Date(now - PURGE_HOLD_MS) } },
@@ -139,9 +143,10 @@ export class ConversationsPurge {
     const { mongo, media, attachments, artifacts, log, now } = this.ports;
     try {
       const at = now();
+      const window = await this.ports.restoreWindowMs();
       const claim = claimPurgeWrite({
         conversationId,
-        before: new Date(at.getTime() - RESTORE_WINDOW_MS),
+        before: new Date(at.getTime() - window),
         staleBefore: new Date(at.getTime() - PURGE_HOLD_MS),
         at,
       });

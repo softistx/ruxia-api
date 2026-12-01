@@ -12,8 +12,8 @@ export const MAX_DOCUMENTS = 100;
 export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 // When a deleted project is purged for good.
-export const purgeAt = (deletedAt: Date) =>
-  new Date(deletedAt.getTime() + RESTORE_WINDOW_MS);
+export const purgeAt = (deletedAt: Date, windowMs: number) =>
+  new Date(deletedAt.getTime() + windowMs);
 
 // The instructions of a project, in characters.
 export const MAX_INSTRUCTIONS = 4000;

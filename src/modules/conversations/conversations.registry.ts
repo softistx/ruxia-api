@@ -3,6 +3,7 @@ import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
 import type { Background } from "../../shared/background";
+import type { RestoreWindow } from "../../shared/retention";
 import type { ModelAdapters } from "./conversations.adapters";
 import type {
   ConversationActionTools,
@@ -49,6 +50,8 @@ export type ConversationsDeps = {
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
   titleModelId: string;
+  // How long a deleted conversation can be restored (the purge delay).
+  restoreWindowMs: RestoreWindow;
   runtime: ConversationsRuntime;
   observers: readonly AgentObserver[];
   background: Background;
@@ -125,6 +128,7 @@ export function conversationsServices(deps: ConversationsDeps) {
     viewer,
     now,
     idle,
+    deps.restoreWindowMs,
   );
   const actions = new ActionsService(
     mongo,

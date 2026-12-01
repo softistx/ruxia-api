@@ -243,8 +243,8 @@ describe("emojiIssues", () => {
 describe("purgeAt", () => {
   test("is 30 days after the deletion", () => {
     const deleted = new Date("2030-01-01T00:00:00Z");
-    expect(purgeAt(deleted).getTime() - deleted.getTime()).toBe(
-      RESTORE_WINDOW_MS,
-    );
+    expect(
+      purgeAt(deleted, RESTORE_WINDOW_MS).getTime() - deleted.getTime(),
+    ).toBe(RESTORE_WINDOW_MS);
   });
 });

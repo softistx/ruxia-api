@@ -42,7 +42,9 @@ describe("the inputs", () => {
 
   test("a deleted project is purged 30 days later", () => {
     const at = new Date("2026-12-01T00:00:00Z");
-    expect(purgeAt(at).getTime() - at.getTime()).toBe(RESTORE_WINDOW_MS);
+    expect(purgeAt(at, RESTORE_WINDOW_MS).getTime() - at.getTime()).toBe(
+      RESTORE_WINDOW_MS,
+    );
   });
 });
 

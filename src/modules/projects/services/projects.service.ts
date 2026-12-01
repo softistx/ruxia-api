@@ -10,18 +10,14 @@ import type {
   UpdateProjectInput,
 } from "../../../generated/graphql/resolvers";
 import { invalidInput } from "../../../shared/errors";
+import type { RestoreWindow } from "../../../shared/retention";
 import type { ProjectRecord } from "../models";
 import {
   projectNotFound,
   tooManyProjects,
   versionConflict,
 } from "../projects.errors";
-import {
-  createIssues,
-  MAX_PROJECTS,
-  RESTORE_WINDOW_MS,
-  updateIssues,
-} from "../projects.rules";
+import { createIssues, MAX_PROJECTS, updateIssues } from "../projects.rules";
 import { projectPatch } from "../projects.writes.utils";
 
 // The member's projects, for one request: the resolver ran the guard first (a
@@ -32,6 +28,8 @@ export class ProjectsService {
     private readonly mongo: Pick<AppMongo, "as" | "db">,
     private readonly viewer: Viewer | null,
     private readonly now: () => Date,
+    // How long a deleted project can be restored (the purge delay).
+    private readonly restoreWindowMs: RestoreWindow,
   ) {}
 
   // The acting account: reached only past the guards.
@@ -140,7 +138,9 @@ export class ProjectsService {
     if (found.deletedAt === null) return found;
     const held = await this.projects.count({ ownerId: this.actor });
     if (held >= MAX_PROJECTS) throw tooManyProjects();
-    const since = new Date(this.now().getTime() - RESTORE_WINDOW_MS);
+    const since = new Date(
+      this.now().getTime() - (await this.restoreWindowMs()),
+    );
     const done = await this.projects.raw.updateOne(
       {
         _id: found._id,

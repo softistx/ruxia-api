@@ -1,4 +1,5 @@
 export * from "./admin.audit.service";
+export * from "./admin.defaults";
 export * from "./admin.errors";
 export * from "./admin.integrity";
 export * from "./admin.model";

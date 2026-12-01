@@ -20,7 +20,11 @@ export function fakeAdapters(script: Script = []): ModelAdapters & {
 import type { MediaBucket } from "@softistx/alxia-media";
 import { appMongo } from "../src/config/db";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
-import { AdminSettingsService, AuditService } from "../src/modules/admin";
+import {
+  AdminSettingsService,
+  AuditService,
+  TeamDefaults,
+} from "../src/modules/admin";
 import {
   ArtifactsRunsService,
   ArtifactsService,
@@ -107,7 +111,13 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     () => {},
   );
   const now = options.now ?? (() => new Date());
-  const projects = new ProjectsService(appMongo, viewer, now);
+  const teamDefaults = new TeamDefaults(appMongo);
+  const projects = new ProjectsService(
+    appMongo,
+    viewer,
+    now,
+    teamDefaults.restoreWindowMs,
+  );
   const mcpServers = mcpServiceOf(viewer, options.mcp ?? noMcpConnector, {
     warn: options.warn ?? (() => {}),
   });
@@ -119,6 +129,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     mcpServers,
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
+    () => teamDefaults.defaultModelId(),
   );
   const messages = new MessagesService(appMongo, viewer, now);
   const attachments = new AttachmentsService(
@@ -143,6 +154,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     viewer,
     now,
     idle,
+    teamDefaults.restoreWindowMs,
   );
   return {
     models,
@@ -240,6 +252,7 @@ function servicesOfMember(
     now,
   };
   return {
+    teamDefaults: new TeamDefaults(appMongo),
     adminSettings: new AdminSettingsService(
       appMongo,
       budgets,

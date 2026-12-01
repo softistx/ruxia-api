@@ -11,6 +11,7 @@ import type {
   StartConversationInput,
 } from "../../../generated/graphql/resolvers";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
+import type { RestoreWindow } from "../../../shared/retention";
 import {
   invalidCursor,
   modelUnavailable,
@@ -23,7 +24,6 @@ import type {
   ConversationPersonas,
   ConversationProjectLookup,
 } from "../conversations.integrity";
-import { RESTORE_WINDOW_MS } from "../conversations.rules";
 import { isPersonaMissing } from "../conversations.utils";
 import {
   deleteConversationWrite,
@@ -54,6 +54,8 @@ export class ConversationsService {
     private readonly viewer: Viewer | null,
     private readonly now: () => Date,
     private readonly idle: Pick<IdleService, "require">,
+    // How long a deleted conversation can be restored (the purge delay).
+    private readonly restoreWindowMs: RestoreWindow,
   ) {}
 
   // The acting account: reached only past the guards.
@@ -108,7 +110,9 @@ export class ConversationsService {
       ownerId: this.actor,
       activeLeafId: { $ne: null },
       ...(trash && {
-        deletedAt: { $gte: new Date(this.now().getTime() - RESTORE_WINDOW_MS) },
+        deletedAt: {
+          $gte: new Date(this.now().getTime() - (await this.restoreWindowMs())),
+        },
         purgingAt: null,
       }),
       ...(personaId !== undefined && { personaId }),
@@ -166,7 +170,7 @@ export class ConversationsService {
     const { filter, update } = restoreConversationWrite({
       conversationId: found._id,
       actor: this.actor,
-      since: new Date(this.now().getTime() - RESTORE_WINDOW_MS),
+      since: new Date(this.now().getTime() - (await this.restoreWindowMs())),
       at: this.now(),
     });
     const done = await this.conversations.raw.updateOne(filter, update);

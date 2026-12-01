@@ -8,7 +8,7 @@ messages, attachments, memory or projects.
 type AdminSettings {
   "The monthly budget of a member with none of its own, in USD (`setDefaultBudget` sets it)."
   defaultMonthlyUsd: Float!
-  "The model a persona starts with; null while none is chosen."
+  "The model a new persona gets when it names none; null while none is chosen."
   defaultModelId: String
   "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set)."
   purgeDelayDays: Int!
@@ -73,5 +73,8 @@ extend type Mutation {
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
   only; recorded in the audit log.
   """
-  updateAdminSettings(input: AdminSettingsInput!): AdminSettings!
+  updateAdminSettings(
+    "The fields to change; a field left out stays."
+    input: AdminSettingsInput!
+  ): AdminSettings!
 }

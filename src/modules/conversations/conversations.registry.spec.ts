@@ -28,6 +28,7 @@ test("builds the ten conversations services, wired to the viewer", async () => {
     adapters: adaptersByModel({}),
     webSearch: noWebSearch,
     titleModelId: "claude-haiku-5-5",
+    restoreWindowMs: async () => 30 * 24 * 60 * 60 * 1000,
     runtime: kit.runtime,
     observers: [],
     background: kit.auth.background,

@@ -23,13 +23,18 @@ async function setup() {
     { number: 1, of: 3 },
     new AbortController().signal,
   );
-  const purge = (now: Date, log: (m: string) => void = () => {}) =>
+  const purge = (
+    now: Date,
+    log: (m: string) => void = () => {},
+    windowMs = RESTORE_WINDOW_MS,
+  ) =>
     new ProjectsPurge({
       mongo: appMongo,
       files: bucket.bucket,
       vectors: kit.projects.vectors,
       ticker: () => () => {},
       now: () => now,
+      restoreWindowMs: async () => windowMs,
       intervalMs: day,
       batch: 20,
       log,
@@ -43,6 +48,14 @@ async function setup() {
 }
 
 describe("ProjectsPurge", () => {
+  test("the team's purge delay decides when a deleted project goes", async () => {
+    const { ada, projectId, purge, deletedAt } = await setup();
+    await ada.projects.delete(projectId);
+    await deletedAt(new Date(Date.now() - 10 * day));
+    expect(await purge(new Date()).tick()).toBe(0);
+    expect(await purge(new Date(), () => {}, 7 * day).tick()).toBe(1);
+  });
+
   test("removes a project deleted 30 days ago, with its chunks, files and documents", async () => {
     const { bucket, ada, project, projectId, document, purge, deletedAt } =
       await setup();
@@ -109,6 +122,7 @@ describe("ProjectsPurge", () => {
       vectors: kit.projects.vectors,
       ticker: () => () => {},
       now: () => new Date(),
+      restoreWindowMs: async () => RESTORE_WINDOW_MS,
       intervalMs: day,
       batch: 20,
       log: (m) => logs.push(m),
@@ -140,6 +154,7 @@ describe("ProjectsPurge", () => {
         };
       },
       now: () => new Date(),
+      restoreWindowMs: async () => RESTORE_WINDOW_MS,
       intervalMs: day,
       batch: 20,
       log: () => {},
