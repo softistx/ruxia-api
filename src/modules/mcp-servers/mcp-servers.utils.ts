@@ -39,3 +39,9 @@ export const withSummary = (
 // The failure a thrown error stands for in a warning: its code alone.
 export const codeOf = (error: unknown): string =>
   error instanceof Error && error.name !== "Error" ? error.name : "ERROR";
+
+// A run's MCP kit with nothing in it.
+export const noKit = () => ({
+  tools: [] as AnyTool[],
+  close: (): Promise<void> => Promise.resolve(),
+});

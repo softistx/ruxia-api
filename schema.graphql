@@ -1200,7 +1200,7 @@ type Mutation {
   """
   deleteMcpServer(
     """The server."""
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
   ): ID!
   """Deletes one of the member's facts and answers its id."""
   deleteMemoryItem(
@@ -1569,7 +1569,7 @@ type Mutation {
     """The new state."""
     enabled: Boolean!
     """The server."""
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
   ): McpServer!
   """
   Sets a member's own monthly budget in USD, or null to follow the default.
@@ -1667,14 +1667,14 @@ type Mutation {
   """
   testMcpServer(
     """The server."""
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
   ): McpServerTest!
   """
   Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`.
   """
   updateMcpServer(
     """The server."""
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
     """What to change."""
     input: UpdateMcpServerInput!
   ): McpServer!

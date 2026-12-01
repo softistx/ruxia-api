@@ -29,9 +29,12 @@ for (const [net, prefix] of [
 ] as const) {
   blocked.addSubnet(net, prefix, "ipv4");
 }
-blocked.addAddress("::", "ipv6");
-blocked.addAddress("::1", "ipv6");
 for (const [net, prefix] of [
+  ["::", 96],
+  ["2002::", 16],
+  ["2001::", 32],
+  ["64:ff9b:1::", 48],
+  ["fec0::", 10],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],
@@ -148,10 +151,9 @@ async function limited(
 ): Promise<Response> {
   const controller = new AbortController();
   const outer = init?.signal;
-  if (outer) {
-    if (outer.aborted) controller.abort(outer.reason);
-    else outer.addEventListener("abort", () => controller.abort(outer.reason));
-  }
+  const relay = () => controller.abort(outer?.reason);
+  if (outer?.aborted) relay();
+  else outer?.addEventListener("abort", relay, { once: true });
   const timer = setTimeout(() => controller.abort("headers"), HEADERS_MS);
   let response: Response;
   try {
@@ -165,6 +167,7 @@ async function limited(
     throw error;
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener("abort", relay);
   }
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel();

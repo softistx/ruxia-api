@@ -37,15 +37,13 @@ import {
   uniqueNames,
   updateIssues,
 } from "./mcp-servers.rules";
-import { codeOf, toolView, withSummary } from "./mcp-servers.utils";
+import { codeOf, noKit, toolView, withSummary } from "./mcp-servers.utils";
 
 // What a run takes of the MCP servers: its tools and how to close them.
 export interface McpKit {
   tools: AnyTool[];
   close(): Promise<void>;
 }
-
-const noKit = (): McpKit => ({ tools: [], close: () => Promise.resolve() });
 
 // The team's MCP servers, for one request. The resolver ran the guard: the
 // writes and the test are the administrator's, the reads a member's (enabled

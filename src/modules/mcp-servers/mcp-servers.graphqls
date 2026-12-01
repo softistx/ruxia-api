@@ -148,14 +148,14 @@ extend type Mutation {
   "Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`."
   updateMcpServer(
     "The server."
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
     "What to change."
     input: UpdateMcpServerInput!
   ): McpServer!
   "Turns a server on or off for the personas. Administrators only; no test is required first."
   setMcpServerEnabled(
     "The server."
-    id: ID!
+    id: ID! @constraint(maxLength: 64)
     "The new state."
     enabled: Boolean!
   ): McpServer!
@@ -163,10 +163,13 @@ extend type Mutation {
   Deletes a server (soft) and answers its id. Administrators only. Personas keep
   the id, and the runs ignore it.
   """
-  deleteMcpServer("The server." id: ID!): ID!
+  deleteMcpServer("The server." id: ID! @constraint(maxLength: 64)): ID!
   """
   Connects to a server, enabled or not, and lists all its tools (10 seconds).
   Administrators only. A failure to connect is the answer, not an error.
   """
-  testMcpServer("The server." id: ID!): McpServerTest!
+  testMcpServer(
+    "The server."
+    id: ID! @constraint(maxLength: 64)
+  ): McpServerTest!
 }
