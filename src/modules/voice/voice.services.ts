@@ -25,6 +25,7 @@ export function voiceServices(deps: {
   messages: { find(id: string): Promise<MessageDocument> };
   viewer: Viewer | null;
   signal: AbortSignal;
+  slow: () => void;
 }) {
   return {
     voice: new VoiceService(
@@ -37,6 +38,7 @@ export function voiceServices(deps: {
       },
       deps.viewer,
       deps.signal,
+      deps.slow,
     ),
     speech: new SpeechService(
       {

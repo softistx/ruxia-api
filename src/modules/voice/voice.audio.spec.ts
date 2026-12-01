@@ -54,6 +54,49 @@ describe("inspectClip", () => {
     });
   });
 
+  test("a WAV is timed by its sample rate, never by a forged byteRate", () => {
+    // 8 kHz mono 8-bit (8,000 bytes a second), 6 MB of payload: 750 s, while
+    // the byteRate field claims 1 MB a second (6 s).
+    const u16 = (value: number) => [value & 0xff, value >> 8];
+    const payload = 6_000_000;
+    const forged = Uint8Array.from([
+      ...text("RIFF"),
+      ...u32(36 + payload),
+      ...text("WAVE"),
+      ...text("fmt "),
+      ...u32(16),
+      ...u16(1),
+      ...u16(1),
+      ...u32(8000),
+      ...u32(1_000_000),
+      ...u16(1),
+      ...u16(8),
+      ...text("data"),
+      ...u32(payload),
+      ...new Uint8Array(payload),
+    ]);
+    expect(inspectClip(forged, "audio/wav")).toEqual({
+      ok: false,
+      reason: "long",
+    });
+  });
+
+  test("a header that says a short length does not lift the byte cap", () => {
+    const head = new Uint8Array(28 + 19);
+    head.set(text("OggS"));
+    new DataView(head.buffer).setBigUint64(6, 480_000n, true);
+    head[26] = 1;
+    head[27] = 19;
+    head.set([...text("OpusHead"), 1, 1, 0, 0, 0x80, 0xbb, 0, 0, 0, 0, 0], 28);
+    const big = new Uint8Array(CLIP_UNTIMED_MAX_BYTES + 1);
+    big.set(head);
+    big.set(head, big.length - head.length);
+    expect(inspectClip(big, "audio/ogg")).toEqual({
+      ok: false,
+      reason: "long",
+    });
+  });
+
   test("an Ogg Opus is timed by its last granule position", () => {
     const page = (granule: bigint, body: number[]) => {
       const head = new Uint8Array(27 + 1 + body.length);

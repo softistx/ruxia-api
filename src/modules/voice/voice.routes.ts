@@ -3,6 +3,7 @@ import type { GraphQLError } from "graphql";
 import type { Viewer } from "../../auth/viewer";
 import type { Base } from "../../http/context";
 import { clientHeader } from "../../http/csrf";
+import { allowSlow, SLOW_SECONDS } from "../../http/timeout";
 import { fail } from "../../shared/errors";
 import type { SpeechService } from "./voice.speech.service";
 
@@ -64,6 +65,7 @@ export function speechRoute(
             errors: [fail("auth.errors.forbidden", { status: 403 }).toJSON()],
           });
         }
+        allowSlow(request, SLOW_SECONDS);
         try {
           const speech = await speechFor(viewer, request, ip).speak(
             params.messageId,

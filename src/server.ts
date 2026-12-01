@@ -8,6 +8,7 @@ import { env } from "./config/env";
 import { serverMedia } from "./config/media";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
+import { serveWith } from "./http/timeout";
 import { MigrationsOutOfSyncError } from "./migrations/status";
 import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
@@ -40,9 +41,6 @@ import {
   VOICE_PURGE_INTERVAL_MS,
   VoiceClipsPurge,
 } from "./modules/voice";
-
-// Seconds a connection may stay quiet (Bun's own maximum is 255).
-const IDLE_TIMEOUT_SECONDS = 150;
 
 // In development, janus's collections, indexes and validators are synced at
 // startup, as the app's are on first use (autoSync); in production
@@ -193,11 +191,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 // In dev, the URL and the route table; in production, the URL alone. On
 // SIGINT and SIGTERM, listen drains the requests in flight and exits.
-app.listen({
+// `transcribe` and `/speech` ask for more than Bun's 10 s idle default for
+// their own request (`allowSlow`), not every connection.
+const server = app.listen({
   port: env.PORT,
-  // Above the longest transcription (TRANSCRIBE_DEADLINE_MS, 130 s) and the
-  // voice streams: Bun's 10 s default cuts a request that is working.
-  idleTimeout: IDLE_TIMEOUT_SECONDS,
   onListen: ({ dev, table, url }) =>
     console.log(dev ? table : `listening on ${url}`),
 });
+serveWith(server);

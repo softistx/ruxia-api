@@ -280,7 +280,9 @@ services:
     image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
     container_name: ruxia-whisper-model
     restart: "no"
-    user: "1000:1000"
+    # root, so it can write the fresh volume (root-owned, 755); no capability
+    # is kept, and the root filesystem is read-only.
+    user: "0:0"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

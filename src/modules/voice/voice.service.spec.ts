@@ -24,7 +24,12 @@ function kit(
     onTranscribe?: () => Promise<void> | void;
   } = {},
 ) {
-  const log = { forgotten: [] as string[], sent: [] as string[], limited: 0 };
+  const log = {
+    forgotten: [] as string[],
+    sent: [] as string[],
+    limited: 0,
+    slowed: 0,
+  };
   const service = new VoiceService(
     {
       clips: {
@@ -63,6 +68,9 @@ function kit(
     },
     viewer,
     options.signal ?? new AbortController().signal,
+    () => {
+      log.slowed += 1;
+    },
   );
   return { service, log };
 }
@@ -134,6 +142,7 @@ describe("VoiceService.transcribe", () => {
       {} as never,
       null,
       new AbortController().signal,
+      () => undefined,
     );
     await expect(service.transcribe("k")).rejects.toThrow("needs a viewer");
   });
@@ -207,6 +216,36 @@ describe("VoiceService.transcribe", () => {
     const failing = kit({ clip, gate, heard: new VoiceUnavailable("down") });
     await expect(failing.service.transcribe("k1")).rejects.toBeDefined();
     expect(gate.enter("u1")).toBeDefined();
+  });
+
+  test("a member who leaves still holds the place until Whisper answers", async () => {
+    const leaving = new AbortController();
+    const gate = new TranscribeGate(2);
+    let finish: () => void = () => undefined;
+    const working = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { service, log } = kit({
+      clip,
+      gate,
+      signal: leaving.signal,
+      onTranscribe: () => working,
+    });
+    const pending = service.transcribe("k1");
+    await Promise.resolve();
+    leaving.abort();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(gate.enter("u1")).toBeUndefined();
+    finish();
+    await pending;
+    expect(log.forgotten).toEqual([]);
+    expect(gate.enter("u1")).toBeDefined();
+  });
+
+  test("a transcription asks the server for more time", async () => {
+    const { service, log } = kit({ clip });
+    await service.transcribe("k1");
+    expect(log.slowed).toBe(1);
   });
 
   test("a member who leaves keeps the clip", async () => {

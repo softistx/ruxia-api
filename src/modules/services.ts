@@ -5,6 +5,7 @@ import type { Auth } from "../auth/auth";
 import type { Viewer } from "../auth/viewer";
 import { appMongo } from "../config/db";
 import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
+import { allowSlow, SLOW_SECONDS } from "../http/timeout";
 import { i18n } from "../i18n";
 import type { Throttle } from "../limits/throttle";
 import {
@@ -151,6 +152,7 @@ export function services(deps: ServiceDeps) {
     messages: chat.messages,
     viewer: deps.viewer,
     signal: deps.request.signal,
+    slow: () => allowSlow(deps.request, SLOW_SECONDS),
   });
   return {
     signIn: new SignInService(deps.auth, deps.request, limit),

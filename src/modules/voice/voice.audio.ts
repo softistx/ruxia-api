@@ -36,15 +36,20 @@ function sniff(bytes: Uint8Array): Format | undefined {
   return undefined;
 }
 
-// WAV: the data chunk's size over the format chunk's byte rate.
+// WAV: the data chunk's size over the bytes a second the format chunk's sample
+// rate, channels and bits give (its own `byteRate` field can be forged).
 function wavSeconds(bytes: Uint8Array) {
   const view = viewOf(bytes);
   let byteRate = 0;
   for (let at = 12; at + 8 <= bytes.length; ) {
     const id = ascii(bytes, at, 4);
     const size = view.getUint32(at + 4, true);
-    if (id === "fmt " && at + 20 <= bytes.length) {
-      byteRate = view.getUint32(at + 16, true);
+    if (id === "fmt " && at + 24 <= bytes.length) {
+      byteRate =
+        (view.getUint32(at + 12, true) *
+          view.getUint16(at + 10, true) *
+          view.getUint16(at + 22, true)) /
+        8;
     } else if (id === "data") {
       const data = Math.min(size, bytes.length - at - 8);
       return byteRate > 0 ? data / byteRate : undefined;
@@ -53,6 +58,9 @@ function wavSeconds(bytes: Uint8Array) {
   }
   return undefined;
 }
+
+// The tail of an Ogg file searched for its last page (a page is 64 KiB at most).
+const OGG_TAIL_BYTES = 65_536;
 
 // Ogg: the last page's granule position over the sample rate the first page's
 // codec header gives (Opus always counts 48 kHz).
@@ -67,8 +75,16 @@ function oggSeconds(bytes: Uint8Array) {
     rate = view.getUint32(40, true);
   }
   if (rate === undefined || rate === 0) return undefined;
-  for (let at = bytes.length - 14; at >= 0; at -= 1) {
-    if (ascii(bytes, at, 4) !== "OggS") continue;
+  const floor = Math.max(0, bytes.length - OGG_TAIL_BYTES);
+  for (let at = bytes.length - 14; at >= floor; at -= 1) {
+    if (
+      bytes[at] !== 0x4f ||
+      bytes[at + 1] !== 0x67 ||
+      bytes[at + 2] !== 0x67 ||
+      bytes[at + 3] !== 0x53
+    ) {
+      continue;
+    }
     const granule = view.getBigUint64(at + 6, true);
     if (granule === 0xffff_ffff_ffff_ffffn) return undefined;
     return (Number(granule) - skip) / rate;
@@ -153,8 +169,8 @@ export type ClipCheck =
 
 // Whether a clip of declared type `type` may be transcribed: `type` when its
 // bytes are not what it declares (or an unknown container), `long` when it
-// lasts more than five minutes, or, with no length in its header, weighs more
-// than five minutes of speech can.
+// lasts more than five minutes by its header or weighs more than five minutes
+// of speech can (the header is the uploader's word, the size is not).
 export function inspectClip(bytes: Uint8Array, type: string): ClipCheck {
   const format = sniff(bytes);
   if (format === undefined || formats[type] !== format) {
@@ -166,12 +182,14 @@ export function inspectClip(bytes: Uint8Array, type: string): ClipCheck {
   } catch {
     heard = undefined;
   }
+  // The size bound holds whatever the header says, which the uploader writes.
+  if (bytes.byteLength > CLIP_UNTIMED_MAX_BYTES) {
+    return { ok: false, reason: "long" };
+  }
   if (heard !== undefined && Number.isFinite(heard) && heard > 0) {
     return heard > CLIP_MAX_SECONDS
       ? { ok: false, reason: "long" }
       : { ok: true, seconds: heard };
   }
-  return bytes.byteLength > CLIP_UNTIMED_MAX_BYTES
-    ? { ok: false, reason: "long" }
-    : { ok: true, seconds: undefined };
+  return { ok: true, seconds: undefined };
 }
