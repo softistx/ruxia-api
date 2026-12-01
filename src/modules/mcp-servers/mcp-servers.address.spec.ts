@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import {
   checkUrl,
   type GuardCode,
@@ -7,7 +7,7 @@ import {
   isBlockedAddress,
   McpGuardError,
 } from "./mcp-servers.address";
-import { MAX_RESPONSE_BYTES } from "./mcp-servers.limits";
+import { HEADERS_MS, MAX_RESPONSE_BYTES } from "./mcp-servers.limits";
 
 const none = { allowedHosts: [] };
 
@@ -205,5 +205,29 @@ describe("guardedFetch", () => {
     })("https://mcp.example.com", { signal: controller.signal });
     controller.abort();
     expect(await codeOf(fetching)).toBe("other");
+  });
+
+  test("no header within the limit is refused TIMEOUT", async () => {
+    jest.useFakeTimers();
+    try {
+      const { guard, refused } = ports(() => new Response("never"));
+      const fetching = guardedFetch(none, {
+        ...guard,
+        fetch: ((_: unknown, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            );
+          })) as typeof fetch,
+      })("https://mcp.example.com");
+      const outcome = codeOf(fetching);
+      // Let the address check finish, so the header timer exists.
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      jest.advanceTimersByTime(HEADERS_MS + 1);
+      expect(await outcome).toBe("TIMEOUT");
+      expect(refused).toEqual(["TIMEOUT"]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

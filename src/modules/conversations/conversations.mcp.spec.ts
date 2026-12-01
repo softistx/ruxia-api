@@ -115,4 +115,43 @@ describe("MCP tools in a run", () => {
     expect(fake.connects).toHaveLength(1);
     expect(warnings.join(" ")).not.toContain(URL);
   });
+
+  test("a run that fails after a tool call still closes its connection", async () => {
+    const slug = `f${Date.now().toString(36)}${n++}`.slice(0, 12);
+    const search = fakeTool("search", { readOnly: true });
+    const fake = fakeConnector({ [URL]: { tools: [search.tool] } });
+    // The script ends after the tool call: the next model step fails.
+    const model = fakeModel([
+      { toolCalls: [{ name: `mcp_${slug}_search`, input: { q: "x" } }], usage },
+    ]);
+    const ada = await memberOf(kit, {
+      mcp: fake.connector,
+      adapters: adaptersByModel({
+        [sonnet]: model,
+        "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
+      }),
+    });
+    const server = await ada.mcpServers.create({
+      name: "Docs",
+      slug,
+      url: URL,
+      allowList: ["search"],
+      enabled: true,
+    });
+    const persona = await ada.personas.create({
+      name: "Sage",
+      defaultModelId: sonnet,
+      tools: { mcpServerIds: [String(server._id)] },
+    });
+    const conversation = await ada.conversations.start({
+      personaId: String(persona._id),
+    });
+    const sent = await ada.runs.send({
+      conversationId: String(conversation._id),
+      text: "Hi",
+    });
+    await ada.runtime.settled(sent.runId);
+    expect(fake.connects).toHaveLength(1);
+    expect(fake.openCount()).toBe(0);
+  });
 });
