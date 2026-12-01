@@ -28,7 +28,6 @@ function kit(
     forgotten: [] as string[],
     sent: [] as string[],
     limited: 0,
-    slowed: 0,
   };
   const service = new VoiceService(
     {
@@ -68,9 +67,6 @@ function kit(
     },
     viewer,
     options.signal ?? new AbortController().signal,
-    () => {
-      log.slowed += 1;
-    },
   );
   return { service, log };
 }
@@ -142,7 +138,6 @@ describe("VoiceService.transcribe", () => {
       {} as never,
       null,
       new AbortController().signal,
-      () => undefined,
     );
     await expect(service.transcribe("k")).rejects.toThrow("needs a viewer");
   });
@@ -240,12 +235,6 @@ describe("VoiceService.transcribe", () => {
     await pending;
     expect(log.forgotten).toEqual([]);
     expect(gate.enter("u1")).toBeDefined();
-  });
-
-  test("a transcription asks the server for more time", async () => {
-    const { service, log } = kit({ clip });
-    await service.transcribe("k1");
-    expect(log.slowed).toBe(1);
   });
 
   test("a member who leaves keeps the clip", async () => {

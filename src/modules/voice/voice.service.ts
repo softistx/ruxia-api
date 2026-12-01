@@ -48,8 +48,6 @@ export class VoiceService {
     private readonly viewer: Viewer | null,
     // The request's: aborted when the client leaves.
     private readonly signal: AbortSignal,
-    // Asks the server for more time than its idle default for this request.
-    private readonly slow: () => void,
   ) {}
 
   private get actor() {
@@ -69,7 +67,6 @@ export class VoiceService {
   async transcribe(mediaKey: string): Promise<Transcription> {
     const actor = this.actor;
     await limitedTranscription(this.ports.throttle.transcriptions(actor));
-    this.slow();
     const leave = this.ports.gate.enter(actor);
     if (leave === undefined) throw tooManyTranscriptions(BUSY_RETRY_SECONDS);
     try {

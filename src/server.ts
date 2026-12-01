@@ -8,7 +8,6 @@ import { env } from "./config/env";
 import { serverMedia } from "./config/media";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
-import { serveWith } from "./http/timeout";
 import { MigrationsOutOfSyncError } from "./migrations/status";
 import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
@@ -191,11 +190,13 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 // In dev, the URL and the route table; in production, the URL alone. On
 // SIGINT and SIGTERM, listen drains the requests in flight and exits.
-// `transcribe` and `/speech` ask for more than Bun's 10 s idle default for
-// their own request (`allowSlow`), not every connection.
-const server = app.listen({
+app.listen({
   port: env.PORT,
+  // Above the longest transcription (TRANSCRIBE_DEADLINE_MS, 130 s): Bun's 10 s
+  // default cuts a request that is working. /speech asks for it per request
+  // (`allowSlow`); transcribe cannot.
+  // Temporary, until alxia#1005: transcribe's request is a limitBody clone, so server.timeout cannot reach it
+  idleTimeout: 150,
   onListen: ({ dev, table, url }) =>
     console.log(dev ? table : `listening on ${url}`),
 });
-serveWith(server);
