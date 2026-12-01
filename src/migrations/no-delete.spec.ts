@@ -29,6 +29,7 @@ const exceptions = new Set([
   "src/migrations/2026-12-04-voice-errors.migration.ts",
   "src/migrations/2026-12-05-admin-errors.migration.ts",
   "src/migrations/2026-12-06-attachments-pdf-errors.migration.ts",
+  "src/migrations/2026-12-07-personas-mature-errors.migration.ts",
 ]);
 
 const sources = async () => {

@@ -44,24 +44,40 @@ export class ModelsService {
 
   // Enables or disables a model; one already in that state is left as it is.
   // A write that lost a race is read again and retried once.
-  async setEnabled(id: string, enabled: boolean) {
+  setEnabled(id: string, enabled: boolean) {
+    return this.change(id, { enabled });
+  }
+
+  // Marks a model unfiltered or not, the same way.
+  setUnfiltered(id: string, unfiltered: boolean) {
+    return this.change(id, { unfiltered });
+  }
+
+  private async change(
+    id: string,
+    patch: { enabled: boolean } | { unfiltered: boolean },
+  ) {
     try {
-      return await this.apply(id, enabled);
+      return await this.apply(id, patch);
     } catch (error) {
       if (!(error instanceof ConflictError)) throw error;
-      return this.apply(id, enabled);
+      return this.apply(id, patch);
     }
   }
 
-  private async apply(id: string, enabled: boolean) {
+  private async apply(
+    id: string,
+    patch: { enabled: boolean } | { unfiltered: boolean },
+  ) {
     const models = this.mongo.db.models;
     const model = await models.findById(id);
     if (!model) throw notFound();
     try {
-      const saved =
-        model.enabled === enabled
-          ? model
-          : await models.update(id, { enabled });
+      const saved = Object.entries(patch).every(
+        ([field, value]) => model[field as keyof typeof patch] === value,
+      )
+        ? model
+        : await models.update(id, patch);
       return viewOf(saved, await this.status());
     } catch (error) {
       if (error instanceof NotFoundError) throw notFound();
@@ -76,6 +92,13 @@ export class ModelsService {
   async enabled(id: string): Promise<boolean> {
     const model = await this.mongo.db.models.findById(id);
     return model?.enabled === true;
+  }
+
+  // Whether an administrator marked the model unfiltered (false for an id the
+  // catalogue lacks): what a mature persona needs.
+  async unfiltered(id: string): Promise<boolean> {
+    const model = await this.mongo.db.models.findById(id);
+    return model?.unfiltered === true;
   }
 
   // The model, or `not-found` for an id the catalogue lacks and `disabled` for

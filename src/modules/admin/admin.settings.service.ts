@@ -6,6 +6,7 @@ import { PURGE_DAYS } from "./admin.rules";
 // What an administrator may change; a field left out stays.
 export type AdminSettingsPatch = {
   defaultModelId?: string | null | undefined;
+  allowMaturePersonas?: boolean | null | undefined;
   purgeDelayDays?: number | null | undefined;
 };
 
@@ -31,6 +32,7 @@ export class AdminSettingsService {
     return {
       defaultMonthlyUsd: await this.budgets.defaultBudget(),
       defaultModelId: saved?.defaultModelId ?? null,
+      allowMaturePersonas: saved?.allowMaturePersonas ?? false,
       purgeDelayDays: saved?.purgeDelayDays ?? PURGE_DAYS,
     };
   }
@@ -46,6 +48,10 @@ export class AdminSettingsService {
       ...(patch.defaultModelId !== undefined && {
         defaultModelId: patch.defaultModelId,
       }),
+      ...(patch.allowMaturePersonas !== undefined &&
+        patch.allowMaturePersonas !== null && {
+          allowMaturePersonas: patch.allowMaturePersonas,
+        }),
       ...(patch.purgeDelayDays !== undefined &&
         patch.purgeDelayDays !== null && {
           purgeDelayDays: patch.purgeDelayDays,

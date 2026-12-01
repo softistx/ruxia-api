@@ -120,6 +120,19 @@ export class MembersService {
     return this.find(this.actor);
   }
 
+  // Whether the member confirmed being 18 or older.
+  async adultConfirmed(): Promise<boolean> {
+    return (await this.mine()).adultConfirmedAt instanceof Date;
+  }
+
+  // Records the member's confirmation of being 18 or older, once: a second
+  // call keeps the first date.
+  async confirmAdult(): Promise<MemberDocument> {
+    const member = await this.mine();
+    if (member.adultConfirmedAt instanceof Date) return member;
+    return this.members.update(this.actor, { adultConfirmedAt: new Date() });
+  }
+
   // Changes what the input names of the member's settings. The language is the
   // account's too (it writes the mails), so janus's is changed with it.
   async updateSettings(input: MemberSettingsInput): Promise<MemberDocument> {

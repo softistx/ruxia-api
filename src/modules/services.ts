@@ -112,6 +112,10 @@ export function services(deps: ServiceDeps) {
     deps.viewer,
     (id) => owners.load(id),
     () => teamDefaults.defaultModelId(),
+    {
+      allowed: () => teamDefaults.allowMaturePersonas(),
+      confirmed: () => members.adultConfirmed(),
+    },
   );
   // The month's spend is conversations' aggregate; the budgets read it through
   // their port and the runs ask the budgets back (the send stop, the alert).

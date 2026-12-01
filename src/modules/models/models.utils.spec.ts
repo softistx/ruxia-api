@@ -24,6 +24,7 @@ const claude = {
   contextWindow: 200_000,
   enabled: true,
   prices: null,
+  unfiltered: false,
 } as ModelDocument;
 
 const qwen = {
@@ -144,6 +145,7 @@ describe("models utils", () => {
       contextWindow: 200_000,
       available: true,
       enabled: true,
+      unfiltered: false,
       inputPrice: 2,
       outputPrice: 10,
     });

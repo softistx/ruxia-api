@@ -7,6 +7,7 @@ import {
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
+import { promptOf } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
@@ -229,7 +230,7 @@ export class RunStartService {
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
-      personality: persona.personality,
+      personality: promptOf(persona),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,

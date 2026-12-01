@@ -42,6 +42,8 @@ type Model {
   available: Boolean!
   "Whether an administrator allows conversations to use it."
   enabled: Boolean!
+  "Whether an administrator marked it as answering adult content: a mature persona only accepts such a model. False until marked."
+  unfiltered: Boolean!
   "USD per million input tokens; null when it is free."
   inputPrice: Float
   "USD per million output tokens; null when it is free."
@@ -71,5 +73,18 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 200)
     "Whether conversations may use it."
     enabled: Boolean!
+  ): Model!
+
+  """
+  Marks a model as unfiltered (or not): what a mature persona needs. A no-op
+  when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model. Recorded in the
+  audit log.
+  """
+  setModelUnfiltered(
+    "The model's public id."
+    id: ID! @constraint(maxLength: 200)
+    "Whether it answers adult content."
+    unfiltered: Boolean!
   ): Model!
 }

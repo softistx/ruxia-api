@@ -71,6 +71,7 @@ import { adaptersByModel } from "./ai";
 // conversations, messages and personas services of one viewer.
 import { type authApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
+import { maturityOf } from "./maturity";
 import { mcpServiceOf, noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { noWebSearch } from "./web-search";
@@ -131,6 +132,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
+    maturityOf(),
   );
   const messages = new MessagesService(appMongo, viewer, now);
   const attachments = new AttachmentsService(

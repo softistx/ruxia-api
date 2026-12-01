@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
@@ -59,6 +60,8 @@ async function member(
     role?: "admin" | "member";
     name?: string;
     defaultModelId?: string;
+    allowed?: boolean;
+    confirmed?: boolean;
   } = {},
 ) {
   const account = await signedInAccount(kit, options);
@@ -81,6 +84,7 @@ async function member(
         name: options.name ?? "Ada",
       }),
       async () => options.defaultModelId ?? null,
+      maturityOf(options),
     ),
   };
 }
@@ -505,5 +509,175 @@ describe("PersonasService: projects", () => {
     );
     expect(await ada.service.boundTo(project)).toEqual([String(bound._id)]);
     expect(await bea.service.boundTo(project)).toEqual([]);
+  });
+});
+
+const adultModel = "spec-personas:unfiltered";
+const adult = { mature: true, age: 30 };
+
+describe("PersonasService: mature personas", () => {
+  beforeAll(() =>
+    appMongo.db.models.create({
+      _id: adultModel,
+      provider: "ollama" as const,
+      providerModel: "unfiltered:1",
+      label: adultModel,
+      capabilities: [],
+      contextWindow: 32_768,
+      enabled: true,
+      unfiltered: true,
+    }),
+  );
+  afterAll(() => appMongo.db.models.raw.deleteOne({ _id: adultModel }));
+
+  const mature = (service: PersonasService, extra = {}) =>
+    service.create({
+      name: "Lea",
+      defaultModelId: adultModel,
+      type: "COMPANION",
+      ...adult,
+      ...extra,
+    });
+
+  test("a persona starts as an assistant, not mature", async () => {
+    const ada = await member();
+    const made = await create(ada.service, "Plain");
+    expect(made).toMatchObject({
+      type: "assistant",
+      mature: false,
+      age: null,
+      traits: [],
+      gallery: [],
+      coverKey: null,
+    });
+  });
+
+  test("stores the type, the profile and the media of a companion", async () => {
+    const ada = await member();
+    const key = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    const made = await mature(ada.service, {
+      pronouns: " she/her ",
+      role: "  ",
+      traits: [" kind ", "kind", "witty"],
+      story: "Grew up by the sea.",
+      coverKey: key,
+      gallery: [{ key, description: " Beach ", sensitive: true }],
+    });
+    expect(made).toMatchObject({
+      type: "companion",
+      mature: true,
+      age: 30,
+      pronouns: "she/her",
+      role: null,
+      traits: ["kind", "witty"],
+      story: "Grew up by the sea.",
+      coverKey: key,
+      gallery: [{ key, description: "Beach", sensitive: true }],
+    });
+  });
+
+  test("refuses a mature persona whose age is missing or under 18", async () => {
+    const ada = await member();
+    for (const age of [17, undefined]) {
+      await expect(mature(ada.service, { age })).rejects.toMatchObject(
+        refused("personas.errors.mature-age-required"),
+      );
+    }
+    const plain = await create(ada.service, "Plain");
+    await expect(
+      ada.service.update(String(plain._id), { mature: true, age: 12 }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-age-required"));
+  });
+
+  test("refuses a mature persona when the team forbids them", async () => {
+    const ada = await member({ allowed: false });
+    await expect(mature(ada.service)).rejects.toMatchObject(
+      refused("personas.errors.mature-not-allowed"),
+    );
+  });
+
+  test("refuses a mature persona to a member who has not confirmed being 18 or older", async () => {
+    const ada = await member({ confirmed: false });
+    await expect(mature(ada.service)).rejects.toMatchObject(
+      refused("personas.errors.adult-not-confirmed"),
+    );
+  });
+
+  test("refuses a mature persona on a model that is not unfiltered", async () => {
+    const ada = await member();
+    await expect(
+      mature(ada.service, { defaultModelId: model }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-model-filtered"));
+    const made = await mature(ada.service);
+    await expect(
+      ada.service.update(String(made._id), { defaultModelId: model }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-model-filtered"));
+    expect(
+      (await ada.service.update(String(made._id), { mature: false })).mature,
+    ).toBe(false);
+  });
+
+  test("opens a mature persona only when the team allows it and the member confirmed", async () => {
+    const ada = await member();
+    const made = String(
+      (await mature(ada.service, { visibility: "TEAM" }))._id,
+    );
+    const unconfirmed = await member({ confirmed: false });
+    const forbidden = await member({ allowed: false });
+    await expect(unconfirmed.service.find(made)).rejects.toMatchObject(
+      refused("personas.errors.adult-not-confirmed"),
+    );
+    await expect(forbidden.service.find(made)).rejects.toMatchObject(
+      refused("personas.errors.mature-not-allowed"),
+    );
+    await expect(unconfirmed.service.duplicate(made)).rejects.toMatchObject(
+      refused("personas.errors.adult-not-confirmed"),
+    );
+    expect((await ada.service.find(made)).mature).toBe(true);
+    expect((await ada.service.duplicate(made)).mature).toBe(true);
+  });
+
+  test("the owner can still clear the flag when the team forbids mature personas", async () => {
+    const ada = await member({ allowed: false });
+    const made = await appMongo.db.personas.create({
+      ownerId: ada.id,
+      name: "Held",
+      defaultModelId: adultModel,
+      mature: true,
+      age: 40,
+    });
+    const id = String(made._id);
+    await expect(ada.service.find(id)).rejects.toMatchObject(
+      refused("personas.errors.mature-not-allowed"),
+    );
+    expect((await ada.service.update(id, { mature: false })).mature).toBe(
+      false,
+    );
+  });
+
+  test("a rename of a mature persona needs no team switch", async () => {
+    const ada = await member({ allowed: false });
+    const made = await appMongo.db.personas.create({
+      ownerId: ada.id,
+      name: "Held",
+      defaultModelId: adultModel,
+      mature: true,
+      age: 40,
+    });
+    expect(
+      (await ada.service.update(String(made._id), { name: "Renamed" })).name,
+    ).toBe("Renamed");
+  });
+
+  test("the owner views a mature persona even when the team forbids it", async () => {
+    const ada = await member({ allowed: false });
+    const made = await appMongo.db.personas.create({
+      ownerId: ada.id,
+      name: "Held",
+      defaultModelId: adultModel,
+      mature: true,
+      age: 40,
+    });
+    expect((await ada.service.view(String(made._id))).mature).toBe(true);
   });
 });

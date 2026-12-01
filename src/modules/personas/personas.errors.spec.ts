@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  adultNotConfirmed,
   codes,
   invalidCursor,
+  matureAgeRequired,
+  matureModelFiltered,
+  matureNotAllowed,
   modelUnavailable,
   notFound,
   notOwner,
@@ -16,6 +20,10 @@ describe("personas errors", () => {
       [modelUnavailable(), "model-unavailable", 409],
       [versionConflict(), "version-conflict", 409],
       [invalidCursor(), "invalid-cursor", 400],
+      [matureAgeRequired(), "mature-age-required", 422],
+      [matureNotAllowed(), "mature-not-allowed", 403],
+      [adultNotConfirmed(), "adult-not-confirmed", 403],
+      [matureModelFiltered(), "mature-model-filtered", 409],
     ] as const;
     for (const [error, slug, status] of refusals) {
       expect(error.extensions["code"]).toBe(`personas.errors.${slug}`);
@@ -27,7 +35,12 @@ describe("personas errors", () => {
     expect(modelUnavailable().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all five", () => {
-    expect(codes).toHaveLength(5);
+  test("the age and model refusals name their field", () => {
+    expect(matureAgeRequired().extensions["field"]).toBe("age");
+    expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
+  });
+
+  test("the inventory names all nine", () => {
+    expect(codes).toHaveLength(9);
   });
 });

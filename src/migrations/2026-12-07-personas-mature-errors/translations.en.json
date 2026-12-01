@@ -1,0 +1,6 @@
+{
+  "personas.errors.mature-age-required": "A mature persona needs an age of 18 or more.",
+  "personas.errors.mature-not-allowed": "Mature personas are not allowed here: ask an administrator.",
+  "personas.errors.adult-not-confirmed": "Confirm that you are 18 or older to use a mature persona.",
+  "personas.errors.mature-model-filtered": "A mature persona needs an unfiltered model: pick one an administrator marked as such."
+}

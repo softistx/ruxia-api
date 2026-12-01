@@ -29,6 +29,9 @@ export const members = defineCollection({
     locale: z.enum(memberLocales).default("fr"),
     avatarKey: z.string().max(500).nullable().default(null),
     disabledAt: z.date().nullable().default(null),
+    // When the member confirmed being 18 or older (once, never cleared): what
+    // opening a mature persona needs.
+    adultConfirmedAt: z.date().nullable().default(null),
     settings: memberSettings.default(() => memberSettings.parse({})),
   }),
   timestamps: true,
