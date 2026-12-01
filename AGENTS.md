@@ -31,7 +31,7 @@ The **budget alert** is a background notice, not a ticker job: it runs after a r
 without a request viewer, writes only `budgetAlerts`, and mails the member through
 `auth.mailer` in the background (a failed send is logged, never retried).
 
-- **Single-item deletes**: `deleteConversation(id)` and `restoreConversation(id)`
+- **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack
   skills: soft delete with a 30-day restore, one item at a time, the UI needs the
   entity for its undo). `deleteAttachment(id)` is single-item too: it is the UI's
@@ -59,5 +59,5 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
   beside it, through `@softistx/alxia-media` and `@softistx/ai-alxia`. Any other route is
   asked about first.
 - **Writes by a model are proposed actions** confirmed by the user (MCP, memory).
-- **Entry-point defaults**: `createApp` may default `adapters` (the provider seam, `serverModels`), beside `throttle`, `now`, `titleModelId`, `runtime` (the runs' host, one per app), `observers` (`aiTelemetry`, no content), `heartbeatMs` and `maxRunMs` (10 minutes), and the ports of the infrastructure it hands to the services: `media` (the private bucket), `statuses` (the Ollama probe's store), `webSearch` (`WebSearchTools`, an Ollama model's SearXNG tool, `SEARXNG_URL`), `embedder` (the embeddings, `EMBED_BASE_URL`), `vectors` (the `VectorIndex`) and `indexQueue` (the indexing queue) (Assumed, not answered: the recommended option, taken in the night window, with `media` and `statuses` as precedent); no module defaults a port.
+- **Entry-point defaults**: `createApp` may default `adapters` (the provider seam, `serverModels`), beside `throttle`, `now`, `titleModelId`, `runtime` (the runs' host, one per app), `observers` (`aiTelemetry`, no content), `heartbeatMs` and `maxRunMs` (10 minutes), and the ports of the infrastructure it hands to the services: `media` (the private bucket), `statuses` (the Ollama probe's store), `mcp` (the MCP connector, `serverMcp`: the SSRF-guarded http transport), `webSearch` (`WebSearchTools`, an Ollama model's SearXNG tool, `SEARXNG_URL`), `embedder` (the embeddings, `EMBED_BASE_URL`), `vectors` (the `VectorIndex`) and `indexQueue` (the indexing queue) (Assumed, not answered: the recommended option, taken in the night window, with `media` and `statuses` as precedent); no module defaults a port.
 - **CI**: no workflow yet; the local green bar is the proof until one is added.

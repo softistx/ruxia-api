@@ -14,7 +14,7 @@ type PersonaTools {
   artifacts: Boolean!
   "Whether it keeps a long-term memory."
   memory: Boolean!
-  "Ids of the owner's MCP servers it may call (stored as given, not looked up yet)."
+  "Ids of the enabled MCP servers it may call."
   mcpServerIds: [String!]!
 }
 

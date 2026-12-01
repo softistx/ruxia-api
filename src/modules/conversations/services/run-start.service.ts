@@ -18,6 +18,7 @@ import { limitedSend, personaUnavailable } from "../conversations.errors";
 import type {
   ConversationAttachments,
   ConversationBudgets,
+  ConversationMcp,
   ConversationMemory,
   ConversationModels,
   ConversationPersonas,
@@ -29,7 +30,7 @@ import {
   type ConversationsRuntime,
   ShutdownError,
 } from "../conversations.runtime";
-import { kitOf } from "../conversations.tools";
+import { kitOf, type RunKit } from "../conversations.tools";
 import { isPersonaMissing } from "../conversations.utils";
 import type { WebSearchTools } from "../conversations.web-search";
 import type { ConversationDocument, MessageDocument } from "../models";
@@ -59,6 +60,7 @@ export interface RunStartDeps {
   attachments: Pick<ConversationAttachments, "expand">;
   memory: ConversationMemory;
   projects: ConversationProjects;
+  mcp: ConversationMcp;
   runtime: ConversationsRuntime;
   idle: Pick<IdleService, "require">;
   observers: readonly AgentObserver[];
@@ -176,11 +178,12 @@ export class RunStartService {
   }
 
   // The context folded to the model's window, the run over its kit (`kitOf`:
-  // memory, project and web search, counted in the system prompt's room), and
-  // the run handed to the runtime under the viewer's id.
+  // memory, project, MCP and web search, counted in the system prompt's room),
+  // and the run handed to the runtime under the viewer's id. The kit's MCP
+  // connections close once the run ended, or at once when it never started.
   private async launch(exchange: Started, persona: PersonaDocument) {
-    const { messages, adapters, attachments, runtime, observers } = this.deps;
-    const { conversation, user, assistant, model } = exchange;
+    const { messages, adapters } = this.deps;
+    const { conversation, user, model } = exchange;
     const adapter = adapters.adapterFor(model, {
       webSearch: searchesAtProvider(model, persona),
     });
@@ -192,6 +195,26 @@ export class RunStartService {
       path,
       locale: this.actor.locale,
     });
+    try {
+      await this.run(exchange, persona, { adapter, path, kit });
+    } catch (error) {
+      await kit.close();
+      throw error;
+    }
+  }
+
+  private async run(
+    exchange: Started,
+    persona: PersonaDocument,
+    started: {
+      adapter: ReturnType<ModelAdapters["adapterFor"]>;
+      path: MessageDocument[];
+      kit: RunKit;
+    },
+  ) {
+    const { messages, attachments, runtime, observers } = this.deps;
+    const { assistant, model } = exchange;
+    const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
       personality: persona.personality,
@@ -221,8 +244,22 @@ export class RunStartService {
       observers: [...observers, kit.observer],
       now: () => this.deps.now().getTime(),
     });
-    const recorded = recorder(run, (result, events, reason, untrusted) =>
-      this.ender.end(exchange, result, events, reason, undefined, untrusted),
+    const recorded = recorder(
+      run,
+      async (result, events, reason, untrusted) => {
+        try {
+          await this.ender.end(
+            exchange,
+            result,
+            events,
+            reason,
+            undefined,
+            untrusted,
+          );
+        } finally {
+          await kit.close();
+        }
+      },
     );
     if (
       !(await runtime.start(String(assistant._id), recorded, this.actor.id))

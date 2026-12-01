@@ -27,6 +27,7 @@ import {
   BranchesService,
   type ConversationsRuntime,
   ConversationsService,
+  combinedActionTools,
   type ExportBucket,
   ExportsService,
   IdleService,
@@ -41,6 +42,7 @@ import {
   TitlesService,
   type WebSearchTools,
 } from "../src/modules/conversations";
+import { type McpConnector, mcpActionTools } from "../src/modules/mcp-servers";
 import { MembersService } from "../src/modules/members";
 import { MemoryService, memoryActionTools } from "../src/modules/memory";
 import {
@@ -59,6 +61,7 @@ import { adaptersByModel } from "./ai";
 // conversations, messages and personas services of one viewer.
 import { type authApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
+import { mcpServiceOf, noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { noWebSearch } from "./web-search";
 
@@ -84,6 +87,8 @@ type MemberOptions = {
   exports?: Throttle["exports"];
   // The Ollama probe's cached answer (none: Ollama is offline).
   statuses?: StatusStore;
+  // The MCP servers' connector (fail-closed by default: no tool).
+  mcp?: McpConnector;
 };
 
 type Kit = ReturnType<typeof authApp>;
@@ -98,11 +103,15 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
   );
   const now = options.now ?? (() => new Date());
   const projects = new ProjectsService(appMongo, viewer, now);
+  const mcpServers = mcpServiceOf(viewer, options.mcp ?? noMcpConnector, {
+    warn: options.warn ?? (() => {}),
+  });
   const personas = new PersonasService(
     appMongo,
     models,
     new AvatarsService(appMongo),
     projects,
+    mcpServers,
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
   );
@@ -134,6 +143,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     models,
     personas,
     projects,
+    mcpServers,
     attachments,
     now,
     messages,
@@ -172,7 +182,10 @@ function servicesOfMember(
   const actions = new ActionsService(
     appMongo,
     conversations,
-    memoryActionTools(memory, core.personas),
+    combinedActionTools([
+      memoryActionTools(memory, core.personas),
+      mcpActionTools(core.mcpServers, core.personas),
+    ]),
     viewer,
     now,
   );
@@ -199,6 +212,7 @@ function servicesOfMember(
     personas: core.personas,
     attachments: core.attachments,
     memory,
+    mcp: core.mcpServers,
     projects: new ProjectSearchService(
       {
         mongo: appMongo,
@@ -232,6 +246,7 @@ function servicesOfMember(
       warn,
     ),
     attachments: core.attachments,
+    mcpServers: core.mcpServers,
     members,
     memory,
     actions,

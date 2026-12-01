@@ -24,3 +24,9 @@ export interface PersonaOwner {
 export interface PersonaProjects {
   owned(ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
+
+// Which of the ids are live, enabled MCP servers: what a persona may newly
+// enable. `McpServersService` implements it.
+export interface PersonaMcpServers {
+  usable(ids: readonly string[]): Promise<ReadonlySet<string>>;
+}

@@ -123,7 +123,9 @@ describe("memoryActionTools", () => {
       { findIncludingDeleted: async (id) => ({ _id: id }) as never },
     );
     const personaId = new ObjectId();
-    expect(await tools.toolsFor({ personaId })).toEqual([tool as never]);
+    expect((await tools.toolsFor({ personaId })).tools).toEqual([
+      tool as never,
+    ]);
     expect(asked).toEqual([String(personaId)]);
   });
 });

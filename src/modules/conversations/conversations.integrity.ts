@@ -1,6 +1,7 @@
 import type { AnyTool } from "@softistx/ai-core";
 import type { AttachmentsService } from "../attachments";
 import type { BudgetsService } from "../budgets/budgets.service";
+import type { McpServersService } from "../mcp-servers";
 import type { MemoryService } from "../memory";
 import type { ModelsService } from "../models";
 import type { PersonasService } from "../personas";
@@ -49,12 +50,24 @@ export type ConversationMemory = Pick<MemoryService, "kit">;
 // project. `ProjectSearchService` implements it.
 export type ConversationProjects = Pick<ProjectSearchService, "kit">;
 
+// What a run takes of the MCP servers: the allow-listed tools of the servers
+// its persona enables (the owner's own conversation, a model that calls
+// tools), and how to close them once the run ended. `McpServersService`
+// implements it; it never throws.
+export type ConversationMcp = Pick<McpServersService, "kit">;
+
 // What a conversation asks of the projects when it joins one: that the id is
 // the member's own live project. `ProjectsService` implements it.
 export type ConversationProjectLookup = Pick<ProjectsService, "require">;
 
 // The tools a proposed action's name is looked up in when it is confirmed, for
-// the conversation that proposed it. Memory's today; the MCP tools join here.
+// the conversation that proposed it. Memory's and the MCP servers'.
+// The kit is closed once the action ran (an MCP connection is open for it).
+export interface ActionToolKit {
+  tools: AnyTool[];
+  close(): Promise<void>;
+}
+
 export interface ConversationActionTools {
-  toolsFor(conversation: ConversationDocument): Promise<AnyTool[]>;
+  toolsFor(conversation: ConversationDocument): Promise<ActionToolKit>;
 }

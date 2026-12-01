@@ -18,10 +18,12 @@ import {
   type ModelAdapters,
   type WebSearchTools,
 } from "../src/modules/conversations";
+import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
+import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { projectPorts } from "./projects";
 import { noWebSearch } from "./web-search";
@@ -55,6 +57,7 @@ export function authApp(
     heartbeatMs,
     now,
     projects = projectPorts(),
+    mcp = noMcpConnector,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -76,6 +79,8 @@ export function authApp(
     now?: () => Date;
     // The projects' fakes (embeddings, vector index, queue): one set by default.
     projects?: ReturnType<typeof projectPorts>;
+    // The MCP servers' connector: fail-closed by default (no network).
+    mcp?: McpConnector;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -105,6 +110,7 @@ export function authApp(
     embedder: projects.embedder,
     vectors: projects.vectors,
     indexQueue: projects.queue,
+    mcp,
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });
@@ -119,7 +125,7 @@ export function authApp(
         ...(options.language && { "accept-language": options.language }),
       },
     });
-  return { auth, app, mailer, clock, client, runtime, adapters, projects };
+  return { auth, app, mailer, clock, client, runtime, adapters, projects, mcp };
 }
 
 export type AuthApp = ReturnType<typeof authApp>;

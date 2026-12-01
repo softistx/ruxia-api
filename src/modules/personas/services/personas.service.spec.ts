@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
@@ -36,20 +37,35 @@ afterAll(() =>
   appMongo.db.models.raw.deleteMany({ _id: { $in: [offline, disabled] } }),
 );
 
+let serverCount = 0;
+// The id of an enabled MCP server, for a persona that enables it.
+async function enabledServer(mcp: ReturnType<typeof mcpServiceOf>) {
+  const server = await mcp.create({
+    name: "Docs",
+    slug: `p${Date.now().toString(36)}${serverCount++}`.slice(0, 12),
+    url: "https://mcp.example.com/mcp",
+    enabled: true,
+  });
+  return String(server._id);
+}
+
 async function member(
   options: { role?: "admin" | "member"; name?: string } = {},
 ) {
   const account = await signedInAccount(kit, options);
   const viewer = await sessionViewer(kit, account.token);
   const projects = projectsOf(viewer);
+  const mcp = mcpServiceOf(viewer, noMcpConnector);
   return {
     id: account.userId,
     projects,
+    mcp,
     service: new PersonasService(
       appMongo,
       models,
       avatars,
       projects,
+      mcp,
       viewer,
       async (id) => ({
         id,
@@ -91,9 +107,13 @@ describe("PersonasService: own personas", () => {
     const ada = await member();
     const first = await create(ada.service, "Ada one");
     const p1 = String((await ada.projects.create({ name: "P1" }))._id);
+    const [sa, sb] = [
+      await enabledServer(ada.mcp),
+      await enabledServer(ada.mcp),
+    ];
     await create(ada.service, "Ada two", {
       tagline: " A tagline ",
-      tools: { webSearch: true, mcpServerIds: ["a", "a", "b"] },
+      tools: { webSearch: true, mcpServerIds: [sa, sa, sb] },
       projectIds: [p1, p1],
       voiceId: "voice-1",
     });
@@ -114,7 +134,7 @@ describe("PersonasService: own personas", () => {
     expect(page.edges[0]?.node).toMatchObject({
       tagline: "A tagline",
       projectIds: [p1],
-      tools: { webSearch: true, mcpServerIds: ["a", "b"] },
+      tools: { webSearch: true, mcpServerIds: [sa, sb] },
     });
     expect((await ada.service.find(String(first._id))).name).toBe("Ada one");
   });
@@ -357,10 +377,11 @@ describe("PersonasService: duplicating", () => {
   test("copies a persona of one's own, PRIVATE, with its tools and projects", async () => {
     const ada = await member();
     const pr1 = String((await ada.projects.create({ name: "Pr1" }))._id);
+    const m1 = await enabledServer(ada.mcp);
     const made = await create(ada.service, "Orig", {
       visibility: "TEAM",
       personality: "p",
-      tools: { webSearch: true, mcpServerIds: ["m1"] },
+      tools: { webSearch: true, mcpServerIds: [m1] },
       projectIds: [pr1],
     });
     const copy = await ada.service.duplicate(String(made._id));
@@ -370,7 +391,7 @@ describe("PersonasService: duplicating", () => {
       visibility: "private",
       personality: "p",
       projectIds: [pr1],
-      tools: { webSearch: true, mcpServerIds: ["m1"] },
+      tools: { webSearch: true, mcpServerIds: [m1] },
     });
     expect(String(copy._id)).not.toBe(String(made._id));
   });
@@ -381,10 +402,11 @@ describe("PersonasService: duplicating", () => {
     const pr1 = String((await ada.projects.create({ name: "Pr1" }))._id);
     const key = crypto.randomUUID();
     await avatars.record(ada.id, key);
+    const m1 = await enabledServer(ada.mcp);
     const made = await create(ada.service, "Shareable", {
       visibility: "TEAM",
       avatarKey: key,
-      tools: { memory: true, mcpServerIds: ["m1"] },
+      tools: { memory: true, mcpServerIds: [m1] },
       projectIds: [pr1],
     });
     const copy = await bea.service.duplicate(String(made._id));
@@ -565,6 +587,7 @@ describe("PersonasService: the featured catalogue", () => {
       models,
       avatars,
       projectsOf(viewer),
+      mcpServiceOf(viewer, noMcpConnector),
       viewer,
       async (i) => ({ id: i, name: "x" }),
     );
@@ -597,6 +620,7 @@ describe("PersonasService: the featured catalogue", () => {
       models,
       avatars,
       projectsOf(viewer),
+      mcpServiceOf(viewer, noMcpConnector),
       viewer,
       async (i) => ({ id: i, name: "x" }),
     );

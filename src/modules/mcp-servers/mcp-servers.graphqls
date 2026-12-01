@@ -1,0 +1,172 @@
+"""
+Why a test of an MCP server failed. The details of the server's own error are
+never shown.
+"""
+enum McpTestFailure {
+  "The server did not answer, or its connection was refused."
+  UNREACHABLE
+  "The connection worked but the tool list could not be read."
+  LIST_FAILED
+  "A tool of the server has a definition that cannot be used."
+  INVALID_TOOL_DEFINITION
+  "Two tools of the server have the same name."
+  DUPLICATE_TOOL
+  "The address is, or resolves to, a private or reserved one."
+  ADDRESS_REFUSED
+  "The server answered with a redirect, which is refused."
+  REDIRECT_REFUSED
+  "A response was larger than the 4 MiB limit."
+  RESPONSE_TOO_LARGE
+  "The test took longer than its 10 seconds."
+  TIMEOUT
+  "The stored authentication header cannot be opened (a key rotation lost it): set it again."
+  AUTH_HEADER_UNREADABLE
+}
+
+"""
+An MCP server of the team (spec 4.9), registered by an administrator. A persona
+enables the servers it uses; only the persona's owner uses them, in their own
+conversations. The authentication header's value is in no type.
+"""
+type McpServer {
+  "The server's id."
+  id: ID!
+  "A name for people."
+  name: String!
+  "The short name that prefixes the model's tool names (`mcp_<slug>_<tool>`); never changes."
+  slug: String!
+  "The Streamable HTTP address; null for anyone but an administrator."
+  url: String
+  "The name of the authentication header; null for anyone but an administrator."
+  authHeaderName: String
+  "Whether an authentication header is set."
+  hasAuthHeader: Boolean!
+  "The server's own tool names a persona may use; empty means none, and the server is not connected."
+  allowList: [String!]!
+  "Whether personas use it. A new server is disabled."
+  enabled: Boolean!
+  "When it was registered."
+  createdAt: DateTime!
+  "When it last changed."
+  updatedAt: DateTime!
+  "The version an update names to detect a concurrent change."
+  version: Int!
+}
+
+"One tool a test found on a server."
+type McpServerTool {
+  "The server's own name for the tool."
+  name: String!
+  "The name the model sees (`mcp_<slug>_<name>`); null when it would not fit in 64 characters."
+  modelName: String
+  "The server's description, the first 300 characters, as untrusted text."
+  description: String!
+  "Whether the server marks the tool read-only; any other tool asks the member to confirm each call."
+  readOnly: Boolean!
+  "Whether the allow-list names it."
+  allowed: Boolean!
+}
+
+"What a test of a server found. A connection error is an answer, never an error."
+type McpServerTest {
+  "Whether the server answered and listed its tools."
+  ok: Boolean!
+  "Why it failed, when it did."
+  failure: McpTestFailure
+  "The tool at fault, for INVALID_TOOL_DEFINITION and DUPLICATE_TOOL."
+  failedTool: String
+  "Every tool the server lists, allowed or not."
+  tools: [McpServerTool!]!
+  "Allow-listed names the server does not list."
+  missing: [String!]!
+  "How long the test took, in milliseconds."
+  durationMs: Int!
+}
+
+"The header sent to the server on every request, for its authentication."
+input McpAuthHeaderInput {
+  "The header's name; not one the transport needs (Host, Content-Type, Cookie…)."
+  name: String! = "Authorization" @constraint(minLength: 1, maxLength: 64)
+  "The header's value, sealed at rest and never returned."
+  value: String! @constraint(minLength: 1, maxLength: 4096)
+}
+
+"A server to register."
+input CreateMcpServerInput {
+  "A name for people."
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  "The short name: 2 to 12 lowercase letters or digits, starting with a letter. Immutable."
+  slug: String! @constraint(minLength: 2, maxLength: 12)
+  "The Streamable HTTP address: https, a public host, no user name or password."
+  url: String! @constraint(minLength: 1, maxLength: 2000)
+  "The authentication header, when the server needs one."
+  authHeader: McpAuthHeaderInput
+  "The server's own tool names to offer; none by default, so none are used."
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  "Whether personas may use it; false by default."
+  enabled: Boolean = false
+}
+
+"What to change on a server: a field left out stays. The slug cannot change."
+input UpdateMcpServerInput {
+  "The new name."
+  name: String @constraint(minLength: 1, maxLength: 80)
+  "The new address."
+  url: String @constraint(minLength: 1, maxLength: 2000)
+  "A new authentication header, replacing the stored one."
+  authHeader: McpAuthHeaderInput
+  "True removes the authentication header; not with `authHeader`."
+  clearAuthHeader: Boolean
+  "The new allow-list, replacing the stored one."
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  "The version the client read: another write since is a 409."
+  version: Int
+}
+
+extend type Query {
+  """
+  The team's enabled servers, by name. `includeDisabled` is for administrators
+  (403 `auth.errors.forbidden` for a member).
+  """
+  mcpServers(
+    "Also the disabled ones; administrators only."
+    includeDisabled: Boolean = false
+  ): [McpServer!]!
+  "One server. 404 `mcp-servers.errors.not-found` for a disabled one when the viewer is a member."
+  mcpServer("The server." id: ID! @constraint(maxLength: 64)): McpServer!
+}
+
+extend type Mutation {
+  """
+  Registers a server, disabled unless `enabled`. Administrators only. 409
+  `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
+  `mcp-servers.errors.too-many` past 100; `url` is refused as
+  `mcp-servers.errors.address-refused` and the header name as
+  `mcp-servers.errors.header-not-allowed`.
+  """
+  createMcpServer("The server." input: CreateMcpServerInput!): McpServer!
+  "Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`."
+  updateMcpServer(
+    "The server."
+    id: ID!
+    "What to change."
+    input: UpdateMcpServerInput!
+  ): McpServer!
+  "Turns a server on or off for the personas. Administrators only; no test is required first."
+  setMcpServerEnabled(
+    "The server."
+    id: ID!
+    "The new state."
+    enabled: Boolean!
+  ): McpServer!
+  """
+  Deletes a server (soft) and answers its id. Administrators only. Personas keep
+  the id, and the runs ignore it.
+  """
+  deleteMcpServer("The server." id: ID!): ID!
+  """
+  Connects to a server, enabled or not, and lists all its tools (10 seconds).
+  Administrators only. A failure to connect is the answer, not an error.
+  """
+  testMcpServer("The server." id: ID!): McpServerTest!
+}

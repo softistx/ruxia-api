@@ -11,6 +11,7 @@ import { serverAuth } from "./config/auth";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
+import { serverMcp } from "./config/mcp";
 import { serverMedia } from "./config/media";
 import { serverModels } from "./config/models";
 import { redis, serverStatuses, serverThrottle } from "./config/redis";
@@ -30,6 +31,7 @@ import {
   runTransport,
   type WebSearchTools,
 } from "./modules/conversations";
+import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
 import type { StatusStore } from "./modules/models";
 import { AvatarsService } from "./modules/personas";
@@ -105,6 +107,8 @@ export type AppOptions = BaseOptions &
     embedder?: ProjectEmbedder;
     vectors?: VectorIndex;
     indexQueue?: IndexQueue;
+    // The MCP servers' connector: `serverMcp` by default.
+    mcp?: McpConnector;
     catalogues?: () => boolean;
   };
 
@@ -128,6 +132,7 @@ export function createApp(options: AppOptions = {}) {
   const embedder = options.embedder ?? serverEmbedder;
   const vectors = options.vectors ?? serverVectors;
   const indexQueue = options.indexQueue ?? serverIndexQueue;
+  const mcp = options.mcp ?? serverMcp;
   const adapters = options.adapters ?? serverModels;
   const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
@@ -147,6 +152,7 @@ export function createApp(options: AppOptions = {}) {
     embedder,
     vectors,
     indexQueue,
+    mcp,
     now,
   });
   return (

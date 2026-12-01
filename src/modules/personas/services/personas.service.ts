@@ -22,6 +22,7 @@ import {
 } from "../personas.errors";
 import type {
   AvatarClaims,
+  PersonaMcpServers,
   PersonaModels,
   PersonaOwner,
   PersonaProjects,
@@ -61,6 +62,7 @@ export class PersonasService {
     private readonly models: PersonaModels,
     private readonly avatars: AvatarClaims,
     private readonly projects: PersonaProjects,
+    private readonly mcpServers: PersonaMcpServers,
     private readonly viewer: Viewer | null,
     // A member's id and name, batched per request (`PersonaOwner`).
     private readonly owners: (id: string) => Promise<PersonaOwner>,
@@ -130,6 +132,7 @@ export class PersonasService {
       ...createIssues(input),
       ...(await this.linkIssues(input)),
       ...(await this.projectIssues(input.projectIds)),
+      ...(await this.mcpIssues(input.tools?.mcpServerIds, [])),
     ];
     if (issues.length > 0) throw invalidInput(issues);
     await this.requireModel(input.defaultModelId);
@@ -160,6 +163,10 @@ export class PersonasService {
         ? await this.linkIssues(input)
         : []),
       ...(await this.projectIssues(input.projectIds)),
+      ...(await this.mcpIssues(
+        input.tools?.mcpServerIds,
+        persona.tools.mcpServerIds,
+      )),
     ];
     if (issues.length > 0) throw invalidInput(issues);
     if (
@@ -340,6 +347,30 @@ export class PersonasService {
       owned.has(id)
         ? []
         : [{ path: `projectIds.${index}`, code: "projects.errors.not-found" }],
+    );
+  }
+
+  // Only a server the persona newly enables must be a live, enabled one: an id
+  // already stored passes (the server may have been disabled or deleted since,
+  // and the runs ignore it). Else `mcp-servers.errors.not-found` on
+  // `tools.mcpServerIds.<i>`.
+  private async mcpIssues(
+    ids: readonly string[] | null | undefined,
+    stored: readonly string[],
+  ): Promise<FieldIssue[]> {
+    if (!Array.isArray(ids)) return [];
+    const added = ids.filter((id) => !stored.includes(id));
+    if (added.length === 0) return [];
+    const usable = await this.mcpServers.usable(added);
+    return ids.flatMap((id, index) =>
+      stored.includes(id) || usable.has(id)
+        ? []
+        : [
+            {
+              path: `tools.mcpServerIds.${index}`,
+              code: "mcp-servers.errors.not-found",
+            },
+          ],
     );
   }
 

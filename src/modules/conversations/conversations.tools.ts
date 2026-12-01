@@ -1,6 +1,7 @@
 import type { AgentObserver, AnyTool } from "@softistx/ai-core";
 import type { PersonaDocument } from "../personas/models";
 import type {
+  ConversationMcp,
   ConversationMemory,
   ConversationProjects,
 } from "./conversations.integrity";
@@ -14,13 +15,15 @@ import type {
 import type { Model } from "./services/run-end.service";
 
 // What a run is given besides the model: the facts for the system prompt, the
-// project's instructions, the tools (the memory's, `search_project` and the web
-// search) and the memory's observer.
+// project's instructions, the tools (the memory's, `search_project`, the MCP
+// servers' and the web search), the memory's observer and the closing of the
+// MCP connections, called once when the run is over.
 export interface RunKit {
   tools: AnyTool[];
   facts: string | null;
   instructions: string | null;
   observer: AgentObserver;
+  close(): Promise<void>;
 }
 
 // The kit of a run, over the ports the registry passes. The memory counts the
@@ -31,6 +34,7 @@ export async function kitOf(
   ports: {
     memory: ConversationMemory;
     projects: ConversationProjects;
+    mcp: ConversationMcp;
     webSearch: WebSearchTools;
   },
   input: {
@@ -52,14 +56,17 @@ export async function kitOf(
     },
   );
   const project = await ports.projects.kit(conversation, persona);
+  const mcp = await ports.mcp.kit({ persona, conversation, model });
   return {
     tools: [
       ...memory.tools,
       ...project.tools,
+      ...mcp.tools,
       ...ports.webSearch.toolsFor(model, persona, input.locale),
     ],
     facts: memory.facts,
     instructions: project.instructions,
     observer: memory.observer,
+    close: mcp.close,
   };
 }

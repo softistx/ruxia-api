@@ -9,6 +9,7 @@ import { conversations } from "./conversations/resolvers/conversations.resolver"
 import { messages } from "./conversations/resolvers/messages.resolver";
 import { runs } from "./conversations/resolvers/runs.resolver";
 import { invitations } from "./invitations/invitations.resolver";
+import { mcpServers } from "./mcp-servers/mcp-servers.resolver";
 import { members } from "./members/members.resolver";
 import { memory } from "./memory/memory.resolver";
 import { models } from "./models/models.resolver";
@@ -29,6 +30,7 @@ export const resolvers = mergeResolvers([
   budgets,
   conversations,
   invitations,
+  mcpServers,
   members,
   memory,
   messages,

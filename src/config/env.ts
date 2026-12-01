@@ -169,6 +169,20 @@ export const env = defineEnv(
       .transform((value) => value || undefined)
       .pipe(z.url({ protocol: /^https?$/ }).optional())
       .optional(),
+    // MCP_ALLOWED_HOSTS: comma-separated hostnames an administrator may
+    // register an MCP server on although they are private or plain http (a
+    // server on the VPS network). Empty by default: https and a public host
+    // only (src/modules/mcp-servers).
+    MCP_ALLOWED_HOSTS: z
+      .string()
+      .default("")
+      .transform((list) =>
+        list
+          .split(",")
+          .map((host) => host.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string().regex(/^[a-z0-9.-]{1,253}$/, "not a hostname"))),
     // ANTHROPIC_API_KEY: the key Claude models are called with. Optional:
     // unset, a send to a Claude model fails with a model error, nothing else
     // changes (src/modules/conversations).

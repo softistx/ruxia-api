@@ -43,6 +43,8 @@ const config: CodegenConfig = {
           Conversation: "@/modules/conversations/models#ConversationDocument",
           Message: "@/modules/conversations/models#MessageDocument",
           MemoryItem: "@/modules/memory/memory.model#MemoryItemDocument",
+          McpServer:
+            "@/modules/mcp-servers/mcp-servers.model#McpServerDocument",
           ProposedAction:
             "@/modules/conversations/models#ProposedActionDocument",
           Attachment: "@/modules/attachments#AttachmentDocument",
