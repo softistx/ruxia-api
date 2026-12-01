@@ -222,10 +222,16 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.14 Push
 
-- Web Push (VAPID keys from the environment): `subscribePush(subscription)`,
-  `unsubscribePush`. A push is sent when a reply finishes and the member has no open
-  stream on it, and for budget alerts. Payloads carry no message text unless the member
-  opts in ("show previews").
+- Notifications go through the house package `@softistx/notify` (with `@softistx/notify-mongo`
+  and `@softistx/push`): the notice is stored in the app, then delivered per the member's
+  preferences by type and channel (in-app, Web Push, mail through bumail). ruxia adopts it
+  second, after the rouvix pilot. No hand-rolled Web Push; one VAPID key pair per
+  environment lives in a secret file, never in the environment.
+- Standard GraphQL names: `notices`, `markNoticesRead`, `subscribePush`, `unsubscribePush`,
+  `notificationPreferences`, `updateNotificationPreferences`. A push is sent when a reply
+  finishes and the member has no open stream on it, and for budget alerts (the `AlertHook`
+  seam, `noPush` until then). Payloads carry no message text unless the member opts in
+  ("show previews").
 
 ### 4.15 `admin`
 
