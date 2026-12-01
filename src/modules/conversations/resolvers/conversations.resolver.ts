@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../../auth/guards";
+import { isUnread } from "../conversations.list.utils";
 import { purgeAt } from "../conversations.rules";
 
 // Guards first: every operation is a member's, and the services read only
@@ -9,6 +10,10 @@ export const conversations: Resolvers = {
     conversations: (_, args, ctx) => {
       requireMember(ctx);
       return ctx.services.search.list(args);
+    },
+    unreadConversationCount: (_, __, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.unreadCount();
     },
     conversation: (_, { id }, ctx) => {
       requireMember(ctx);
@@ -27,6 +32,14 @@ export const conversations: Resolvers = {
     setConversationProject: (_, { id, projectId }, ctx) => {
       requireMember(ctx);
       return ctx.services.conversations.setProject(id, projectId ?? null);
+    },
+    markConversationRead: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.markRead(id);
+    },
+    setConversationPinned: (_, { id, pinned }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.setPinned(id, pinned);
     },
     deleteConversation: (_, { id }, ctx) => {
       requireMember(ctx);
@@ -50,6 +63,7 @@ export const conversations: Resolvers = {
       conversation.activeLeafId === null
         ? null
         : String(conversation.activeLeafId),
+    unread: (conversation) => isUnread(conversation),
     deletedAt: (conversation) => conversation.deletedAt,
     purgeAt: async (conversation, _, ctx) =>
       conversation.deletedAt === null

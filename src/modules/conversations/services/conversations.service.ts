@@ -24,6 +24,7 @@ import type {
   ConversationPersonas,
   ConversationProjectLookup,
 } from "../conversations.integrity";
+import { pinnedFirst, unreadFilter } from "../conversations.list.utils";
 import { isPersonaMissing } from "../conversations.utils";
 import {
   deleteConversationWrite,
@@ -82,6 +83,7 @@ export class ConversationsService {
       personaSnapshot: { name: persona.name, avatarKey: persona.avatarKey },
       modelId,
       lastMessageAt: this.now(),
+      lastReadAt: this.now(),
     });
   }
 
@@ -106,6 +108,7 @@ export class ConversationsService {
       return toConnection(args.after, { items: [], nextCursor: null }, 0);
     }
     const trash = args.filter?.deleted === true;
+    const unreadOnly = !trash && args.filter?.unreadOnly === true;
     const filter = {
       ownerId: this.actor,
       activeLeafId: { $ne: null },
@@ -118,24 +121,18 @@ export class ConversationsService {
       ...(personaId !== undefined && { personaId }),
       ...(projectId !== undefined && { projectId }),
       ...(args.only !== undefined && { _id: { $in: [...args.only] } }),
+      ...(unreadOnly && unreadFilter),
     };
     try {
       const [page, total] = await Promise.all([
-        this.conversations.paginateByCursor({
-          filter,
-          orderBy: trash ? "deletedAt" : "lastMessageAt",
-          direction: "desc",
-          withDeleted: trash,
-          limit: args.first ?? 20,
-          after: args.after,
-          scope: cursorScopeOf("conversations", [
-            this.actor,
-            personaId ?? null,
-            ...(projectId === undefined ? [] : [`project:${projectId}`]),
-            ...(trash ? ["deleted"] : []),
-            ...(args.searched === undefined ? [] : [args.searched]),
-          ]),
-        }),
+        this.page(args, filter, trash, [
+          this.actor,
+          personaId ?? null,
+          ...(projectId === undefined ? [] : [`project:${projectId}`]),
+          ...(trash ? ["deleted"] : []),
+          ...(unreadOnly ? ["unread"] : []),
+          ...(args.searched === undefined ? [] : [args.searched]),
+        ]),
         this.conversations.count(filter, { withDeleted: trash }),
       ]);
       return toConnection(args.after, page, total);
@@ -143,6 +140,44 @@ export class ConversationsService {
       if (error instanceof InvalidCursorError) throw invalidCursor();
       throw error;
     }
+  }
+
+  // One page: the trash by deletion time, the live list pinned first, then by
+  // `lastMessageAt` (a cursor of one segment is refused in the other by its
+  // scope).
+  private page(
+    args: Page,
+    filter: Record<string, unknown>,
+    trash: boolean,
+    scopeParts: readonly unknown[],
+  ) {
+    const limit = args.first ?? 20;
+    const read = (
+      where: Record<string, unknown>,
+      orderBy: "deletedAt" | "lastMessageAt",
+      after: string | null | undefined,
+      size: number,
+      scope: string,
+    ) =>
+      this.conversations.paginateByCursor({
+        filter: { ...filter, ...where },
+        orderBy,
+        direction: "desc",
+        withDeleted: trash,
+        limit: size,
+        after,
+        scope: cursorScopeOf("conversations", [...scopeParts, scope]),
+      });
+    if (trash) return read({}, "deletedAt", args.after, limit, "trash");
+    return pinnedFirst(args.after, limit, (segment, cursor, size) =>
+      read(
+        segment === "pinned" ? { pinned: true } : { pinned: { $ne: true } },
+        "lastMessageAt",
+        cursor,
+        size,
+        segment,
+      ),
+    );
   }
 
   // Soft-deletes the conversation, refused while an answer is being written

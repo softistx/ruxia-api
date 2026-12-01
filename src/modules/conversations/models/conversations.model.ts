@@ -19,7 +19,7 @@ export const personaSnapshot = z.object({
 // included. Its messages form a tree (`messages`); `activeLeafId` is the leaf
 // of the branch shown, null while nothing was said. `activeRunId` is the
 // assistant message being written (the run's id), null while idle.
-// `archivedAt`, `pinned` and `projectId` name features of later slices and are
+// `archivedAt` and `projectId` name features of later slices and are
 // stored as given.
 export const conversations = defineCollection({
   name: "conversations",
@@ -30,7 +30,11 @@ export const conversations = defineCollection({
     personaSnapshot,
     modelId: z.string().min(1).max(200),
     title: z.string().max(120).nullable().default(null),
+    // The owner's own marks (a conversation is its owner's alone, so no other
+    // member ever sees them): pinned ones list first, and `lastReadAt` is when
+    // the owner last read it (null before the marks existed: read).
     pinned: z.boolean().default(false),
+    lastReadAt: z.date().nullable().default(null),
     // Set by the purge when it takes the conversation: a restore then misses.
     purgingAt: z.date().nullable().default(null),
     archivedAt: z.date().nullable().default(null),
@@ -47,6 +51,10 @@ export const conversations = defineCollection({
     {
       key: { ownerId: 1, lastMessageAt: -1, _id: -1 },
       name: "conversations_owner_recent",
+    },
+    {
+      key: { ownerId: 1, pinned: 1, lastMessageAt: -1, _id: -1 },
+      name: "conversations_owner_pinned",
     },
     {
       key: { ownerId: 1, personaId: 1, lastMessageAt: -1, _id: -1 },

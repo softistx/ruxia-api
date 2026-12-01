@@ -34,6 +34,8 @@ export const takeConversation = (input: {
       activeLeafId: input.assistantId,
       modelId: input.modelId,
       lastMessageAt: input.at,
+      // Sending is reading: the answer that ends later is the unread one.
+      lastReadAt: input.at,
       ...stamp(input.actor, input.at),
     },
     ...bump,

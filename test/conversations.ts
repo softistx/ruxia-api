@@ -40,6 +40,7 @@ import {
   type ExportBucket,
   ExportsService,
   IdleService,
+  MarksService,
   MessagesService,
   type ModelAdapters,
   ReactionsService,
@@ -292,6 +293,7 @@ function servicesOfMember(
     deps,
     runs: new RunsService(deps, viewer),
     search: new SearchService(appMongo, conversations, viewer, SEARCH_CAP),
+    marks: new MarksService(appMongo, conversations, viewer, now),
     branches: new BranchesService(
       appMongo,
       conversations,

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { fakeModel } from "@softistx/ai-testing";
+import { ObjectId } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp, signedInAccount } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
@@ -132,6 +133,7 @@ describe("conversations over /graphql", () => {
       personaId: String(sage._id),
     });
     const made = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation: started,
       parentId: null,
       text: "Hello",
@@ -194,6 +196,7 @@ describe("conversations over /graphql", () => {
       personaId: String(sage._id),
     });
     const made = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation: started,
       parentId: null,
       text: "Hello",

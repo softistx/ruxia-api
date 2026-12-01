@@ -42,6 +42,7 @@ async function exchange(
 ) {
   const conversation = await ada.conversations.find(id);
   const made = await ada.runMessages.insertExchange({
+    assistantId: new ObjectId(),
     conversation,
     parentId,
     text,
@@ -220,6 +221,7 @@ describe("MessagesService: the parent", () => {
       ada.messages.requireParent(conversation, String(foreign.assistant._id)),
     ).rejects.toMatchObject(invalid);
     const streaming = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
       conversation,
       parentId: done.assistant._id,
       text: "again",

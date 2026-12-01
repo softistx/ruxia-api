@@ -105,7 +105,7 @@ probe, the price table (from upstream; overridable by a migration).
 
 - `Conversation { id, ownerId, personaId, personaSnapshot, modelId, title, pinned,
   archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId? }`.
-- List: cursor connection ordered by `lastMessageAt`, filters (persona, pinned, archived),
+- List: cursor connection, pinned first then by `lastMessageAt`, filters (persona, unread, archived),
   full-text **search** over titles and message text (MongoDB text index, owner-scoped).
 - Title generated after the first exchange (a short `generateObject` on a cheap model).
 - `exportConversation(id, format: MARKDOWN | JSON)` returns a media key of the file;

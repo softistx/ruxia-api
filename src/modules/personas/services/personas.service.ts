@@ -10,12 +10,11 @@ import type {
   PersonaCatalogueFilter,
   UpdatePersonaInput,
 } from "../../../generated/graphql/resolvers";
-import { type FieldIssue, invalidInput } from "../../../shared/errors";
+import { invalidInput } from "../../../shared/errors";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
 import type { PersonaDocument } from "../models";
 import {
   invalidCursor,
-  modelUnavailable,
   notFound,
   notOwner,
   versionConflict,
@@ -39,13 +38,12 @@ import {
   uniqueIds,
   updatePatch,
 } from "../personas.utils";
+import { FeaturedService } from "./featured.service";
+import { PersonaChecksService } from "./persona-checks.service";
 
 // The admin's featuring is not the owner's edit: a silent update leaves the
 // version and `updatedAt` alone, so an open edit form is not refused.
 const silent = { audit: false } as const;
-
-// What a featuring write requires of the persona at the moment it writes.
-const stillTeam = { visibility: "team", deletedAt: null } as const;
 
 type Page = {
   first?: number | null | undefined;
@@ -57,18 +55,32 @@ type Page = {
 // team's, changes their own only; another member's PRIVATE persona is
 // `not-found`, whatever the role, the admin's included.
 export class PersonasService {
+  // What the input refers to, and the admin's featuring: collaborators of the
+  // same request.
+  private readonly checks: PersonaChecksService;
+  private readonly featured: FeaturedService;
+
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
-    private readonly models: PersonaModels,
-    private readonly avatars: AvatarClaims,
-    private readonly projects: PersonaProjects,
-    private readonly mcpServers: PersonaMcpServers,
+    models: PersonaModels,
+    avatars: AvatarClaims,
+    projects: PersonaProjects,
+    mcpServers: PersonaMcpServers,
     private readonly viewer: Viewer | null,
     // A member's id and name, batched per request (`PersonaOwner`).
     private readonly owners: (id: string) => Promise<PersonaOwner>,
     // The model a new persona gets when none is chosen (admin settings).
     private readonly defaultModelId: () => Promise<string | null>,
-  ) {}
+  ) {
+    this.checks = new PersonaChecksService(
+      models,
+      avatars,
+      projects,
+      mcpServers,
+      viewer,
+    );
+    this.featured = new FeaturedService(mongo, viewer);
+  }
 
   // Who owns a persona the viewer already read.
   ownerOf(ownerId: string) {
@@ -132,9 +144,9 @@ export class PersonasService {
   async create(input: CreatePersonaInput): Promise<PersonaDocument> {
     const issues = [
       ...createIssues(input),
-      ...(await this.linkIssues(input)),
-      ...(await this.projectIssues(input.projectIds)),
-      ...(await this.mcpIssues(input.tools?.mcpServerIds, [])),
+      ...(await this.checks.linkIssues(input)),
+      ...(await this.checks.projectIssues(input.projectIds)),
+      ...(await this.checks.mcpIssues(input.tools?.mcpServerIds, [])),
     ];
     if (issues.length > 0) throw invalidInput(issues);
     const defaultModelId =
@@ -144,7 +156,7 @@ export class PersonasService {
         { path: "defaultModelId", code: "validation.errors.required" },
       ]);
     }
-    await this.requireModel(defaultModelId);
+    await this.checks.requireModel(defaultModelId);
     return this.personas.create({
       ownerId: this.actor,
       name: input.name.trim(),
@@ -169,10 +181,10 @@ export class PersonasService {
     const issues = [
       ...updateIssues(input),
       ...(input.avatarKey !== persona.avatarKey
-        ? await this.linkIssues(input)
+        ? await this.checks.linkIssues(input)
         : []),
-      ...(await this.projectIssues(input.projectIds)),
-      ...(await this.mcpIssues(
+      ...(await this.checks.projectIssues(input.projectIds)),
+      ...(await this.checks.mcpIssues(
         input.tools?.mcpServerIds,
         persona.tools.mcpServerIds,
       )),
@@ -182,7 +194,7 @@ export class PersonasService {
       typeof input.defaultModelId === "string" &&
       input.defaultModelId !== persona.defaultModelId
     ) {
-      await this.requireModel(input.defaultModelId);
+      await this.checks.requireModel(input.defaultModelId);
     }
     try {
       return await this.personas.update(id, {
@@ -237,83 +249,14 @@ export class PersonasService {
     return id;
   }
 
-  // Features a TEAM persona last in the order, or unfeatures it. A persona that
-  // is PRIVATE or deleted is `not-found`: an admin never learns it exists. The
-  // write itself is conditional on the persona still being live and TEAM, so
-  // an owner who made it PRIVATE since the read is not featured.
-  async setFeatured(id: string, featured: boolean) {
-    const persona = await this.team(id);
-    if (persona.featured === featured) return persona;
-    const last = await this.personas.findFirst(
-      { featured: true, visibility: "team" },
-      { sort: { featuredRank: -1 } },
-    );
-    const change = featured
-      ? { featured: true, featuredRank: (last?.featuredRank ?? -1) + 1 }
-      : { featured: false, featuredRank: null };
-    const done = await this.personas.raw.updateOne(
-      { _id: persona._id, ...stillTeam },
-      { $set: change },
-    );
-    if (done.matchedCount === 0) throw notFound();
-    await this.normaliseRanks();
-    return this.team(id);
+  // Features a TEAM persona last in the order, or unfeatures it (the admin's).
+  setFeatured(id: string, featured: boolean) {
+    return this.featured.setFeatured(id, featured);
   }
 
-  // `ids` first, then the featured ones it leaves out, in their order. All or
-  // nothing: one id that is not featured, or repeated, refuses the call. The
-  // ranks are written in one bulk write, each conditional on its persona still
-  // being featured, live and TEAM.
-  async reorderFeatured(ids: readonly string[]) {
-    const featured = await this.featuredTeam();
-    const known = new Map(featured.map((p) => [String(p._id), p]));
-    const issues: FieldIssue[] = [];
-    ids.forEach((id, index) => {
-      const path = `ids.${index}`;
-      if (!known.has(id)) {
-        issues.push({ path, code: "personas.errors.not-found" });
-      } else if (ids.indexOf(id) !== index) {
-        issues.push({ path, code: "validation.errors.invalid" });
-      }
-    });
-    if (issues.length > 0) throw invalidInput(issues);
-    const listed = new Set(ids);
-    const order = [
-      ...ids.map((id) => known.get(id)),
-      ...featured.filter((p) => !listed.has(String(p._id))),
-    ].filter((p) => p !== undefined);
-    await this.writeRanks(order);
-    return this.featuredTeam();
-  }
-
-  // The live TEAM personas that are featured, in rank order.
-  private featuredTeam() {
-    return this.personas.findMany({
-      filter: { featured: true, visibility: "team" },
-      sort: { featuredRank: 1, _id: 1 },
-    });
-  }
-
-  // Ranks 0..n-1 in the current order (ties by id), so a duplicate rank left
-  // by two concurrent featurings heals at once.
-  private async normaliseRanks() {
-    await this.writeRanks(await this.featuredTeam());
-  }
-
-  private async writeRanks(order: readonly PersonaDocument[]) {
-    const ops = order.flatMap((p, rank) =>
-      p.featuredRank === rank
-        ? []
-        : [
-            {
-              updateOne: {
-                filter: { _id: p._id, featured: true, ...stillTeam },
-                update: { $set: { featuredRank: rank } },
-              },
-            },
-          ],
-    );
-    if (ops.length > 0) await this.personas.raw.bulkWrite(ops);
+  // The featured order: `ids` first, then the others (the admin's).
+  reorderFeatured(ids: readonly string[]) {
+    return this.featured.reorderFeatured(ids);
   }
 
   // The persona the viewer owns; 403 for a team one of someone else.
@@ -321,66 +264,6 @@ export class PersonasService {
     const persona = await this.find(id);
     if (!ownedBy(persona, this.actor)) throw notOwner();
     return persona;
-  }
-
-  // A live TEAM persona, whoever owns it.
-  private async team(id: string) {
-    if (!isPersonaId(id)) throw notFound();
-    const found = await this.personas.findById(id);
-    if (found?.visibility !== "team") throw notFound();
-    return found;
-  }
-
-  // The default model must exist and be enabled; being offline is fine.
-  private async requireModel(id: string) {
-    if (!(await this.models.enabled(id))) throw modelUnavailable();
-  }
-
-  // An avatar key is the viewer's to link when they uploaded it.
-  private async linkIssues(input: { avatarKey?: string | null | undefined }) {
-    const key = input.avatarKey;
-    if (typeof key !== "string") return [];
-    if (await this.avatars.uploadedBy(this.actor, key)) return [];
-    return [{ path: "avatarKey", code: "validation.errors.invalid" } as const];
-  }
-
-  // Every project a persona is bound to is one of the viewer's own live ones:
-  // another member's, a deleted one or an unknown id is `projects.errors.not-found`
-  // on `projectIds.<i>`.
-  private async projectIssues(
-    ids: readonly string[] | null | undefined,
-  ): Promise<FieldIssue[]> {
-    if (!Array.isArray(ids) || ids.length === 0) return [];
-    const owned = await this.projects.owned(ids);
-    return ids.flatMap((id, index) =>
-      owned.has(id)
-        ? []
-        : [{ path: `projectIds.${index}`, code: "projects.errors.not-found" }],
-    );
-  }
-
-  // Only a server the persona newly enables must be a live, enabled one: an id
-  // already stored passes (the server may have been disabled or deleted since,
-  // and the runs ignore it). Else `mcp-servers.errors.not-found` on
-  // `tools.mcpServerIds.<i>`.
-  private async mcpIssues(
-    ids: readonly string[] | null | undefined,
-    stored: readonly string[],
-  ): Promise<FieldIssue[]> {
-    if (!Array.isArray(ids)) return [];
-    const added = ids.filter((id) => !stored.includes(id));
-    if (added.length === 0) return [];
-    const usable = await this.mcpServers.usable(added);
-    return ids.flatMap((id, index) =>
-      stored.includes(id) || usable.has(id)
-        ? []
-        : [
-            {
-              path: `tools.mcpServerIds.${index}`,
-              code: "mcp-servers.errors.not-found",
-            },
-          ],
-    );
   }
 
   // The ids of the viewer's own personas bound to a project.

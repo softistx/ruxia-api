@@ -24,6 +24,7 @@ import { BranchesService } from "./services/branches.service";
 import { ConversationsService } from "./services/conversations.service";
 import { type ExportBucket, ExportsService } from "./services/exports.service";
 import { IdleService } from "./services/idle.service";
+import { MarksService } from "./services/marks.service";
 import { MessagesService } from "./services/messages.service";
 import { ReactionsService } from "./services/reactions.service";
 import { RunMessagesService } from "./services/run-messages.service";
@@ -145,6 +146,7 @@ export function conversationsServices(deps: ConversationsDeps) {
     runMessages,
     ...runServices(deps, shared),
     search: new SearchService(mongo, conversations, viewer, SEARCH_CAP),
+    marks: new MarksService(mongo, conversations, viewer, now),
     branches: new BranchesService(
       mongo,
       conversations,

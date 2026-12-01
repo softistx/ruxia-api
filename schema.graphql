@@ -339,6 +339,12 @@ type Conversation {
   """When the last message was written."""
   lastMessageAt: DateTime!
   """
+  When the member last read it (set by `markConversationRead`, and by starting
+  a conversation or sending a message in it); null for a conversation written
+  before read marks existed, which counts as read.
+  """
+  lastReadAt: DateTime
+  """
   The messages of the branch shown, newest first, from its leaf up to the
   first message. 400 `conversations.errors.invalid-cursor` for a cursor that
   does not belong to this branch.
@@ -361,6 +367,12 @@ type Conversation {
   """The persona's name and avatar when the conversation started."""
   personaSnapshot: PersonaSnapshot!
   """
+  Whether the member pinned it: pinned conversations come first in
+  `conversations` (then by last message). The member's own mark: nobody else
+  sees it.
+  """
+  pinned: Boolean!
+  """
   The project the conversation belongs to (its instructions and documents join every run); null when it has none.
   """
   projectId: ID
@@ -370,6 +382,11 @@ type Conversation {
   purgeAt: DateTime
   """A short title written after the first exchange; null until then."""
   title: String
+  """
+  True when an answer was written after `lastReadAt`: the UI's unread dot. A
+  conversation the member is writing in is read, since sending marks it.
+  """
+  unread: Boolean!
   """When it last changed."""
   updatedAt: DateTime!
   """
@@ -413,6 +430,11 @@ input ConversationFilter {
   narrowing.
   """
   search: String @constraint(maxLength: 500)
+  """
+  True lists only the unread conversations (see `Conversation.unread`). Left
+  out or false lists them all; it does not apply to the trash.
+  """
+  unreadOnly: Boolean
 }
 
 """An ISO 3166-1 alpha-2 country code, such as FR."""
@@ -1462,6 +1484,14 @@ type Mutation {
     """The role it gets on accepting."""
     role: Role!
   ): Invitation!
+  """
+  Marks one of the member's conversations as read up to now (the mark only
+  moves forward). 404 `conversations.errors.not-found`.
+  """
+  markConversationRead(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
   """Starts the registration of a passkey for the viewer."""
   passkeyRegistrationOptions: PasskeyChallenge!
   """
@@ -1682,6 +1712,16 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
     """The model the next message goes to."""
     modelId: String! @constraint(minLength: 1, maxLength: 200)
+  ): Conversation!
+  """
+  Pins or unpins one of the member's conversations (idempotent). 404
+  `conversations.errors.not-found`.
+  """
+  setConversationPinned(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """True to pin it, false to unpin it."""
+    pinned: Boolean!
   ): Conversation!
   """
   Puts one of the member's conversations in one of their live projects, or takes
@@ -2304,8 +2344,8 @@ type Query {
     conversationId: ID!
   ): [Artifact!]!
   """
-  The signed-in member's conversations, most recently written first, with the
-  empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
+  The signed-in member's conversations, the pinned ones first and then the
+  others, each group most recently written first, with the empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
   of another list.
   """
   conversations(
@@ -2455,6 +2495,10 @@ type Query {
     """The month, `YYYY-MM`; default the current month."""
     month: String @constraint(pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$")
   ): TeamUsage!
+  """
+  How many of the member's live conversations are unread (the shell's badge).
+  """
+  unreadConversationCount: Int!
   """
   The signed-in member's usage for a month (`YYYY-MM`, default the current month in America/Toronto).
   """

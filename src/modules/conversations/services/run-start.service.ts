@@ -217,6 +217,9 @@ export class RunStartService {
   ) {
     const { messages, attachments, runtime, observers } = this.deps;
     const { assistant, model } = exchange;
+    // A send that outlived the shutdown's wait fails here, before the context
+    // call (a model call), instead of after it.
+    if (runtime.stopped()) throw new ShutdownError();
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
