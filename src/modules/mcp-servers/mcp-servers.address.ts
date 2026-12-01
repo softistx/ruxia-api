@@ -35,6 +35,7 @@ for (const [net, prefix] of [
   ["2001::", 32],
   ["64:ff9b:1::", 48],
   ["fec0::", 10],
+  ["::ffff:0:0:0", 96],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],
@@ -152,6 +153,7 @@ async function limited(
   const controller = new AbortController();
   const outer = init?.signal;
   const relay = () => controller.abort(outer?.reason);
+  const release = () => outer?.removeEventListener("abort", relay);
   if (outer?.aborted) relay();
   else outer?.addEventListener("abort", relay, { once: true });
   const timer = setTimeout(() => controller.abort("headers"), HEADERS_MS);
@@ -163,35 +165,68 @@ async function limited(
       signal: controller.signal,
     });
   } catch (error) {
+    release();
     if (controller.signal.reason === "headers") return refuse("TIMEOUT");
     throw error;
   } finally {
     clearTimeout(timer);
-    outer?.removeEventListener("abort", relay);
   }
   if (response.status >= 300 && response.status < 400) {
+    release();
     await response.body?.cancel();
     return refuse("REDIRECT_REFUSED");
   }
-  return capped(response, ports);
+  // The caller's abort keeps reaching the request for the whole body: the
+  // SDK ends its streams only by aborting its signal, and the body has no
+  // idle timer (a server's event stream may stay quiet), so closing the
+  // connection is what drops the socket.
+  return capped(response, ports, controller, release);
 }
 
-// The response with its body counted: past 4 MiB the stream errors.
-function capped(response: Response, ports: GuardPorts): Response {
-  if (response.body === null) return response;
+// The response with its body counted: past 4 MiB the stream errors and the
+// request is aborted. `release` runs once the body is over.
+function capped(
+  response: Response,
+  ports: GuardPorts,
+  request: AbortController,
+  release: () => void,
+): Response {
+  if (response.body === null) {
+    release();
+    return response;
+  }
+  const reader = response.body.getReader();
   let seen = 0;
-  const counter = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      seen += chunk.byteLength;
-      if (seen > MAX_RESPONSE_BYTES) {
-        ports.onRefused("RESPONSE_TOO_LARGE");
-        controller.error(new McpGuardError("RESPONSE_TOO_LARGE"));
-        return;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(stream) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          release();
+          stream.close();
+          return;
+        }
+        seen += value.byteLength;
+        if (seen > MAX_RESPONSE_BYTES) {
+          ports.onRefused("RESPONSE_TOO_LARGE");
+          release();
+          request.abort();
+          stream.error(new McpGuardError("RESPONSE_TOO_LARGE"));
+          return;
+        }
+        stream.enqueue(value);
+      } catch (error) {
+        release();
+        stream.error(error);
       }
-      controller.enqueue(chunk);
+    },
+    cancel(reason) {
+      release();
+      request.abort(reason);
+      return reader.cancel(reason);
     },
   });
-  return new Response(response.body.pipeThrough(counter), {
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers: response.headers,

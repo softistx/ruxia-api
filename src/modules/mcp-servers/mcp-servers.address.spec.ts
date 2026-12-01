@@ -33,6 +33,7 @@ describe("isBlockedAddress", () => {
     "2001:0:4136:e378::1",
     "64:ff9b:1::1",
     "fec0::1",
+    "::ffff:0:7f00:1",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
@@ -229,5 +230,60 @@ describe("guardedFetch", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  test("an outer abort after the headers ends the body", async () => {
+    const { guard } = ports(
+      () =>
+        new Response(
+          new ReadableStream({
+            pull(c) {
+              c.enqueue(new Uint8Array([1]));
+            },
+          }),
+        ),
+    );
+    const controller = new AbortController();
+    let aborted = false;
+    const response = await guardedFetch(none, {
+      ...guard,
+      fetch: ((_: unknown, init?: RequestInit) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull(c) {
+                if (aborted) c.error(new Error("aborted"));
+                else c.enqueue(new Uint8Array([1]));
+              },
+            }),
+          ),
+        );
+      }) as typeof fetch,
+    })("https://mcp.example.com", { signal: controller.signal });
+    const reader = response.body?.getReader();
+    await reader?.read();
+    controller.abort();
+    expect(aborted).toBe(true);
+  });
+
+  test("the cap aborts the request", async () => {
+    let aborted = false;
+    const { guard } = ports(() => new Response("x"));
+    const response = await guardedFetch(none, {
+      ...guard,
+      fetch: ((_: unknown, init?: RequestInit) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return Promise.resolve(
+          new Response(new Uint8Array(MAX_RESPONSE_BYTES + 1)),
+        );
+      }) as typeof fetch,
+    })("https://mcp.example.com");
+    expect(await codeOf(response.arrayBuffer())).toBe("RESPONSE_TOO_LARGE");
+    expect(aborted).toBe(true);
   });
 });

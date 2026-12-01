@@ -33,7 +33,7 @@ its provider and needs nothing). `ANTHROPIC_API_KEY`, `OLLAMA_BASE_URL` and
 An administrator registers MCP servers (`createMcpServer`), tests them
 (`testMcpServer`) and a persona enables them. Requests go through an SSRF guard (https
 only, no private address after DNS, no redirect, a 4 MiB body cap); the one window it
-leaves is the gap between its DNS check and the connection's own. `MCP_ALLOWED_HOSTS` (a
+leaves is the gap between its DNS check and the connection's own (over https a rebound address still fails the certificate check). `MCP_ALLOWED_HOSTS` (a
 comma list of exact hostnames, empty by default) lets a host be plain http or private.
 The auth header is sealed with `TOTP_KEYS`.
 
