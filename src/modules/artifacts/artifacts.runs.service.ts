@@ -1,11 +1,11 @@
 import type { AnyTool } from "@softistx/ai-core";
 import { isObjectIdString } from "@softistx/mongo";
-import { type ObjectId } from "mongodb";
+import type { ObjectId } from "mongodb";
+import type { ConversationDocument } from "@/modules/conversations/models";
+import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import { invalidInput, unavailable } from "../../shared/errors";
-import type { ConversationDocument } from "../conversations/models";
-import type { PersonaDocument } from "../personas/models";
 import {
   artifactNotFound,
   tooManyArtifacts,

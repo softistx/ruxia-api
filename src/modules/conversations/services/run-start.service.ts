@@ -6,12 +6,12 @@ import {
 } from "@softistx/ai-core";
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
+import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
-import { type AttachmentPart, readerOf } from "../../attachments";
-import type { PersonaDocument } from "../../personas/models";
+import { type AttachmentPart, readerOf } from "@/modules/attachments";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import type { ModelAdapters } from "../conversations.adapters";
 import { limitedSend, personaUnavailable } from "../conversations.errors";
