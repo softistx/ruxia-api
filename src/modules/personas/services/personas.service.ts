@@ -39,7 +39,7 @@ import {
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
-import { PersonaChecks } from "./personas.checks";
+import { PersonaChecksService } from "./persona-checks.service";
 
 // The admin's featuring is not the owner's edit: a silent update leaves the
 // version and `updatedAt` alone, so an open edit form is not refused.
@@ -57,7 +57,7 @@ type Page = {
 export class PersonasService {
   // What the input refers to, and the admin's featuring: collaborators of the
   // same request.
-  private readonly checks: PersonaChecks;
+  private readonly checks: PersonaChecksService;
   private readonly featured: FeaturedService;
 
   constructor(
@@ -72,7 +72,7 @@ export class PersonasService {
     // The model a new persona gets when none is chosen (admin settings).
     private readonly defaultModelId: () => Promise<string | null>,
   ) {
-    this.checks = new PersonaChecks(
+    this.checks = new PersonaChecksService(
       models,
       avatars,
       projects,

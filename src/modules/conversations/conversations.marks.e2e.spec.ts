@@ -67,16 +67,21 @@ describe("conversation marks over /graphql", () => {
     const read = await owner.query(READ_MUTATION, { variables: { id } });
     expect(read.data?.markConversationRead).toMatchObject({ id });
 
+    const admin = kit.client((await memberOf(kit, { role: "admin" })).token);
     const bea = kit.client((await memberOf(kit)).token);
-    const refusedRead = await bea.query(READ_MUTATION, { variables: { id } });
-    expect(codeOf(refusedRead)).toBe("conversations.errors.not-found");
-    const refusedPin = await bea.query(PIN_MUTATION, {
-      variables: { id, pinned: false },
-    });
-    expect(codeOf(refusedPin)).toBe("conversations.errors.not-found");
-    const theirs = await bea.query(MARKS_QUERY, { variables: {} });
-    expect(theirs.data?.unreadConversationCount).toBe(0);
-    expect(theirs.data?.conversations.edges).toHaveLength(0);
+    for (const other of [bea, admin]) {
+      const refusedRead = await other.query(READ_MUTATION, {
+        variables: { id },
+      });
+      expect(codeOf(refusedRead)).toBe("conversations.errors.not-found");
+      const refusedPin = await other.query(PIN_MUTATION, {
+        variables: { id, pinned: false },
+      });
+      expect(codeOf(refusedPin)).toBe("conversations.errors.not-found");
+      const theirs = await other.query(MARKS_QUERY, { variables: {} });
+      expect(theirs.data?.unreadConversationCount).toBe(0);
+      expect(theirs.data?.conversations.edges).toHaveLength(0);
+    }
 
     const anonymous = await kit.client().query(READ_MUTATION, {
       variables: { id },

@@ -11,7 +11,7 @@ import type {
 // What a persona's input must refer to, checked against the viewer's own
 // things, for one request: the default model, the avatar file, the projects
 // and the MCP servers.
-export class PersonaChecks {
+export class PersonaChecksService {
   constructor(
     private readonly models: PersonaModels,
     private readonly avatars: AvatarClaims,
