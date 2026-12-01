@@ -36,7 +36,7 @@ export interface PurgePorts {
   log: (message: string) => void;
 }
 
-// Hard-deletes the conversations soft-deleted more than 30 days ago, with
+// Hard-deletes the conversations soft-deleted more than the team's purge delay ago, with
 // their messages, proposed actions, artifacts, exports and attachments (the files and their records), and
 // the uploads no message carried within 24 hours. Started daily from
 // src/server.ts only, never in tests, which call `tick` themselves. It is a

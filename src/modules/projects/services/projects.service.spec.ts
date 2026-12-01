@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf } from "~/conversations";
 import { appMongo } from "../../../config/db";
-import { RESTORE_WINDOW_MS } from "../projects.rules";
+import { RESTORE_WINDOW_MS } from "../../../shared/retention";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });

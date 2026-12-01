@@ -4,8 +4,8 @@ import { memberOf } from "~/conversations";
 import { memoryBucket } from "~/media";
 import { indexerOf, uploadDocument } from "~/projects";
 import { appMongo } from "../../config/db";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import { ProjectsPurge } from "./projects.purge";
-import { RESTORE_WINDOW_MS } from "./projects.rules";
 
 const kit = authApp();
 const day = 24 * 60 * 60 * 1000;

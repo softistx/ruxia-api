@@ -46,9 +46,9 @@ type Conversation {
     "The `endCursor` of the previous page."
     after: String @constraint(maxLength: 500)
   ): MessageConnection!
-  "When it was deleted (restorable for 30 days); null while it is live."
+  "When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live."
   deletedAt: DateTime
-  "When it will be purged for good (30 days after it was deleted); null while it is live."
+  "When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live."
   purgeAt: DateTime
   "When it was created."
   createdAt: DateTime!
@@ -88,8 +88,8 @@ input ConversationFilter {
   """
   search: String @constraint(maxLength: 500)
   """
-  True lists the trash instead: the member's conversations deleted less than
-  30 days ago (restorable), the latest deletion first. A search does not apply
+  True lists the trash instead: the member's conversations deleted within
+  the purge delay (restorable), the latest deletion first. A search does not apply
   to it. False or left out lists the live ones.
   """
   deleted: Boolean
@@ -187,7 +187,7 @@ extend type Mutation {
   ): Conversation!
 
   """
-  Brings back a conversation deleted less than 30 days ago (a live one is
+  Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
   `conversations.errors.restore-expired`.
   """

@@ -10,7 +10,7 @@ type AdminSettings {
   defaultMonthlyUsd: Float!
   "The model a new persona gets when it names none; null while none is chosen."
   defaultModelId: String
-  "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set)."
+  "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge."
   purgeDelayDays: Int!
 }
 

@@ -118,7 +118,7 @@ type AdminSettings {
   """
   defaultMonthlyUsd: Float!
   """
-  How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set).
+  How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge.
   """
   purgeDelayDays: Int!
 }
@@ -330,7 +330,9 @@ type Conversation {
   activeRunId: ID
   """When it was created."""
   createdAt: DateTime!
-  """When it was deleted (restorable for 30 days); null while it is live."""
+  """
+  When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live.
+  """
   deletedAt: DateTime
   """The conversation's id."""
   id: ID!
@@ -363,7 +365,7 @@ type Conversation {
   """
   projectId: ID
   """
-  When it will be purged for good (30 days after it was deleted); null while it is live.
+  When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live.
   """
   purgeAt: DateTime
   """A short title written after the first exchange; null until then."""
@@ -395,8 +397,8 @@ type ConversationEdge {
 """What `conversations` narrows to."""
 input ConversationFilter {
   """
-  True lists the trash instead: the member's conversations deleted less than
-  30 days ago (restorable), the latest deletion first. A search does not apply
+  True lists the trash instead: the member's conversations deleted within
+  the purge delay (restorable), the latest deletion first. A search does not apply
   to it. False or left out lists the live ones.
   """
   deleted: Boolean
@@ -1356,7 +1358,7 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): ID!
   """
-  Soft-deletes a project; it can be restored for 30 days, then it is purged with
+  Soft-deletes a project; it can be restored within the purge delay, then it is purged with
   its documents, chunks and files. Runs stop searching it at once. 404
   `projects.errors.not-found`.
   """
@@ -1621,7 +1623,7 @@ type Mutation {
     token: String! @constraint(maxLength: 200)
   ): Boolean!
   """
-  Brings back a conversation deleted less than 30 days ago (a live one is
+  Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
   `conversations.errors.restore-expired`.
   """
@@ -1630,7 +1632,7 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
   """
-  Brings back a project deleted less than 30 days ago (a live one is returned as it is). 404 `projects.errors.not-found` for an unknown one or one past the window.
+  Brings back a project deleted within the purge delay (a live one is returned as it is). 404 `projects.errors.not-found` for an unknown one or one past the window.
   """
   restoreProject(
     """The project's id."""

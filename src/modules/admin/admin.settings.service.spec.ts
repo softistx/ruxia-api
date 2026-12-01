@@ -20,6 +20,11 @@ await appMongo.db.models.createMany(
   })),
 );
 
+afterAll(async () => {
+  await appMongo.db.adminSettings.raw.deleteMany({});
+  await clearBudgets();
+});
+
 beforeEach(async () => {
   await appMongo.db.adminSettings.raw.deleteMany({});
   await clearBudgets();

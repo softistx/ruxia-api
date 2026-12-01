@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import {
   createIssues,
   INSTRUCTIONS_CHARS,
   MAX_INSTRUCTIONS,
   projectBlock,
   purgeAt,
-  RESTORE_WINDOW_MS,
   updateIssues,
 } from "./projects.rules";
 

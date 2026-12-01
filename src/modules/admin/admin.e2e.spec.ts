@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { authApp, signedInAccount } from "~/auth";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
@@ -47,6 +47,11 @@ const UPDATE_MEMBER_SETTINGS = graphql(`
     updateMemberSettings(input: $input) { pushPreviews }
   }
 `);
+
+afterAll(async () => {
+  await appMongo.db.adminSettings.raw.deleteMany({});
+  await appMongo.db.auditLog.raw.deleteMany({});
+});
 
 beforeEach(async () => {
   await appMongo.db.auditLog.raw.deleteMany({});

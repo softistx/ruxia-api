@@ -8,6 +8,7 @@ import { clearBudgets } from "~/budgets";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
 import { appMongo } from "../../config/db";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import { ArtifactsPurge } from "../artifacts";
 import { AttachmentsPurge, attachmentPlace } from "../attachments";
 import {
@@ -17,7 +18,7 @@ import {
   PURGE_DEADLINE_MS,
   type PurgePorts,
 } from "./conversations.purge";
-import { PURGE_HOLD_MS, RESTORE_WINDOW_MS } from "./conversations.rules";
+import { PURGE_HOLD_MS } from "./conversations.rules";
 
 const kit = authApp();
 const day = 24 * 60 * 60 * 1000;

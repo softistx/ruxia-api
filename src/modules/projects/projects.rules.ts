@@ -8,9 +8,6 @@ import { type FieldIssue, required } from "../../shared/errors";
 export const MAX_PROJECTS = 50;
 export const MAX_DOCUMENTS = 100;
 
-// How long a deleted project can be restored.
-export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-
 // When a deleted project is purged for good.
 export const purgeAt = (deletedAt: Date, windowMs: number) =>
   new Date(deletedAt.getTime() + windowMs);

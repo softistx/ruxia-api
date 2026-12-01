@@ -5,6 +5,7 @@ import type {
   RunEndReason,
   Usage,
 } from "@softistx/ai-core";
+import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import {
   compactionBudget,
   emojiIssues,
@@ -12,7 +13,6 @@ import {
   languageName,
   parentIssues,
   purgeAt,
-  RESTORE_WINDOW_MS,
   statusOf,
   systemOf,
 } from "./conversations.rules";

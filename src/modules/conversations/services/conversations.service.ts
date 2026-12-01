@@ -95,7 +95,7 @@ export class ConversationsService {
 
   // The member's conversations, last written first; the empty ones (nothing
   // said yet) are left out. With `filter.deleted`, the trash instead: the ones
-  // deleted within the 30 days, the latest deletion first.
+  // deleted within the team's purge delay, the latest deletion first.
   async list(args: Page) {
     const personaId = args.filter?.personaId ?? undefined;
     const projectId = args.filter?.projectId ?? undefined;
@@ -146,7 +146,7 @@ export class ConversationsService {
   }
 
   // Soft-deletes the conversation, refused while an answer is being written
-  // (stop it first). Restorable for 30 days.
+  // (stop it first). Restorable for the team's purge delay (30 days by default).
   async delete(id: string) {
     const conversation = await this.find(id);
     await this.idle.require(conversation);
@@ -160,7 +160,7 @@ export class ConversationsService {
     return this.conversations.getById(conversation._id, { withDeleted: true });
   }
 
-  // Brings a deleted conversation back, within 30 days of its deletion; a
+  // Brings a deleted conversation back, within the purge delay of its deletion; a
   // live one is returned as it is. One conditional write: a conversation the
   // purge has taken, or past the window, is `restore-expired`, and one that is
   // gone is `not-found`.

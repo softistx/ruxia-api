@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { authApp } from "~/auth";
 import { memberOf } from "~/conversations";
 import { appMongo } from "../../config/db";
@@ -6,6 +6,8 @@ import { TeamDefaults } from "./admin.defaults";
 
 const defaults = new TeamDefaults(appMongo);
 const day = 24 * 60 * 60 * 1000;
+
+afterAll(() => appMongo.db.adminSettings.raw.deleteMany({}));
 
 beforeEach(async () => {
   await appMongo.db.adminSettings.raw.deleteMany({});

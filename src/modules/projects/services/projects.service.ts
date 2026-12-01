@@ -118,7 +118,7 @@ export class ProjectsService {
     }
   }
 
-  // Soft delete: restorable for 30 days, then the purge removes the project,
+  // Soft delete: restorable for the team's purge delay (30 days by default), then the purge removes the project,
   // its documents, chunks and files. Answers the project as deleted.
   async delete(id: string) {
     const project = await this.find(id);

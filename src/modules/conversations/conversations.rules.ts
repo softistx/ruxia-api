@@ -183,9 +183,6 @@ export function emojiIssues(emoji: string): FieldIssue[] {
     : [{ path: "emoji", code: "conversations.errors.invalid-emoji" }];
 }
 
-// The default restore window (the team's purge delay starts at 30 days).
-export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-
 // How long a purge's hold lasts before another may take over a conversation a
 // crashed purge left.
 export const PURGE_HOLD_MS = 60 * 60 * 1000;

@@ -26,7 +26,7 @@ export interface ProjectsPurgePorts {
   log: (message: string) => void;
 }
 
-// Hard-deletes the projects soft-deleted more than 30 days ago, with their
+// Hard-deletes the projects soft-deleted more than the team's purge delay ago, with their
 // documents, chunks and files. Started daily from src/server.ts only, never in
 // tests, which call `tick` themselves. A system job: it reads and deletes
 // across owners (raw, no viewer) and exposes no content. Each project is taken
