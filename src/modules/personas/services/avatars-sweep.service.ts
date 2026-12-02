@@ -48,7 +48,10 @@ export class AvatarsSweep {
   // claim is taken first, by a conditional delete, and checked again after it:
   // a persona that linked the key in between gets its claim back. Only then
   // the files (one that cannot be removed is logged and left: nothing reads
-  // it). A referenced upload is never touched. Returns how many were removed.
+  // it). A referenced upload is never touched. Accepted: a link write that passed
+  // its own check before the claim and lands after the second check (a window
+  // of milliseconds, on a key over a day old), and a crash between the claim
+  // and the file removals (files left, never a record without its file). Returns how many were removed.
   async sweepUnlinked(before: Date) {
     const raw = this.mongo.db.personaAvatars.raw;
     let removed = 0;
