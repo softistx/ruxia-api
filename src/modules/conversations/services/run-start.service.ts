@@ -164,6 +164,7 @@ export class RunStartService {
           "text" in write &&
           conversation.activeLeafId === null &&
           conversation.title === null,
+        roleplay: isRoleplay(persona),
       };
       await this.launchOrFail(exchange, persona);
       return {

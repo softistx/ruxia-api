@@ -24,6 +24,8 @@ export interface Started {
   model: Model;
   // The conversation's first exchange: its end names the conversation.
   first: boolean;
+  // A roleplay persona: the member's ((thoughts)) stay out of the title call.
+  roleplay: boolean;
 }
 
 // What the end of a run needs.
@@ -108,6 +110,7 @@ export class RunEndService {
         titles.name(exchange.conversation, {
           user: joinedText(exchange.user.parts),
           reply,
+          roleplay: exchange.roleplay,
         }),
       );
     }
