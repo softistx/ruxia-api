@@ -3,6 +3,7 @@ import { fakeModel } from "@softistx/ai-testing";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { conversationsRuntime } from "../conversations.runtime";
 import { RunsService } from "./runs.service";
 
@@ -12,10 +13,10 @@ const refused = (code: string) => ({ extensions: { code } });
 type Member = Awaited<ReturnType<typeof memberOf>>;
 
 async function startedBy(ada: Member) {
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
-    personality: "You are Sage.",
+    description: "You are Sage.",
   });
   const conversation = await ada.conversations.start({
     personaId: String(sage._id),

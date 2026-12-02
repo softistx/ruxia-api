@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
+import { taglineOf } from "../personas.prompt";
 import { shownType, shownVisibility } from "../personas.utils";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
@@ -51,6 +52,8 @@ export const personas: Resolvers = {
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),
+    // Its own tagline, else the first sentence of its description.
+    tagline: (persona) => taglineOf(persona.tagline, persona.description),
     // What points at the owner's own things (their projects, their MCP
     // servers) is the owner's to read: a member who reads a TEAM persona sees
     // none.

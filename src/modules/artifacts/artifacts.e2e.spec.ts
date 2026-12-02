@@ -4,6 +4,7 @@ import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
+import { makePersona } from "~/personas";
 
 const kit = authApp();
 
@@ -23,7 +24,7 @@ const CONVERSATION_ARTIFACTS_QUERY = graphql(`
 `);
 
 async function madeBy(ada: Awaited<ReturnType<typeof memberOf>>) {
-  const persona = await ada.personas.create({
+  const persona = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { artifacts: true },

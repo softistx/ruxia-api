@@ -476,50 +476,22 @@ input CreatePersonaInput {
   age: Int @constraint(min: 0, max: 150)
   """An avatar key the member uploaded to `/media/persona-avatars`."""
   avatarKey: String @constraint(maxLength: 64)
-  """A media key for the chat background."""
-  chatBackgroundKey: String @constraint(maxLength: 64)
-  """A media key for its cover picture."""
-  coverKey: String @constraint(maxLength: 64)
-  """The model a new conversation starts on: an enabled model."""
+  """
+  The model a new conversation starts on: an enabled model; the admin's default model when left out.
+  """
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
-  """Its pictures, at most 12."""
-  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
-  """What it says to open a conversation."""
-  greeting: String @constraint(maxLength: 500)
-  """What it likes talking about (at most 12, each up to 40 characters)."""
-  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """
+  A short description that becomes the start of `Persona.description`; the rest is set with `updatePersona`.
+  """
+  description: String @constraint(maxLength: 2000)
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
   mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
-  """The system prompt; empty by default."""
-  personality: String @constraint(maxLength: 20000)
-  """The projects it may read (at most 50, each up to 64 characters)."""
-  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
-  """How it is addressed."""
-  pronouns: String @constraint(maxLength: 40)
-  """Its role or occupation."""
-  role: String @constraint(maxLength: 80)
-  """How it talks."""
-  speakingStyle: String @constraint(maxLength: 500)
-  """Its background."""
-  story: String @constraint(maxLength: 4000)
-  """One line that says who it is; empty by default."""
-  tagline: String @constraint(maxLength: 160)
-  """What it may use; nothing by default."""
-  tools: PersonaToolsInput
-  """
-  A few words that describe its character (at most 12, each up to 40 characters).
-  """
-  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """What it is for; ASSISTANT by default."""
   type: PersonaType
-  """Who may see it; PRIVATE by default."""
-  visibility: PersonaVisibility
-  """The voice it speaks with."""
-  voiceId: String @constraint(maxLength: 100)
 }
 
 """The project to create."""
@@ -2133,6 +2105,12 @@ type Persona {
   """The model a new conversation with it starts on."""
   defaultModelId: String!
   """
+  Everything that says who it is (role, traits, interests, story, speaking
+  style, pronouns and any instructions) as free text. Macros such as
+  `{{char}}` and `{{user}}` are plain text for now.
+  """
+  description: String!
+  """
   Whether an administrator features it in the catalogue (a TEAM persona only).
   """
   featured: Boolean!
@@ -2144,8 +2122,6 @@ type Persona {
   greeting: String
   """The persona's id."""
   id: ID!
-  """What it likes talking about."""
-  interests: [String!]!
   """
   Whether it is an adult persona. It needs `age` of 18 or more, a team that allows
   mature personas, a member who confirmed being 18 or older and an unfiltered
@@ -2163,28 +2139,21 @@ type Persona {
   """The account id of its owner."""
   ownerId: ID!
   """
-  The free-text instructions. The system prompt is the structured profile
-  above (when any of it is set) followed by these.
-  """
-  personality: String!
-  """
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
-  """How it is addressed, e.g. `she/her`; null for none."""
-  pronouns: String
-  """Its role or occupation; null for none."""
-  role: String
-  """How it talks (tone, vocabulary, length); null for none."""
-  speakingStyle: String
-  """Its background; null for none."""
-  story: String
-  """One line that says who it is."""
+  """
+  The setting of the conversation, at most 2000 characters; empty for none. The
+  system prompt carries it as a section of its own, apart from the description.
+  """
+  scenario: String!
+  """
+  One line that says who it is: its own tagline, else the first sentence of its
+  description (at most 120 characters).
+  """
   tagline: String!
   """What it may use. `mcpServerIds` is empty for anyone but its owner."""
   tools: PersonaTools!
-  """A few words that describe its character."""
-  traits: [String!]!
   """What it is for."""
   type: PersonaType!
   """When it last changed."""
@@ -2302,7 +2271,7 @@ enum PersonaType {
   """
   ASSISTANT
   """
-  A character a member chats with, with a profile (pronouns, traits, story, speaking style) and pictures.
+  A character a member chats with, with a free description, a scenario and pictures.
   """
   COMPANION
 }
@@ -2972,8 +2941,7 @@ input UpdateMcpServerInput {
 
 """
 The changes to a persona. A field left out stays as it is; `avatarKey`,
-`voiceId`, `age`, `pronouns`, `role`, `story`, `speakingStyle`, `greeting`,
-`coverKey` and `chatBackgroundKey` given as null are cleared; any other field
+`voiceId`, `age`, `greeting`, `coverKey` and `chatBackgroundKey` given as null are cleared; any other field
 given as null is refused (`validation.errors.required` in `extensions.fields`).
 """
 input UpdatePersonaInput {
@@ -2991,40 +2959,34 @@ input UpdatePersonaInput {
   coverKey: String @constraint(maxLength: 64)
   """The model a new conversation starts on: an enabled model."""
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
+  """
+  Everything that says who it is, free text (at most 20000 characters). See `Persona.description`.
+  """
+  description: String @constraint(maxLength: 20000)
   """Its pictures, at most 12, replacing the list."""
   gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
   """What it says to open a conversation."""
   greeting: String @constraint(maxLength: 500)
-  """What it likes talking about (at most 12, each up to 40 characters)."""
-  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
   mature: Boolean
   """Display name."""
   name: String @constraint(minLength: 1, maxLength: 80)
-  """The system prompt."""
-  personality: String @constraint(maxLength: 20000)
   """
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
-  """How it is addressed."""
-  pronouns: String @constraint(maxLength: 40)
-  """Its role or occupation."""
-  role: String @constraint(maxLength: 80)
-  """How it talks."""
-  speakingStyle: String @constraint(maxLength: 500)
-  """Its background."""
-  story: String @constraint(maxLength: 4000)
-  """One line that says who it is."""
-  tagline: String @constraint(maxLength: 160)
+  """
+  The setting of the conversation, at most 2000 characters; empty clears it.
+  """
+  scenario: String @constraint(maxLength: 2000)
+  """
+  One line (no line break) that says who it is, at most 120 characters; empty falls back to the first sentence of the description.
+  """
+  tagline: String @constraint(maxLength: 120)
   """What it may use; only the fields given change."""
   tools: PersonaToolsInput
-  """
-  A few words that describe its character (at most 12, each up to 40 characters).
-  """
-  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """What it is for; ASSISTANT by default."""
   type: PersonaType
   """

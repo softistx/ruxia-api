@@ -194,15 +194,19 @@ describe("projects over /graphql", () => {
       { number: 1, of: 3 },
       signal,
     );
-    const persona = await client.query(CREATE_PERSONA, {
+    const created = await client.query(CREATE_PERSONA, {
+      variables: { input: { name: "Sage", defaultModelId: sonnet } },
+    });
+    const persona = await client.query(UPDATE_PERSONA, {
       variables: {
-        input: { name: "Sage", defaultModelId: sonnet, projectIds: [id] },
+        id: created.data?.createPersona.id ?? "",
+        input: { projectIds: [id] },
       },
     });
-    expect(persona.data?.createPersona.projectIds).toEqual([id]);
+    expect(persona.data?.updatePersona.projectIds).toEqual([id]);
     const read = await client.query(PROJECT, { variables: { id } });
     expect(read.data?.project.personaIds).toEqual([
-      persona.data?.createPersona.id ?? "",
+      persona.data?.updatePersona.id ?? "",
     ]);
     expect(read.data?.project.documents).toMatchObject([
       { name: "notes.md", status: "INDEXED", errorCode: null, chunkCount: 1 },
@@ -246,13 +250,14 @@ describe("projects over /graphql", () => {
     const hers = String((await bea.projects.create({ name: "Hers" }))._id);
     const gone = String((await ada.projects.create({ name: "Gone" }))._id);
     await ada.projects.delete(gone);
-    const refusal = await client.query(CREATE_PERSONA, {
+    const sage = await ada.personas.create({
+      name: "Sage",
+      defaultModelId: sonnet,
+    });
+    const refusal = await client.query(UPDATE_PERSONA, {
       variables: {
-        input: {
-          name: "Sage",
-          defaultModelId: sonnet,
-          projectIds: [mine, hers, gone, "junk"],
-        },
+        id: String(sage._id),
+        input: { projectIds: [mine, hers, gone, "junk"] },
       },
     });
     expect(codeOf(refusal)).toBe("validation.errors.invalid-input");
@@ -274,10 +279,6 @@ describe("projects over /graphql", () => {
         code: "projects.errors.not-found",
       }),
     ]);
-    const sage = await ada.personas.create({
-      name: "Sage",
-      defaultModelId: sonnet,
-    });
     const bind = await client.query(UPDATE_PERSONA, {
       variables: { id: String(sage._id), input: { projectIds: [hers] } },
     });

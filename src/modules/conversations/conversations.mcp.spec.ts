@@ -4,6 +4,7 @@ import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { fakeConnector, fakeTool } from "~/mcp";
+import { makePersona } from "~/personas";
 
 const usage = {
   inputTokens: 10,
@@ -42,7 +43,7 @@ async function withServer(tool: "search" | "write") {
     enabled: true,
   });
   await ada.mcpServers.setEnabled(String(server._id), true);
-  const persona = await ada.personas.create({
+  const persona = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { mcpServerIds: [String(server._id)] },
@@ -99,7 +100,7 @@ describe("MCP tools in a run", () => {
       allowList: ["search"],
     });
     await ada.mcpServers.setEnabled(String(server._id), true);
-    const persona = await ada.personas.create({
+    const persona = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { mcpServerIds: [String(server._id)] },
@@ -138,7 +139,7 @@ describe("MCP tools in a run", () => {
       allowList: ["search"],
       enabled: true,
     });
-    const persona = await ada.personas.create({
+    const persona = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { mcpServerIds: [String(server._id)] },

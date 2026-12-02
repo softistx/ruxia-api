@@ -8,7 +8,6 @@ import {
   maturityAfter,
   mergedTools,
   ownedBy,
-  promptOf,
   readableBy,
   shownVisibility,
   storedVisibility,
@@ -94,7 +93,7 @@ describe("personas utils", () => {
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
-    expect(featured.filter.$or).toHaveLength(2);
+    expect(featured.filter.$or).toHaveLength(3);
     expect(all.filter).not.toHaveProperty("mature");
     expect(catalogueQuery(undefined, false).filter).toMatchObject({
       mature: { $ne: true },
@@ -135,61 +134,6 @@ describe("personas utils", () => {
   });
 });
 
-const profile = {
-  name: "Lea",
-  age: null,
-  pronouns: null,
-  role: null,
-  traits: [],
-  interests: [],
-  story: null,
-  speakingStyle: null,
-  greeting: null,
-  personality: "  Be brief.  ",
-};
-
-describe("promptOf", () => {
-  test("a persona with no profile is its instructions alone", () => {
-    expect(promptOf(profile)).toBe("Be brief.");
-    expect(promptOf({ ...profile, personality: "" })).toBe("");
-  });
-
-  test("compiles the structured profile before the instructions", () => {
-    expect(
-      promptOf({
-        ...profile,
-        age: 28,
-        pronouns: "she/her",
-        role: "Sailor",
-        traits: ["kind", "witty"],
-        interests: ["boats"],
-        story: "Grew up by the sea.",
-        speakingStyle: "Short and warm.",
-        greeting: "Ahoy!",
-      }),
-    ).toBe(
-      [
-        "You are Lea.",
-        "Pronouns: she/her",
-        "Age: 28",
-        "Role: Sailor",
-        "Traits: kind, witty",
-        "Interests: boats",
-        "Story: Grew up by the sea.",
-        "Speaking style: Short and warm.",
-        "You open a conversation with this greeting: Ahoy!",
-        "Be brief.",
-      ].join("\n"),
-    );
-  });
-
-  test("leaves out what is not set", () => {
-    expect(promptOf({ ...profile, traits: ["kind"], personality: "" })).toBe(
-      "You are Lea.\nTraits: kind",
-    );
-  });
-});
-
 describe("maturityAfter and the profile patch", () => {
   const current = { mature: false, age: 30, defaultModelId: "a" };
   test("takes the input's value where it names one, else the stored one", () => {
@@ -206,7 +150,11 @@ describe("maturityAfter and the profile patch", () => {
   test("updatePatch writes only the profile fields named, blank text clearing", () => {
     const persona = { ...current, visibility: "private", tools } as never;
     expect(
-      updatePatch(persona, { pronouns: "  ", traits: [" a ", "a"], age: null }),
-    ).toEqual({ pronouns: null, traits: ["a"], age: null });
+      updatePatch(persona, {
+        description: "  Kind.  ",
+        scenario: " A quay. ",
+        age: null,
+      }),
+    ).toEqual({ description: "Kind.", scenario: "A quay.", age: null });
   });
 });

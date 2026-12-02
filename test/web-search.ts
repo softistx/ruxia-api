@@ -5,6 +5,7 @@ import {
 } from "../src/modules/conversations";
 import type { AuthApp } from "./auth";
 import type { memberOf } from "./conversations";
+import { makePersona } from "./personas";
 
 // A web search that offers no tool: what a spec gets unless it scripts one.
 export const noWebSearch: WebSearchTools = { toolsFor: () => [] };
@@ -47,7 +48,7 @@ export async function conversationOf(
   options: { modelId: string; webSearch: boolean },
 ) {
   await ada.members.updateSettings({ rememberWithoutAsking: true });
-  const persona = await ada.personas.create({
+  const persona = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: options.modelId,
     tools: { memory: true, webSearch: options.webSearch },

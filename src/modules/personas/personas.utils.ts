@@ -44,11 +44,6 @@ export const textOrNull = (text: string | null | undefined) => {
   return trimmed === "" ? null : trimmed;
 };
 
-// A list of words as stored: trimmed, blanks and repeats dropped.
-export const wordsOf = (words: readonly string[] | null | undefined) => [
-  ...new Set((words ?? []).map((word) => word.trim()).filter(Boolean)),
-];
-
 // The gallery as stored: the keys, each description trimmed.
 export const galleryOf = (
   items: readonly PersonaGalleryItemInput[] | null | undefined,
@@ -59,21 +54,13 @@ export const galleryOf = (
     sensitive: item.sensitive ?? false,
   }));
 
-// What a new persona stores of its type, maturity, profile and media.
+// What a new persona stores of its type, maturity and description: the rest
+// is set later through the update.
 export const profileOf = (input: CreatePersonaInput) => ({
   type: storedType(input.type ?? "ASSISTANT"),
   mature: input.mature ?? false,
   age: input.age ?? null,
-  pronouns: textOrNull(input.pronouns),
-  role: textOrNull(input.role),
-  traits: wordsOf(input.traits),
-  interests: wordsOf(input.interests),
-  story: textOrNull(input.story),
-  speakingStyle: textOrNull(input.speakingStyle),
-  greeting: textOrNull(input.greeting),
-  coverKey: input.coverKey ?? null,
-  chatBackgroundKey: input.chatBackgroundKey ?? null,
-  gallery: galleryOf(input.gallery),
+  description: input.description?.trim() ?? "",
 });
 
 // What decides whether a persona may be mature, after an update: the input's
@@ -86,45 +73,6 @@ export const maturityAfter = (
   age: input.age === undefined ? current.age : input.age,
   modelId: input.defaultModelId ?? current.defaultModelId,
 });
-
-// The system prompt of a persona: its structured profile (when any of it is
-// set), then its free-text instructions. A persona with no profile reads as
-// its instructions alone.
-export function promptOf(
-  persona: Pick<
-    PersonaDocument,
-    | "name"
-    | "age"
-    | "pronouns"
-    | "role"
-    | "traits"
-    | "interests"
-    | "story"
-    | "speakingStyle"
-    | "greeting"
-    | "personality"
-  >,
-) {
-  const lines = [
-    persona.pronouns && `Pronouns: ${persona.pronouns}`,
-    persona.age !== null && `Age: ${persona.age}`,
-    persona.role && `Role: ${persona.role}`,
-    persona.traits.length > 0 && `Traits: ${persona.traits.join(", ")}`,
-    persona.interests.length > 0 &&
-      `Interests: ${persona.interests.join(", ")}`,
-    persona.story && `Story: ${persona.story}`,
-    persona.speakingStyle && `Speaking style: ${persona.speakingStyle}`,
-    persona.greeting &&
-      `You open a conversation with this greeting: ${persona.greeting}`,
-  ].filter((line): line is string => typeof line === "string");
-  const instructions = persona.personality.trim();
-  if (lines.length === 0) return instructions;
-  return [
-    `You are ${persona.name}.`,
-    ...lines,
-    ...(instructions === "" ? [] : [instructions]),
-  ].join("\n");
-}
 
 // A member reads a persona of their own and every TEAM one; the owner alone
 // changes it. The one place this is decided.
@@ -186,7 +134,13 @@ export function catalogueQuery(
       // A mature persona is listed only to a viewer who may open it.
       ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
-      ...(search !== "" && { $or: [{ name: pattern }, { tagline: pattern }] }),
+      ...(search !== "" && {
+        $or: [
+          { name: pattern },
+          { tagline: pattern },
+          { description: pattern },
+        ],
+      }),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
     scope: cursorScopeOf("catalogue", [
@@ -209,7 +163,8 @@ export function updatePatch(
     ...(given(input.name) && { name: input.name.trim() }),
     ...(input.avatarKey !== undefined && { avatarKey: input.avatarKey }),
     ...(given(input.tagline) && { tagline: input.tagline.trim() }),
-    ...(given(input.personality) && { personality: input.personality }),
+    ...(given(input.description) && { description: input.description.trim() }),
+    ...(given(input.scenario) && { scenario: input.scenario.trim() }),
     ...(given(input.defaultModelId) && {
       defaultModelId: input.defaultModelId,
     }),
@@ -226,16 +181,6 @@ export function updatePatch(
     ...(given(input.type) && { type: storedType(input.type) }),
     ...(given(input.mature) && { mature: input.mature }),
     ...(input.age !== undefined && { age: input.age }),
-    ...(input.pronouns !== undefined && {
-      pronouns: textOrNull(input.pronouns),
-    }),
-    ...(input.role !== undefined && { role: textOrNull(input.role) }),
-    ...(given(input.traits) && { traits: wordsOf(input.traits) }),
-    ...(given(input.interests) && { interests: wordsOf(input.interests) }),
-    ...(input.story !== undefined && { story: textOrNull(input.story) }),
-    ...(input.speakingStyle !== undefined && {
-      speakingStyle: textOrNull(input.speakingStyle),
-    }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),
     }),

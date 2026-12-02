@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 
 const kit = authApp();
@@ -14,7 +15,7 @@ beforeAll(async () => {
 type Member = Awaited<ReturnType<typeof memberOf>>;
 
 async function withArtifact(ada: Member, title = "Page") {
-  const persona = await ada.personas.create({
+  const persona = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { artifacts: true },

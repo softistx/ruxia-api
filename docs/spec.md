@@ -90,7 +90,7 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.3 `personas`
 
-- `Persona { id, ownerId, name, avatarKey, tagline, personality (system prompt), defaultModelId,
+- `Persona { id, ownerId, name, avatarKey, tagline, description, scenario, defaultModelId,
   tools: { webSearch, artifacts, memory, mcpServerIds[] }, projectIds[], voiceId,
   visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
 - A member creates, edits, duplicates and deletes their own personas; `visibility: TEAM`
@@ -99,11 +99,17 @@ probe, the price table (from upstream; overridable by a migration).
   `featured` personas and their order (`setPersonaFeatured`, `reorderFeatured`).
 - A deleted persona keeps its past conversations readable (snapshot of name and avatar on
   the conversation).
-- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, a structured profile
-  (`pronouns`, `role`, `traits`, `interests`, `story`, `speakingStyle`, `greeting`) compiled into
-  the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
+- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, one free
+  `description` (role, traits, interests, story, style, pronouns and instructions in one text;
+  `{{char}}`/`{{user}}` stay plain text), an optional `scenario` (at most 2000 characters, its own
+  section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
+  falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
   A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
   called `confirmAdult` and a model an administrator marked `unfiltered`.
+- **Creation is minimal**: name, type, optional avatar, a short description (the start of
+  `description`), the mature flag and age, and the model (prefilled server-side). Everything else
+  is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
+  profile fields and `personality` into `description` as labelled paragraphs.
 - Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
   `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
 

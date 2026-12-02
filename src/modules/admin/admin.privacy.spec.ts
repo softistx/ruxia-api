@@ -10,6 +10,7 @@ import { authApp } from "~/auth";
 import { memberOf } from "~/conversations";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 import { schema } from "../../http/schema";
 
@@ -47,7 +48,7 @@ describe("no admin operation reaches a member's content", () => {
   test("the admin reads nothing of a member's conversations, messages, attachments, memory or projects", async () => {
     const ada = await memberOf(kit, { name: "Ada" });
     const admin = await memberOf(kit, { role: "admin" });
-    const persona = await ada.personas.create({
+    const persona = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: "claude-sonnet-5-5",
       tools: { memory: true },

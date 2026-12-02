@@ -106,7 +106,7 @@ describe("languageName and systemOf", () => {
   test("the system prompt is the persona, the language, the remembered facts, then the summary", () => {
     expect(
       systemOf({
-        personality: " Be Sage. ",
+        systemPrompt: " Be Sage. ",
         locale: "fr",
         summary: "Earlier.",
         memory: "Remembered facts:\n- [a] Likes tea.",
@@ -121,7 +121,7 @@ describe("languageName and systemOf", () => {
     ]);
     expect(
       systemOf({
-        personality: "",
+        systemPrompt: "",
         locale: "en",
         summary: null,
         memory: null,

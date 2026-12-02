@@ -240,7 +240,7 @@ export class RunStartService {
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
-      personality: promptOf(persona),
+      systemPrompt: promptOf(persona),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,

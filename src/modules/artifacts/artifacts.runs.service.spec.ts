@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 import { MAX_ARTIFACTS, MAX_CONTENT, MAX_VERSIONS } from "./artifacts.rules";
 
@@ -24,7 +25,7 @@ type Member = Awaited<ReturnType<typeof memberOf>>;
 
 // A conversation of the member, on a persona with the artifact tools on or off.
 async function conversationOf(ada: Member, artifacts = true) {
-  const persona = await ada.personas.create({
+  const persona = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { artifacts },

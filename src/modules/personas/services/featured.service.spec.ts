@@ -4,6 +4,7 @@ import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
 import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
+import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
@@ -81,7 +82,7 @@ function racing(call: "findById" | "findMany", then: () => Promise<unknown>) {
 
 const refused = (code: string) => ({ extensions: { code } });
 const create = (service: PersonasService, name: string, extra = {}) =>
-  service.create({ name, defaultModelId: model, ...extra });
+  makePersona(service, { name, defaultModelId: model, ...extra });
 
 describe("PersonasService: the featured catalogue", () => {
   async function team(owner: Awaited<ReturnType<typeof member>>, name: string) {
