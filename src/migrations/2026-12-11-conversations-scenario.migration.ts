@@ -18,4 +18,7 @@ export const conversationsScenario = defineMigration({
         { ...options, bypassDocumentValidation: true },
       );
   },
+  // The backfilled null stays: it is the value "use the persona's", and a
+  // conversation that already had the field is indistinguishable.
+  async down() {},
 });

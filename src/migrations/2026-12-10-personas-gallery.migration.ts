@@ -9,8 +9,6 @@ export const id = "2026-12-10-personas-gallery";
 // `gallery-item-not-found`), in French and English.
 const seeds = () => translationSeeds({ fr, en });
 
-const CAPTION_MAX = 140;
-
 type OldItem = {
   id?: unknown;
   key?: unknown;
@@ -19,8 +17,9 @@ type OldItem = {
   sensitive?: unknown;
 };
 
-// A gallery picture in its new shape: an id, the old description as a
-// one-line caption of at most 140 characters, the flag kept. A picture that
+// A gallery picture in its new shape: an id, the old description kept whole
+// as the caption (no slice, no change to its line breaks: a migration only
+// grows), the flag kept. A picture that
 // already has an id is returned as it is (the migration may run twice).
 export function galleryItemOf(item: OldItem, newId: () => string) {
   const text =
@@ -32,7 +31,7 @@ export function galleryItemOf(item: OldItem, newId: () => string) {
   return {
     id: typeof item.id === "string" ? item.id : newId(),
     key: item.key,
-    caption: text.replace(/\s+/g, " ").trim().slice(0, CAPTION_MAX),
+    caption: text,
     sensitive: item.sensitive === true,
   };
 }

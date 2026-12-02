@@ -24,7 +24,7 @@ type PersonaGalleryItem {
   picture, at most 1600 px on its longer side).
   """
   key: String!
-  "One line (at most 140 characters) saying what it shows; the model reads it when it sends the picture. Empty for none."
+  "One line (at most 200 characters) saying what it shows; the model reads it when it sends the picture. Empty for none."
   caption: String!
   "Whether the UI hides it until the member chooses to see it."
   sensitive: Boolean!
@@ -185,16 +185,16 @@ type PersonaConnection {
 input PersonaGalleryNewItemInput {
   "The key of a file the member uploaded to `/media/persona-avatars`."
   key: String! @constraint(maxLength: 64)
-  "One line saying what it shows, at most 140 characters; empty by default."
-  caption: String @constraint(maxLength: 140)
+  "One line saying what it shows, at most 200 characters; empty by default."
+  caption: String @constraint(maxLength: 200)
   "Whether the UI hides it until the member chooses to see it; false by default."
   sensitive: Boolean
 }
 
 "What `updatePersonaGalleryItem` may change; a field left out is kept."
 input PersonaGalleryItemChanges {
-  "One line saying what it shows, at most 140 characters (no line break); empty clears it."
-  caption: String @constraint(maxLength: 140)
+  "One line saying what it shows, at most 200 characters (no line break); empty clears it."
+  caption: String @constraint(maxLength: 200)
   "Whether the UI hides it until the member chooses to see it."
   sensitive: Boolean
 }
@@ -223,8 +223,8 @@ input CreatePersonaInput {
   mature: Boolean
   "Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`)."
   age: Int @constraint(min: 0, max: 150)
-  "A short description that becomes the start of `Persona.description`; the rest is set with `updatePersona`."
-  description: String @constraint(maxLength: 2000)
+  "The start of `Persona.description` (at most 30000 characters); the rest is set with `updatePersona`."
+  description: String @constraint(maxLength: 30000)
   "The model a new conversation starts on: an enabled model; the admin's default model when left out."
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
 }
@@ -255,8 +255,8 @@ input UpdatePersonaInput {
   coverKey: String @constraint(maxLength: 64)
   "A media key for the chat background, as `coverKey`; null removes it."
   chatBackgroundKey: String @constraint(maxLength: 64)
-  "Everything that says who it is, free text (at most 20000 characters). See `Persona.description`."
-  description: String @constraint(maxLength: 20000)
+  "Everything that says who it is, free text (at most 30000 characters). See `Persona.description`."
+  description: String @constraint(maxLength: 30000)
   "The setting of the conversation, at most 2000 characters; empty clears it."
   scenario: String @constraint(maxLength: 2000)
   "The model a new conversation starts on: an enabled model."

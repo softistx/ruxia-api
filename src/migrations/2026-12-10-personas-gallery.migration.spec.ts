@@ -22,15 +22,15 @@ const store = (_id: string, gallery: unknown[]) =>
   personas().insertOne({ _id: _id as never, name: "P", gallery });
 
 describe("galleryItemOf", () => {
-  test("keeps the description as a one-line caption of at most 140 characters", () => {
+  test("keeps the description whole as the caption: no slice, line breaks kept", () => {
+    const description = ` a\n  b ${"x".repeat(300)}`;
     const item = galleryItemOf(
-      { key: "k", description: ` a\n  b ${"x".repeat(200)}`, sensitive: true },
+      { key: "k", description, sensitive: true },
       () => "new-id",
     );
     expect(item.id).toBe("new-id");
     expect(item.sensitive).toBe(true);
-    expect(item.caption.startsWith("a b xxx")).toBe(true);
-    expect(item.caption).toHaveLength(140);
+    expect(item.caption).toBe(description);
   });
 
   test("keeps an id it already has", () => {

@@ -10,6 +10,7 @@ import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
+import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
 
 const kit = authApp();
@@ -53,6 +54,7 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     ),
   };
 }
@@ -190,6 +192,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
@@ -225,6 +228,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     );
     const out = await racy.reorderFeatured([b, a]);
     expect(out.map((p) => p.name)).toEqual(["Keep"]);

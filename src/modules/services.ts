@@ -120,6 +120,7 @@ export function services(deps: ServiceDeps) {
     deps.viewer,
     (message) => statusWarning("mcp", message),
   );
+  const nicknames = new NicknamesService(appMongo, deps.viewer);
   const personas = new PersonasService(
     appMongo,
     modelCatalogue,
@@ -133,6 +134,7 @@ export function services(deps: ServiceDeps) {
       allowed: () => teamDefaults.allowMaturePersonas(),
       confirmed: () => members.adultConfirmed(),
     },
+    nicknames,
   );
   // The month's spend is conversations' aggregate; the budgets read it through
   // their port and the runs ask the budgets back (the send stop, the alert).
@@ -149,7 +151,6 @@ export function services(deps: ServiceDeps) {
     },
     deps.viewer,
   );
-  const nicknames = new NicknamesService(appMongo, deps.viewer);
   const memory = new MemoryService(appMongo, personas, members, deps.viewer);
   const chat = chatSide(
     deps,

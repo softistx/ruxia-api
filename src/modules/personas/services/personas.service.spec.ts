@@ -10,6 +10,7 @@ import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
+import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
 
 const kit = authApp();
@@ -86,6 +87,7 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(options),
+      new NicknamesService(appMongo, viewer),
     ),
   };
 }
@@ -705,4 +707,41 @@ test("a soft delete keeps the members' nicknames for the persona", async () => {
       personaId: new ObjectId(id),
     }),
   ).toBe(1);
+});
+
+describe("PersonasService.setNickname", () => {
+  test("reads the persona first, then sets or clears the nickname", async () => {
+    const ada = await member();
+    const made = await create(ada.service, "Nick");
+    const id = String(made._id);
+    const shown = await ada.service.setNickname(id, " Cap ");
+    expect(String(shown._id)).toBe(id);
+    expect(
+      (
+        await appMongo.db.personaNicknames.raw.findOne({
+          personaId: new ObjectId(id),
+        })
+      )?.["nickname"],
+    ).toBe("Cap");
+    await ada.service.setNickname(id, null);
+    expect(
+      await appMongo.db.personaNicknames.raw.countDocuments({
+        personaId: new ObjectId(id),
+      }),
+    ).toBe(0);
+  });
+
+  test("another member's private persona is refused and nothing is written", async () => {
+    const ada = await member();
+    const bea = await member();
+    const id = String((await create(ada.service, "Mine"))._id);
+    await expect(bea.service.setNickname(id, "Sneaky")).rejects.toMatchObject(
+      refused("personas.errors.not-found"),
+    );
+    expect(
+      await appMongo.db.personaNicknames.raw.countDocuments({
+        personaId: new ObjectId(id),
+      }),
+    ).toBe(0);
+  });
 });

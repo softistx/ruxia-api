@@ -38,11 +38,9 @@ export const personas: Resolvers = {
       requireMember(ctx);
       return ctx.services.personas.remove(id);
     },
-    setPersonaNickname: async (_, { personaId, nickname }, ctx) => {
+    setPersonaNickname: (_, { personaId, nickname }, ctx) => {
       requireMember(ctx);
-      const persona = await ctx.services.personas.view(personaId);
-      await ctx.services.nicknames.set(personaId, nickname);
-      return persona;
+      return ctx.services.personas.setNickname(personaId, nickname);
     },
     addPersonaGalleryItems: (_, { personaId, items }, ctx) => {
       requireMember(ctx);
@@ -80,9 +78,19 @@ export const personas: Resolvers = {
       ctx.services.nicknames.of(String(persona._id)),
     // What the member reads: the macros replaced, never the raw text.
     greetingShown: async (persona, _, ctx) =>
-      persona.greeting
+      persona.greeting && !(await ctx.services.personas.sealed(persona))
         ? expandMacros(persona.greeting, await namesOf(persona, ctx))
         : null,
+    // A mature persona the viewer may not open keeps its name only: its
+    // profile texts and avatar are closed with its pictures.
+    greeting: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.greeting,
+    description: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? "" : persona.description,
+    scenario: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? "" : persona.scenario,
+    avatarKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.avatarKey,
     // A mature persona the viewer may not open shows none of its pictures.
     gallery: async (persona, _, ctx) =>
       (await ctx.services.personas.sealed(persona))
@@ -107,6 +115,7 @@ export const personas: Resolvers = {
     type: (persona) => shownType(persona.type),
     // Its own tagline, else the first sentence of its description.
     tagline: async (persona, _, ctx) => {
+      if (await ctx.services.personas.sealed(persona)) return "";
       const names = await namesOf(persona, ctx);
       return taglineOf(
         expandMacros(persona.tagline, names),

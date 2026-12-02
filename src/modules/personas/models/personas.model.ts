@@ -9,7 +9,7 @@ export const personaTypes = ["assistant", "companion"] as const;
 export type PersonaType = (typeof personaTypes)[number];
 
 // The longest caption of a gallery picture.
-export const CAPTION_MAX = 140;
+export const CAPTION_MAX = 200;
 
 // One picture of a companion's gallery: its own id (what the gallery
 // mutations name), a media key (never a URL), a one-line caption (what the
