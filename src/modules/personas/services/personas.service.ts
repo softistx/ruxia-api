@@ -41,6 +41,7 @@ import {
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
 import { GalleryService } from "./gallery.service";
+import type { NicknamesService } from "./nicknames.service";
 import { PersonaChecksService } from "./persona-checks.service";
 
 // The admin's featuring is not the owner's edit: a silent update leaves the
@@ -77,6 +78,8 @@ export class PersonasService {
     private readonly defaultModelId: () => Promise<string | null>,
     // The team's and the viewer's answers a mature persona asks for.
     maturity: PersonaMaturity,
+    // The member's nickname for a persona they may read.
+    private readonly nicknames: Pick<NicknamesService, "set">,
   ) {
     this.checks = new PersonaChecksService(
       models,
@@ -163,7 +166,16 @@ export class PersonasService {
     return found;
   }
 
-  // Whether a mature persona's pictures stay closed to the viewer: a mature
+  // Sets (or clears) the member's nickname for a persona they may read: the
+  // persona is read first, so another member's PRIVATE one is `not-found` and
+  // a mature one the viewer may not open is refused. Answers the persona.
+  async setNickname(id: string, nickname: string | null | undefined) {
+    const persona = await this.view(id);
+    await this.nicknames.set(id, nickname);
+    return persona;
+  }
+
+  // Whether a mature persona's pictures and profile stay closed to the viewer: a mature
   // persona of someone else, while the team forbids them or the viewer has
   // not confirmed being an adult.
   async sealed(persona: PersonaDocument) {

@@ -7,6 +7,7 @@ import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
+import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
 
 const kit = authApp();
@@ -36,6 +37,7 @@ async function member(confirmed = true) {
     async (id) => ({ id, name: "Ada" }),
     async () => null,
     maturityOf({ confirmed }),
+    new NicknamesService(appMongo, viewer),
   );
   return { id: account.userId, service };
 }

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
@@ -87,6 +88,21 @@ const MY_NICKNAME_QUERY = graphql(`
   }
 `);
 
+const SEALED_QUERY = graphql(`
+  query Sealed($id: ID!) {
+    persona(id: $id) {
+      id name avatarKey tagline description scenario greeting greetingShown
+    }
+  }
+`);
+
+const SEALED_FEATURED_MUTATION = graphql(`
+  mutation SealedFeatured($id: ID!) {
+    setPersonaFeatured(id: $id, featured: true) {
+      id name avatarKey tagline description scenario greeting greetingShown
+    }
+  }
+`);
 const CREATE_PROJECT_MUTATION = graphql(`
   mutation PersonaSpecProject($name: String!) {
     createProject(input: { name: $name }) { id }
@@ -328,7 +344,7 @@ describe("personas over /graphql", () => {
     const client = kit.client(ada.token);
     for (const input of [
       { name: "n".repeat(81), defaultModelId: model },
-      { name: "n", defaultModelId: model, description: "d".repeat(2001) },
+      { name: "n", defaultModelId: model, description: "d".repeat(30_001) },
     ]) {
       const result = await client.query(CREATE_PERSONA_MUTATION, {
         variables: { input },
@@ -365,7 +381,7 @@ describe("personas over /graphql", () => {
       { tagline: "t".repeat(121) },
       { tagline: "one\ntwo" },
       { scenario: "s".repeat(2001) },
-      { description: "d".repeat(20_001) },
+      { description: "d".repeat(30_001) },
     ]) {
       const refused = await client.query(UPDATE_PERSONA_MUTATION, {
         variables: { id, input: { version: persona?.version ?? 0, ...input } },
@@ -554,5 +570,62 @@ describe("a member's nickname for a persona", () => {
       .client()
       .query(SET_PERSONA_NICKNAME_MUTATION, { variables });
     expect(codeOf(anonymous)).toBe("auth.errors.unauthenticated");
+  });
+});
+
+describe("a sealed mature persona", () => {
+  test("shows its name only to a member who may not open it", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Secret", defaultModelId: model } },
+    });
+    const id = made.data?.createPersona.id ?? "";
+    await kit.client(ada.token).query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id,
+        input: {
+          version: made.data?.createPersona.version ?? 0,
+          visibility: "TEAM",
+          greeting: "Hi {{user}}",
+          tagline: "A tagline",
+          description: "A story",
+          scenario: "A place",
+        },
+      },
+    });
+    await appMongo.db.personas.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { mature: true, age: 30, avatarKey: crypto.randomUUID() } },
+    );
+    const owner = await kit
+      .client(ada.token)
+      .query(SEALED_QUERY, { variables: { id } });
+    expect(owner.data?.persona).toMatchObject({
+      description: "A story",
+      scenario: "A place",
+      tagline: "A tagline",
+      greeting: "Hi {{user}}",
+    });
+    expect(owner.data?.persona.avatarKey).not.toBeNull();
+    // The team forbids mature personas: the admin's page is refused, and the
+    // persona the featuring answers shows its name only.
+    const admin = await signedInAccount(kit, { role: "admin" });
+    const refused = await kit
+      .client(admin.token)
+      .query(SEALED_QUERY, { variables: { id } });
+    expect(codeOf(refused)).toBe("personas.errors.mature-not-allowed");
+    const featured = await kit
+      .client(admin.token)
+      .query(SEALED_FEATURED_MUTATION, { variables: { id } });
+    expect(featured.data?.setPersonaFeatured).toMatchObject({
+      name: "Secret",
+      avatarKey: null,
+      tagline: "",
+      description: "",
+      scenario: "",
+      greeting: null,
+      greetingShown: null,
+    });
   });
 });

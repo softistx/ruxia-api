@@ -492,9 +492,9 @@ input CreatePersonaInput {
   """
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
   """
-  A short description that becomes the start of `Persona.description`; the rest is set with `updatePersona`.
+  The start of `Persona.description` (at most 30000 characters); the rest is set with `updatePersona`.
   """
-  description: String @constraint(maxLength: 2000)
+  description: String @constraint(maxLength: 30000)
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
@@ -2327,7 +2327,7 @@ type PersonaEdge {
 """One picture of a persona's gallery."""
 type PersonaGalleryItem {
   """
-  One line (at most 140 characters) saying what it shows; the model reads it when it sends the picture. Empty for none.
+  One line (at most 200 characters) saying what it shows; the model reads it when it sends the picture. Empty for none.
   """
   caption: String!
   """The picture's id: what the gallery operations name."""
@@ -2347,9 +2347,9 @@ type PersonaGalleryItem {
 """What `updatePersonaGalleryItem` may change; a field left out is kept."""
 input PersonaGalleryItemChanges {
   """
-  One line saying what it shows, at most 140 characters (no line break); empty clears it.
+  One line saying what it shows, at most 200 characters (no line break); empty clears it.
   """
-  caption: String @constraint(maxLength: 140)
+  caption: String @constraint(maxLength: 200)
   """Whether the UI hides it until the member chooses to see it."""
   sensitive: Boolean
 }
@@ -2357,9 +2357,9 @@ input PersonaGalleryItemChanges {
 """A picture to add to a gallery."""
 input PersonaGalleryNewItemInput {
   """
-  One line saying what it shows, at most 140 characters; empty by default.
+  One line saying what it shows, at most 200 characters; empty by default.
   """
-  caption: String @constraint(maxLength: 140)
+  caption: String @constraint(maxLength: 200)
   """The key of a file the member uploaded to `/media/persona-avatars`."""
   key: String! @constraint(maxLength: 64)
   """
@@ -3142,9 +3142,9 @@ input UpdatePersonaInput {
   """The model a new conversation starts on: an enabled model."""
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
   """
-  Everything that says who it is, free text (at most 20000 characters). See `Persona.description`.
+  Everything that says who it is, free text (at most 30000 characters). See `Persona.description`.
   """
-  description: String @constraint(maxLength: 20000)
+  description: String @constraint(maxLength: 30000)
   """What it says to open a conversation."""
   greeting: String @constraint(maxLength: 500)
   """

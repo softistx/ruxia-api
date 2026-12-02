@@ -140,6 +140,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
     maturityOf(options.maturity),
+    new NicknamesService(appMongo, viewer),
   );
   const nicknames = new NicknamesService(appMongo, viewer);
   const messages = new MessagesService(appMongo, viewer, now);
