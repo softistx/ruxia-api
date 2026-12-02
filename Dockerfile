@@ -34,10 +34,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
 COPY --from=build /sdl/src ./src
-# Temporary, until softistx/ai#236: @softistx/ai-mcp's client reads
-# ../../package.json at runtime, which the bundle at /app/dist/server.js
-# resolves to /package.json.
-COPY --from=build /app/node_modules/@softistx/ai-mcp/package.json /package.json
 USER bun
 EXPOSE 3000
 # Alpine's busybox wget asks /health (it answers 503 until Mongo answers and
