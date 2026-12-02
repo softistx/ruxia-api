@@ -37,6 +37,12 @@ export const personas: Resolvers = {
       requireMember(ctx);
       return ctx.services.personas.remove(id);
     },
+    setPersonaNickname: (_, { personaId, nickname }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas
+        .setNickname(personaId, nickname)
+        .then(() => ctx.services.personas.view(personaId));
+    },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.personas.setFeatured(id, featured);
@@ -49,6 +55,8 @@ export const personas: Resolvers = {
   Persona: {
     id: (persona) => String(persona._id),
     owner: (persona, _, ctx) => ctx.services.personas.ownerOf(persona.ownerId),
+    myNickname: (persona, _, ctx) =>
+      ctx.services.personas.myNickname(String(persona._id)),
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),

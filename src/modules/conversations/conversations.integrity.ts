@@ -31,7 +31,7 @@ export type ConversationBudgets = Pick<
 // deleted); `findIncludingDeleted` what an existing conversation shows.
 export type ConversationPersonas = Pick<
   PersonasService,
-  "find" | "findIncludingDeleted" | "requireOpenable"
+  "find" | "findIncludingDeleted" | "requireOpenable" | "userNameFor"
 >;
 
 // What the sends and the runs need of the attachments: the ids a send names

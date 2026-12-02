@@ -240,7 +240,10 @@ export class RunStartService {
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
-      systemPrompt: promptOf(persona),
+      systemPrompt: promptOf(
+        persona,
+        await this.deps.personas.userNameFor(String(persona._id)),
+      ),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,

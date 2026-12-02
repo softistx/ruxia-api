@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { promptOf, taglineOf } from "./personas.prompt";
+import { expandMacros, promptOf, taglineOf } from "./personas.prompt";
 
 const profile = {
   name: "Lea",
@@ -45,10 +45,10 @@ describe("promptOf", () => {
     );
   });
 
-  test("macros stay plain text", () => {
+  test("macros are replaced, the user defaulting to User", () => {
     expect(
       promptOf({ ...profile, description: "{{char}} meets {{user}}." }),
-    ).toBe("You are Lea.\n{{char}} meets {{user}}.");
+    ).toBe("You are Lea.\nLea meets User.");
   });
 });
 
@@ -72,5 +72,49 @@ describe("taglineOf", () => {
     expect(cut).toHaveLength(120);
     expect(cut.endsWith("…")).toBe(true);
     expect(taglineOf("w".repeat(120), "")).toHaveLength(120);
+  });
+});
+
+describe("expandMacros", () => {
+  const names = { char: "Lea", user: "Sam" };
+
+  test("replaces char, persona and user, in any case, with inner spaces", () => {
+    expect(
+      expandMacros("{{char}} and {{ User }} meet {{PERSONA}}.", names),
+    ).toBe("Lea and Sam meet Lea.");
+  });
+
+  test("leaves an unknown macro as written", () => {
+    expect(expandMacros("{{bot}} {{char}} {{user", names)).toBe(
+      "{{bot}} Lea {{user",
+    );
+  });
+
+  test("replaces every occurrence and keeps dollar signs literal", () => {
+    expect(expandMacros("{{user}}{{user}}", { char: "Lea", user: "$&" })).toBe(
+      "$&$&",
+    );
+  });
+});
+
+describe("promptOf macros", () => {
+  test("expands the description, greeting and scenario with the user's name", () => {
+    const prompt = promptOf(
+      {
+        ...profile,
+        description: "{{char}} adores {{user}}.",
+        greeting: "Hi {{user}}, I am {{char}}!",
+        scenario: "{{user}} visits {{char}}.",
+      },
+      "Sam",
+    );
+    expect(prompt).toBe(
+      [
+        "You are Lea.",
+        "Lea adores Sam.",
+        "You open a conversation with this greeting: Hi Sam, I am Lea!",
+        "Scenario:\nSam visits Lea.",
+      ].join("\n"),
+    );
   });
 });

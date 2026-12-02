@@ -101,11 +101,14 @@ probe, the price table (from upstream; overridable by a migration).
   the conversation).
 - **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, one free
   `description` (role, traits, interests, story, style, pronouns and instructions in one text;
-  `{{char}}`/`{{user}}` stay plain text), an optional `scenario` (at most 2000 characters, its own
+  `{{char}}`/`{{persona}}` and `{{user}}` are macros replaced when the prompt is built, the text stored as written), an optional `scenario` (at most 2000 characters, its own
   section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
   falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
   A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
   called `confirmAdult` and a model an administrator marked `unfiltered`.
+- **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
+  `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
+  else their display name. Trimmed, one line, at most 60 characters; blank clears it.
 - **Creation is minimal**: name, type, optional avatar, a short description (the start of
   `description`), the mature flag and age, and the model (prefilled server-side). Everything else
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
