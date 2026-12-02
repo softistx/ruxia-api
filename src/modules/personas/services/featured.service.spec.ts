@@ -241,7 +241,7 @@ describe("PersonasService: the featured catalogue", () => {
     const ranks = (
       await appMongo.db.personas.findMany({ filter: { featured: true } })
     ).map((p) => p.featuredRank);
-    expect(ranks.sort()).toEqual([0, 1, 2, 3]);
+    expect(ranks.sort((x, y) => (x ?? 0) - (y ?? 0))).toEqual([0, 1, 2, 3]);
   });
 
   test("deleting a featured persona unfeatures it and clears its rank", async () => {
