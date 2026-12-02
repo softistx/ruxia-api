@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createIssues, updateIssues } from "./personas.rules";
+import {
+  createIssues,
+  nicknameIssues,
+  nicknameOf,
+  updateIssues,
+} from "./personas.rules";
 
 const key = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -73,5 +78,25 @@ describe("personas rules", () => {
     ]);
     expect(createIssues({ name: "Ada", defaultModelId: "m" })).toEqual([]);
     expect(updateIssues({ tagline: "  a line  " })).toEqual([]);
+  });
+});
+
+describe("nicknames", () => {
+  test("a nickname is one line of at most 60 characters; blank reads as none", () => {
+    expect(nicknameIssues("Sam")).toEqual([]);
+    expect(nicknameIssues(null)).toEqual([]);
+    expect(nicknameIssues("a\nb")).toEqual([
+      { path: "nickname", code: "validation.errors.invalid" },
+    ]);
+    expect(nicknameIssues("x".repeat(61))).toEqual([
+      {
+        path: "nickname",
+        code: "validation.errors.too-long",
+        params: { max: 60 },
+      },
+    ]);
+    expect(nicknameOf("  Sam ")).toBe("Sam");
+    expect(nicknameOf("   ")).toBeNull();
+    expect(nicknameOf(undefined)).toBeNull();
   });
 });

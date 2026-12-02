@@ -58,6 +58,12 @@ type Persona {
   owner: PersonaOwner!
   "Whether the signed-in member owns it (and so may edit and delete it)."
   mine: Boolean!
+  """
+  What the signed-in member calls themselves for this persona (the `{{user}}`
+  macro), set with `setPersonaNickname`; null when none, the display name is
+  then used. Each member has their own, also on a shared persona.
+  """
+  myNickname: String
   "Display name."
   name: String!
   """
@@ -77,13 +83,15 @@ type Persona {
   age: Int
   """
   One line that says who it is: its own tagline, else the first sentence of its
-  description (at most 120 characters).
+  description (at most 120 characters), macros replaced.
   """
   tagline: String!
   """
   Everything that says who it is (role, traits, interests, story, speaking
-  style, pronouns and any instructions) as free text. Macros such as
-  `{{char}}` and `{{user}}` are plain text for now.
+  style, pronouns and any instructions) as free text. Stored as written: the
+  macros `{{char}}` (or `{{persona}}`) and `{{user}}` are replaced only in
+  what the model reads, by the persona's name and by the member's nickname for
+  it (else their display name).
   """
   description: String!
   """
@@ -91,8 +99,14 @@ type Persona {
   system prompt carries it as a section of its own, apart from the description.
   """
   scenario: String!
-  "What it says to open a conversation; null for none."
+  "What it says to open a conversation, as written (macros included); null for none."
   greeting: String
+  """
+  The greeting as the member reads it: `{{char}}` and `{{user}}` replaced by
+  the persona's name and the member's nickname for it (else their display
+  name); null without a greeting. Show this, never `greeting`, in a chat.
+  """
+  greetingShown: String
   "Key of its cover picture (never a URL); null for none."
   coverKey: String
   "Key of the chat background picture (never a URL); null for none."
@@ -318,6 +332,22 @@ extend type Mutation {
   403 `personas.errors.not-owner` as for an update.
   """
   deletePersona("The persona's id." id: ID! @constraint(maxLength: 64)): ID!
+
+  """
+  Sets the signed-in member's nickname for a persona they may read (the value
+  of its `{{user}}` macro), or clears it when `nickname` is null or blank. It
+  is trimmed, one line, at most 60 characters: 400 `validation.errors.invalid-input`
+  with `nickname` listed (`validation.errors.invalid` for a line break,
+  `validation.errors.too-long` for a longer one). It never changes the
+  persona, and each member keeps their own on a shared persona. Answers the
+  persona. 404 `personas.errors.not-found`.
+  """
+  setPersonaNickname(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "The nickname; null or blank clears it."
+    nickname: String
+  ): Persona!
 
   """
   Features a TEAM persona in the catalogue, last in the order (or unfeatures

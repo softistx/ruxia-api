@@ -76,3 +76,29 @@ export const updateIssues = (input: UpdatePersonaInput) => [
   ...required(input, keptFields),
   ...sharedIssues(input),
 ];
+
+// The longest nickname a member gives a persona.
+export const NICKNAME_MAX = 60;
+
+// What a member's nickname for a persona becomes: trimmed, null when blank
+// (blank or null clears it). A nickname is one line, at most 60 characters.
+export function nicknameIssues(nickname: string | null | undefined) {
+  const text = nicknameOf(nickname) ?? "";
+  const issues: FieldIssue[] = [];
+  if (/[\r\n]/.test(text)) {
+    issues.push({ path: "nickname", code: "validation.errors.invalid" });
+  }
+  if (text.length > NICKNAME_MAX) {
+    issues.push({
+      path: "nickname",
+      code: "validation.errors.too-long",
+      params: { max: NICKNAME_MAX },
+    });
+  }
+  return issues;
+}
+
+export const nicknameOf = (nickname: string | null | undefined) => {
+  const text = nickname?.trim() ?? "";
+  return text === "" ? null : text;
+};

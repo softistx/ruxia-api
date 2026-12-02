@@ -75,6 +75,18 @@ const CATALOGUE_QUERY = graphql(`
   }
 `);
 
+const SET_PERSONA_NICKNAME_MUTATION = graphql(`
+  mutation SetPersonaNickname($personaId: ID!, $nickname: String) {
+    setPersonaNickname(personaId: $personaId, nickname: $nickname) { id name myNickname }
+  }
+`);
+
+const MY_NICKNAME_QUERY = graphql(`
+  query MyNickname($id: ID!) {
+    persona(id: $id) { id myNickname greeting greetingShown tagline }
+  }
+`);
+
 const CREATE_PROJECT_MUTATION = graphql(`
   mutation PersonaSpecProject($name: String!) {
     createProject(input: { name: $name }) { id }
@@ -473,5 +485,74 @@ describe("what a persona points at is its owner's", () => {
       tools: { mcpServerIds: [] },
     });
     expect(JSON.stringify(theirs.data)).not.toContain(projectId);
+  });
+});
+
+describe("a member's nickname for a persona", () => {
+  test("each member sets, reads and clears their own, on a shared persona", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const bea = await signedInAccount(kit);
+    const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Shared", defaultModelId: model } },
+    });
+    const id = made.data?.createPersona.id ?? "";
+    await kit.client(ada.token).query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id,
+        input: {
+          version: made.data?.createPersona.version ?? 0,
+          visibility: "TEAM",
+          greeting: "Hi {{user}}, I am {{char}}",
+          tagline: "{{char}} for {{user}}",
+        },
+      },
+    });
+    const asAda = kit.client(ada.token);
+    const asBea = kit.client(bea.token);
+    const set = await asBea.query(SET_PERSONA_NICKNAME_MUTATION, {
+      variables: { personaId: id, nickname: "  Bee " },
+    });
+    expect(set.data?.setPersonaNickname).toEqual({
+      id,
+      name: "Shared",
+      myNickname: "Bee",
+    });
+    const mine = await asAda.query(MY_NICKNAME_QUERY, { variables: { id } });
+    expect(mine.data?.persona.myNickname).toBeNull();
+    expect(mine.data?.persona.greeting).toBe("Hi {{user}}, I am {{char}}");
+    expect(mine.data?.persona.greetingShown).toBe("Hi Ada, I am Shared");
+    const theirs = await asBea.query(MY_NICKNAME_QUERY, { variables: { id } });
+    expect(theirs.data?.persona.greetingShown).toBe("Hi Bee, I am Shared");
+    expect(theirs.data?.persona.tagline).toBe("Shared for Bee");
+    const cleared = await asBea.query(SET_PERSONA_NICKNAME_MUTATION, {
+      variables: { personaId: id, nickname: null },
+    });
+    expect(cleared.data?.setPersonaNickname.myNickname).toBeNull();
+    const long = await asBea.query(SET_PERSONA_NICKNAME_MUTATION, {
+      variables: { personaId: id, nickname: "x".repeat(61) },
+    });
+    expect(codeOf(long)).toBe("validation.errors.invalid-input");
+  });
+
+  test("another member's private persona is not found, and anonymous is 401", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const bea = await signedInAccount(kit);
+    const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Hidden", defaultModelId: model } },
+    });
+    const variables = {
+      personaId: made.data?.createPersona.id ?? "",
+      nickname: "Hi",
+    };
+    const refused = await kit
+      .client(bea.token)
+      .query(SET_PERSONA_NICKNAME_MUTATION, { variables });
+    expect(codeOf(refused)).toBe("personas.errors.not-found");
+    const anonymous = await kit
+      .client()
+      .query(SET_PERSONA_NICKNAME_MUTATION, { variables });
+    expect(codeOf(anonymous)).toBe("auth.errors.unauthenticated");
   });
 });

@@ -28,18 +28,40 @@ function firstSentence(description: string) {
     .trim();
 }
 
+// Who the macros stand for: `{{char}}` (alias `{{persona}}`) is the persona's
+// name, `{{user}}` the member's nickname for it, else their display name.
+export interface MacroNames {
+  char: string;
+  user: string;
+}
+
+const MACRO = /\{\{\s*(char|persona|user)\s*\}\}/gi;
+
+// Replaces `{{char}}`, `{{persona}}` and `{{user}}` (any case, inner spaces
+// allowed) in a text; any other `{{…}}` is left as written. Pure: the stored
+// text keeps its macros, only what the model reads or the member is shown is
+// expanded.
+export function expandMacros(text: string, names: MacroNames) {
+  return text.replace(MACRO, (_, name: string) =>
+    name.toLowerCase() === "user" ? names.user : names.char,
+  );
+}
+
 // The system prompt of a persona: its identity (name, age), its description,
 // the greeting it opens with, then its scenario as a block of its own. It
-// always opens with who the persona is.
+// always opens with who the persona is. Macros are expanded in the three
+// texts with `user`, the member's name for the conversation.
 export function promptOf(
   persona: Pick<
     PersonaDocument,
     "name" | "age" | "description" | "scenario" | "greeting"
   >,
+  user = "User",
 ) {
-  const description = persona.description.trim();
-  const scenario = persona.scenario.trim();
-  const greeting = persona.greeting?.trim() ?? "";
+  const names = { char: persona.name, user };
+  const description = expandMacros(persona.description, names).trim();
+  const scenario = expandMacros(persona.scenario, names).trim();
+  const greeting = expandMacros(persona.greeting ?? "", names).trim();
   return [
     `You are ${persona.name}.`,
     persona.age !== null && `Age: ${persona.age}`,

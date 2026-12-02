@@ -689,3 +689,21 @@ describe("PersonasService: mature personas", () => {
     expect((await ada.service.view(String(made._id))).mature).toBe(true);
   });
 });
+
+test("a soft delete keeps the members' nicknames for the persona", async () => {
+  const ada = await member();
+  const made = await create(ada.service, "Gone");
+  const id = String(made._id);
+  await appMongo
+    .as(ada.id)
+    .db.personaNicknames.upsert(
+      { ownerId: ada.id, personaId: new ObjectId(id) },
+      { nickname: "Cap" },
+    );
+  await ada.service.remove(id);
+  expect(
+    await appMongo.db.personaNicknames.raw.countDocuments({
+      personaId: new ObjectId(id),
+    }),
+  ).toBe(1);
+});
