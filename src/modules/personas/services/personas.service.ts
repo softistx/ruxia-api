@@ -119,7 +119,7 @@ export class PersonasService {
     return this.page(args, {
       // Play hides the member's mature personas too.
       filter: this.checks.inPlay
-        ? { ownerId: this.actor, mature: false }
+        ? { ownerId: this.actor, mature: { $ne: true } }
         : { ownerId: this.actor },
       orderBy: "updatedAt",
       direction: "desc",
