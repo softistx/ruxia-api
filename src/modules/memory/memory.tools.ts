@@ -3,12 +3,14 @@ import type { GraphQLError } from "graphql";
 import { z } from "zod";
 import type { PersonaDocument } from "../personas/models";
 import type { MemoryPersonas } from "./memory.integrity";
+import type { MemoryKind } from "./memory.model";
+import { memoryKinds } from "./memory.model";
 import { MAX_TEXT } from "./memory.rules";
 
 // What the two tools do to the member's memory of one persona: the service,
 // bound to that persona.
 export interface MemoryActions {
-  remember(text: string): Promise<{ id: string }>;
+  remember(text: string, kind: MemoryKind): Promise<{ id: string }>;
   forget(id: string): Promise<void>;
 }
 
@@ -40,20 +42,27 @@ export function memoryTools(input: {
   const remember = defineTool({
     name: "remember",
     description:
-      "Saves one short, lasting fact about the user (a preference, a name, a constraint) so that you remember it in later conversations. Do not save secrets or passing details.",
+      "Saves one short entry of the relationship journal so that you remember it in later conversations: a lasting fact about the user (a preference, a name, a constraint) or a moment you shared. Do not save secrets or passing details.",
     input: z.object({
       text: z
         .string()
         .trim()
         .min(1)
         .max(MAX_TEXT)
-        .describe("The fact, in one sentence."),
+        .describe("The fact or the moment, in one sentence."),
+      kind: z
+        .enum(memoryKinds)
+        .default("fact")
+        .describe(
+          "`fact` for a lasting fact about the user; `moment` for something you shared together that is worth recalling later.",
+        ),
     }),
     confirm: !auto,
-    summarize: ({ text }) => `Remember: ${text}`,
-    execute: async ({ text }) => {
+    summarize: ({ text, kind }) =>
+      kind === "moment" ? `Remember this moment: ${text}` : `Remember: ${text}`,
+    execute: async ({ text, kind }) => {
       try {
-        return { id: (await actions.remember(text)).id };
+        return { id: (await actions.remember(text, kind)).id };
       } catch (error) {
         throw toolFailure(error);
       }
@@ -62,12 +71,12 @@ export function memoryTools(input: {
   const forget = defineTool({
     name: "forget",
     description:
-      "Deletes one remembered fact, by the id shown in the remembered facts. The user confirms first.",
+      "Deletes one remembered entry (a fact or a moment), by the id shown in the remembered facts. The user confirms first.",
     input: z.object({
       id: z
         .string()
         .refine((id) => texts.has(id), "not one of the remembered facts")
-        .describe("The id of the fact to forget."),
+        .describe("The id of the entry to forget."),
     }),
     confirm: true,
     summarize: ({ id }) => `Forget: ${texts.get(id) ?? id}`,

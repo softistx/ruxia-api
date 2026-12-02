@@ -8,18 +8,18 @@ import { makePersona } from "~/personas";
 const kit = authApp();
 
 const MEMORY_QUERY = graphql(`
-  query MemoryItems($personaId: ID!) {
-    memoryItems(personaId: $personaId) { id personaId text source createdAt updatedAt }
+  query MemoryItems($personaId: ID!, $kind: MemoryKind) {
+    memoryItems(personaId: $personaId, kind: $kind) { id personaId text source kind createdAt updatedAt }
   }
 `);
 const ADD_MUTATION = graphql(`
-  mutation AddMemoryItem($personaId: ID!, $text: String!) {
-    addMemoryItem(personaId: $personaId, text: $text) { id text source }
+  mutation AddMemoryItem($personaId: ID!, $text: String!, $kind: MemoryKind) {
+    addMemoryItem(personaId: $personaId, text: $text, kind: $kind) { id text source kind }
   }
 `);
 const UPDATE_MUTATION = graphql(`
-  mutation UpdateMemoryItem($id: ID!, $text: String!) {
-    updateMemoryItem(id: $id, text: $text) { id text }
+  mutation UpdateMemoryItem($id: ID!, $text: String!, $kind: MemoryKind) {
+    updateMemoryItem(id: $id, text: $text, kind: $kind) { id text kind }
   }
 `);
 const DELETE_MUTATION = graphql(`
@@ -71,6 +71,45 @@ describe("memory over /graphql", () => {
       variables: { personaId },
     });
     expect(cleared.data?.clearMemory).toBe(1);
+  });
+
+  test("the journal holds facts and moments: add, filter, retype", async () => {
+    const ada = await memberOf(kit);
+    const sage = await makePersona(ada.personas, {
+      name: "Sage",
+      defaultModelId: sonnet,
+      tools: { memory: true },
+    });
+    const personaId = String(sage._id);
+    const client = kit.client(ada.token);
+    const fact = await client.query(ADD_MUTATION, {
+      variables: { personaId, text: "Likes tea" },
+    });
+    expect(fact.data?.addMemoryItem.kind).toBe("FACT");
+    const moment = await client.query(ADD_MUTATION, {
+      variables: { personaId, text: "First walk", kind: "MOMENT" },
+    });
+    expect(moment.data?.addMemoryItem.kind).toBe("MOMENT");
+    const moments = await client.query(MEMORY_QUERY, {
+      variables: { personaId, kind: "MOMENT" },
+    });
+    expect(moments.data?.memoryItems.map((item) => item.text)).toEqual([
+      "First walk",
+    ]);
+    const facts = await client.query(MEMORY_QUERY, {
+      variables: { personaId, kind: "FACT" },
+    });
+    expect(facts.data?.memoryItems.map((item) => item.text)).toEqual([
+      "Likes tea",
+    ]);
+    const retyped = await client.query(UPDATE_MUTATION, {
+      variables: {
+        id: moment.data?.addMemoryItem.id ?? "",
+        text: "First walk",
+        kind: "FACT",
+      },
+    });
+    expect(retyped.data?.updateMemoryItem.kind).toBe("FACT");
   });
 
   test("a text past 500 characters is refused, and an anonymous caller is not signed in", async () => {

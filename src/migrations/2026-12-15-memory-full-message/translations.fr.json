@@ -1,0 +1,3 @@
+{
+  "memory.errors.full": "Ce personnage retient déjà {max, plural, one {# souvenir} other {# souvenirs}}, le maximum qu'il peut garder pour vous. Supprimez-en pour en ajouter."
+}
