@@ -139,6 +139,11 @@ at `http://ruxia-api:3000/graphql`.
 - **Variables**: `UI_ORIGIN` (also the API's CORS and mail origin; becomes the UI's `APP_ORIGIN`),
   `UI_HOSTNAME`, `UI_CONTEXT`, `CONTACT_EMAIL`, and `API_PROXY_SECRET`, shared with the API
   (a secret). Optional: `TRAEFIK_HTTP_ENTRYPOINTS`, `TRAEFIK_USE_TLS`.
+- **Feedback widget**: `deploy/pulsarix.env` (git-ignored, mode 600, optional) holds
+  `PULSARIX_PROJECT_KEY` and optionally `PULSARIX_API_BASE` (default
+  `https://pulsarix.softistx.com`), loaded into the `ui` service by `env_file`. Without it
+  the pulsarix widget renders nothing. On the host, copy it from the file pulsarix provisioned
+  (`install -m 600 ~/.config/secrets/ruxia-pulsarix.env deploy/pulsarix.env`).
 - **Reverse proxy timeouts.** Traefik's read timeout is an entrypoint setting, not a router
   label, so none is set here: raise it past 130 s on the `websecure` entrypoint (see the
   voice routes in "Whisper" above) or the voice requests are cut.

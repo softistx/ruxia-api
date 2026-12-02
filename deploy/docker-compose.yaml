@@ -503,6 +503,11 @@ services:
     image: ruxia-ui:latest
     container_name: ruxia-ui
     restart: unless-stopped
+    # The pulsarix feedback widget: PULSARIX_PROJECT_KEY (and optional
+    # PULSARIX_API_BASE). Git-ignored; without it the widget renders nothing.
+    env_file:
+      - path: ./pulsarix.env
+        required: false
     networks: [proxy]
     depends_on:
       api:
