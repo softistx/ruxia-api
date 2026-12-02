@@ -46,6 +46,7 @@ function started(first: boolean): Started {
     } as unknown as MessageDocument,
     model,
     first,
+    roleplay: false,
   };
 }
 
@@ -59,7 +60,7 @@ function endWith(
 ) {
   const finished: Finish[] = [];
   const released: string[] = [];
-  const named: { user: string; reply: string }[] = [];
+  const named: { user: string; reply: string; roleplay?: boolean }[] = [];
   const warnings: string[] = [];
   const checked: [string, Date][] = [];
   const background = {
@@ -100,7 +101,7 @@ describe("RunEndService", () => {
     const { service, finished, named } = endWith();
     await service.end(started(true), done, [], undefined);
     expect(finished[0]).toMatchObject({ status: "done" });
-    expect(named).toEqual([{ user: "Hi", reply: "Hello" }]);
+    expect(named).toEqual([{ user: "Hi", reply: "Hello", roleplay: false }]);
   });
 
   test("a later exchange, a stopped one or one another end won does not name it", async () => {
