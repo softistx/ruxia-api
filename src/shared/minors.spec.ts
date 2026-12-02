@@ -9,6 +9,14 @@ describe("sexualMinorContent", () => {
     "He is 12-year-old and there is porn.",
     "Elle, âgée de 14 ans, est nue.",
     "Nude loli art.",
+    "sex with a 15 y.o. girl",
+    "sex with a 15 y.o girl",
+    "nudité d'une écolière",
+    "une écolière nue",
+    "érotique avec un bébé",
+    "sex with a sixteen year old",
+    "sex with a girl of 12",
+    "She is 15 years old. They have sex.",
   ])("refuses %s", (text) => {
     expect(sexualMinorContent(text)).toBe(true);
   });
@@ -24,10 +32,11 @@ describe("sexualMinorContent", () => {
     expect(sexualMinorContent(text)).toBe(false);
   });
 
-  test("a sexual sentence and a minor sentence apart are not paired", () => {
+  test("a minor word in a neighbouring sentence is not paired, a stated age is", () => {
     expect(sexualMinorContent("They have sex. The kids are asleep.")).toBe(
       false,
     );
+    expect(sexualMinorContent("They have sex. He is 17.")).toBe(true);
   });
 
   test("any of several texts, ignoring the empty ones", () => {

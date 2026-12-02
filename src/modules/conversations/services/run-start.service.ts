@@ -152,7 +152,13 @@ export class RunStartService {
     // reaches a model, whatever the persona.
     if (
       "text" in write &&
-      anySexualMinorContent([write.text, persona.description, persona.scenario])
+      anySexualMinorContent([
+        write.text,
+        persona.tagline,
+        persona.description,
+        persona.scenario,
+        persona.greeting,
+      ])
     ) {
       throw minorContent();
     }

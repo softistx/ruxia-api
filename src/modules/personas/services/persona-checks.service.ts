@@ -33,6 +33,11 @@ export class PersonaChecksService {
 
   private open: Promise<boolean> | undefined;
 
+  // Mode Play: mature personas are closed, the owner's included.
+  get inPlay() {
+    return this.maturity.play;
+  }
+
   private get actor() {
     if (!this.viewer) throw new Error("personas: an operation needs a viewer");
     return this.viewer.id;

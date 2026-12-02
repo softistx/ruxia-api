@@ -73,6 +73,7 @@ async function member(
   const mcp = mcpServiceOf(viewer, noMcpConnector);
   return {
     id: account.userId,
+    viewer,
     projects,
     mcp,
     service: new PersonasService(
@@ -631,6 +632,31 @@ describe("PersonasService: mature personas", () => {
     );
     // A plain persona is untouched by the flag.
     expect((await create(playing.service, "Plain")).mature).toBe(false);
+  });
+
+  test("mode Play hides the owner's own mature persona from the list and the page", async () => {
+    const ada = await member();
+    const made = String((await mature(ada.service))._id);
+    await create(ada.service, "Plain");
+    const inPlay = new PersonasService(
+      appMongo,
+      models,
+      avatars,
+      ada.projects,
+      ada.mcp,
+      ada.viewer,
+      async (id) => ({ id, name: "Ada" }),
+      async () => null,
+      maturityOf({ play: true }),
+      new NicknamesService(appMongo, ada.viewer),
+    );
+    expect((await ada.service.list({})).edges.length).toBe(2);
+    const listed = await inPlay.list({});
+    expect(listed.edges.map((edge) => edge.node.name)).toEqual(["Plain"]);
+    await expect(inPlay.view(made)).rejects.toMatchObject(
+      refused("personas.errors.mature-play-mode"),
+    );
+    expect((await ada.service.view(made)).mature).toBe(true);
   });
 
   test("a persona's text that pairs sexual content with a minor is refused, mature or not", async () => {

@@ -35,11 +35,13 @@ export class AvatarsService implements AvatarClaims {
   // only once the viewer confirmed being 18 or older, the team allows them and
   // the request is not "mode Play".
   async mayRead(viewerId: string, key: string, play: boolean) {
-    const matureOpen =
-      !play &&
-      (await this.maturity.allowed()) &&
-      (await this.maturity.confirmedBy(viewerId));
-    if (!matureOpen && (await this.carriedByMature(key))) return false;
+    if (await this.carriedByMature(key)) {
+      const matureOpen =
+        !play &&
+        (await this.maturity.allowed()) &&
+        (await this.maturity.confirmedBy(viewerId));
+      if (!matureOpen) return false;
+    }
     if (await this.uploadedBy(viewerId, key)) return true;
     return this.mongo.db.personas.exists(
       {
@@ -58,11 +60,8 @@ export class AvatarsService implements AvatarClaims {
           {
             $or: [
               { ownerId: viewerId },
-              // A mature TEAM persona's files follow the persona's own gate.
-              {
-                visibility: "team",
-                ...(!matureOpen && { mature: { $ne: true } }),
-              },
+              // A mature persona's files passed the gate above.
+              { visibility: "team" },
             ],
           },
         ],

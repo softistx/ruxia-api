@@ -117,7 +117,10 @@ export class PersonasService {
   // The signed-in member's own personas, most recently changed first.
   async list(args: Page) {
     return this.page(args, {
-      filter: { ownerId: this.actor },
+      // Play hides the member's mature personas too.
+      filter: this.checks.inPlay
+        ? { ownerId: this.actor, mature: false }
+        : { ownerId: this.actor },
       orderBy: "updatedAt",
       direction: "desc",
       scope: cursorScopeOf("personas", [this.actor]),
@@ -162,7 +165,10 @@ export class PersonasService {
   // when the team switched mature personas off); anyone else as `find`.
   async view(id: string): Promise<PersonaDocument> {
     const found = await this.read(id);
-    if (!ownedBy(found, this.actor)) await this.checks.requireOpenable(found);
+    // In Play even the owner's mature persona is closed.
+    if (!ownedBy(found, this.actor) || this.checks.inPlay) {
+      await this.checks.requireOpenable(found);
+    }
     return found;
   }
 
@@ -181,7 +187,7 @@ export class PersonasService {
   async sealed(persona: PersonaDocument) {
     return (
       persona.mature &&
-      !ownedBy(persona, this.actor) &&
+      (this.checks.inPlay || !ownedBy(persona, this.actor)) &&
       !(await this.checks.matureOpen())
     );
   }
