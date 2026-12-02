@@ -5,11 +5,13 @@ import type {
   SystemBlock,
 } from "@softistx/ai-core";
 import type { FieldIssue } from "../../shared/errors";
+import { sexualMinorContent } from "../../shared/minors";
 import type { ModelDocument } from "../models";
 import { turnsOf } from "./conversations.history.utils";
-import { INTERRUPTED, TIMEOUT } from "./conversations.run-codes";
+import { INTERRUPTED, MINOR_CONTENT, TIMEOUT } from "./conversations.run-codes";
 import {
   costFor,
+  joinedText,
   partialParts,
   partsOf,
   usageOf,
@@ -176,6 +178,14 @@ const failed = (
   finishReason: null,
   errorCode,
 });
+
+// The output check of the legal floor: an answer that pairs sexual content
+// with a minor is blanked and fails with `MINOR_CONTENT`; any other finish is
+// returned as it is. What the client already streamed is out of its reach.
+export const screened = (finish: Finish): Finish =>
+  sexualMinorContent(joinedText(finish.parts))
+    ? { ...finish, status: "failed", parts: [], errorCode: MINOR_CONTENT }
+    : finish;
 
 // The most reactions one message carries, and the longest emoji (UTF-16 units).
 export const MAX_REACTIONS = 20;

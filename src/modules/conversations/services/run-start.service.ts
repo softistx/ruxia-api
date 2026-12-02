@@ -13,9 +13,15 @@ import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
+import { anySexualMinorContent } from "../../../shared/minors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import { cappedSearches, type ModelAdapters } from "../conversations.adapters";
-import { limitedSend, personaUnavailable } from "../conversations.errors";
+import {
+  limitedSend,
+  minorContent,
+  modelPlayMode,
+  personaUnavailable,
+} from "../conversations.errors";
 import { withoutMemberThoughts } from "../conversations.history.utils";
 import type {
   ConversationArtifacts,
@@ -72,6 +78,8 @@ export interface RunStartDeps {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
+  // "Mode Play" (the Play Store app): no unfiltered model.
+  play: boolean;
   warn: (message: string) => void;
   now: () => Date;
 }
@@ -136,6 +144,23 @@ export class RunStartService {
     // mature persona never runs on a filtered one.
     if (persona.mature && !(await models.unfiltered(modelId))) {
       throw matureModelFiltered();
+    }
+    if (this.deps.play && (await models.unfiltered(modelId))) {
+      throw modelPlayMode();
+    }
+    // The legal floor: a message that pairs sexual content with a minor never
+    // reaches a model, whatever the persona.
+    if (
+      "text" in write &&
+      anySexualMinorContent([
+        write.text,
+        persona.tagline,
+        persona.description,
+        persona.scenario,
+        persona.greeting,
+      ])
+    ) {
+      throw minorContent();
     }
     // A PDF for a model that cannot read documents becomes text, or the send
     // is refused, before anything is claimed or written.

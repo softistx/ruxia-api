@@ -8,6 +8,7 @@ import { withImageRendition } from "@softistx/alxia-media/image";
 import type { Viewer } from "../../auth/viewer";
 import type { Throttle } from "../../limits/throttle";
 import { uploadThrottle } from "../../limits/uploads";
+import { isPlayMode } from "../../shared/play";
 import type { AvatarsService } from "./services/avatars.service";
 
 // The name of the kind: the URL segment (`/media/persona-avatars/<key>/256`) the UI
@@ -54,9 +55,9 @@ export function avatarKind(ports: PersonaAvatarPorts) {
     maxBytes: 10 * 1024 * 1024,
     authorizeWrite: ({ viewer }) =>
       viewer === null ? { code: "unauthenticated" } : viewer.role !== null,
-    authorizeRead: ({ viewer }, key: MediaKey) =>
+    authorizeRead: ({ viewer, request }, key: MediaKey) =>
       viewer !== null && viewer.role !== null
-        ? ports.avatars.mayRead(viewer.id, key)
+        ? ports.avatars.mayRead(viewer.id, key, isPlayMode(request))
         : false,
     throttle: uploadThrottle(ports.throttle),
     // A picture is re-encoded into WebP squares of 256 and 64 pixels and the

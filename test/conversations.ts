@@ -101,6 +101,7 @@ type MemberOptions = {
   // The runs' host (the kit's by default: `kit.runtime`).
   runtime?: ConversationsRuntime;
   sends?: Throttle["sends"];
+  play?: boolean;
   // The cheap model that titles, a catalogue id.
   titleModelId?: string;
   observers?: readonly AgentObserver[];
@@ -273,6 +274,7 @@ function servicesOfMember(
     observers: options.observers ?? [],
     background: kit.auth.background,
     sends: options.sends ?? unthrottled.sends,
+    play: options.play ?? false,
     warn,
     now,
   };

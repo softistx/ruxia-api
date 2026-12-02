@@ -12,9 +12,11 @@ export interface PersonaModels {
 // What a mature persona asks of the team and of the viewer: whether the team's
 // administrators allow mature personas, and whether the viewer confirmed being
 // 18 or older. `TeamDefaults` and `MembersService` implement the two.
+// `play` is "mode Play" (the Play Store app): mature personas are refused.
 export interface PersonaMaturity {
   allowed(): Promise<boolean>;
   confirmed(): Promise<boolean>;
+  play: boolean;
 }
 
 // What reading a TEAM persona's avatar asks about maturity: the team's

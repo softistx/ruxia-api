@@ -30,6 +30,8 @@ export const codes = defineCodes("conversations", [
   "not-a-companion",
   "companion-thread",
   "too-many-resets",
+  "model-play-mode",
+  "minor-content",
 ]);
 
 // An id that names no conversation of the viewer (or a malformed one).
@@ -171,3 +173,16 @@ export async function limitedReset(limit: () => Promise<void>) {
     throw error;
   }
 }
+
+// "Mode Play" (the Play Store app) never runs on a model an administrator
+// marked unfiltered.
+export const modelPlayMode = () =>
+  fail("conversations.errors.model-play-mode", {
+    status: 403,
+    field: "modelId",
+  });
+
+// A member's message pairs sexual content with a minor: refused before
+// anything is written, whatever the persona.
+export const minorContent = () =>
+  fail("conversations.errors.minor-content", { status: 422 });

@@ -34,6 +34,7 @@ test("builds the thirteen conversations services, wired to the viewer", async ()
     observers: [],
     background: kit.auth.background,
     sends: unthrottled.sends,
+    play: false,
     media: memoryBucket().bucket,
     exports: unthrottled.exports,
     resets: unthrottled.resets,

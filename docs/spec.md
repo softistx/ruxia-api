@@ -106,7 +106,11 @@ probe, the price table (from upstream; overridable by a migration).
   falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
 - **Gallery** (companions): up to 12 pictures `{ id, key, caption, sensitive }` in order, added several at once (all or nothing; the 13th is `gallery-full`), reordered (`reorderPersonaGallery`), captioned and flagged (`updatePersonaGalleryItem`, caption one line of at most 140 characters), removed (`removePersonaGalleryItem`); the avatar, the cover and the chat background are chosen from the gallery without copying the file (`setPersonaMediaRole`; `Persona.mediaRoles` says which picture holds each) or uploaded apart. Removing a picture clears the roles that used it. Only the owner changes the gallery; readers see it all, sensitive flag included. See CONTEXT.md, "Gallery".
   A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
-  called `confirmAdult` and a model an administrator marked `unfiltered`.
+  called `confirmAdult` and a model an administrator marked `unfiltered`. The team allows them by
+  default (owner, 2026-12-02); an administrator may forbid them. "Mode Play" (header
+  `x-ruxia-mode: play`, the later Play Store app) refuses mature personas, their files and
+  unfiltered models. Sexual content involving a minor is refused whatever the flags (persona text,
+  member message, model output). See CONTEXT.md.
 - **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
   `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
   else their display name. Trimmed, one line, at most 60 characters; blank clears it. The rows
@@ -120,7 +124,8 @@ probe, the price table (from upstream; overridable by a migration).
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
   profile fields and `personality` into `description` as labelled paragraphs.
 - Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
-  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
+  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`,
+  `.mature-play-mode`, `.minor-content`.
 
 ### 4.4 `conversations`
 

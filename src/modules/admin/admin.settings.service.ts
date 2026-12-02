@@ -32,7 +32,7 @@ export class AdminSettingsService {
     return {
       defaultMonthlyUsd: await this.budgets.defaultBudget(),
       defaultModelId: saved?.defaultModelId ?? null,
-      allowMaturePersonas: saved?.allowMaturePersonas ?? false,
+      allowMaturePersonas: saved?.allowMaturePersonas ?? true,
       purgeDelayDays: saved?.purgeDelayDays ?? PURGE_DAYS,
     };
   }
