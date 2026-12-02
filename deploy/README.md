@@ -37,7 +37,7 @@ None of these has been run: the compose was only validated with
    is needed: our mongod has no access control, and the docs' sample sets it to
    `false`.
 2. **mongot config path.** `./mongot/mongot.yml` is mounted at
-   `/mongot-community/config.default.yml`, the path the docs use. Check mongot
+   `/mongot-on-prem/config.default.yml`, the path the docs use. Check mongot
    starts from it (`docker logs ruxia-mongot`).
 3. **`curl` (or `wget`) in the mongot image.** Its healthcheck tries both
    against `localhost:8080/health`. The docs run the check from the host, so
