@@ -235,7 +235,7 @@ export class RunStartService {
     },
   ) {
     const { messages, attachments, runtime, observers } = this.deps;
-    const { assistant, model } = exchange;
+    const { assistant, model, conversation } = exchange;
     // A send that outlived the shutdown's wait fails here, before the context
     // call (a model call), instead of after it.
     if (runtime.stopped()) throw new ShutdownError();
@@ -245,6 +245,7 @@ export class RunStartService {
       systemPrompt: promptOf(
         persona,
         await this.deps.nicknames.userNameFor(String(persona._id)),
+        conversation.scenario,
       ),
       locale: this.actor.locale,
       memory: kit.facts,

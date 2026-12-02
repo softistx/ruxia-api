@@ -386,6 +386,17 @@ type Conversation {
   When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live.
   """
   purgeAt: DateTime
+  """
+  The conversation's own scenario (macros `{{char}}`, `{{persona}}` and
+  `{{user}}` allowed, as stored), which replaces the persona's for this
+  conversation only; null when the persona's scenario applies.
+  """
+  scenario: String
+  """
+  True when the conversation has a scenario of its own, false when it uses the
+  persona's (and follows it when the persona changes).
+  """
+  scenarioOverridden: Boolean!
   """A short title written after the first exchange; null until then."""
   title: String
   """
@@ -1842,6 +1853,19 @@ type Mutation {
     projectId: ID @constraint(maxLength: 64)
   ): Conversation!
   """
+  Sets the scene of one of the member's conversations (trimmed, at most 2,000
+  characters, macros allowed), replacing the persona's scenario for this
+  conversation only; the persona is not changed. A null or blank `scenario`
+  clears it, so the persona's scenario applies again (and follows its later
+  changes). 404 `conversations.errors.not-found`.
+  """
+  setConversationScenario(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The scene, or null to use the persona's."""
+    scenario: String @constraint(maxLength: 2000)
+  ): Conversation!
+  """
   Sets the default monthly budget, in USD (0 to 100000; 0 allows no paid model). Administrators only.
   """
   setDefaultBudget(
@@ -2992,6 +3016,12 @@ input StartConversationInput {
   modelId: String @constraint(minLength: 1, maxLength: 200)
   """The persona to talk to: the member's own or a TEAM one."""
   personaId: ID! @constraint(maxLength: 64)
+  """
+  The scene of this conversation, replacing the persona's scenario (trimmed,
+  at most 2,000 characters, macros allowed). Left out, null or blank: the
+  persona's scenario applies.
+  """
+  scenario: String @constraint(maxLength: 2000)
 }
 
 """

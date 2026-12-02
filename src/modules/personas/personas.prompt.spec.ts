@@ -124,3 +124,18 @@ describe("promptOf macros", () => {
     );
   });
 });
+
+describe("promptOf: a conversation's own scenario", () => {
+  const withScene = { ...profile, scenario: "The persona's scene." };
+
+  test("replaces the persona's scenario, macros expanded", () => {
+    expect(promptOf(withScene, "Ada", "At {{char}}'s, with {{user}}.")).toBe(
+      "You are Lea.\nBe brief.\nScenario:\nAt Lea's, with Ada.",
+    );
+  });
+
+  test("null keeps the persona's; a blank one leaves no scenario at all", () => {
+    expect(promptOf(withScene, "Ada", null)).toBe(promptOf(withScene, "Ada"));
+    expect(promptOf(withScene, "Ada", "  ")).toBe("You are Lea.\nBe brief.");
+  });
+});
