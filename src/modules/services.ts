@@ -14,10 +14,15 @@ import {
   StepUpService,
 } from "./accounts";
 import { AdminSettingsService, AuditService, TeamDefaults } from "./admin";
-import { ArtifactsRunsService, ArtifactsService } from "./artifacts";
-import { AttachmentsService } from "./attachments";
+import {
+  ArtifactsPurge,
+  ArtifactsRunsService,
+  ArtifactsService,
+} from "./artifacts";
+import { AttachmentsPurge, AttachmentsService } from "./attachments";
 import { BudgetsService, noPush } from "./budgets";
 import {
+  ConversationEraser,
   type ConversationsRuntime,
   combinedActionTools,
   conversationsServices,
@@ -318,6 +323,15 @@ function chatSide(
     sends: deps.throttle.sends,
     media: deps.media,
     exports: deps.throttle.exports,
+    resets: deps.throttle.resets,
+    erasure: new ConversationEraser(
+      appMongo,
+      deps.media,
+      new AttachmentsPurge(appMongo, deps.media, (message) =>
+        statusWarning("attachments", message),
+      ),
+      new ArtifactsPurge(appMongo),
+    ),
     warn: statusWarning,
     now: deps.now,
   });

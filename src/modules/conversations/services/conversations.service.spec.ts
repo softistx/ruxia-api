@@ -414,3 +414,76 @@ describe("ConversationsService: snapshotShown", () => {
     ).toEqual({ name: "Sage", avatarKey: null });
   });
 });
+
+describe("ConversationsService: a companion's single thread", () => {
+  const lia = (ada: Member) => persona(ada, { name: "Lia", type: "COMPANION" });
+
+  test("start and open return the same thread, even in a race", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const threads = await Promise.all([
+      ada.conversations.open(personaId),
+      ada.conversations.start({ personaId }),
+      ada.conversations.open(personaId),
+      ada.conversations.start({ personaId }),
+    ]);
+    expect(new Set(threads.map((t) => String(t._id))).size).toBe(1);
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({
+        ownerId: ada.id,
+        personaId: threads[0]?.personaId,
+      }),
+    ).toBe(1);
+  });
+
+  test("each member has a thread of their own with a shared companion", async () => {
+    const ada = await memberOf(kit);
+    const bea = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    await ada.personas.update(personaId, { visibility: "TEAM" });
+    const mine = await ada.conversations.open(personaId);
+    const theirs = await bea.conversations.open(personaId);
+    expect(String(mine._id)).not.toBe(String(theirs._id));
+  });
+
+  test("an assistant keeps several conversations, and open refuses it", async () => {
+    const ada = await memberOf(kit);
+    const sage = await persona(ada);
+    const personaId = String(sage._id);
+    const first = await ada.conversations.start({ personaId });
+    const second = await ada.conversations.start({ personaId });
+    expect(String(first._id)).not.toBe(String(second._id));
+    await expect(ada.conversations.open(personaId)).rejects.toMatchObject(
+      refused("conversations.errors.not-a-companion"),
+    );
+  });
+
+  test("the companion's thread cannot be deleted", async () => {
+    const ada = await memberOf(kit);
+    const thread = await ada.conversations.open(String((await lia(ada))._id));
+    await expect(
+      ada.conversations.delete(String(thread._id)),
+    ).rejects.toMatchObject(refused("conversations.errors.companion-thread"));
+  });
+
+  test("a retired thread stays stored but is unlisted, and a new one opens", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const old = await ada.conversations.open(personaId);
+    await said(ada, String(old._id), new Date());
+    await appMongo.db.conversations.raw.updateOne(
+      { _id: old._id },
+      { $set: { companion: "retired" } },
+    );
+    const fresh = await ada.conversations.open(personaId);
+    expect(String(fresh._id)).not.toBe(String(old._id));
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({ _id: old._id }),
+    ).toBe(1);
+    await said(ada, String(fresh._id), new Date());
+    const listed = await ada.conversations.list({ first: 50 });
+    const ids = listed.edges.map((e) => String(e.node._id));
+    expect(ids).toContain(String(fresh._id));
+    expect(ids).not.toContain(String(old._id));
+  });
+});

@@ -1,0 +1,5 @@
+{
+  "conversations.errors.not-a-companion": "Only a companion has a single conversation and can be reset.",
+  "conversations.errors.companion-thread": "A companion's conversation cannot be deleted: reset it to start again.",
+  "conversations.errors.too-many-resets": "You are resetting too often: try again in {minutes, plural, one {# minute} other {# minutes}}."
+}

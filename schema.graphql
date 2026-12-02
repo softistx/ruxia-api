@@ -1418,7 +1418,9 @@ type Mutation {
   Soft-deletes one of the member's conversations; it can be restored for 30
   days, then it is purged with its messages and exports. 404
   `conversations.errors.not-found`; 409 `conversations.errors.run-in-progress`
-  while an answer is being written (stop it first).
+  while an answer is being written (stop it first); 409
+  `conversations.errors.companion-thread` for a companion's thread (reset it
+  instead).
   """
   deleteConversation(
     """The conversation's id."""
@@ -1572,6 +1574,19 @@ type Mutation {
   markConversationRead(
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Opens the member's one conversation with a COMPANION persona: the existing
+  thread, or a new one when there is none (its first run opens with the
+  persona's greeting, shown before as `Persona.greetingShown`). Two calls at
+  once return the same thread. `startConversation` on a companion does the
+  same. An ASSISTANT has as many conversations as the member starts, so 409
+  `conversations.errors.not-a-companion` for one; 404 for an unknown or
+  unreadable persona.
+  """
+  openCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
   ): Conversation!
   """Starts the registration of a passkey for the viewer."""
   passkeyRegistrationOptions: PasskeyChallenge!
@@ -1746,6 +1761,26 @@ type Mutation {
   `auth.errors.too-many-attempts` past five mailed codes in 10 minutes.
   """
   requestStepUp: StepUpChallenge!
+  """
+  Starts the companion's thread afresh, for good (there is no undo): erases its
+  messages (every branch), attachments, artifacts and exports with their files,
+  clears the member's memory of the persona, and puts the thread back to a new
+  one: no title, project or pin, the persona's default model, and the new scene
+  `scenario` when given (blank or absent follows the persona's own). It is the
+  same conversation, so the member still has exactly one. Only the member's
+  own data is touched. 409 `conversations.errors.not-a-companion` for an
+  assistant; 409 `conversations.errors.run-in-progress` while an answer is
+  being written (stop it first); 429 `conversations.errors.too-many-resets`
+  past 6 resets an hour (burst 3).
+  """
+  resetCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+    """
+    The new scene (at most 2000 characters; macros allowed); blank or null follows the persona's scenario.
+    """
+    scenario: String @constraint(maxLength: 2000)
+  ): Conversation!
   """
   Sets a new password from a reset link's token, and signs the account out
   everywhere: sign in again after it. 400 `auth.errors.invalid-token`, 400
@@ -2000,7 +2035,10 @@ type Mutation {
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
-  is unknown or not enabled (an offline Ollama model is accepted).
+  is unknown or not enabled (an offline Ollama model is accepted). For a
+  COMPANION persona the member has one thread: the existing one is returned
+  (the model and scenario only apply when it is created), see
+  `openCompanionConversation`.
   """
   startConversation(
     """The persona and the model."""
