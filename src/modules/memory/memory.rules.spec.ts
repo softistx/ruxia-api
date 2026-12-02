@@ -31,6 +31,22 @@ describe("factsOf", () => {
     expect(factsOf([])).toBeNull();
   });
 
+  test("a moment is labelled and dated, a fact is not", () => {
+    const block = factsOf([
+      {
+        id: "m",
+        text: "First walk",
+        kind: "moment",
+        createdAt: new Date("2026-12-01T10:00:00Z"),
+      },
+      { id: "f", text: "Likes tea", kind: "fact" },
+    ]);
+    expect(body(block)).toEqual([
+      '- [m] (moment 2026-12-01) "First walk"',
+      '- [f] "Likes tea"',
+    ]);
+  });
+
   test("the facts are framed as data between tags, one JSON string a line, in the order given", () => {
     const block = factsOf([
       { id: "b", text: "Lives in\nLyon" },

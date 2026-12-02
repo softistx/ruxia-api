@@ -50,6 +50,40 @@ describe("MemoryService", () => {
     expect(await ada.memory.list(id)).toEqual([]);
   });
 
+  test("an entry is a fact by default, a moment on request, listed by kind and retyped on update", async () => {
+    const ada = await memberOf(kit);
+    const id = await persona(ada);
+    const fact = await ada.memory.add(id, "Likes tea", "user");
+    await Bun.sleep(5);
+    const moment = await ada.memory.add(id, "First walk", "user", "moment");
+    expect([fact.kind, moment.kind]).toEqual(["fact", "moment"]);
+    expect((await ada.memory.list(id)).map((item) => item.kind)).toEqual([
+      "moment",
+      "fact",
+    ]);
+    expect(
+      (await ada.memory.list(id, "moment")).map((item) => item.text),
+    ).toEqual(["First walk"]);
+    const kept = await ada.memory.update(String(moment._id), "A long walk");
+    expect(kept.kind).toBe("moment");
+    const retyped = await ada.memory.update(
+      String(moment._id),
+      "A long walk",
+      "fact",
+    );
+    expect(retyped.kind).toBe("fact");
+    expect(await ada.memory.clear(id)).toBe(2);
+  });
+
+  test("the prompt block carries a moment with its label", async () => {
+    const ada = await memberOf(kit);
+    const id = await persona(ada);
+    await ada.memory.add(id, "First walk", "user", "moment");
+    const { facts } = await ada.memory.kit(await ada.personas.find(id));
+    expect(facts).toContain("(moment ");
+    expect(facts).toContain('"First walk"');
+  });
+
   test("a blank or over-long text is refused on the field text", async () => {
     const ada = await memberOf(kit);
     const id = await persona(ada);

@@ -10,8 +10,8 @@ function toolsWith(auto: boolean, refuse = false, tainted = () => false) {
   const calls: string[] = [];
   const tools = memoryTools({
     actions: {
-      remember: async (text) => {
-        calls.push(`remember ${text}`);
+      remember: async (text, kind) => {
+        calls.push(`remember ${kind} ${text}`);
         if (refuse) throw itemNotFound();
         return { id: "new" };
       },
@@ -48,7 +48,7 @@ describe("memoryTools", () => {
 
   test("the confirmation lines name the fact", () => {
     const { remember, forget } = toolsWith(false);
-    expect(remember.summarize?.({ text: "Likes tea" })).toBe(
+    expect(remember.summarize?.({ text: "Likes tea", kind: "fact" })).toBe(
       "Remember: Likes tea",
     );
     expect(forget.summarize?.({ id: "a1" })).toBe("Forget: Likes tea");
@@ -61,7 +61,19 @@ describe("memoryTools", () => {
       call("remember", { text: "Hi" }),
     );
     expect(result).toMatchObject({ isError: false, output: { id: "new" } });
-    expect(calls).toEqual(["remember Hi"]);
+    expect(calls).toEqual(["remember fact Hi"]);
+  });
+
+  test("remember takes a kind: a moment is saved and summarised as one", async () => {
+    const { calls, remember } = toolsWith(true);
+    await executeTool(
+      remember,
+      call("remember", { text: "First walk", kind: "moment" }),
+    );
+    expect(calls).toEqual(["remember moment First walk"]);
+    expect(remember.summarize?.({ text: "First walk", kind: "moment" })).toBe(
+      "Remember this moment: First walk",
+    );
   });
 
   test("a blank or over-long text is an input error the model sees", async () => {

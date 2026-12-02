@@ -191,12 +191,14 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.8 `memory` (long-term, per persona and user)
 
-- `MemoryItem { id, ownerId, personaId, text, source: MODEL | USER, createdAt, updatedAt }`.
-- Tools given to a run when the persona enables memory: `remember(text)` (a proposed
+- `MemoryItem { id, ownerId, personaId, text, source: MODEL | USER, kind: FACT | MOMENT, createdAt, updatedAt }`:
+  the relationship journal. A fact is lasting; a moment is something shared, shown to the
+  model with its date. No affinity gauge.
+- Tools given to a run when the persona enables memory: `remember(text, kind)` (a proposed
   action shown to the user, auto-confirmed when the user set "remember without asking"),
   `forget(id)`. The persona's memory items are injected in the system prompt (capped,
   newest first).
-- The user lists, edits, deletes and adds items (`memoryItems(personaId)`,
+- The user lists (optionally by kind), edits, deletes and adds items (`memoryItems(personaId, kind)`,
   `updateMemoryItem`, `deleteMemoryItem`, `clearMemory(personaId)`).
 
 ### 4.9 `mcp-servers`

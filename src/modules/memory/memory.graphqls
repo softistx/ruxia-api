@@ -6,8 +6,16 @@ enum MemorySource {
   USER
 }
 
+"What a journal entry is."
+enum MemoryKind {
+  "A lasting fact about the member: a name, a preference, a constraint."
+  FACT
+  "A moment the member and the persona shared, dated by when it was added."
+  MOMENT
+}
+
 """
-One fact a persona remembers about the signed-in member (spec 4.8). Only its
+One entry of the relationship journal: a fact a persona remembers about the signed-in member (spec 4.8). Only its
 owner reads it: another member gets `memory.errors.not-found`, and so does the
 admin.
 """
@@ -20,6 +28,8 @@ type MemoryItem {
   text: String!
   "Who wrote it."
   source: MemorySource!
+  "Whether it is a fact or a moment."
+  kind: MemoryKind!
   "When it was added."
   createdAt: DateTime!
   "When it last changed."
@@ -32,12 +42,17 @@ extend type Query {
   too), newest first, at most 200. 404 `personas.errors.not-found` for a
   persona the member cannot read.
   """
-  memoryItems("The persona." personaId: ID!): [MemoryItem!]!
+  memoryItems(
+    "The persona."
+    personaId: ID!
+    "Only the entries of this kind; every kind when absent."
+    kind: MemoryKind
+  ): [MemoryItem!]!
 }
 
 extend type Mutation {
   """
-  Adds a fact the member wrote (source USER). 409 `memory.errors.full` past 200
+  Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona; `text` is refused when blank or past 500 characters.
   """
   addMemoryItem(
@@ -45,13 +60,17 @@ extend type Mutation {
     personaId: ID!
     "The fact; at most 500 characters once trimmed."
     text: String! @constraint(maxLength: 2000)
+    "Fact or moment; a fact when absent."
+    kind: MemoryKind = FACT
   ): MemoryItem!
-  "Replaces the text of one of the member's facts. 404 `memory.errors.not-found` for any other."
+  "Replaces the text, and the kind when given, of one of the member's entries. 404 `memory.errors.not-found` for any other."
   updateMemoryItem(
     "The item."
     id: ID!
     "The new text; at most 500 characters once trimmed."
     text: String! @constraint(maxLength: 2000)
+    "The new kind; unchanged when absent."
+    kind: MemoryKind
   ): MemoryItem!
   "Deletes one of the member's facts and answers its id."
   deleteMemoryItem("The item." id: ID!): ID!

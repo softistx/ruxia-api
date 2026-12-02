@@ -981,7 +981,7 @@ type MemberUsage {
 }
 
 """
-One fact a persona remembers about the signed-in member (spec 4.8). Only its
+One entry of the relationship journal: a fact a persona remembers about the signed-in member (spec 4.8). Only its
 owner reads it: another member gets `memory.errors.not-found`, and so does the
 admin.
 """
@@ -990,6 +990,8 @@ type MemoryItem {
   createdAt: DateTime!
   """The item's id."""
   id: ID!
+  """Whether it is a fact or a moment."""
+  kind: MemoryKind!
   """The persona it belongs to."""
   personaId: ID!
   """Who wrote it."""
@@ -998,6 +1000,16 @@ type MemoryItem {
   text: String!
   """When it last changed."""
   updatedAt: DateTime!
+}
+
+"""What a journal entry is."""
+enum MemoryKind {
+  """A lasting fact about the member: a name, a preference, a constraint."""
+  FACT
+  """
+  A moment the member and the persona shared, dated by when it was added.
+  """
+  MOMENT
 }
 
 """Who wrote a remembered fact."""
@@ -1291,10 +1303,12 @@ type Mutation {
     code: String! @constraint(maxLength: 20)
   ): RecoveryCodes!
   """
-  Adds a fact the member wrote (source USER). 409 `memory.errors.full` past 200
+  Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona; `text` is refused when blank or past 500 characters.
   """
   addMemoryItem(
+    """Fact or moment; a fact when absent."""
+    kind: MemoryKind = FACT
     """The persona."""
     personaId: ID!
     """The fact; at most 500 characters once trimmed."""
@@ -2099,11 +2113,13 @@ type Mutation {
     input: MemberSettingsInput!
   ): MemberSettings!
   """
-  Replaces the text of one of the member's facts. 404 `memory.errors.not-found` for any other.
+  Replaces the text, and the kind when given, of one of the member's entries. 404 `memory.errors.not-found` for any other.
   """
   updateMemoryItem(
     """The item."""
     id: ID!
+    """The new kind; unchanged when absent."""
+    kind: MemoryKind
     """The new text; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
@@ -2803,6 +2819,8 @@ type Query {
   persona the member cannot read.
   """
   memoryItems(
+    """Only the entries of this kind; every kind when absent."""
+    kind: MemoryKind
     """The persona."""
     personaId: ID!
   ): [MemoryItem!]!

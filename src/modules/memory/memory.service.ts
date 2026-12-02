@@ -7,7 +7,11 @@ import { invalidInput } from "../../shared/errors";
 import type { PersonaDocument } from "../personas/models";
 import { itemNotFound, memoryFull } from "./memory.errors";
 import type { MemoryMembers, MemoryPersonas } from "./memory.integrity";
-import type { MemoryItemDocument, MemorySource } from "./memory.model";
+import type {
+  MemoryItemDocument,
+  MemoryKind,
+  MemorySource,
+} from "./memory.model";
 import {
   factsOf,
   MAX_ITEMS,
@@ -50,14 +54,21 @@ export class MemoryService {
 
   // The viewer's items for a persona they may read (a deleted one's too),
   // newest first.
-  async list(personaId: string): Promise<MemoryItemDocument[]> {
+  async list(
+    personaId: string,
+    kind?: MemoryKind,
+  ): Promise<MemoryItemDocument[]> {
     const persona = await this.personas.findIncludingDeleted(personaId);
-    return this.itemsOf(persona._id);
+    return this.itemsOf(persona._id, kind);
   }
 
-  private itemsOf(personaId: ObjectId) {
+  private itemsOf(personaId: ObjectId, kind?: MemoryKind) {
     return this.items.findMany({
-      filter: { ownerId: this.actor, personaId },
+      filter: {
+        ownerId: this.actor,
+        personaId,
+        ...(kind === undefined ? {} : { kind }),
+      },
       sort: { createdAt: -1, _id: -1 },
       limit: MAX_ITEMS,
     });
@@ -74,7 +85,12 @@ export class MemoryService {
 
   // Adds an item to the persona's memory (the persona must be readable and not
   // deleted). Refused past 200 items.
-  async add(personaId: string, text: string, source: MemorySource) {
+  async add(
+    personaId: string,
+    text: string,
+    source: MemorySource,
+    kind: MemoryKind = "fact",
+  ) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
     const persona = await this.personas.find(personaId);
@@ -88,6 +104,7 @@ export class MemoryService {
       personaId: persona._id,
       text: text.trim(),
       source,
+      kind,
     });
     return this.keepWithinCap(created);
   }
@@ -107,11 +124,14 @@ export class MemoryService {
     throw memoryFull();
   }
 
-  async update(id: string, text: string) {
+  async update(id: string, text: string, kind?: MemoryKind) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
     const item = await this.find(id);
-    return this.items.update(item._id, { text: text.trim() });
+    return this.items.update(item._id, {
+      text: text.trim(),
+      ...(kind === undefined ? {} : { kind }),
+    });
   }
 
   // Deletes one item and answers its id.
@@ -155,7 +175,8 @@ export class MemoryService {
     };
     const tools = memoryTools({
       actions: {
-        remember: (text) => this.add(String(persona._id), text, "model"),
+        remember: (text, kind) =>
+          this.add(String(persona._id), text, "model", kind),
         forget: (id) => this.forget(persona._id, id),
       },
       texts: new Map(items.map((item) => [String(item._id), item.text])),
@@ -165,6 +186,8 @@ export class MemoryService {
     const shown = items.map((item) => ({
       id: String(item._id),
       text: item.text,
+      kind: item.kind,
+      createdAt: item.createdAt,
     }));
     return {
       facts: factsOf(shown),
