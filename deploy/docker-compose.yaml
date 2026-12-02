@@ -221,8 +221,18 @@ services:
     networks: [data]
     volumes:
       - mongot-data:/data/mongot
-      - ./mongot/mongot.yml:/mongot-community/config.default.yml:ro
+      - ./mongot/mongot.yml:/mongot-on-prem/config.default.yml:ro
     secrets: [mongot_password]
+    # mongot refuses a password file readable by anyone but its owner, and a
+    # compose secret is mounted 0444: copy it to a tmpfs as 0400 first.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -m 400 /run/secrets/mongot_password /run/mongot/password &&
+        exec /mongot-on-prem/mongot --config /mongot-on-prem/config.default.yml
+    tmpfs:
+      - /run/mongot:mode=0700
     depends_on:
       mongo:
         condition: service_healthy
@@ -325,11 +335,15 @@ services:
     image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
     container_name: ruxia-whisper-model
     restart: "no"
-    # root, so it can write the fresh volume (root-owned, 755); no capability
-    # is kept, and the root filesystem is read-only.
+    # root, so it can write the volume whoever created it: whisper's image
+    # seeds it as ubuntu (1000) when that container mounts it first, a fresh
+    # one is root-owned 755. It keeps only CHOWN, DAC_OVERRIDE and FOWNER, and
+    # hands the cache to 1000:1000 so whisper (ubuntu) reads it. The root
+    # filesystem is read-only.
     user: "0:0"
     read_only: true
     cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: ["no-new-privileges:true"]
     entrypoint:
       - sh
@@ -337,10 +351,14 @@ services:
       - >-
         pip install --no-cache-dir --target /tmp/py huggingface_hub==1.9.2 &&
         PYTHONPATH=/tmp/py python -c
-        "from huggingface_hub import snapshot_download; import os; snapshot_download(os.environ['WHISPER_MODEL'])"
+        "from huggingface_hub import snapshot_download; import os; snapshot_download(os.environ['WHISPER_MODEL'])" &&
+        chown -R 1000:1000 /cache
     environment:
       WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
       HF_HUB_CACHE: /cache
+      # plain HTTPS download: the Xet client does not load in this locked-down
+      # container (read-only root, no capability beyond the three above).
+      HF_HUB_DISABLE_XET: "1"
       HOME: /tmp
     networks: [egress]
     volumes:
