@@ -117,4 +117,10 @@ describe("promptOf macros", () => {
       ].join("\n"),
     );
   });
+
+  test("a nickname holding `$&` stays literal", () => {
+    expect(promptOf({ ...profile, description: "Hi {{user}}." }, "$&")).toBe(
+      "You are Lea.\nHi $&.",
+    );
+  });
 });

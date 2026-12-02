@@ -27,12 +27,7 @@ import type {
   PersonaOwner,
   PersonaProjects,
 } from "../personas.integrity";
-import {
-  createIssues,
-  nicknameIssues,
-  nicknameOf,
-  updateIssues,
-} from "../personas.rules";
+import { createIssues, updateIssues } from "../personas.rules";
 import {
   catalogueQuery,
   copyName,
@@ -44,7 +39,6 @@ import {
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
-import { NicknamesService } from "./nicknames.service";
 import { PersonaChecksService } from "./persona-checks.service";
 
 // The admin's featuring is not the owner's edit: a silent update leaves the
@@ -65,7 +59,6 @@ export class PersonasService {
   // same request.
   private readonly checks: PersonaChecksService;
   private readonly featured: FeaturedService;
-  private readonly nicknames: NicknamesService | null;
 
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
@@ -90,7 +83,6 @@ export class PersonasService {
       maturity,
     );
     this.featured = new FeaturedService(mongo, viewer);
-    this.nicknames = viewer ? new NicknamesService(mongo, viewer.id) : null;
   }
 
   // Who owns a persona the viewer already read.
@@ -293,7 +285,6 @@ export class PersonasService {
         );
       }
       await this.personas.delete(id);
-      await this.nicknames?.forgetAll(id);
     } catch (error) {
       if (error instanceof NotFoundError) throw notFound();
       throw error;
@@ -316,26 +307,6 @@ export class PersonasService {
     const persona = await this.read(id);
     if (!ownedBy(persona, this.actor)) throw notOwner();
     return persona;
-  }
-
-  // The viewer's nickname for a persona they already read, null when none.
-  myNickname(personaId: string) {
-    return this.nicknames?.of(personaId) ?? Promise.resolve(null);
-  }
-
-  // Sets (or, blank or null, clears) the viewer's nickname for a persona they
-  // may read; it never changes the persona. Answers the nickname kept.
-  async setNickname(id: string, nickname: string | null | undefined) {
-    const issues = nicknameIssues(nickname);
-    if (issues.length > 0) throw invalidInput(issues);
-    await this.view(id);
-    return this.nicknames?.set(id, nicknameOf(nickname)) ?? null;
-  }
-
-  // What `{{user}}` reads in this persona's texts for the viewer: their
-  // nickname for it, else their display name.
-  async userNameFor(personaId: string) {
-    return (await this.myNickname(personaId)) ?? this.viewer?.name ?? "User";
   }
 
   // The ids of the viewer's own personas bound to a project.

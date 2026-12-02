@@ -9,7 +9,8 @@ import { accountId } from "../../../shared/actors";
 
 // What one member calls themselves for one persona: the `{{user}}` macro of
 // that persona's texts. One row per (member, persona), so a shared persona
-// gives each member their own. Deleted with its persona.
+// gives each member their own. Kept when the persona is soft-deleted, so its
+// conversations keep the name.
 export const personaNicknames = defineCollection({
   name: "personaNicknames",
   schema: z.object({

@@ -690,56 +690,20 @@ describe("PersonasService: mature personas", () => {
   });
 });
 
-describe("PersonasService: nicknames", () => {
-  test("each member has their own nickname on a shared persona, else their name", async () => {
-    const ada = await member({ name: "Ada" });
-    const bea = await member({ name: "Bea" });
-    const shared = await create(ada.service, "Shared", {
-      visibility: "TEAM",
-    });
-    const id = String(shared._id);
-    expect(await bea.service.userNameFor(id)).toBe("Bea");
-    await bea.service.setNickname(id, "  Bee  ");
-    await ada.service.setNickname(id, "Captain");
-    expect(await bea.service.userNameFor(id)).toBe("Bee");
-    expect(await ada.service.userNameFor(id)).toBe("Captain");
-    expect((await bea.service.view(id)).name).toBe("Shared");
-    expect(await bea.service.setNickname(id, "   ")).toBeNull();
-    expect(await bea.service.userNameFor(id)).toBe("Bea");
-    expect(await ada.service.userNameFor(id)).toBe("Captain");
-  });
-
-  test("a nickname is one line of at most 60 characters, on a persona the member reads", async () => {
-    const ada = await member();
-    const bea = await member();
-    const mine = await create(ada.service, "Mine");
-    const id = String(mine._id);
-    await expect(ada.service.setNickname(id, "a\nb")).rejects.toMatchObject({
-      extensions: { code: "validation.errors.invalid-input" },
-    });
-    await expect(
-      ada.service.setNickname(id, "x".repeat(61)),
-    ).rejects.toMatchObject({
-      extensions: { code: "validation.errors.invalid-input" },
-    });
-    expect(await ada.service.setNickname(id, "x".repeat(60))).toHaveLength(60);
-    await expect(bea.service.setNickname(id, "Hi")).rejects.toMatchObject(
-      refused("personas.errors.not-found"),
+test("a soft delete keeps the members' nicknames for the persona", async () => {
+  const ada = await member();
+  const made = await create(ada.service, "Gone");
+  const id = String(made._id);
+  await appMongo
+    .as(ada.id)
+    .db.personaNicknames.upsert(
+      { ownerId: ada.id, personaId: new ObjectId(id) },
+      { nickname: "Cap" },
     );
-  });
-
-  test("deleting the persona removes every member's nickname for it", async () => {
-    const ada = await member();
-    const bea = await member();
-    const made = await create(ada.service, "Gone", { visibility: "TEAM" });
-    const id = String(made._id);
-    await bea.service.setNickname(id, "Bee");
-    await ada.service.setNickname(id, "Cap");
-    await ada.service.remove(id);
-    expect(
-      await appMongo.db.personaNicknames.count({
-        personaId: new ObjectId(id),
-      }),
-    ).toBe(0);
-  });
+  await ada.service.remove(id);
+  expect(
+    await appMongo.db.personaNicknames.raw.countDocuments({
+      personaId: new ObjectId(id),
+    }),
+  ).toBe(1);
 });

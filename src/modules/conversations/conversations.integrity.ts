@@ -5,7 +5,7 @@ import type { BudgetsService } from "../budgets/budgets.service";
 import type { McpServersService } from "../mcp-servers";
 import type { MemoryService } from "../memory";
 import type { ModelsService } from "../models";
-import type { PersonasService } from "../personas";
+import type { NicknamesService, PersonasService } from "../personas";
 import type { ProjectSearchService, ProjectsService } from "../projects";
 import type { ConversationDocument } from "./models";
 
@@ -27,11 +27,15 @@ export type ConversationBudgets = Pick<
   "requireWithin" | "checkAlert"
 >;
 
+// What `{{user}}` reads in the persona's texts: the member's nickname for it,
+// else their display name.
+export type ConversationNicknames = Pick<NicknamesService, "userNameFor">;
+
 // `find` is what starting reads (the viewer's own or a TEAM persona, not
 // deleted); `findIncludingDeleted` what an existing conversation shows.
 export type ConversationPersonas = Pick<
   PersonasService,
-  "find" | "findIncludingDeleted" | "requireOpenable" | "userNameFor"
+  "find" | "findIncludingDeleted" | "requireOpenable"
 >;
 
 // What the sends and the runs need of the attachments: the ids a send names

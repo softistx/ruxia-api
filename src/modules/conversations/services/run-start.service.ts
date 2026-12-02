@@ -23,6 +23,7 @@ import type {
   ConversationMcp,
   ConversationMemory,
   ConversationModels,
+  ConversationNicknames,
   ConversationPersonas,
   ConversationProjects,
 } from "../conversations.integrity";
@@ -57,6 +58,7 @@ export interface RunStartDeps {
   models: ConversationModels;
   budgets: ConversationBudgets;
   personas: ConversationPersonas;
+  nicknames: ConversationNicknames;
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
   attachments: Pick<ConversationAttachments, "expand" | "prepare">;
@@ -242,7 +244,7 @@ export class RunStartService {
     const base = {
       systemPrompt: promptOf(
         persona,
-        await this.deps.personas.userNameFor(String(persona._id)),
+        await this.deps.nicknames.userNameFor(String(persona._id)),
       ),
       locale: this.actor.locale,
       memory: kit.facts,

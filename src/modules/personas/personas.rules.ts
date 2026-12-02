@@ -83,7 +83,7 @@ export const NICKNAME_MAX = 60;
 // What a member's nickname for a persona becomes: trimmed, null when blank
 // (blank or null clears it). A nickname is one line, at most 60 characters.
 export function nicknameIssues(nickname: string | null | undefined) {
-  const text = nickname?.trim() ?? "";
+  const text = nicknameOf(nickname) ?? "";
   const issues: FieldIssue[] = [];
   if (/[\r\n]/.test(text)) {
     issues.push({ path: "nickname", code: "validation.errors.invalid" });

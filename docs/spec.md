@@ -108,7 +108,10 @@ probe, the price table (from upstream; overridable by a migration).
   called `confirmAdult` and a model an administrator marked `unfiltered`.
 - **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
   `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
-  else their display name. Trimmed, one line, at most 60 characters; blank clears it.
+  else their display name. Trimmed, one line, at most 60 characters; blank clears it. The rows
+  outlive a soft-deleted persona. The member never sees raw macros in shown text:
+  `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
+  stay raw for editing).
 - **Creation is minimal**: name, type, optional avatar, a short description (the start of
   `description`), the mature flag and age, and the model (prefilled server-side). Everything else
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old

@@ -83,7 +83,7 @@ type Persona {
   age: Int
   """
   One line that says who it is: its own tagline, else the first sentence of its
-  description (at most 120 characters).
+  description (at most 120 characters), macros replaced.
   """
   tagline: String!
   """
@@ -99,8 +99,14 @@ type Persona {
   system prompt carries it as a section of its own, apart from the description.
   """
   scenario: String!
-  "What it says to open a conversation; null for none."
+  "What it says to open a conversation, as written (macros included); null for none."
   greeting: String
+  """
+  The greeting as the member reads it: `{{char}}` and `{{user}}` replaced by
+  the persona's name and the member's nickname for it (else their display
+  name); null without a greeting. Show this, never `greeting`, in a chat.
+  """
+  greetingShown: String
   "Key of its cover picture (never a URL); null for none."
   coverKey: String
   "Key of the chat background picture (never a URL); null for none."

@@ -1,7 +1,8 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
-import { taglineOf } from "../personas.prompt";
+import { expandMacros, taglineOf } from "../personas.prompt";
 import { shownType, shownVisibility } from "../personas.utils";
+import { namesOf } from "./support";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
 // service decides what the member may read (their own and the team's).
@@ -37,11 +38,11 @@ export const personas: Resolvers = {
       requireMember(ctx);
       return ctx.services.personas.remove(id);
     },
-    setPersonaNickname: (_, { personaId, nickname }, ctx) => {
+    setPersonaNickname: async (_, { personaId, nickname }, ctx) => {
       requireMember(ctx);
-      return ctx.services.personas
-        .setNickname(personaId, nickname)
-        .then(() => ctx.services.personas.view(personaId));
+      const persona = await ctx.services.personas.view(personaId);
+      await ctx.services.nicknames.set(personaId, nickname);
+      return persona;
     },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
       requireAdmin(ctx);
@@ -56,12 +57,23 @@ export const personas: Resolvers = {
     id: (persona) => String(persona._id),
     owner: (persona, _, ctx) => ctx.services.personas.ownerOf(persona.ownerId),
     myNickname: (persona, _, ctx) =>
-      ctx.services.personas.myNickname(String(persona._id)),
+      ctx.services.nicknames.of(String(persona._id)),
+    // What the member reads: the macros replaced, never the raw text.
+    greetingShown: async (persona, _, ctx) =>
+      persona.greeting
+        ? expandMacros(persona.greeting, await namesOf(persona, ctx))
+        : null,
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),
     // Its own tagline, else the first sentence of its description.
-    tagline: (persona) => taglineOf(persona.tagline, persona.description),
+    tagline: async (persona, _, ctx) => {
+      const names = await namesOf(persona, ctx);
+      return taglineOf(
+        expandMacros(persona.tagline, names),
+        expandMacros(persona.description, names),
+      );
+    },
     // What points at the owner's own things (their projects, their MCP
     // servers) is the owner's to read: a member who reads a TEAM persona sees
     // none.

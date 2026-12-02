@@ -83,7 +83,7 @@ const SET_PERSONA_NICKNAME_MUTATION = graphql(`
 
 const MY_NICKNAME_QUERY = graphql(`
   query MyNickname($id: ID!) {
-    persona(id: $id) { id myNickname }
+    persona(id: $id) { id myNickname greeting greetingShown tagline }
   }
 `);
 
@@ -503,6 +503,8 @@ describe("a member's nickname for a persona", () => {
         input: {
           version: made.data?.createPersona.version ?? 0,
           visibility: "TEAM",
+          greeting: "Hi {{user}}, I am {{char}}",
+          tagline: "{{char}} for {{user}}",
         },
       },
     });
@@ -518,6 +520,11 @@ describe("a member's nickname for a persona", () => {
     });
     const mine = await asAda.query(MY_NICKNAME_QUERY, { variables: { id } });
     expect(mine.data?.persona.myNickname).toBeNull();
+    expect(mine.data?.persona.greeting).toBe("Hi {{user}}, I am {{char}}");
+    expect(mine.data?.persona.greetingShown).toBe("Hi Ada, I am Shared");
+    const theirs = await asBea.query(MY_NICKNAME_QUERY, { variables: { id } });
+    expect(theirs.data?.persona.greetingShown).toBe("Hi Bee, I am Shared");
+    expect(theirs.data?.persona.tagline).toBe("Shared for Bee");
     const cleared = await asBea.query(SET_PERSONA_NICKNAME_MUTATION, {
       variables: { personaId: id, nickname: null },
     });
