@@ -81,26 +81,33 @@ describe("personas utils", () => {
   });
 
   test("the catalogue query narrows and orders, one scope per list", () => {
-    const all = catalogueQuery(undefined);
+    const all = catalogueQuery(undefined, true);
     expect(all).toMatchObject({
       filter: { visibility: "team" },
       orderBy: "name",
     });
-    const featured = catalogueQuery({ featuredOnly: true, search: " Zed " });
+    const featured = catalogueQuery(
+      { featuredOnly: true, search: " Zed " },
+      true,
+    );
     expect(featured).toMatchObject({
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
     expect(featured.filter.$or).toHaveLength(2);
+    expect(all.filter).not.toHaveProperty("mature");
+    expect(catalogueQuery(undefined, false).filter).toMatchObject({
+      mature: { $ne: true },
+    });
     expect(
       new Set([
         all.scope,
         featured.scope,
-        catalogueQuery({ search: "q" }).scope,
+        catalogueQuery({ search: "q" }, true).scope,
       ]).size,
     ).toBe(3);
-    expect(catalogueQuery({ search: "ZED" }).scope).toBe(
-      catalogueQuery({ search: " zed" }).scope,
+    expect(catalogueQuery({ search: "ZED" }, true).scope).toBe(
+      catalogueQuery({ search: " zed" }, true).scope,
     );
   });
 

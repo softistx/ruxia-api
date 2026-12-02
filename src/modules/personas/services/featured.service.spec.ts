@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
-import { maturityOf } from "~/maturity";
+import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
@@ -19,7 +19,7 @@ const projectsOf = (viewer: Viewer | null) =>
     () => new Date(),
     async () => 0,
   );
-const avatars = new AvatarsService(appMongo);
+const avatars = new AvatarsService(appMongo, avatarMaturityOf());
 const models = new ModelsService(appMongo, noStatuses, () => {});
 const model = "claude-sonnet-5-5";
 beforeAll(() => appMongo.db.personas.raw.deleteMany({}));

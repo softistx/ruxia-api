@@ -169,11 +169,13 @@ export const uniqueIds = (ids: readonly string[]) => [...new Set(ids)];
 export const escapeRegex = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// What the catalogue reads: the TEAM personas, narrowed by the filter, in the
+// What the catalogue reads: the TEAM personas (the mature ones only when
+// `matureOpen`: the team allows them and the viewer confirmed), narrowed by the filter, in the
 // order that suits it (the featured ones by rank, else by name), and the
 // fingerprint that binds a cursor to that list.
 export function catalogueQuery(
   filter: PersonaCatalogueFilter | null | undefined,
+  matureOpen: boolean,
 ) {
   const search = filter?.search?.trim() ?? "";
   const featuredOnly = filter?.featuredOnly === true;
@@ -181,11 +183,17 @@ export function catalogueQuery(
   return {
     filter: {
       visibility: "team" as const,
+      // A mature persona is listed only to a viewer who may open it.
+      ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
       ...(search !== "" && { $or: [{ name: pattern }, { tagline: pattern }] }),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
-    scope: cursorScopeOf("catalogue", [search.toLowerCase(), featuredOnly]),
+    scope: cursorScopeOf("catalogue", [
+      search.toLowerCase(),
+      featuredOnly,
+      matureOpen,
+    ]),
   };
 }
 

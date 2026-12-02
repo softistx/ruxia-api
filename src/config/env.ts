@@ -218,7 +218,15 @@ export const env = defineEnv(
     PORT: z.coerce.number().default(3000),
   },
   {
-    secret: ["MAIL_URL", "SMTP_PASSWORD", "S3_SECRET_KEY", "ANTHROPIC_API_KEY"],
+    secret: [
+      "MAIL_URL",
+      "SMTP_PASSWORD",
+      "S3_ACCESS_KEY",
+      "S3_SECRET_KEY",
+      "ANTHROPIC_API_KEY",
+      "API_PROXY_SECRET",
+      "TOTP_KEYS",
+    ],
   },
 );
 

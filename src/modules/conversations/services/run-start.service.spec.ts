@@ -118,3 +118,40 @@ describe("the start path", () => {
     expect(again.userMessage.parts).toEqual([{ type: "text", text: "Again" }]);
   });
 });
+
+describe("the mature gate on a send", () => {
+  const matureConversation = async (
+    ada: Awaited<ReturnType<typeof memberOf>>,
+    ownerId: string,
+  ) => {
+    const persona = await appMongo.db.personas.create({
+      ownerId,
+      name: "Lea",
+      defaultModelId: sonnet,
+      mature: true,
+      age: 30,
+    });
+    const conversation = await ada.conversations.start({
+      personaId: String(persona._id),
+    });
+    return String(conversation._id);
+  };
+
+  test("refuses a send once the team forbids mature personas, or the member is not confirmed", async () => {
+    const answers = { allowed: true, confirmed: true };
+    const ada = await memberOf(kit, {
+      adapters: scripted("one", "two"),
+      maturity: answers,
+    });
+    const id = await matureConversation(ada, ada.id);
+    answers.allowed = false;
+    await expect(
+      ada.runs.send({ conversationId: id, text: "again" }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-not-allowed"));
+    answers.allowed = true;
+    answers.confirmed = false;
+    await expect(
+      ada.runs.send({ conversationId: id, text: "again" }),
+    ).rejects.toMatchObject(refused("personas.errors.adult-not-confirmed"));
+  });
+});

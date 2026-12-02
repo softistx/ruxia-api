@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
-import { maturityOf } from "~/maturity";
+import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
@@ -19,7 +19,7 @@ const projectsOf = (viewer: Viewer | null) =>
     () => new Date(),
     async () => 0,
   );
-const avatars = new AvatarsService(appMongo);
+const avatars = new AvatarsService(appMongo, avatarMaturityOf());
 const models = new ModelsService(appMongo, noStatuses, () => {});
 const model = "claude-sonnet-5-5";
 const offline = "spec-personas:offline";
@@ -635,6 +635,19 @@ describe("PersonasService: mature personas", () => {
     );
     expect((await ada.service.find(made)).mature).toBe(true);
     expect((await ada.service.duplicate(made)).mature).toBe(true);
+  });
+
+  test("the catalogue hides a mature TEAM persona from a member who may not open it", async () => {
+    const ada = await member();
+    const name = `Hidden ${crypto.randomUUID().slice(0, 8)}`;
+    await mature(ada.service, { name, visibility: "TEAM" });
+    const listed = async (viewer: { service: PersonasService }) =>
+      (await viewer.service.catalogue({ filter: { search: name } })).edges.map(
+        (e) => e.node.name,
+      );
+    expect(await listed(ada)).toEqual([name]);
+    expect(await listed(await member({ confirmed: false }))).toEqual([]);
+    expect(await listed(await member({ allowed: false }))).toEqual([]);
   });
 
   test("the owner can still clear the flag when the team forbids mature personas", async () => {

@@ -46,6 +46,12 @@ export class PersonaChecksService {
     if (!(await this.maturity.confirmed())) throw adultNotConfirmed();
   }
 
+  // Whether the viewer may open a mature persona: the team allows them and
+  // the viewer confirmed being 18 or older.
+  async matureOpen() {
+    return (await this.maturity.allowed()) && (await this.maturity.confirmed());
+  }
+
   // Making or keeping a persona mature: an age of 18 or more, a team that
   // allows it, a viewer who confirmed being an adult and an unfiltered model.
   // The first refusal wins, in that order.

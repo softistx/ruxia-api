@@ -2,7 +2,12 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { appMongo } from "../../../config/db";
 import { AvatarsService } from "./avatars.service";
 
-const avatars = new AvatarsService(appMongo);
+const adults = new Set<string>();
+let teamAllows = true;
+const avatars = new AvatarsService(appMongo, {
+  allowed: async () => teamAllows,
+  confirmedBy: async (id) => adults.has(id),
+});
 const owner = "0190b1c0-0000-7000-8000-000000000001";
 const other = "0190b1c0-0000-7000-8000-000000000002";
 
@@ -10,13 +15,19 @@ beforeAll(async () => {
   await appMongo.db.personas.raw.deleteMany({});
 });
 
-const persona = (avatarKey: string, visibility: "private" | "team") =>
+const persona = (
+  avatarKey: string,
+  visibility: "private" | "team",
+  mature = false,
+) =>
   appMongo.as(owner).db.personas.create({
     ownerId: owner,
     name: "P",
     avatarKey,
     defaultModelId: "claude-sonnet-5-5",
     visibility,
+    mature,
+    ...(mature && { age: 30 }),
   });
 
 describe("AvatarsService", () => {
@@ -45,5 +56,20 @@ describe("AvatarsService", () => {
     expect(await avatars.mayRead(other, shared)).toBe(true);
     await appMongo.as(owner).db.personas.delete(team._id);
     expect(await avatars.mayRead(other, shared)).toBe(true);
+  });
+
+  test("a mature TEAM persona's avatar is read only by a member who may open it", async () => {
+    const key = crypto.randomUUID();
+    await persona(key, "team", true);
+    adults.add(other);
+    teamAllows = true;
+    expect(await avatars.mayRead(owner, key)).toBe(true);
+    expect(await avatars.mayRead(other, key)).toBe(true);
+    const stranger = "0190b1c0-0000-7000-8000-000000000003";
+    expect(await avatars.mayRead(stranger, key)).toBe(false);
+    teamAllows = false;
+    expect(await avatars.mayRead(other, key)).toBe(false);
+    expect(await avatars.mayRead(owner, key)).toBe(true);
+    teamAllows = true;
   });
 });
