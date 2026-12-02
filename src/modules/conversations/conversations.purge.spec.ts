@@ -7,6 +7,7 @@ import { authApp } from "~/auth";
 import { clearBudgets } from "~/budgets";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 import { RESTORE_WINDOW_MS } from "../../shared/retention";
 import { ArtifactsPurge } from "../artifacts";
@@ -124,7 +125,7 @@ describe("ConversationsPurge", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },

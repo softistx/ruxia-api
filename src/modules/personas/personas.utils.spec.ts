@@ -12,6 +12,7 @@ import {
   readableBy,
   shownVisibility,
   storedVisibility,
+  taglineOf,
   uniqueIds,
   updatePatch,
 } from "./personas.utils";
@@ -94,7 +95,7 @@ describe("personas utils", () => {
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
-    expect(featured.filter.$or).toHaveLength(2);
+    expect(featured.filter.$or).toHaveLength(3);
     expect(all.filter).not.toHaveProperty("mature");
     expect(catalogueQuery(undefined, false).filter).toMatchObject({
       mature: { $ne: true },
@@ -138,55 +139,74 @@ describe("personas utils", () => {
 const profile = {
   name: "Lea",
   age: null,
-  pronouns: null,
-  role: null,
-  traits: [],
-  interests: [],
-  story: null,
-  speakingStyle: null,
   greeting: null,
-  personality: "  Be brief.  ",
+  scenario: "",
+  description: "  Be brief.  ",
 };
 
 describe("promptOf", () => {
-  test("a persona with no profile is its instructions alone", () => {
+  test("a persona with only a description is that description", () => {
     expect(promptOf(profile)).toBe("Be brief.");
-    expect(promptOf({ ...profile, personality: "" })).toBe("");
+    expect(promptOf({ ...profile, description: "" })).toBe("");
   });
 
-  test("compiles the structured profile before the instructions", () => {
+  test("compiles identity, description, greeting, then the scenario as its own section", () => {
     expect(
       promptOf({
         ...profile,
         age: 28,
-        pronouns: "she/her",
-        role: "Sailor",
-        traits: ["kind", "witty"],
-        interests: ["boats"],
-        story: "Grew up by the sea.",
-        speakingStyle: "Short and warm.",
+        description: "A sailor, kind and witty.",
         greeting: "Ahoy!",
+        scenario: "  A rainy harbour at dusk.  ",
       }),
     ).toBe(
       [
         "You are Lea.",
-        "Pronouns: she/her",
         "Age: 28",
-        "Role: Sailor",
-        "Traits: kind, witty",
-        "Interests: boats",
-        "Story: Grew up by the sea.",
-        "Speaking style: Short and warm.",
+        "A sailor, kind and witty.",
         "You open a conversation with this greeting: Ahoy!",
-        "Be brief.",
+        "Scenario:",
+        "A rainy harbour at dusk.",
       ].join("\n"),
     );
   });
 
   test("leaves out what is not set", () => {
-    expect(promptOf({ ...profile, traits: ["kind"], personality: "" })).toBe(
-      "You are Lea.\nTraits: kind",
+    expect(promptOf({ ...profile, scenario: "A quay." })).toBe(
+      "You are Lea.\nBe brief.\nScenario:\nA quay.",
     );
+    expect(promptOf({ ...profile, age: 30, description: "" })).toBe(
+      "You are Lea.\nAge: 30",
+    );
+  });
+
+  test("macros stay plain text", () => {
+    expect(
+      promptOf({ ...profile, description: "{{char}} meets {{user}}." }),
+    ).toBe("{{char}} meets {{user}}.");
+  });
+});
+
+describe("taglineOf", () => {
+  test("its own tagline wins, trimmed", () => {
+    expect(taglineOf("  Own line ", "Something else. More.")).toBe("Own line");
+  });
+
+  test("without one, the first sentence of the description", () => {
+    expect(taglineOf("", "A calm guide. She loves maps.")).toBe(
+      "A calm guide.",
+    );
+    expect(taglineOf("  ", "Wow! Really?")).toBe("Wow!");
+    expect(taglineOf("", "First line\nSecond line.")).toBe("First line");
+    expect(taglineOf("", "Version 1.5 is nice")).toBe("Version 1.5 is nice");
+    expect(taglineOf("", "")).toBe("");
+  });
+
+  test("a long line is cut at 120 characters with an ellipsis", () => {
+    const cut = taglineOf("", "w".repeat(300));
+    expect(cut).toHaveLength(120);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(taglineOf("w".repeat(120), "")).toHaveLength(120);
   });
 });
 
@@ -206,7 +226,11 @@ describe("maturityAfter and the profile patch", () => {
   test("updatePatch writes only the profile fields named, blank text clearing", () => {
     const persona = { ...current, visibility: "private", tools } as never;
     expect(
-      updatePatch(persona, { pronouns: "  ", traits: [" a ", "a"], age: null }),
-    ).toEqual({ pronouns: null, traits: ["a"], age: null });
+      updatePatch(persona, {
+        description: "  Kind.  ",
+        scenario: " A quay. ",
+        age: null,
+      }),
+    ).toEqual({ description: "Kind.", scenario: "A quay.", age: null });
   });
 });

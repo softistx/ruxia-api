@@ -33,12 +33,9 @@ import {
   copyName,
   isPersonaId,
   maturityAfter,
-  mergedTools,
   ownedBy,
   profileOf,
   readableBy,
-  storedVisibility,
-  uniqueIds,
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
@@ -177,8 +174,6 @@ export class PersonasService {
     const issues = [
       ...createIssues(input),
       ...(await this.checks.linkIssues(input)),
-      ...(await this.checks.projectIssues(input.projectIds)),
-      ...(await this.checks.mcpIssues(input.tools?.mcpServerIds, [])),
     ];
     if (issues.length > 0) throw invalidInput(issues);
     const defaultModelId =
@@ -196,16 +191,7 @@ export class PersonasService {
       ownerId: this.actor,
       name: input.name.trim(),
       avatarKey: input.avatarKey ?? null,
-      tagline: (input.tagline ?? "").trim(),
-      personality: input.personality ?? "",
       defaultModelId,
-      tools: mergedTools(
-        { webSearch: false, artifacts: false, memory: false, mcpServerIds: [] },
-        input.tools,
-      ),
-      projectIds: uniqueIds(input.projectIds ?? []),
-      voiceId: input.voiceId ?? null,
-      visibility: storedVisibility(input.visibility ?? "PRIVATE"),
     });
   }
 
@@ -268,12 +254,6 @@ export class PersonasService {
       type: source.type,
       mature: source.mature,
       age: source.age,
-      pronouns: source.pronouns,
-      role: source.role,
-      traits: source.traits,
-      interests: source.interests,
-      story: source.story,
-      speakingStyle: source.speakingStyle,
       greeting: source.greeting,
       coverKey: source.coverKey,
       chatBackgroundKey: source.chatBackgroundKey,
@@ -282,7 +262,8 @@ export class PersonasService {
       name: copyName(source.name, this.viewer?.locale ?? "fr"),
       avatarKey: source.avatarKey,
       tagline: source.tagline,
-      personality: source.personality,
+      description: source.description,
+      scenario: source.scenario,
       defaultModelId: source.defaultModelId,
       tools: own ? source.tools : { ...source.tools, mcpServerIds: [] },
       projectIds: own ? source.projectIds : [],

@@ -4,6 +4,7 @@ import type { ObjectId } from "mongodb";
 import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 
 const kit = authApp();
@@ -28,7 +29,7 @@ async function proposing() {
       "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
     }),
   });
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { memory: true },

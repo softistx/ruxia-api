@@ -7,7 +7,7 @@ import { appMongo } from "../../config/db";
 
 const CREATE_PERSONA_MUTATION = graphql(`
   mutation CreatePersona($input: CreatePersonaInput!) {
-    createPersona(input: $input) { id ownerId mine name avatarKey tagline personality
+    createPersona(input: $input) { id ownerId mine name avatarKey tagline description scenario
       defaultModelId tools { webSearch artifacts memory mcpServerIds }
       projectIds voiceId visibility featured featuredRank version }
   }
@@ -15,7 +15,8 @@ const CREATE_PERSONA_MUTATION = graphql(`
 
 const UPDATE_PERSONA_MUTATION = graphql(`
   mutation UpdatePersona($id: ID!, $input: UpdatePersonaInput!) {
-    updatePersona(id: $id, input: $input) { id name visibility featured version }
+    updatePersona(id: $id, input: $input) { id name visibility featured version
+      description scenario tagline tools { webSearch mcpServerIds } projectIds }
   }
 `);
 
@@ -95,21 +96,32 @@ describe("personas over /graphql", () => {
     const p1 = bound.data?.createProject.id ?? "";
     const created = await client.query(CREATE_PERSONA_MUTATION, {
       variables: {
+        input: { name: "Sage", defaultModelId: model },
+      },
+    });
+    const first = created.data?.createPersona;
+    const bind = await client.query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id: first?.id ?? "",
         input: {
-          name: "Sage",
-          defaultModelId: model,
+          version: first?.version ?? 0,
           tools: { webSearch: true },
           projectIds: [p1],
         },
       },
     });
-    const persona = created.data?.createPersona;
-    expect(persona).toMatchObject({
+    expect(bind.errors).toBeUndefined();
+    expect(first).toMatchObject({
       ownerId: ada.userId,
       mine: true,
       name: "Sage",
       visibility: "PRIVATE",
       featured: false,
+      description: "",
+      scenario: "",
+    });
+    const persona = bind.data?.updatePersona;
+    expect(persona).toMatchObject({
       tools: { webSearch: true, mcpServerIds: [] },
       projectIds: [p1],
     });
@@ -173,11 +185,18 @@ describe("personas over /graphql", () => {
     const ada = await signedInAccount(kit);
     const bea = await signedInAccount(kit);
     const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
-      variables: {
-        input: { name: "Teamie", defaultModelId: model, visibility: "TEAM" },
-      },
+      variables: { input: { name: "Teamie", defaultModelId: model } },
     });
     const id = made.data?.createPersona.id ?? "";
+    await kit.client(ada.token).query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id,
+        input: {
+          version: made.data?.createPersona.version ?? 0,
+          visibility: "TEAM",
+        },
+      },
+    });
     const asBea = kit.client(bea.token);
     const read = await asBea.query(PERSONA_QUERY, { variables: { id } });
     expect(read.data?.persona).toMatchObject({
@@ -219,11 +238,19 @@ describe("personas over /graphql", () => {
     const ids: string[] = [];
     for (const name of ["F1", "F2"]) {
       const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
+        variables: { input: { name, defaultModelId: model } },
+      });
+      const madeId = made.data?.createPersona.id ?? "";
+      await kit.client(ada.token).query(UPDATE_PERSONA_MUTATION, {
         variables: {
-          input: { name, defaultModelId: model, visibility: "TEAM" },
+          id: madeId,
+          input: {
+            version: made.data?.createPersona.version ?? 0,
+            visibility: "TEAM",
+          },
         },
       });
-      ids.push(made.data?.createPersona.id ?? "");
+      ids.push(madeId);
     }
     const asAdmin = kit.client(admin.token);
     for (const id of ids) {
@@ -289,8 +316,7 @@ describe("personas over /graphql", () => {
     const client = kit.client(ada.token);
     for (const input of [
       { name: "n".repeat(81), defaultModelId: model },
-      { name: "n", defaultModelId: model, tagline: "t".repeat(161) },
-      { name: "n", defaultModelId: model, personality: "p".repeat(20_001) },
+      { name: "n", defaultModelId: model, description: "d".repeat(2001) },
     ]) {
       const result = await client.query(CREATE_PERSONA_MUTATION, {
         variables: { input },
@@ -301,6 +327,54 @@ describe("personas over /graphql", () => {
       variables: { input: { name: "n", defaultModelId: "no-such-model" } },
     });
     expect(codeOf(unknown)).toBe("personas.errors.model-unavailable");
+  });
+
+  test("description, scenario and tagline: the update limits and the tagline fallback", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const client = kit.client(ada.token);
+    const made = await client.query(CREATE_PERSONA_MUTATION, {
+      variables: {
+        input: {
+          name: "Mira",
+          defaultModelId: model,
+          description: "  A calm guide. She loves maps.  ",
+        },
+      },
+    });
+    const persona = made.data?.createPersona;
+    expect(persona).toMatchObject({
+      description: "A calm guide. She loves maps.",
+      scenario: "",
+      tagline: "A calm guide.",
+    });
+    const id = persona?.id ?? "";
+    for (const input of [
+      { tagline: "t".repeat(121) },
+      { tagline: "one\ntwo" },
+      { scenario: "s".repeat(2001) },
+      { description: "d".repeat(20_001) },
+    ]) {
+      const refused = await client.query(UPDATE_PERSONA_MUTATION, {
+        variables: { id, input: { version: persona?.version ?? 0, ...input } },
+      });
+      expect(codeOf(refused)).toBe("validation.errors.invalid-input");
+    }
+    const set = await client.query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id,
+        input: {
+          version: persona?.version ?? 0,
+          tagline: "Her own line",
+          scenario: "A rainy harbour.",
+          description: "x".repeat(2500),
+        },
+      },
+    });
+    expect(set.data?.updatePersona).toMatchObject({
+      tagline: "Her own line",
+      scenario: "A rainy harbour.",
+    });
   });
 
   test("an avatar goes through the media route and links by key", async () => {
@@ -371,17 +445,20 @@ describe("what a persona points at is its owner's", () => {
     });
     const projectId = project.data?.createProject.id ?? "";
     const created = await owner.query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Shared", defaultModelId: model } },
+    });
+    const id = created.data?.createPersona.id ?? "";
+    await owner.query(UPDATE_PERSONA_MUTATION, {
       variables: {
+        id,
         input: {
-          name: "Shared",
-          defaultModelId: model,
+          version: created.data?.createPersona.version ?? 0,
           visibility: "TEAM",
           projectIds: [projectId],
           tools: { mcpServerIds: [serverId] },
         },
       },
     });
-    const id = created.data?.createPersona.id ?? "";
     const mine = await owner.query(READ_BOUND, { variables: { id } });
     expect(mine.data?.persona).toMatchObject({
       projectIds: [projectId],

@@ -9,15 +9,14 @@ import { type FieldIssue, required } from "../../shared/errors";
 const keptFields = [
   "name",
   "tagline",
-  "personality",
+  "description",
+  "scenario",
   "defaultModelId",
   "tools",
   "projectIds",
   "visibility",
   "type",
   "mature",
-  "traits",
-  "interests",
   "gallery",
 ] as const;
 
@@ -46,6 +45,7 @@ function mediaKeys(input: {
 // that is not one (a UUID). Each issue is on its path.
 function sharedIssues(input: {
   name?: string | null | undefined;
+  tagline?: string | null | undefined;
   avatarKey?: string | null | undefined;
   coverKey?: string | null | undefined;
   chatBackgroundKey?: string | null | undefined;
@@ -54,6 +54,13 @@ function sharedIssues(input: {
   const issues: FieldIssue[] = [];
   if (typeof input.name === "string" && input.name.trim() === "") {
     issues.push({ path: "name", code: "validation.errors.required" });
+  }
+  // The tagline is one line.
+  if (
+    typeof input.tagline === "string" &&
+    /[\r\n]/.test(input.tagline.trim())
+  ) {
+    issues.push({ path: "tagline", code: "validation.errors.invalid" });
   }
   for (const [path, key] of mediaKeys(input)) {
     if (typeof key === "string" && !isMediaKey(key)) {

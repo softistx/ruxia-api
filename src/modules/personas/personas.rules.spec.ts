@@ -18,9 +18,7 @@ describe("personas rules", () => {
 
   test("a cover, a background and a gallery key that are not media keys are refused on their path", () => {
     expect(
-      createIssues({
-        name: "Ada",
-        defaultModelId: "m",
+      updateIssues({
         coverKey: "x",
         chatBackgroundKey: key,
         gallery: [{ key }, { key: "y" }],
@@ -36,14 +34,14 @@ describe("personas rules", () => {
       updateIssues({
         type: null,
         mature: null,
-        traits: null,
-        interests: null,
+        description: null,
+        scenario: null,
         gallery: null,
         age: null,
-        pronouns: null,
+        greeting: null,
         coverKey: null,
       }).map((issue) => issue.path),
-    ).toEqual(["type", "mature", "traits", "interests", "gallery"]);
+    ).toEqual(["description", "scenario", "type", "mature", "gallery"]);
   });
 
   test("an update refuses a null on what cannot be cleared, not on the avatar or voice", () => {
@@ -51,7 +49,6 @@ describe("personas rules", () => {
       updateIssues({
         name: null,
         tagline: null,
-        personality: null,
         defaultModelId: null,
         tools: null,
         projectIds: null,
@@ -62,12 +59,19 @@ describe("personas rules", () => {
     ).toEqual([
       "name",
       "tagline",
-      "personality",
       "defaultModelId",
       "tools",
       "projectIds",
       "visibility",
     ]);
     expect(updateIssues({ avatarKey: null, voiceId: null })).toEqual([]);
+  });
+
+  test("a tagline is one line: a line break is refused on its path", () => {
+    expect(updateIssues({ tagline: "one\ntwo" })).toEqual([
+      { path: "tagline", code: "validation.errors.invalid" },
+    ]);
+    expect(createIssues({ name: "Ada", defaultModelId: "m" })).toEqual([]);
+    expect(updateIssues({ tagline: "  a line  " })).toEqual([]);
   });
 });

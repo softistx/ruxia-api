@@ -44,11 +44,6 @@ export const textOrNull = (text: string | null | undefined) => {
   return trimmed === "" ? null : trimmed;
 };
 
-// A list of words as stored: trimmed, blanks and repeats dropped.
-export const wordsOf = (words: readonly string[] | null | undefined) => [
-  ...new Set((words ?? []).map((word) => word.trim()).filter(Boolean)),
-];
-
 // The gallery as stored: the keys, each description trimmed.
 export const galleryOf = (
   items: readonly PersonaGalleryItemInput[] | null | undefined,
@@ -59,22 +54,42 @@ export const galleryOf = (
     sensitive: item.sensitive ?? false,
   }));
 
-// What a new persona stores of its type, maturity, profile and media.
+// What a new persona stores of its type, maturity and description: the rest
+// is set later through the update.
 export const profileOf = (input: CreatePersonaInput) => ({
   type: storedType(input.type ?? "ASSISTANT"),
   mature: input.mature ?? false,
   age: input.age ?? null,
-  pronouns: textOrNull(input.pronouns),
-  role: textOrNull(input.role),
-  traits: wordsOf(input.traits),
-  interests: wordsOf(input.interests),
-  story: textOrNull(input.story),
-  speakingStyle: textOrNull(input.speakingStyle),
-  greeting: textOrNull(input.greeting),
-  coverKey: input.coverKey ?? null,
-  chatBackgroundKey: input.chatBackgroundKey ?? null,
-  gallery: galleryOf(input.gallery),
+  description: input.description?.trim() ?? "",
 });
+
+// The longest tagline a listing shows.
+export const TAGLINE_MAX = 120;
+
+// The one line a listing shows for a persona: its tagline, else the first
+// sentence of its description (cut at the first `.`, `!` or `?` that ends a
+// word, or at a newline), shortened to `TAGLINE_MAX` characters.
+export function taglineOf(tagline: string, description: string) {
+  const own = tagline.trim();
+  const text = own === "" ? firstSentence(description) : own;
+  return text.length <= TAGLINE_MAX
+    ? text
+    : `${text.slice(0, TAGLINE_MAX - 1).trimEnd()}…`;
+}
+
+function firstSentence(description: string) {
+  const text = description.trim();
+  const end = text.search(/[.!?](?=\s|$)|[\r\n]/);
+  if (end === -1) return text;
+  return text
+    .slice(
+      0,
+      text[end] === "." || text[end] === "!" || text[end] === "?"
+        ? end + 1
+        : end,
+    )
+    .trim();
+}
 
 // What decides whether a persona may be mature, after an update: the input's
 // value where it names one, else the stored one.
@@ -87,43 +102,31 @@ export const maturityAfter = (
   modelId: input.defaultModelId ?? current.defaultModelId,
 });
 
-// The system prompt of a persona: its structured profile (when any of it is
-// set), then its free-text instructions. A persona with no profile reads as
-// its instructions alone.
+// The system prompt of a persona: its identity (name, age), its description,
+// the greeting it opens with, then its scenario as a block of its own. A
+// persona with nothing but a description reads as that description alone.
 export function promptOf(
   persona: Pick<
     PersonaDocument,
-    | "name"
-    | "age"
-    | "pronouns"
-    | "role"
-    | "traits"
-    | "interests"
-    | "story"
-    | "speakingStyle"
-    | "greeting"
-    | "personality"
+    "name" | "age" | "description" | "scenario" | "greeting"
   >,
 ) {
-  const lines = [
-    persona.pronouns && `Pronouns: ${persona.pronouns}`,
-    persona.age !== null && `Age: ${persona.age}`,
-    persona.role && `Role: ${persona.role}`,
-    persona.traits.length > 0 && `Traits: ${persona.traits.join(", ")}`,
-    persona.interests.length > 0 &&
-      `Interests: ${persona.interests.join(", ")}`,
-    persona.story && `Story: ${persona.story}`,
-    persona.speakingStyle && `Speaking style: ${persona.speakingStyle}`,
-    persona.greeting &&
-      `You open a conversation with this greeting: ${persona.greeting}`,
-  ].filter((line): line is string => typeof line === "string");
-  const instructions = persona.personality.trim();
-  if (lines.length === 0) return instructions;
+  const description = persona.description.trim();
+  const scenario = persona.scenario.trim();
+  const greeting = persona.greeting?.trim() ?? "";
+  if (persona.age === null && scenario === "" && greeting === "") {
+    return description;
+  }
   return [
     `You are ${persona.name}.`,
-    ...lines,
-    ...(instructions === "" ? [] : [instructions]),
-  ].join("\n");
+    persona.age !== null && `Age: ${persona.age}`,
+    description,
+    greeting !== "" &&
+      `You open a conversation with this greeting: ${greeting}`,
+    scenario !== "" && `Scenario:\n${scenario}`,
+  ]
+    .filter((part): part is string => typeof part === "string" && part !== "")
+    .join("\n");
 }
 
 // A member reads a persona of their own and every TEAM one; the owner alone
@@ -186,7 +189,13 @@ export function catalogueQuery(
       // A mature persona is listed only to a viewer who may open it.
       ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
-      ...(search !== "" && { $or: [{ name: pattern }, { tagline: pattern }] }),
+      ...(search !== "" && {
+        $or: [
+          { name: pattern },
+          { tagline: pattern },
+          { description: pattern },
+        ],
+      }),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
     scope: cursorScopeOf("catalogue", [
@@ -209,7 +218,8 @@ export function updatePatch(
     ...(given(input.name) && { name: input.name.trim() }),
     ...(input.avatarKey !== undefined && { avatarKey: input.avatarKey }),
     ...(given(input.tagline) && { tagline: input.tagline.trim() }),
-    ...(given(input.personality) && { personality: input.personality }),
+    ...(given(input.description) && { description: input.description.trim() }),
+    ...(given(input.scenario) && { scenario: input.scenario.trim() }),
     ...(given(input.defaultModelId) && {
       defaultModelId: input.defaultModelId,
     }),
@@ -226,16 +236,6 @@ export function updatePatch(
     ...(given(input.type) && { type: storedType(input.type) }),
     ...(given(input.mature) && { mature: input.mature }),
     ...(input.age !== undefined && { age: input.age }),
-    ...(input.pronouns !== undefined && {
-      pronouns: textOrNull(input.pronouns),
-    }),
-    ...(input.role !== undefined && { role: textOrNull(input.role) }),
-    ...(given(input.traits) && { traits: wordsOf(input.traits) }),
-    ...(given(input.interests) && { interests: wordsOf(input.interests) }),
-    ...(input.story !== undefined && { story: textOrNull(input.story) }),
-    ...(input.speakingStyle !== undefined && {
-      speakingStyle: textOrNull(input.speakingStyle),
-    }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),
     }),

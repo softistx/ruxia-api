@@ -48,21 +48,19 @@ export const personas = defineCollection({
     // confirmed being 18 or older and an unfiltered model.
     mature: z.boolean().default(false),
     age: z.number().int().min(0).max(150).nullable().default(null),
+    // One line; empty reads as the first sentence of the description.
     tagline: z.string().trim().max(160).default(""),
-    // The structured profile, compiled into the system prompt.
-    pronouns: z.string().trim().max(40).nullable().default(null),
-    role: z.string().trim().max(80).nullable().default(null),
-    traits: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
-    interests: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
-    story: z.string().max(4000).nullable().default(null),
-    speakingStyle: z.string().max(500).nullable().default(null),
+    // Everything that says who it is (role, traits, story, style…), as free
+    // text; macros such as {{char}} and {{user}} are plain text here. The
+    // cap leaves room for what the migration merged into it.
+    description: z.string().max(30_000).default(""),
+    // The setting of the conversation: its own section of the system prompt.
+    scenario: z.string().max(2000).default(""),
     greeting: z.string().max(500).nullable().default(null),
     // Media keys, never URLs.
     coverKey: z.string().max(64).nullable().default(null),
     chatBackgroundKey: z.string().max(64).nullable().default(null),
     gallery: z.array(personaGalleryItem).max(MAX_GALLERY).default([]),
-    // The free-text instructions, the last block of the system prompt.
-    personality: z.string().max(20_000).default(""),
     defaultModelId: z.string().min(1).max(200),
     tools: personaTools.default(() => personaTools.parse({})),
     projectIds: z.array(z.string().min(1).max(64)).max(50).default([]),
