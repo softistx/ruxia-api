@@ -96,6 +96,12 @@ describe("memory over /graphql", () => {
     expect(moments.data?.memoryItems.map((item) => item.text)).toEqual([
       "First walk",
     ]);
+    const facts = await client.query(MEMORY_QUERY, {
+      variables: { personaId, kind: "FACT" },
+    });
+    expect(facts.data?.memoryItems.map((item) => item.text)).toEqual([
+      "Likes tea",
+    ]);
     const retyped = await client.query(UPDATE_MUTATION, {
       variables: {
         id: moment.data?.addMemoryItem.id ?? "",

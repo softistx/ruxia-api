@@ -74,6 +74,6 @@ extend type Mutation {
   ): MemoryItem!
   "Deletes one of the member's entries and answers its id."
   deleteMemoryItem("The item." id: ID!): ID!
-  "Deletes every fact the member has for a persona and answers how many."
+  "Deletes every entry, facts and moments, the member has for a persona and answers how many."
   clearMemory("The persona." personaId: ID!): Int!
 }

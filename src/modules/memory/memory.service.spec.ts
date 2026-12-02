@@ -64,6 +64,9 @@ describe("MemoryService", () => {
     expect(
       (await ada.memory.list(id, "moment")).map((item) => item.text),
     ).toEqual(["First walk"]);
+    expect(
+      (await ada.memory.list(id, "fact")).map((item) => item.text),
+    ).toEqual(["Likes tea"]);
     const kept = await ada.memory.update(String(moment._id), "A long walk");
     expect(kept.kind).toBe("moment");
     const retyped = await ada.memory.update(
@@ -80,7 +83,7 @@ describe("MemoryService", () => {
     const id = await persona(ada);
     await ada.memory.add(id, "First walk", "user", "moment");
     const { facts } = await ada.memory.kit(await ada.personas.find(id));
-    expect(facts).toContain("(moment ");
+    expect(facts).toMatch(/\(moment \d{4}-\d{2}-\d{2}\) "First walk"/);
     expect(facts).toContain('"First walk"');
   });
 
@@ -114,6 +117,25 @@ describe("MemoryService", () => {
     );
     const other = await persona(ada);
     await expect(ada.memory.add(other, "fits", "user")).resolves.toBeDefined();
+  });
+
+  test("the cap counts facts and moments together", async () => {
+    const ada = await memberOf(kit);
+    const id = await persona(ada);
+    const { id: _read, ...seed } = await ada.memory.add(id, "fact 0", "user");
+    await appMongo.db.memoryItems.raw.insertMany(
+      Array.from({ length: 198 }, (_, i) => ({
+        ...seed,
+        _id: new ObjectId(),
+        text: `fact ${i + 1}`,
+      })),
+    );
+    await ada.memory.add(id, "the 200th", "user", "moment");
+    for (const kind of ["fact", "moment"] as const) {
+      await expect(
+        ada.memory.add(id, "one more", "user", kind),
+      ).rejects.toMatchObject(refused("memory.errors.full"));
+    }
   });
 
   test("another member and the admin get not-found, on an item and on a persona", async () => {

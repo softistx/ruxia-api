@@ -42,9 +42,24 @@ describe("factsOf", () => {
       { id: "f", text: "Likes tea", kind: "fact" },
     ]);
     expect(body(block)).toEqual([
-      '- [m] (moment 2026-12-01) "First walk"',
       '- [f] "Likes tea"',
+      '- [m] (moment 2026-12-01) "First walk"',
     ]);
+    expect(block).toMatch(/\(moment \d{4}-\d{2}-\d{2}\)/);
+  });
+
+  test("lasting facts come first: a burst of moments never pushes a fact out", () => {
+    const moments = Array.from({ length: INJECT_ITEMS + 5 }, (_, i) => ({
+      id: `m${i}`,
+      text: `moment ${i}`,
+      kind: "moment",
+    }));
+    const lines = body(
+      factsOf([...moments, { id: "f", text: "Likes tea", kind: "fact" }]),
+    );
+    expect(lines).toHaveLength(INJECT_ITEMS);
+    expect(lines[0]).toBe('- [f] "Likes tea"');
+    expect(lines[1]).toBe('- [m0] (moment) "moment 0"');
   });
 
   test("the facts are framed as data between tags, one JSON string a line, in the order given", () => {

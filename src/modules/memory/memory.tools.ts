@@ -71,12 +71,12 @@ export function memoryTools(input: {
   const forget = defineTool({
     name: "forget",
     description:
-      "Deletes one remembered fact, by the id shown in the remembered facts. The user confirms first.",
+      "Deletes one remembered entry (a fact or a moment), by the id shown in the remembered facts. The user confirms first.",
     input: z.object({
       id: z
         .string()
         .refine((id) => texts.has(id), "not one of the remembered facts")
-        .describe("The id of the fact to forget."),
+        .describe("The id of the entry to forget."),
     }),
     confirm: true,
     summarize: ({ id }) => `Forget: ${texts.get(id) ?? id}`,

@@ -25,6 +25,7 @@ import { personasRoleplay } from "./2026-12-12-personas-roleplay.migration";
 import { companionErrors } from "./2026-12-13-companion-errors.migration";
 import { conversationsCompanion } from "./2026-12-13-conversations-companion.migration";
 import { matureGateErrors } from "./2026-12-14-mature-gate-errors.migration";
+import { memoryFullMessage } from "./2026-12-15-memory-full-message.migration";
 import { memoryKind } from "./2026-12-15-memory-kind.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
@@ -57,4 +58,5 @@ export const migrations: Migration[] = [
   conversationsCompanion,
   matureGateErrors,
   memoryKind,
+  memoryFullMessage,
 ];

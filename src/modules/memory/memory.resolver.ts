@@ -1,15 +1,13 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../auth/guards";
+import { graphqlKindOf, kindOf } from "./memory.utils";
 
 // Guards first; every operation is the signed-in member's own memory.
 export const memory: Resolvers = {
   Query: {
     memoryItems: (_, { personaId, kind }, ctx) => {
       requireMember(ctx);
-      return ctx.services.memory.list(
-        personaId,
-        kind === "MOMENT" ? "moment" : kind === "FACT" ? "fact" : undefined,
-      );
+      return ctx.services.memory.list(personaId, kindOf(kind));
     },
   },
   Mutation: {
@@ -19,16 +17,12 @@ export const memory: Resolvers = {
         personaId,
         text,
         "user",
-        kind === "MOMENT" ? "moment" : "fact",
+        kindOf(kind ?? "FACT"),
       );
     },
     updateMemoryItem: (_, { id, text, kind }, ctx) => {
       requireMember(ctx);
-      return ctx.services.memory.update(
-        id,
-        text,
-        kind === "MOMENT" ? "moment" : kind === "FACT" ? "fact" : undefined,
-      );
+      return ctx.services.memory.update(id, text, kindOf(kind));
     },
     deleteMemoryItem: (_, { id }, ctx) => {
       requireMember(ctx);
@@ -43,6 +37,6 @@ export const memory: Resolvers = {
     id: (item) => String(item._id),
     personaId: (item) => String(item.personaId),
     source: (item) => (item.source === "model" ? "MODEL" : "USER"),
-    kind: (item) => (item.kind === "moment" ? "MOMENT" : "FACT"),
+    kind: (item) => graphqlKindOf(item.kind),
   },
 };

@@ -1,0 +1,3 @@
+{
+  "memory.errors.full": "This persona already remembers {max, plural, one {# entry} other {# entries}}, the most it can keep for you. Delete some to add more."
+}

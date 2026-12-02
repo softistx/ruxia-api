@@ -19,11 +19,9 @@ describe(id, () => {
       { _id: "set" as never, text: "b", kind: "moment" },
     ]);
     await migrate(db, [memoryKind]);
-    expect((await items().findOne({ _id: "old" as never }))?.["kind"]).toBe(
-      "fact",
-    );
-    expect((await items().findOne({ _id: "set" as never }))?.["kind"]).toBe(
-      "moment",
-    );
+    const facts = await items().find({ kind: "fact" }).toArray();
+    expect(facts.map((item) => String(item._id))).toEqual(["old"]);
+    const moments = await items().find({ kind: "moment" }).toArray();
+    expect(moments.map((item) => String(item._id))).toEqual(["set"]);
   });
 });

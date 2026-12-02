@@ -1331,7 +1331,9 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
-  """Deletes every fact the member has for a persona and answers how many."""
+  """
+  Deletes every entry, facts and moments, the member has for a persona and answers how many.
+  """
   clearMemory(
     """The persona."""
     personaId: ID!
