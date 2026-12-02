@@ -1,4 +1,5 @@
 import type { PersonaDocument } from "./models";
+import { isRoleplay, ROLEPLAY_BLOCK } from "./personas.roleplay.rules";
 
 // The longest tagline a listing shows.
 export const TAGLINE_MAX = 120;
@@ -49,7 +50,8 @@ export function expandMacros(text: string, names: MacroNames) {
 
 // The system prompt of a persona: its identity (name, age), its description,
 // the greeting it opens with, then its scenario as a block of its own. It
-// always opens with who the persona is. Macros are expanded in the three
+// always opens with who the persona is. A companion, or an assistant with
+// `roleplay`, ends with the roleplay convention (`ROLEPLAY_BLOCK`). Macros are expanded in the three
 // texts with `user`, the member's name for the conversation. `scene` is the
 // conversation's own scenario: when given (not null) it replaces the
 // persona's for this conversation.
@@ -57,7 +59,8 @@ export function promptOf(
   persona: Pick<
     PersonaDocument,
     "name" | "age" | "description" | "scenario" | "greeting"
-  >,
+  > &
+    Partial<Pick<PersonaDocument, "type" | "roleplay">>,
   user = "User",
   scene: string | null = null,
 ) {
@@ -72,6 +75,7 @@ export function promptOf(
     greeting !== "" &&
       `You open a conversation with this greeting: ${greeting}`,
     scenario !== "" && `Scenario:\n${scenario}`,
+    isRoleplay(persona) && expandMacros(ROLEPLAY_BLOCK, names),
   ]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join("\n");

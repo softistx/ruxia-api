@@ -501,6 +501,10 @@ input CreatePersonaInput {
   mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
+  """
+  roleplay: Boolean
   """What it is for; ASSISTANT by default."""
   type: PersonaType
 }
@@ -2275,6 +2279,15 @@ type Persona {
   """
   projectIds: [String!]!
   """
+  Whether it plays by the roleplay convention: *actions and narration* between
+  asterisks, ((thoughts)) between double parentheses, another character's line
+  starting with its name in bold (`**Marc :**`). A COMPANION always does, whatever
+  this says; for an ASSISTANT it is the "Jeu de role" switch of Comportement. The
+  member's ((thoughts)) are then hidden from the model, and read-aloud keeps only
+  speech.
+  """
+  roleplay: Boolean!
+  """
   The setting of the conversation, at most 2000 characters; empty for none. The
   system prompt carries it as a section of its own, apart from the description.
   """
@@ -3159,6 +3172,10 @@ input UpdatePersonaInput {
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """
+  Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
+  """
+  roleplay: Boolean
   """
   The setting of the conversation, at most 2000 characters; empty clears it.
   """

@@ -292,6 +292,7 @@ export class PersonasService {
     return this.personas.create({
       type: source.type,
       mature: source.mature,
+      roleplay: source.roleplay,
       age: source.age,
       greeting: source.greeting,
       coverKey: source.coverKey,

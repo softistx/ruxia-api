@@ -7,7 +7,7 @@ import {
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
-import { matureModelFiltered, promptOf } from "@/modules/personas";
+import { isRoleplay, matureModelFiltered, promptOf } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
@@ -16,6 +16,7 @@ import { unavailable } from "../../../shared/errors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import { cappedSearches, type ModelAdapters } from "../conversations.adapters";
 import { limitedSend, personaUnavailable } from "../conversations.errors";
+import { withoutMemberThoughts } from "../conversations.history.utils";
 import type {
   ConversationArtifacts,
   ConversationAttachments,
@@ -252,7 +253,9 @@ export class RunStartService {
       project: kit.instructions,
     };
     const blocks = systemOf({ ...base, summary: null });
-    const context = await messages.context(path, {
+    // A roleplay character does not see the member's ((thoughts)).
+    const seen = isRoleplay(persona) ? withoutMemberThoughts(path) : path;
+    const context = await messages.context(seen, {
       window: model.contextWindow,
       systemTokens: estimateTokens(
         [
