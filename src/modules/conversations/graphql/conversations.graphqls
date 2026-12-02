@@ -2,7 +2,7 @@
 type PersonaSnapshot {
   "The persona's name then."
   name: String!
-  "The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`."
+  "The persona's avatar key then; null when the persona is mature and sealed to the viewer (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`."
   avatarKey: String
 }
 

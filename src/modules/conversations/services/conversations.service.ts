@@ -279,6 +279,18 @@ export class ConversationsService {
     }
   }
 
+  // What the conversation shows of the persona it started with: the name
+  // always, the avatar snapshot closed (null) once the persona is mature and
+  // sealed to the viewer, the same seal `Persona` applies.
+  async snapshotShown(conversation: ConversationDocument) {
+    const { name, avatarKey } = conversation.personaSnapshot;
+    if (avatarKey === null) return { name, avatarKey };
+    const persona = await this.personaOf(conversation);
+    // A persona the viewer can no longer read cannot be judged: closed too.
+    const sealed = persona === null || (await this.personas.sealed(persona));
+    return { name, avatarKey: sealed ? null : avatarKey };
+  }
+
   private async requireModel(id: string) {
     if (!(await this.models.enabled(id))) throw modelUnavailable();
   }

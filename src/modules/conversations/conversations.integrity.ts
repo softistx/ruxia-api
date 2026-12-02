@@ -31,11 +31,12 @@ export type ConversationBudgets = Pick<
 // else their display name.
 export type ConversationNicknames = Pick<NicknamesService, "userNameFor">;
 
-// `find` is what starting reads (the viewer's own or a TEAM persona, not
+// `sealed` closes a mature persona's snapshot avatar to a viewer who may not
+// open it. `find` is what starting reads (the viewer's own or a TEAM persona, not
 // deleted); `findIncludingDeleted` what an existing conversation shows.
 export type ConversationPersonas = Pick<
   PersonasService,
-  "find" | "findIncludingDeleted" | "requireOpenable"
+  "find" | "findIncludingDeleted" | "requireOpenable" | "sealed"
 >;
 
 // What the sends and the runs need of the attachments: the ids a send names

@@ -107,7 +107,7 @@ type Persona {
   model. The UI hides it in a Play-mode shell.
   """
   mature: Boolean!
-  "Its age in years; null when none is given. At least 18 when `mature`."
+  "Its age in years; null when none is given or when the persona is sealed to the viewer. At least 18 when `mature`."
   age: Int
   """
   One line that says who it is: its own tagline, else the first sentence of its
