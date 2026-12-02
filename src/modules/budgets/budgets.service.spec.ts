@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { authApp, sentTo } from "~/auth";
 import { clearBudgets, spent } from "~/budgets";
 import { memberAlertedTo, memberOf } from "~/conversations";
@@ -195,6 +195,25 @@ describe("BudgetsService: the 80 % alert", () => {
     await ada.budgets.checkAlert(ada.id, november);
     await kit.auth.background.settled();
     expect(sentTo(kit.mailer, ada.viewer.email)).toHaveLength(1);
+  });
+
+  test("once the alert exists, a later run end neither reads the member nor builds the mail", async () => {
+    const kit = authApp();
+    const ada = await memberOf(kit, { now: () => november });
+    await spent(ada.id, { cost: 17, at: november });
+    await ada.budgets.checkAlert(ada.id, november);
+    await kit.auth.background.settled();
+    const { members } = (
+      ada.budgets as unknown as {
+        deps: { members: { find: (id: string) => Promise<unknown> } };
+      }
+    ).deps;
+    const find = spyOn(members, "find");
+    await ada.budgets.checkAlert(ada.id, november);
+    await kit.auth.background.settled();
+    expect(find).not.toHaveBeenCalled();
+    expect(sentTo(kit.mailer, ada.viewer.email)).toHaveLength(1);
+    find.mockRestore();
   });
 
   test("a new month alerts again, in the member's language", async () => {

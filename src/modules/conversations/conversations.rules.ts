@@ -8,7 +8,13 @@ import type { FieldIssue } from "../../shared/errors";
 import type { ModelDocument } from "../models";
 import { turnsOf } from "./conversations.history.utils";
 import { INTERRUPTED, TIMEOUT } from "./conversations.run-codes";
-import { costFor, partialParts, partsOf, usageOf } from "./conversations.utils";
+import {
+  costFor,
+  partialParts,
+  partsOf,
+  usageOf,
+  usageOfEvents,
+} from "./conversations.utils";
 import type {
   MessageDocument,
   MessageStatus,
@@ -121,7 +127,15 @@ export function finishOf(input: {
 }): Finish {
   const { result, events, model, abortReason, warn } = input;
   if (result === undefined) {
-    return failed("MODEL_ERROR", partialParts(events), null, null);
+    // A thrown run has no result, but each step that ended emitted its usage:
+    // what is known so far (billed searches included) still counts as spend.
+    const known = usageOfEvents(events);
+    return failed(
+      "MODEL_ERROR",
+      partialParts(events),
+      known === null ? null : usageOf(known),
+      known === null ? null : costFor(model, known, warn),
+    );
   }
   const usage = usageOf(result.usage, result.messages);
   const cost = costFor(model, result.usage, warn);

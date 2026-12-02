@@ -23,6 +23,18 @@ export class AttachmentsPurge {
     await raw.deleteMany({ conversationId });
   }
 
+  // Deletes the attachments that messages carried (files first, then records),
+  // for messages that are themselves being hard-deleted.
+  async ofMessages(messageIds: readonly ObjectId[]) {
+    if (messageIds.length === 0) return;
+    const raw = this.mongo.db.attachments.raw;
+    const filter = { messageId: { $in: [...messageIds] } };
+    for (const file of await raw.find(filter).toArray()) {
+      await this.media.delete(filePlace(file));
+    }
+    await raw.deleteMany(filter);
+  }
+
   // Deletes the uploads created before `before` that no message carries: the
   // record is claimed first, by a conditional delete a send's link cannot
   // pass, and only then the file (one that cannot be removed is logged and

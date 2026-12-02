@@ -65,10 +65,6 @@ export class MessageDeletionService {
       actor: this.actor,
       at,
     });
-    const done = await this.mongo
-      .as(this.actor)
-      .db.conversations.raw.updateOne(moved.filter, moved.update);
-    if (done.matchedCount === 0) throw runInProgress();
     const objectIds = tree
       .filter((node) => ids.includes(String(node._id)))
       .map((node) => node._id);
@@ -79,13 +75,24 @@ export class MessageDeletionService {
       actor: this.actor,
       at,
     });
-    await this.collection.raw.updateMany(write.filter, write.update);
-    if (wasShown) {
-      await this.collection.raw.updateOne(
-        { _id: message._id, ownerId: this.actor },
-        { $set: { restoreLeafId: leaf } },
+    // The leaf, the branch and the leaf to restore go together or not at all.
+    await this.mongo.as(this.actor).transaction(async (tx) => {
+      const options = tx.session === undefined ? {} : { session: tx.session };
+      const done = await tx.db.conversations.raw.updateOne(
+        moved.filter,
+        moved.update,
+        options,
       );
-    }
+      if (done.matchedCount === 0) throw runInProgress();
+      await tx.db.messages.raw.updateMany(write.filter, write.update, options);
+      if (wasShown) {
+        await tx.db.messages.raw.updateOne(
+          { _id: message._id, ownerId: this.actor },
+          { $set: { restoreLeafId: leaf } },
+          options,
+        );
+      }
+    });
     return this.deleted(id);
   }
 
@@ -112,19 +119,28 @@ export class MessageDeletionService {
       actor: this.actor,
       at,
     });
-    await this.collection.raw.updateMany(write.filter, write.update);
-    if (found.restoreLeafId !== null) {
-      const back = putLeafBackWrite({
-        conversationId: conversation._id,
-        from: found.parentId,
-        leafId: found.restoreLeafId,
-        actor: this.actor,
-        at,
-      });
-      await this.mongo
-        .as(this.actor)
-        .db.conversations.raw.updateOne(back.filter, back.update);
-    }
+    const back =
+      found.restoreLeafId === null
+        ? null
+        : putLeafBackWrite({
+            conversationId: conversation._id,
+            from: found.parentId,
+            leafId: found.restoreLeafId,
+            actor: this.actor,
+            at,
+          });
+    // The branch and the shown leaf come back together or not at all.
+    await this.mongo.as(this.actor).transaction(async (tx) => {
+      const options = tx.session === undefined ? {} : { session: tx.session };
+      await tx.db.messages.raw.updateMany(write.filter, write.update, options);
+      if (back !== null) {
+        await tx.db.conversations.raw.updateOne(
+          back.filter,
+          back.update,
+          options,
+        );
+      }
+    });
     return this.deleted(id);
   }
 

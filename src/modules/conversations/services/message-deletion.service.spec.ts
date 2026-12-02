@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { Collection } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
@@ -128,5 +129,35 @@ describe("MessageDeletionService", () => {
     await ada.runs.stop(sent.runId);
     const done = await ada.deletion.delete(String(sent.userMessage._id));
     expect(done.deletedAt).toBeInstanceOf(Date);
+  });
+
+  test("a delete that fails halfway leaves the leaf and the branch as they were", async () => {
+    const ada = await memberOf(kit, { adapters: scripted("a1", "a2") });
+    const id = await startedBy(ada);
+    await ask(kit, ada, id, "Q1");
+    const second = await ask(kit, ada, id, "Q2");
+    const original = Collection.prototype.updateMany;
+    // The leaf write comes first; the branch write then fails.
+    const spy = spyOn(Collection.prototype, "updateMany").mockImplementation(
+      function (
+        this: Collection,
+        ...args: Parameters<Collection["updateMany"]>
+      ) {
+        if (this.collectionName === "messages") {
+          throw new Error("disk full");
+        }
+        return original.apply(this, args);
+      } as typeof original,
+    );
+    try {
+      await expect(
+        ada.deletion.delete(String(second.userMessage._id)),
+      ).rejects.toThrow("disk full");
+    } finally {
+      spy.mockRestore();
+    }
+    const shown = await ada.conversations.find(id);
+    expect(shown.activeLeafId).toEqual(second.reply._id);
+    expect((await ada.messages.tree(shown)).length).toBe(4);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { serverAdapters } from "./conversations.adapters";
+import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
+import { cappedSearches, serverAdapters } from "./conversations.adapters";
 import { WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
 const adapters = serverAdapters({
@@ -110,5 +111,70 @@ describe("serverAdapters: web search", () => {
   test("an Ollama model gets no server tool: its search is a tool of the run", async () => {
     const body = await sentBody({ webSearch: true }, "ollama");
     expect(JSON.stringify(body)).not.toContain("web_search");
+  });
+});
+
+describe("cappedSearches: the run-level cap of billed searches", () => {
+  const model = {
+    provider: "anthropic" as const,
+    providerModel: "claude-sonnet-5-5",
+    contextWindow: 200_000,
+  };
+  const request = { messages: [], system: [], tools: [] } as never;
+
+  // Adapters that report `billed` searches per call and record each call's options.
+  function recording(billed: number) {
+    const calls: { webSearch?: boolean; maxSearches?: number }[] = [];
+    return {
+      calls,
+      adapters: {
+        adapterFor: (_model: unknown, call = {}) => {
+          calls.push(call);
+          const adapter: ModelAdapter = {
+            provider: "anthropic",
+            model: model.providerModel,
+            async *stream(): AsyncGenerator<ModelEvent> {
+              yield {
+                type: "usage",
+                usage: {
+                  inputTokens: 1,
+                  outputTokens: 1,
+                  cacheReadTokens: 0,
+                  cacheWriteTokens: 0,
+                  webSearches: billed,
+                },
+              };
+              yield { type: "finish", reason: "tool-use" };
+            },
+          };
+          return adapter;
+        },
+      },
+    };
+  }
+  const drain = async (adapter: ModelAdapter) => {
+    for await (const _ of adapter.stream(
+      request,
+      new AbortController().signal,
+    ));
+  };
+
+  test("each call gets what is left of the cap, then none", async () => {
+    const { adapters, calls } = recording(5);
+    const adapter = cappedSearches(adapters, model, true, 8);
+    for (let step = 0; step < 4; step += 1) await drain(adapter);
+    // [0] is the plain adapter built up front; then 5 left of 8 -> 5, 3, 0, 0.
+    expect(calls.slice(1)).toEqual([
+      { webSearch: true, maxSearches: 5 },
+      { webSearch: true, maxSearches: 3 },
+      { webSearch: false },
+      { webSearch: false },
+    ]);
+  });
+
+  test("a run without provider search is the plain adapter", () => {
+    const { adapters, calls } = recording(0);
+    cappedSearches(adapters, model, false);
+    expect(calls).toEqual([{ webSearch: false }]);
   });
 });

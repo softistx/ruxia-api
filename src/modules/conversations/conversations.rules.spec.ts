@@ -192,6 +192,36 @@ describe("finishOf", () => {
     });
   });
 
+  test("a thrown run keeps the usage and cost of the steps that ended, searches included", () => {
+    const step = (webSearches: number): AgentEvent => ({
+      type: "usage",
+      usage: {
+        inputTokens: 1_000,
+        outputTokens: 100,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        webSearches,
+      },
+    });
+    const thrown = finishOf({
+      result: undefined,
+      events: [...events, step(2), step(3)],
+      model: {
+        provider: "anthropic",
+        providerModel: "claude-sonnet-5-5",
+        prices: null,
+      },
+      abortReason: undefined,
+      warn: () => {},
+    });
+    expect(thrown).toMatchObject({
+      status: "failed",
+      errorCode: "MODEL_ERROR",
+      usage: { inputTokens: 2_000, outputTokens: 200, webSearches: 5 },
+    });
+    expect(thrown.cost).toBeGreaterThan(0);
+  });
+
   test("a run the server aborted is FAILED INTERRUPTED, not STOPPED", () => {
     expect(finish(result({ reason: "aborted" }), "INTERRUPTED")).toMatchObject({
       status: "failed",

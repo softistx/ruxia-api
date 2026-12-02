@@ -18,7 +18,7 @@ spec (specs call `tick` themselves), through an explicit ticker port that is
 unref'd. They may read and delete across owners (raw, no viewer), because no
 member owns them, but they never expose content: nothing they read is logged,
 returned or mailed beyond ids and counts. The purge takes each conversation by a
-conditional claim (`purgingAt`) that a restore cannot pass. The purge never touches
+conditional claim (`purgingAt`) that a restore cannot pass. It also hard-deletes the messages a member deleted past the restore window, in live conversations. The purge never touches
 `spend` (the figures ledger that budgets read).
 The voice module adds one more, the daily `VoiceClipsPurge` (same ticker port): it deletes the clips older than the retention across owners (raw, `voiceClips` only, no viewer), and logs and returns no content. The projects add two more system jobs, started from `server.ts` only: the
 `IndexingWorker` (the `indexing` queue of `@softistx/redis`, or `localQueues` in

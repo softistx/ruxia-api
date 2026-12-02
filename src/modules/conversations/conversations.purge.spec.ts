@@ -192,6 +192,45 @@ describe("ConversationsPurge", () => {
     expect(await purge.tick()).toBe(0);
   });
 
+  test("a message deleted past the restore window is purged in a live conversation, a fresher one stays", async () => {
+    const { bucket } = memoryBucket();
+    const ada = await memberOf(kit, {
+      adapters: scripted("a", "b"),
+      media: bucket,
+    });
+    const id = await startedBy(ada);
+    await ask(kit, ada, id, "first");
+    await ask(kit, ada, id, "second");
+    const conversationId = new ObjectId(id);
+    const ids = (
+      await appMongo.db.messages.raw
+        .find({ conversationId }, { projection: { _id: 1 } })
+        .sort({ _id: 1 })
+        .toArray()
+    ).map((message) => message._id);
+    const [old, fresh] = ids as [ObjectId, ObjectId];
+    const kept = ids.slice(2);
+    expect(kept.length).toBeGreaterThanOrEqual(2);
+    await appMongo.db.messages.raw.updateOne(
+      { _id: old },
+      { $set: { deletedAt: new Date(Date.now() - RESTORE_WINDOW_MS - day) } },
+    );
+    await appMongo.db.messages.raw.updateOne(
+      { _id: fresh },
+      { $set: { deletedAt: new Date(Date.now() - 2 * day) } },
+    );
+    await purgeOf({ media: bucket }).tick();
+    const left = (
+      await appMongo.db.messages.raw
+        .find({ conversationId }, { projection: { _id: 1 } })
+        .toArray()
+    ).map((message) => message._id.toHexString());
+    expect(left).not.toContain(old.toHexString());
+    expect(left).toContain(fresh.toHexString());
+    for (const keep of kept) expect(left).toContain(keep.toHexString());
+    expect(await live(conversationId)).not.toBeNull();
+  });
+
   test("a backlog is purged in batches within one tick, until the budget runs out", async () => {
     const { bucket } = memoryBucket();
     const ada = await memberOf(kit, {

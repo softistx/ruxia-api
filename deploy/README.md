@@ -119,3 +119,13 @@ documentation, not from a run.
    figures; time a one-minute clip with the small model.
 4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
    `whisper-model` is on `egress` alone.
+
+## MinIO: the API never holds the root account
+
+`minio-init` (the `minio/mc` image, `deploy/minio/init.sh`) runs once per deploy,
+idempotently: it makes the `ruxia-media` bucket, the policy
+`deploy/minio/ruxia-media-policy.json` (list, get, put and delete on that bucket
+alone) and the user `S3_ACCESS_KEY` / `S3_SECRET_KEY` bound to it. The API gets
+only that user; `MINIO_ROOT_*` stay on `minio` and `minio-init`. Check after the
+first deploy: `docker logs ruxia-minio-init`, and that the API reads and writes
+a file while the API's key cannot list buckets (`mc ls local` as that user).

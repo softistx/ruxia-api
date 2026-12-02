@@ -7,6 +7,8 @@ import { isPersonaId } from "../personas.utils";
 
 // What a featuring write requires of the persona at the moment it writes.
 const stillTeam = { visibility: "team", deletedAt: null } as const;
+// Passes of rank healing after a featuring (concurrent ones may undo each other).
+const NORMALISE_PASSES = 5;
 
 // The admin's featured catalogue, for one request: the resolver ran the admin
 // guard first. The featuring is not the owner's edit: its writes are raw, so
@@ -84,9 +86,13 @@ export class FeaturedService {
   }
 
   // Ranks 0..n-1 in the current order (ties by id), so a duplicate rank left
-  // by two concurrent featurings heals at once.
+  // by two concurrent featurings heals. Each write is conditional on the rank
+  // it read, so a stale pass never overwrites a newer one; the pass repeats
+  // until a read finds nothing to change (a bounded few times).
   private async normaliseRanks() {
-    await this.writeRanks(await this.featuredTeam());
+    for (let pass = 0; pass < NORMALISE_PASSES; pass += 1) {
+      if ((await this.writeRanks(await this.featuredTeam())) === 0) return;
+    }
   }
 
   private async writeRanks(order: readonly PersonaDocument[]) {
@@ -96,13 +102,19 @@ export class FeaturedService {
         : [
             {
               updateOne: {
-                filter: { _id: p._id, featured: true, ...stillTeam },
+                filter: {
+                  _id: p._id,
+                  featured: true,
+                  featuredRank: p.featuredRank,
+                  ...stillTeam,
+                },
                 update: { $set: { featuredRank: rank } },
               },
             },
           ],
     );
     if (ops.length > 0) await this.personas.raw.bulkWrite(ops);
+    return ops.length;
   }
 
   // A live TEAM persona, whoever owns it.
