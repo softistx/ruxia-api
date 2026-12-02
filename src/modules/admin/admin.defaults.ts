@@ -19,9 +19,10 @@ export class TeamDefaults {
     return (await this.saved())?.defaultModelId ?? null;
   }
 
-  // Whether members may make and open mature personas; false until allowed.
+  // Whether members may make and open mature personas; true until an
+  // administrator forbids them (a stored false is the only way to forbid).
   async allowMaturePersonas(): Promise<boolean> {
-    return (await this.saved())?.allowMaturePersonas ?? false;
+    return (await this.saved())?.allowMaturePersonas ?? true;
   }
 
   // The purge delay, as the restore window: how long a deleted conversation

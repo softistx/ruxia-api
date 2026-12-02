@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { codeOf } from "~/fixtures";
@@ -129,6 +129,41 @@ beforeAll(() => appMongo.db.personas.raw.deleteMany({}));
 const model = "claude-sonnet-5-5";
 
 describe("personas over /graphql", () => {
+  test("the description given at creation takes up to 30000 characters, as the persona's own", async () => {
+    const kit = authApp();
+    const client = kit.client((await signedInAccount(kit)).token);
+    const text = "x".repeat(30_000);
+    const created = await client.query(CREATE_PERSONA_MUTATION, {
+      variables: {
+        input: { name: "Long", defaultModelId: model, description: text },
+      },
+    });
+    expect(created.errors).toBeUndefined();
+    expect(created.data?.createPersona.description).toBe(text);
+    // The rest of the fiche still saves beside it, under the same cap.
+    const updated = await client.query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id: created.data?.createPersona.id ?? "",
+        input: {
+          version: created.data?.createPersona.version ?? 0,
+          scenario: "A place",
+        },
+      },
+    });
+    expect(updated.errors).toBeUndefined();
+    expect(updated.data?.updatePersona.description).toBe(text);
+    const over = await client.query(CREATE_PERSONA_MUTATION, {
+      variables: {
+        input: {
+          name: "Over",
+          defaultModelId: model,
+          description: `${text}x`,
+        },
+      },
+    });
+    expect(over.data).toBeNull();
+  });
+
   test("a member creates, updates under the version lock, duplicates and deletes", async () => {
     const kit = authApp();
     const ada = await signedInAccount(kit);
@@ -588,7 +623,26 @@ describe("a member's nickname for a persona", () => {
   });
 });
 
+// Mature personas are allowed by default: the admin's switch is set off.
+const FORBID_MATURE_MUTATION = graphql(`
+  mutation ForbidMaturePersonas {
+    updateAdminSettings(input: { allowMaturePersonas: false }) {
+      allowMaturePersonas
+    }
+  }
+`);
+
+async function forbidMature(kit: ReturnType<typeof authApp>) {
+  const admin = await signedInAccount(kit, { role: "admin" });
+  const done = await kit.client(admin.token).query(FORBID_MATURE_MUTATION);
+  expect(done.errors).toBeUndefined();
+}
+
 describe("a sealed mature persona", () => {
+  afterEach(async () => {
+    await appMongo.db.adminSettings.raw.deleteMany({});
+  });
+
   test("shows its name only to a member who may not open it", async () => {
     const kit = authApp();
     const ada = await signedInAccount(kit);
@@ -624,8 +678,10 @@ describe("a sealed mature persona", () => {
     });
     expect(owner.data?.persona.avatarKey).not.toBeNull();
     expect(owner.data?.persona.age).toBe(30);
-    // The team forbids mature personas: the admin's page is refused, and the
+    // The team forbids mature personas (allowed by default, so it is set
+    // off here): the admin's page is refused, and the
     // persona the featuring answers shows its name only.
+    await forbidMature(kit);
     const admin = await signedInAccount(kit, { role: "admin" });
     const refused = await kit
       .client(admin.token)
@@ -683,6 +739,7 @@ describe("a sealed mature persona", () => {
       avatarKey,
     });
     // The persona becomes mature afterwards: the team forbids it for bea.
+    await forbidMature(kit);
     await appMongo.db.personas.raw.updateOne(
       { _id: new ObjectId(id) },
       { $set: { mature: true, age: 30 } },

@@ -110,7 +110,7 @@ messages, attachments, memory or projects.
 """
 type AdminSettings {
   """
-  Whether members may make and open mature personas; false until an administrator allows it.
+  Whether members may make and open mature personas; true until an administrator forbids them.
   """
   allowMaturePersonas: Boolean!
   """
@@ -129,7 +129,7 @@ type AdminSettings {
 
 """What `updateAdminSettings` changes; a field left out stays."""
 input AdminSettingsInput {
-  """Whether members may make and open mature personas."""
+  """Whether members may make and open mature personas (true by default)."""
   allowMaturePersonas: Boolean
   """An enabled model of the catalogue; null clears it."""
   defaultModelId: String @constraint(maxLength: 100)
