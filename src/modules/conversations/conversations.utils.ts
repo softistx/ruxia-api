@@ -18,6 +18,9 @@ import type { MessageDocument, MessageUsage, StoredPart } from "./models";
 // of the search tool of a run on an Ollama model (`searxngSearchTool`'s default,
 // which the citations and the usage count read).
 export const WEB_SEARCH_MAX_USES = 5;
+// The most billed searches one run makes at the provider, over all its steps
+// (a run may take up to 8 model calls of `WEB_SEARCH_MAX_USES` each).
+export const RUN_WEB_SEARCH_MAX = 10;
 export const WEB_SEARCH_TOOL = "web_search";
 
 // The text parts, joined: what a message says.

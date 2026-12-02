@@ -14,7 +14,7 @@ import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
-import type { ModelAdapters } from "../conversations.adapters";
+import { cappedSearches, type ModelAdapters } from "../conversations.adapters";
 import { limitedSend, personaUnavailable } from "../conversations.errors";
 import type {
   ConversationArtifacts,
@@ -198,9 +198,11 @@ export class RunStartService {
   private async launch(exchange: Started, persona: PersonaDocument) {
     const { messages, adapters } = this.deps;
     const { conversation, user, assistant, model } = exchange;
-    const adapter = adapters.adapterFor(model, {
-      webSearch: searchesAtProvider(model, persona),
-    });
+    const adapter = cappedSearches(
+      adapters,
+      model,
+      searchesAtProvider(model, persona),
+    );
     const path = await messages.path(conversation, user._id);
     const kit = await kitOf(this.deps, {
       conversation,
