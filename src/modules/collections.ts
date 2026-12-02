@@ -1,0 +1,30 @@
+// The collections of the one database (`ruxia`): no tenancy. src/config/db.ts
+// wires this module object, and `bun run db:sync` syncs exactly these, then
+// janus's own collections (`syncMongoAdapter`, `syncMongoInvitations`), which
+// janus-mongo defines itself and so are not wired here. A module adds its
+// collections here as it lands.
+
+export { roleLocks } from "../auth/roles.model";
+export { adminSettings, auditLog } from "./admin/admin.model";
+export { artifacts } from "./artifacts/artifacts.model";
+export { attachments } from "./attachments/attachments.model";
+export {
+  budgetAlerts,
+  budgetSettings,
+  memberBudgets,
+} from "./budgets/budgets.model";
+export {
+  conversationExports,
+  conversations,
+  messages,
+  proposedActions,
+  spend,
+} from "./conversations/models";
+export { mcpServers } from "./mcp-servers/mcp-servers.model";
+export { members } from "./members/members.model";
+export { memoryItems } from "./memory/memory.model";
+export { models } from "./models/models.model";
+export { personaAvatars, personas } from "./personas/models";
+export { chunks, projectDocuments, projects } from "./projects/models";
+export { translations } from "./translations/translations.model";
+export { voiceClips } from "./voice/voice.model";

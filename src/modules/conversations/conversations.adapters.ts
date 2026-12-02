@@ -1,0 +1,99 @@
+import { anthropic, webSearch } from "@softistx/ai-anthropic";
+import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
+import { ollama } from "@softistx/ai-ollama";
+import type { ModelDocument } from "../models";
+import { RUN_WEB_SEARCH_MAX, WEB_SEARCH_MAX_USES } from "./conversations.utils";
+
+// The provider adapter of a catalogue model, built per call (they hold no
+// connection): the registry passes it, never defaulted but at `createApp`.
+//
+// `webSearch` gives a Claude model the provider's own search tool (run at the
+// provider, at most `WEB_SEARCH_MAX_USES` searches a call). An Ollama model has
+// none: its search is a tool of the run (`WebSearchTools`). A call that does not
+// ask (the titles, the summaries) never searches.
+export interface AdapterOptions {
+  webSearch?: boolean;
+  // The searches this call may run at most (default `WEB_SEARCH_MAX_USES`).
+  maxSearches?: number;
+}
+
+export interface ModelAdapters {
+  adapterFor(
+    model: Pick<ModelDocument, "provider" | "providerModel" | "contextWindow">,
+    options?: AdapterOptions,
+  ): ModelAdapter;
+}
+
+// The server's: Claude models through the key, Ollama ones through the
+// server's base URL, with the model's own window as the context size. Without
+// a key a Claude call fails with the provider's authentication error.
+export function serverAdapters(options: {
+  anthropicKey: string | undefined;
+  ollamaBaseUrl: string | undefined;
+  // For specs: replaces the global `fetch` of both providers.
+  fetch?: typeof fetch;
+}): ModelAdapters {
+  return {
+    adapterFor: (model, call = {}) =>
+      model.provider === "anthropic"
+        ? anthropic({
+            apiKey: options.anthropicKey ?? "",
+            model: model.providerModel,
+            ...(options.fetch && { fetch: options.fetch }),
+            ...(call.webSearch === true && {
+              serverTools: [
+                webSearch({
+                  maxUses: call.maxSearches ?? WEB_SEARCH_MAX_USES,
+                }),
+              ],
+            }),
+          })
+        : ollama({
+            model: model.providerModel,
+            numCtx: model.contextWindow,
+            ...(options.fetch && { fetch: options.fetch }),
+            ...(options.ollamaBaseUrl !== undefined && {
+              baseUrl: options.ollamaBaseUrl,
+            }),
+          }),
+  };
+}
+
+// A run's adapter with the provider's web search capped over the whole run:
+// each model call is built with what is left of `RUN_WEB_SEARCH_MAX` (at most
+// `WEB_SEARCH_MAX_USES`), the searches its usage reports are taken off, and
+// once none is left the calls carry no search tool. Without the tool the
+// adapter is the plain one.
+export function cappedSearches(
+  adapters: ModelAdapters,
+  model: Parameters<ModelAdapters["adapterFor"]>[0],
+  webSearch: boolean,
+  cap = RUN_WEB_SEARCH_MAX,
+): ModelAdapter {
+  const plain = adapters.adapterFor(model, { webSearch });
+  if (!webSearch) return plain;
+  let used = 0;
+  return {
+    provider: plain.provider,
+    model: plain.model,
+    ...(plain.countTokens && {
+      countTokens: plain.countTokens.bind(plain),
+    }),
+    async *stream(req, signal): AsyncGenerator<ModelEvent> {
+      const left = cap - used;
+      const call = adapters.adapterFor(
+        model,
+        left > 0
+          ? {
+              webSearch: true,
+              maxSearches: Math.min(left, WEB_SEARCH_MAX_USES),
+            }
+          : { webSearch: false },
+      );
+      for await (const event of call.stream(req, signal)) {
+        if (event.type === "usage") used += event.usage.webSearches ?? 0;
+        yield event;
+      }
+    },
+  };
+}

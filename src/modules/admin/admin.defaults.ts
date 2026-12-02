@@ -1,0 +1,31 @@
+import type { AppMongo } from "../../config/db";
+import type { RestoreWindow } from "../../shared/retention";
+import { PURGE_DAYS } from "./admin.rules";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// What the other modules read of the team's settings, with no viewer: the
+// purge jobs and the persona and conversation defaults. Read only; the
+// administrators' changes go through `AdminSettingsService`.
+export class TeamDefaults {
+  constructor(private readonly mongo: Pick<AppMongo, "db">) {}
+
+  private saved() {
+    return this.mongo.db.adminSettings.findById("team");
+  }
+
+  // The model a new persona gets when none is chosen; null while none is set.
+  async defaultModelId(): Promise<string | null> {
+    return (await this.saved())?.defaultModelId ?? null;
+  }
+
+  // Whether members may make and open mature personas; false until allowed.
+  async allowMaturePersonas(): Promise<boolean> {
+    return (await this.saved())?.allowMaturePersonas ?? false;
+  }
+
+  // The purge delay, as the restore window: how long a deleted conversation
+  // or project stays restorable before its purge.
+  readonly restoreWindowMs: RestoreWindow = async () =>
+    ((await this.saved())?.purgeDelayDays ?? PURGE_DAYS) * DAY_MS;
+}

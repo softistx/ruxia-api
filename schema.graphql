@@ -1,0 +1,3147 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"""
+Validates an argument or an input field when the request arrives, before the resolver runs. A value that breaks a constraint is refused with a BAD_USER_INPUT error whose extensions list each issue with its path and the constraint that refused it; null and omitted values are not checked. Each argument below is one constraint, and they combine on one field.
+"""
+directive @constraint(
+  """
+  The string must contain this text (case-sensitive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  contains: String
+  """
+  The string must end with this text (case-sensitive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  endsWith: String
+  """
+  The number must be strictly less than this value (the value itself is refused). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to Int and Float values.
+  """
+  exclusiveMax: Float
+  """
+  The number must be strictly greater than this value (the value itself is refused). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to Int and Float values.
+  """
+  exclusiveMin: Float
+  """
+  The string must match this named format: byte, date, date-time, email, ipv4, ipv6, uri or uuid, or a format the server registered. An unknown name fails at server startup. Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  format: String
+  """
+  The number must be less than or equal to this value (inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to Int and Float values.
+  """
+  max: Float
+  """
+  The list must hold at most this many items (inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to list values.
+  """
+  maxItems: Int
+  """
+  The string must be at most this many characters long (UTF-16 code units, inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  maxLength: Int
+  """
+  The number must be greater than or equal to this value (inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to Int and Float values.
+  """
+  min: Float
+  """
+  The list must hold at least this many items (inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to list values.
+  """
+  minItems: Int
+  """
+  The string must be at least this many characters long (UTF-16 code units, inclusive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  minLength: Int
+  """
+  The number must be a whole multiple of this value (for example 5 accepts 0, 5 and 10). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to Int and Float values.
+  """
+  multipleOf: Float
+  """
+  The string must not contain this text (case-sensitive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  notContains: String
+  """
+  The string must match this regular expression (JavaScript syntax, not anchored unless it uses ^ and $). An invalid expression fails at server startup. Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  pattern: String
+  """
+  The string must start with this text (case-sensitive). Refused otherwise with a BAD_USER_INPUT error naming the constraint. Applies to String and ID values.
+  """
+  startsWith: String
+) on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
+
+"""
+The cost of a field, type, enum, scalar, argument or input field in the query cost limit, following the IBM GraphQL cost specification.
+"""
+directive @cost(
+  """
+  The cost it adds; it replaces the default object or scalar cost for what it marks, and on a field it is added once, not per list item.
+  """
+  weight: Int!
+) on ARGUMENT_DEFINITION | ENUM | FIELD_DEFINITION | INPUT_FIELD_DEFINITION | OBJECT | SCALAR
+
+"""
+How many items a list field returns, used to multiply its cost in the query cost limit, following the IBM GraphQL cost specification.
+"""
+directive @listSize(
+  """
+  The list size to assume when no slicing argument gives one; it defaults to the server limits.cost.defaultListSize (10 unless configured) and it also sizes the inner levels of a nested list.
+  """
+  assumedSize: Int
+  """
+  Whether a request must give a non-negative integer for at least one slicing argument, otherwise it is rejected; true by default.
+  """
+  requireOneSlicingArgument: Boolean = true
+  """
+  The fields of the returned object that hold the list (for example the edges of a connection), each sized like this field instead of once.
+  """
+  sizedFields: [String!]
+  """
+  The names of the arguments (a dotted path reaches into an input) whose non-negative integer value is the list size; the largest given one is used.
+  """
+  slicingArguments: [String!]
+) on FIELD_DEFINITION
+
+"""
+The administrators' views beyond the members, budgets, models and MCP servers
+(docs/spec.md, section 4.15): the team's default settings and the audit log of
+every administrator mutation. Administrators only: 403
+`auth.errors.forbidden`. Neither ever reaches a member's conversations,
+messages, attachments, memory or projects.
+"""
+type AdminSettings {
+  """
+  Whether members may make and open mature personas; false until an administrator allows it.
+  """
+  allowMaturePersonas: Boolean!
+  """
+  The model a new persona gets when it names none; null while none is chosen.
+  """
+  defaultModelId: String
+  """
+  The monthly budget of a member with none of its own, in USD (`setDefaultBudget` sets it).
+  """
+  defaultMonthlyUsd: Float!
+  """
+  How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge.
+  """
+  purgeDelayDays: Int!
+}
+
+"""What `updateAdminSettings` changes; a field left out stays."""
+input AdminSettingsInput {
+  """Whether members may make and open mature personas."""
+  allowMaturePersonas: Boolean
+  """An enabled model of the catalogue; null clears it."""
+  defaultModelId: String @constraint(maxLength: 100)
+  """The days a deleted conversation or project is kept, 7 to 365."""
+  purgeDelayDays: Int @constraint(min: 7, max: 365)
+}
+
+"""
+A document a model made in a conversation (spec 4.11). Only its owner reads it:
+another member gets `artifacts.errors.not-found`, and so does the admin.
+"""
+type Artifact {
+  """The conversation it was made in."""
+  conversationId: ID!
+  """When it was made."""
+  createdAt: DateTime!
+  """The artifact's id."""
+  id: ID!
+  """Its kind."""
+  kind: ArtifactKind!
+  """The programming language, for a CODE artifact; null otherwise."""
+  language: String
+  """The number of its last version."""
+  latestVersion: Int!
+  """The assistant message whose run made it."""
+  messageId: ID!
+  """Its title, up to 120 characters."""
+  title: String!
+  """When its last version was written."""
+  updatedAt: DateTime!
+  """Every version, oldest first (at most 50)."""
+  versions: [ArtifactVersion!]!
+}
+
+"""
+The kinds of artifact a model makes. The API stores them as text and never runs them.
+"""
+enum ArtifactKind {
+  """A source file; `language` names it."""
+  CODE
+  """A web page. Shown in a sandboxed frame only."""
+  HTML
+  """A text in Markdown."""
+  MARKDOWN
+  """A Mermaid diagram."""
+  MERMAID
+  """A vector image. Shown in a sandboxed frame only."""
+  SVG
+}
+
+"""One version of an artifact: versions are appended, never changed."""
+type ArtifactVersion {
+  """
+  The content, up to 100,000 characters. Text: never run it outside a sandbox.
+  """
+  content: String!
+  """When it was written."""
+  createdAt: DateTime!
+  """The assistant message whose run wrote it."""
+  messageId: ID!
+  """Its number, from 1."""
+  number: Int!
+}
+
+"""
+A file the member uploaded to send with a message (spec 4.6): `PUT /media/attachments`
+with the file as the body and its name in `x-file-name` answers `{ id, key, contentType,
+size, kind, name }`; the file is read at `GET /media/attachments/<key>`, by its owner
+alone, while its conversation is live. Only its owner reads one: another member
+gets `attachments.errors.not-found`, and so does the admin. Never a URL.
+"""
+type Attachment {
+  """Its size in bytes."""
+  bytes: Int!
+  """The conversation it was sent in; null until a message carries it."""
+  conversationId: ID
+  """When it was uploaded."""
+  createdAt: DateTime!
+  """The id `sendMessage` takes in `attachmentIds`."""
+  id: ID!
+  """The media key of the file (never a URL)."""
+  key: String!
+  """What kind of file it is."""
+  kind: AttachmentKind!
+  """The message that first carried it; null until then."""
+  messageId: ID
+  """The content type the server checked."""
+  mime: String!
+  """The name the file was uploaded with."""
+  name: String!
+}
+
+"""What kind of file an attachment is."""
+enum AttachmentKind {
+  """A JPEG, PNG, WebP or GIF picture (10 MB at most)."""
+  IMAGE
+  """A PDF (20 MB at most)."""
+  PDF
+  """A plain text, Markdown, CSV or JSON file, valid UTF-8 (20 MB at most)."""
+  TEXT
+}
+
+"""
+One administrator action: who, what, when. Never a value, so never a secret or a content.
+"""
+type AuditEntry {
+  """The mutation's name, e.g. `setMemberRole`."""
+  action: String!
+  """The administrator's id."""
+  actorId: ID!
+  """The administrator's name."""
+  actorName: String!
+  """When it happened."""
+  createdAt: DateTime!
+  """The entry's id."""
+  id: ID!
+  """
+  The id the action named (a member, a model, a server...); null when it names none.
+  """
+  targetId: String
+}
+
+"""A page of the audit log."""
+type AuditEntryConnection {
+  """The entries of the page."""
+  edges: [AuditEntryEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many entries there are in all."""
+  totalCount: Int!
+}
+
+"""One entry of a page."""
+type AuditEntryEdge {
+  """The entry."""
+  node: AuditEntry!
+}
+
+"""Standard base64 with padding, in its canonical spelling."""
+scalar Base64 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4648#section-4")
+
+"""URL-safe base64 without padding, in its canonical spelling."""
+scalar Base64URL @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4648#section-5")
+
+"""
+An integer of any size, as a decimal string (a safe-integer number is accepted as input).
+"""
+scalar BigInt
+
+"""The team's budget settings."""
+type BudgetSettings {
+  """The monthly budget of a member with none of its own, in USD."""
+  defaultMonthlyUsd: Float!
+}
+
+"""
+Where the signed-in member stands against its monthly budget (docs/spec.md,
+section 4.12). The month is the calendar month in America/Toronto. At 80 % the
+member is alerted once (`alertedAt`, and a mail); at 100 % a send to a paid
+model is refused with 409 `budgets.errors.exhausted` and local models stay
+usable. A run already started finishes and records its cost, so the spend may
+pass the budget by that run.
+"""
+type BudgetStatus {
+  """
+  When the 80 % alert of the month was raised; null while it has not been.
+  """
+  alertedAt: DateTime
+  """
+  The member's budget for the month, in USD: its own, else the team default.
+  """
+  budgetUsd: Float!
+  """
+  Whether a send to a paid model is refused (the spend reached the budget).
+  """
+  exhausted: Boolean!
+  """The month, `YYYY-MM`."""
+  month: String!
+  """How much of the budget is spent, in percent; may pass 100."""
+  percent: Float!
+  """When the month ends and the spend starts again at 0."""
+  resetsAt: DateTime!
+  """What the member's replies cost this month, in USD."""
+  spentUsd: Float!
+}
+
+"""An IPv4 block in CIDR notation, such as 10.0.0.0/8."""
+scalar CIDRv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4632")
+
+"""An IPv6 block in CIDR notation, such as 2001:db8::/32."""
+scalar CIDRv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
+
+"""
+A conversation between the signed-in member and a persona (spec 4.4). Only its
+owner reads it: another member gets `conversations.errors.not-found`, and so
+does the admin. A conversation nobody has written in yet is not listed.
+"""
+type Conversation {
+  """The last message of the branch shown; null while nothing was said."""
+  activeLeafId: ID
+  """
+  The id of the answer being written (the assistant message's id); null while idle.
+  """
+  activeRunId: ID
+  """When it was created."""
+  createdAt: DateTime!
+  """
+  When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live.
+  """
+  deletedAt: DateTime
+  """The conversation's id."""
+  id: ID!
+  """When the last message was written."""
+  lastMessageAt: DateTime!
+  """
+  When the member last read it (set by `markConversationRead`, and by starting
+  a conversation or sending a message in it); null for a conversation written
+  before read marks existed, which counts as read.
+  """
+  lastReadAt: DateTime
+  """
+  The messages of the branch shown, newest first, from its leaf up to the
+  first message. 400 `conversations.errors.invalid-cursor` for a cursor that
+  does not belong to this branch.
+  """
+  messages(
+    """The `endCursor` of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many messages to read."""
+    first: Int = 50 @constraint(min: 1, max: 200)
+  ): MessageConnection!
+  """The model the next message goes to."""
+  modelId: String!
+  """
+  The persona itself while the member may still read it (deleted ones too);
+  null once it is PRIVATE and someone else's. `personaSnapshot` always shows.
+  """
+  persona: Persona
+  """The persona it was started with."""
+  personaId: ID!
+  """The persona's name and avatar when the conversation started."""
+  personaSnapshot: PersonaSnapshot!
+  """
+  Whether the member pinned it: pinned conversations come first in
+  `conversations` (then by last message). The member's own mark: nobody else
+  sees it.
+  """
+  pinned: Boolean!
+  """
+  The project the conversation belongs to (its instructions and documents join every run); null when it has none.
+  """
+  projectId: ID
+  """
+  When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live.
+  """
+  purgeAt: DateTime
+  """A short title written after the first exchange; null until then."""
+  title: String
+  """
+  True when an answer was written after `lastReadAt`: the UI's unread dot. A
+  conversation the member is writing in is read, since sending marks it.
+  """
+  unread: Boolean!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """
+  Send it back as `version` where an update asks for it: a stale one is refused.
+  """
+  version: Int!
+}
+
+"""A page of conversations."""
+type ConversationConnection {
+  """The conversations of the page."""
+  edges: [ConversationEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many conversations there are in all."""
+  totalCount: Int!
+}
+
+"""One conversation of a page."""
+type ConversationEdge {
+  """The conversation."""
+  node: Conversation!
+}
+
+"""What `conversations` narrows to."""
+input ConversationFilter {
+  """
+  True lists the trash instead: the member's conversations deleted within
+  the purge delay (restorable), the latest deletion first. A search does not apply
+  to it. False or left out lists the live ones.
+  """
+  deleted: Boolean
+  """Only the conversations held with this persona."""
+  personaId: ID @constraint(maxLength: 64)
+  """Only the conversations of this project."""
+  projectId: ID @constraint(maxLength: 64)
+  """
+  Only the conversations whose title or messages contain every word, in the same title or message (full-text,
+  case and accents ignored, whole words). Operators are never interpreted; the
+  text is cut at 100 characters and 8 words; nothing searchable left means no
+  narrowing.
+  """
+  search: String @constraint(maxLength: 500)
+  """
+  True lists only the unread conversations (see `Conversation.unread`). Left
+  out or false lists them all; it does not apply to the trash.
+  """
+  unreadOnly: Boolean
+}
+
+"""An ISO 3166-1 alpha-2 country code, such as FR."""
+scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
+
+"""A server to register."""
+input CreateMcpServerInput {
+  """
+  The server's own tool names to offer; none by default, so none are used.
+  """
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """The authentication header, when the server needs one."""
+  authHeader: McpAuthHeaderInput
+  """Whether personas may use it; false by default."""
+  enabled: Boolean = false
+  """A name for people."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  The short name: 2 to 12 lowercase letters or digits, starting with a letter. Immutable.
+  """
+  slug: String! @constraint(minLength: 2, maxLength: 12)
+  """
+  The Streamable HTTP address: https, a public host, no user name or password.
+  """
+  url: String! @constraint(minLength: 1, maxLength: 2000)
+}
+
+"""The persona to create. The owner is the signed-in member."""
+input CreatePersonaInput {
+  """
+  Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`).
+  """
+  age: Int @constraint(min: 0, max: 150)
+  """An avatar key the member uploaded to `/media/persona-avatars`."""
+  avatarKey: String @constraint(maxLength: 64)
+  """A media key for the chat background."""
+  chatBackgroundKey: String @constraint(maxLength: 64)
+  """A media key for its cover picture."""
+  coverKey: String @constraint(maxLength: 64)
+  """The model a new conversation starts on: an enabled model."""
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
+  """Its pictures, at most 12."""
+  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
+  """What it says to open a conversation."""
+  greeting: String @constraint(maxLength: 500)
+  """What it likes talking about (at most 12, each up to 40 characters)."""
+  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """
+  Whether it is an adult persona; false by default. See `Persona.mature`.
+  """
+  mature: Boolean
+  """Display name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """The system prompt; empty by default."""
+  personality: String @constraint(maxLength: 20000)
+  """The projects it may read (at most 50, each up to 64 characters)."""
+  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """How it is addressed."""
+  pronouns: String @constraint(maxLength: 40)
+  """Its role or occupation."""
+  role: String @constraint(maxLength: 80)
+  """How it talks."""
+  speakingStyle: String @constraint(maxLength: 500)
+  """Its background."""
+  story: String @constraint(maxLength: 4000)
+  """One line that says who it is; empty by default."""
+  tagline: String @constraint(maxLength: 160)
+  """What it may use; nothing by default."""
+  tools: PersonaToolsInput
+  """
+  A few words that describe its character (at most 12, each up to 40 characters).
+  """
+  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """What it is for; ASSISTANT by default."""
+  type: PersonaType
+  """Who may see it; PRIVATE by default."""
+  visibility: PersonaVisibility
+  """The voice it speaks with."""
+  voiceId: String @constraint(maxLength: 100)
+}
+
+"""The project to create."""
+input CreateProjectInput {
+  """
+  What the model is told about it; empty when left out. At most 4000 characters once trimmed (the field takes 100 more for the whitespace around them): `validation.errors.invalid-input` (field `instructions`, `too-long`) past that.
+  """
+  instructions: String @constraint(maxLength: 4100)
+  """Its name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+}
+
+"""
+A cuid2: a lowercase letter, then lowercase letters and digits, 2 to 32 in all.
+"""
+scalar Cuid2 @specifiedBy(url: "https://github.com/paralleldrive/cuid2")
+
+"""An ISO 4217 currency code, such as EUR."""
+scalar Currency @specifiedBy(url: "https://www.iso.org/iso-4217-currency-codes.html")
+
+"""A calendar date, YYYY-MM-DD, with no time and no time zone."""
+scalar Date @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""An instant: an RFC 3339 date-time with its offset."""
+scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339")
+
+"""Where the indexing of a project document stands."""
+enum DocumentStatus {
+  """Not searchable; `errorCode` says why."""
+  FAILED
+  """Chunked, embedded and searchable."""
+  INDEXED
+  """Waiting for the background indexing (or being indexed)."""
+  PENDING
+}
+
+"""An ISO 8601 duration, such as P1DT2H or PT0.5S."""
+scalar Duration @specifiedBy(url: "https://www.iso.org/iso-8601-date-and-time-format.html")
+
+"""An email address."""
+scalar EmailAddress
+
+"""One emoji, such as 👍."""
+scalar Emoji @specifiedBy(url: "https://www.unicode.org/reports/tr51/")
+
+"""
+The API's error messages in one language, for a client that words refusals itself.
+A refusal carries `extensions.code` and `extensions.params`; the client finds the
+code in `messages`, and fills the message with the params (ICU: `{name}`,
+`{count, plural, one {…} other {…}}`, `{count, number}`, `{exitDate, date, long}`).
+The params stay raw: dates are `YYYY-MM-DD` strings and counts are numbers, so
+the message types them. Cache a catalogue per language by `version`.
+"""
+type ErrorCatalogue {
+  """The language of `messages`."""
+  language: Language!
+  """
+  Every error code in code order, each in the language or, where it has no text, in French (the fallback).
+  """
+  messages: [ErrorMessage!]!
+  """
+  Changes whenever a text of the language's catalogue, or of French's which
+  fills it, changes (a translation, a package default, a deploy that adds or
+  rewords one), and it is the same after a restart. It may also change for a
+  text that is no error message. Selecting it alone reads no message.
+  """
+  version: String!
+}
+
+"""One error code with its message text."""
+type ErrorMessage {
+  """`<module>.errors.<slug>`: the `extensions.code` the API answers."""
+  code: String!
+  """
+  The ICU message, uninterpolated, that `extensions.params` fill (raw: `YYYY-MM-DD` dates, numbers).
+  """
+  message: String!
+  """
+  The arguments the message names, each once per kind, in order of appearance
+  (inside plural and select arms too): what a client has to supply, without
+  parsing the ICU itself.
+  """
+  params: [ErrorParam!]!
+}
+
+"""One argument of an error message."""
+type ErrorParam {
+  """How the message uses the argument, so a client formats the raw value."""
+  kind: ErrorParamKind!
+  """The name `extensions.params` gives it."""
+  name: String!
+}
+
+"""How a message uses an argument."""
+enum ErrorParamKind {
+  """`{day, date, long}`: a `YYYY-MM-DD` string formatted as a date."""
+  DATE
+  """`{count, number}`, or the count of a plural."""
+  NUMBER
+  """`{count, plural, one {…} other {…}}`: a number."""
+  PLURAL
+  """`{role, select, a {…} other {…}}`: one of the arms' keys, as text."""
+  SELECT
+  """`{name}`: inserted as it is."""
+  TEXT
+}
+
+"""How an export is written."""
+enum ExportFormat {
+  """The whole tree, every branch, as JSON."""
+  JSON
+  """The branch shown, as Markdown."""
+  MARKDOWN
+}
+
+"""A GUID: 8-4-4-4-12 hexadecimal digits, with no version check."""
+scalar GUID
+
+"""A CSS hsl() color, such as hsl(120, 100%, 50%)."""
+scalar HSL @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#the-hsl-notation")
+
+"""A CSS hsla() color, such as hsla(120, 100%, 50%, 0.5)."""
+scalar HSLA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#the-hsl-notation")
+
+"""A CSS hexadecimal color, such as #ff0000."""
+scalar HexColorCode @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#hex-notation")
+
+"""A non-empty string of hexadecimal digits."""
+scalar Hexadecimal
+
+"""A host name, such as api.example.com."""
+scalar Hostname @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc1123")
+
+"""
+An International Bank Account Number, electronic form, such as FR1420041010050500013M02606.
+"""
+scalar IBAN @specifiedBy(url: "https://www.iso.org/standard/81090.html")
+
+"""An IPv4 or IPv6 address."""
+scalar IP @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
+
+"""An IPv4 address in dotted-quad form."""
+scalar IPv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc791")
+
+"""An IPv6 address."""
+scalar IPv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
+
+"""An ISBN-10 or ISBN-13, digits only, with its check digit verified."""
+scalar ISBN @specifiedBy(url: "https://www.isbn-international.org/content/isbn-users-manual/29")
+
+"""
+An invitation to join, sent by an administrator. There is no public sign-up.
+"""
+type Invitation {
+  """When it was sent."""
+  createdAt: DateTime!
+  """Where the invitation was sent."""
+  email: EmailAddress!
+  """When the link stops working."""
+  expiresAt: DateTime!
+  """The invitation's id."""
+  id: ID!
+  """The administrator who sent it; null for the first administrator."""
+  invitedBy: ID
+  """
+  The name the invitee started with (the part of the address before the @).
+  """
+  name: String!
+  """The role the invitee gets on accepting."""
+  role: Role!
+  """Where the invitation stands."""
+  status: InvitationStatus!
+}
+
+"""A page of invitations."""
+type InvitationConnection {
+  """The invitations of the page."""
+  edges: [InvitationEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many invitations match in all."""
+  totalCount: Int!
+}
+
+"""One invitation of a page."""
+type InvitationEdge {
+  """The invitation."""
+  node: Invitation!
+}
+
+"""What the page of an invitation link shows before the invitee accepts."""
+type InvitationPreview {
+  """The address the invitation was sent to."""
+  email: EmailAddress!
+  """When the link stops working."""
+  expiresAt: DateTime!
+  """The name to start with; the invitee can change it when accepting."""
+  name: String!
+  """The role the invitee gets."""
+  role: Role!
+}
+
+"""Where an invitation stands."""
+enum InvitationStatus {
+  """Accepted: the invitee has an account."""
+  ACCEPTED
+  """Not accepted within its 7 days."""
+  EXPIRED
+  """Sent, not yet accepted and not expired."""
+  PENDING
+  """Revoked by an administrator."""
+  REVOKED
+}
+
+"""Any JSON value."""
+scalar JSON @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc8259")
+
+"""A JSON object."""
+scalar JSONObject @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc8259#section-4")
+
+"""
+A signed JSON Web Token in compact form. Its signature is not verified.
+"""
+scalar JWT @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc7519")
+
+"""A KSUID: 27 characters of base62."""
+scalar KSUID @specifiedBy(url: "https://github.com/segmentio/ksuid")
+
+"""A shipped language: the API's error messages exist in each."""
+enum Language {
+  """English."""
+  EN
+  """French, the default and the fallback of every missing text."""
+  FR
+}
+
+"""A latitude in decimal degrees, from -90 to 90."""
+scalar Latitude
+
+"""A date and a time with no offset, such as 2024-03-10T10:15:30."""
+scalar LocalDateTime
+
+"""A time of day with no offset, such as 10:15 or 10:15:30."""
+scalar LocalTime
+
+"""A BCP 47 language tag in canonical form, such as fr-FR."""
+scalar Locale @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc5646")
+
+"""
+A signed 64-bit integer, as a decimal string (a safe-integer number is accepted as input).
+"""
+scalar Long
+
+"""A longitude in decimal degrees, from -180 to 180."""
+scalar Longitude
+
+"""
+A MAC address: six hex pairs separated by colons (not the IEEE hyphen form).
+"""
+scalar MAC
+
+"""
+The header sent to the server on every request, for its authentication.
+"""
+input McpAuthHeaderInput {
+  """
+  The header's name; not one the transport needs (Host, Content-Type, Cookie…).
+  """
+  name: String! = "Authorization" @constraint(minLength: 1, maxLength: 64)
+  """The header's value, sealed at rest and never returned."""
+  value: String! @constraint(minLength: 1, maxLength: 4096)
+}
+
+"""
+An MCP server of the team (spec 4.9), registered by an administrator. A persona
+enables the servers it uses; only the persona's owner uses them, in their own
+conversations. The authentication header's value is in no type.
+"""
+type McpServer {
+  """
+  The server's own tool names a persona may use; empty means none, and the server is not connected.
+  """
+  allowList: [String!]!
+  """
+  The name of the authentication header; null for anyone but an administrator.
+  """
+  authHeaderName: String
+  """When it was registered."""
+  createdAt: DateTime!
+  """Whether personas use it. A new server is disabled."""
+  enabled: Boolean!
+  """Whether an authentication header is set."""
+  hasAuthHeader: Boolean!
+  """The server's id."""
+  id: ID!
+  """A name for people."""
+  name: String!
+  """
+  The short name that prefixes the model's tool names (`mcp_<slug>_<tool>`); never changes.
+  """
+  slug: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """The Streamable HTTP address; null for anyone but an administrator."""
+  url: String
+  """The version an update names to detect a concurrent change."""
+  version: Int!
+}
+
+"""
+What a test of a server found. A connection error is an answer, never an error.
+"""
+type McpServerTest {
+  """How long the test took, in milliseconds."""
+  durationMs: Int!
+  """The tool at fault, for INVALID_TOOL_DEFINITION and DUPLICATE_TOOL."""
+  failedTool: String
+  """Why it failed, when it did."""
+  failure: McpTestFailure
+  """Allow-listed names the server does not list."""
+  missing: [String!]!
+  """Whether the server answered and listed its tools."""
+  ok: Boolean!
+  """Every tool the server lists, allowed or not."""
+  tools: [McpServerTool!]!
+}
+
+"""One tool a test found on a server."""
+type McpServerTool {
+  """Whether the allow-list names it."""
+  allowed: Boolean!
+  """The server's description, the first 300 characters, as untrusted text."""
+  description: String!
+  """
+  The name the model sees (`mcp_<slug>_<name>`); null when it would not fit in 64 characters.
+  """
+  modelName: String
+  """The server's own name for the tool."""
+  name: String!
+  """
+  Whether the server marks the tool read-only; any other tool asks the member to confirm each call.
+  """
+  readOnly: Boolean!
+}
+
+"""
+Why a test of an MCP server failed. The details of the server's own error are
+never shown.
+"""
+enum McpTestFailure {
+  """The address is, or resolves to, a private or reserved one."""
+  ADDRESS_REFUSED
+  """
+  The stored authentication header cannot be opened (a key rotation lost it): set it again.
+  """
+  AUTH_HEADER_UNREADABLE
+  """Two tools of the server have the same name."""
+  DUPLICATE_TOOL
+  """A tool of the server has a definition that cannot be used."""
+  INVALID_TOOL_DEFINITION
+  """The connection worked but the tool list could not be read."""
+  LIST_FAILED
+  """The server answered with a redirect, which is refused."""
+  REDIRECT_REFUSED
+  """A response was larger than the 4 MiB limit."""
+  RESPONSE_TOO_LARGE
+  """The test took longer than its 10 seconds."""
+  TIMEOUT
+  """The server did not answer, or its connection was refused."""
+  UNREACHABLE
+}
+
+"""
+A person with an account on this ruxia. Members are invited, never
+self-registered; an administrator manages them.
+"""
+type Member {
+  """Key of the member's avatar file; null until one is set."""
+  avatarKey: String
+  """When the member joined."""
+  createdAt: DateTime!
+  """When the member was disabled (cannot sign in); null while active."""
+  disabledAt: DateTime
+  """The sign-in address."""
+  email: EmailAddress!
+  """The account's id."""
+  id: ID!
+  """The member's language."""
+  locale: Language!
+  """Display name."""
+  name: String!
+  """The member's one role, held in the account system."""
+  role: Role!
+}
+
+"""A member's own budget."""
+type MemberBudget {
+  """The budget that applies, in USD."""
+  effectiveUsd: Float!
+  """The member's id."""
+  memberId: ID!
+  """
+  The member's own monthly budget in USD; null when it follows the default.
+  """
+  monthlyUsd: Float
+}
+
+"""A page of members."""
+type MemberConnection {
+  """The members of the page."""
+  edges: [MemberEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many members there are in all."""
+  totalCount: Int!
+}
+
+"""One member of a page."""
+type MemberEdge {
+  """The member."""
+  node: Member!
+}
+
+"""A member's own settings (spec 4.16), visible to the member alone."""
+type MemberSettings {
+  """
+  When the member confirmed being 18 or older (`confirmAdult`); null until then. Opening a mature persona needs it.
+  """
+  adultConfirmedAt: DateTime
+  """The persona a new conversation starts with; null until chosen."""
+  defaultPersonaId: ID
+  """The language of the app and of the mails."""
+  language: Language!
+  """Whether push notifications show the message text."""
+  pushPreviews: Boolean!
+  """Whether the persona saves what it learns without asking first."""
+  rememberWithoutAsking: Boolean!
+  """Whether a voice reply plays by itself."""
+  voiceAutoPlay: Boolean!
+}
+
+"""
+The settings to change; a field left out is kept, `defaultPersonaId: null` clears it.
+"""
+input MemberSettingsInput {
+  """The persona a new conversation starts with; null clears it."""
+  defaultPersonaId: ID @constraint(maxLength: 64)
+  """The language of the app and of the mails."""
+  language: Language
+  """Whether push notifications show the message text."""
+  pushPreviews: Boolean
+  """Whether the persona saves what it learns without asking first."""
+  rememberWithoutAsking: Boolean
+  """Whether a voice reply plays by itself."""
+  voiceAutoPlay: Boolean
+}
+
+"""One member's month in the team's usage: figures only, no conversation."""
+type MemberUsage {
+  """The member's budget for the month, in USD."""
+  budgetUsd: Float!
+  """Whether the budget is the member's own (true) or the team default."""
+  customBudget: Boolean!
+  """The member's id."""
+  memberId: ID!
+  """The member's name."""
+  name: String!
+  """How much of the budget is spent, in percent."""
+  percent: Float!
+  """What the member's replies cost, in USD."""
+  spentUsd: Float!
+}
+
+"""
+One fact a persona remembers about the signed-in member (spec 4.8). Only its
+owner reads it: another member gets `memory.errors.not-found`, and so does the
+admin.
+"""
+type MemoryItem {
+  """When it was added."""
+  createdAt: DateTime!
+  """The item's id."""
+  id: ID!
+  """The persona it belongs to."""
+  personaId: ID!
+  """Who wrote it."""
+  source: MemorySource!
+  """The fact, up to 500 characters."""
+  text: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+}
+
+"""Who wrote a remembered fact."""
+enum MemorySource {
+  """The persona's model, through a confirmed `remember`."""
+  MODEL
+  """The member."""
+  USER
+}
+
+"""
+A message of a conversation's tree (spec 4.5): `parentId` is the message it
+follows, so a conversation branches where a message has several children.
+"""
+type Message {
+  """The conversation it belongs to."""
+  conversationId: ID!
+  """What it cost, in US dollars; null when unknown."""
+  cost: Float
+  """When it was written."""
+  createdAt: DateTime!
+  """
+  When the member deleted it; null while it is live. Only `deleteMessage` and `restoreMessage` return a deleted message.
+  """
+  deletedAt: DateTime
+  """Why it failed, when FAILED."""
+  errorCode: String
+  """The message's id."""
+  id: ID!
+  """The model that wrote it; null for a member's message."""
+  modelId: String
+  """The message it follows; null for the first one."""
+  parentId: ID
+  """Its parts, in order."""
+  parts: [MessagePart!]!
+  """Whether the member pinned it."""
+  pinned: Boolean!
+  """The emojis the member reacted with, in order."""
+  reactions: [String!]!
+  """Who wrote it."""
+  role: MessageRole!
+  """The id of its run, set only while it is STREAMING."""
+  runId: ID
+  """Where it stands among the messages that follow the same parent."""
+  siblings: Siblings!
+  """Where it stands."""
+  status: MessageStatus!
+  """Its text parts, joined."""
+  text: String!
+  """What it consumed; null for a member's message and while streaming."""
+  usage: Usage
+}
+
+"""
+An artifact the reply made or updated (spec 4.11): one per successful
+`create_artifact` or `update_artifact` call, in order. Read its content with
+`artifact(id)`.
+"""
+type MessageArtifactPart {
+  """The artifact."""
+  artifactId: ID!
+  """Its kind."""
+  kind: ArtifactKind!
+  """Its title."""
+  title: String!
+  """The version this call wrote, from 1."""
+  version: Int!
+}
+
+"""An attachment as a message holds it: its key, never its file or a URL."""
+type MessageAttachmentPart {
+  """Its size in bytes."""
+  bytes: Int!
+  """The media key of the file."""
+  key: String!
+  """What kind of file it is."""
+  kind: AttachmentKind!
+  """The content type."""
+  mime: String!
+  """The name of the file."""
+  name: String!
+}
+
+"""
+A passage of a project document the reply rests on (spec 4.7): one per result of
+the `search_project` tool, in the order found.
+"""
+type MessageCitationPart {
+  """The document it comes from."""
+  documentId: ID!
+  """The document's name."""
+  name: String!
+  """How close the passage is to the search, from 0 to 1."""
+  score: Float!
+  """The start of the passage, up to 400 characters."""
+  snippet: String!
+}
+
+"""A page of messages."""
+type MessageConnection {
+  """The messages of the page."""
+  edges: [MessageEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many messages the branch holds in all."""
+  totalCount: Int!
+}
+
+"""One message of a page."""
+type MessageEdge {
+  """The message."""
+  node: Message!
+}
+
+"""
+A part of a message, in order: text, reasoning, an attachment reference (a member's message), a citation of a project document or of a web page, an artifact the reply made, or a proposed action to confirm. Tool calls and results are not shown.
+"""
+union MessagePart = MessageArtifactPart | MessageAttachmentPart | MessageCitationPart | MessageProposedActionPart | MessageTextPart | MessageThinkingPart | MessageWebCitationPart
+
+"""A proposed action of a message, as the confirmation card shows it."""
+type MessageProposedActionPart {
+  """The action's id, for `confirmAction` and `rejectAction`."""
+  actionId: ID!
+  """Where the action stands now."""
+  status: ProposedActionStatus!
+  """
+  What the member is asked to confirm, in words; null when the tool gave none.
+  """
+  summary: String
+  """The tool the model called."""
+  tool: String!
+}
+
+"""Who wrote a message."""
+enum MessageRole {
+  """The persona's model."""
+  ASSISTANT
+  """The member."""
+  USER
+}
+
+"""Where a message stands."""
+enum MessageStatus {
+  """Complete."""
+  DONE
+  """
+  The run failed; `errorCode` says why and the parts are what was written before.
+  """
+  FAILED
+  """The member stopped it; the parts are what was written before."""
+  STOPPED
+  """The answer is being written: its parts so far are partial."""
+  STREAMING
+}
+
+"""A piece of plain text of a message."""
+type MessageTextPart {
+  """The text."""
+  text: String!
+}
+
+"""
+The model's reasoning, as far as the provider shows it (its signature is never exposed).
+"""
+type MessageThinkingPart {
+  """The reasoning."""
+  text: String!
+}
+
+"""
+A web page the reply rests on (spec 4.10): a source Claude cited for its text, or
+a result of the search an Ollama model made, in the order found and once each.
+Only the address, the title and a short passage are kept, never the page.
+"""
+type MessageWebCitationPart {
+  """
+  The passage cited (Claude) or the search engine's snippet (Ollama), up to 400 characters; null when there is none.
+  """
+  snippet: String
+  """The page's title; null when the search gave none."""
+  title: String
+  """The page's address, always http or https."""
+  url: String!
+}
+
+"""
+A model a conversation may pick (spec 2). Claude models are seeded; Ollama
+models are found by a probe and stay disabled until an administrator enables
+them.
+"""
+type Model {
+  """
+  Whether a send to it can succeed now. Always true for a Claude model; an
+  Ollama model is available while its server answers and has it installed
+  (a probe every 30 seconds), so false means "offline".
+  """
+  available: Boolean!
+  """What it can do."""
+  capabilities: [ModelCapability!]!
+  """How many tokens of context it holds."""
+  contextWindow: Int!
+  """Whether an administrator allows conversations to use it."""
+  enabled: Boolean!
+  """The model's public id, e.g. `claude-sonnet-5-5` or `ollama:qwen3:14b`."""
+  id: ID!
+  """USD per million input tokens; null when it is free."""
+  inputPrice: Float
+  """The name shown to people."""
+  label: String!
+  """USD per million output tokens; null when it is free."""
+  outputPrice: Float
+  """Who serves it."""
+  provider: ModelProvider!
+  """
+  Whether an administrator marked it as answering adult content: a mature persona only accepts such a model. False until marked.
+  """
+  unfiltered: Boolean!
+}
+
+"""What a model can do in a conversation."""
+enum ModelCapability {
+  """It can think before answering."""
+  THINKING
+  """It can call tools."""
+  TOOLS
+  """It reads images."""
+  VISION
+  """It can search the web through the provider's own tool."""
+  WEB_SEARCH
+}
+
+"""Who serves a model."""
+enum ModelProvider {
+  """Anthropic's Claude API."""
+  ANTHROPIC
+  """
+  An Ollama server (the owner's Mac): free, and offline when the Mac is off.
+  """
+  OLLAMA
+}
+
+"""What the replies of one model cost, and the tokens they used."""
+type ModelUsage {
+  """Tokens read from the cache."""
+  cacheReadTokens: Int!
+  """Tokens written to the cache."""
+  cacheWriteTokens: Int!
+  """Input tokens."""
+  inputTokens: Int!
+  """How many replies."""
+  messages: Int!
+  """The model's id, as the catalogue names it."""
+  modelId: String!
+  """Output tokens."""
+  outputTokens: Int!
+  """The cost, in USD."""
+  spentUsd: Float!
+  """Web searches."""
+  webSearches: Int!
+}
+
+"""
+Write operations. There is no sign-up: an account exists only through an
+invitation (acceptInvitation).
+"""
+type Mutation {
+  """
+  Accepts an invitation: makes the account with its password and signs the
+  invitee in. Anonymous, counted by the caller's address. 400
+  `invitations.errors.invalid` for an unknown, spent or expired token.
+  """
+  acceptInvitation(
+    """The display name, the invitee's own."""
+    name: String! @constraint(maxLength: 200)
+    """The password the account starts with."""
+    password: String! @constraint(maxLength: 1024)
+    """The token of the mailed link."""
+    token: String! @constraint(maxLength: 200)
+  ): SignInPayload!
+  """
+  The first code of the app: the factor is active from now on, and its ten
+  recovery codes are answered, once. Needs a session confirmed within 10
+  minutes (403 `auth.errors.step-up-required`); the tries are counted by the
+  client address (429 `auth.errors.too-many-attempts`). 400
+  `auth.errors.invalid-code`; 409 `auth.errors.second-factor-state` without a
+  started or with an active factor. The account is mailed a notice. Every other
+  session of the account is signed out; the one that activates keeps working.
+  """
+  activateSecondFactor(
+    """The app's first code, at most 20 characters."""
+    code: String! @constraint(maxLength: 20)
+  ): RecoveryCodes!
+  """
+  Adds a fact the member wrote (source USER). 409 `memory.errors.full` past 200
+  items for the persona; `text` is refused when blank or past 500 characters.
+  """
+  addMemoryItem(
+    """The persona."""
+    personaId: ID!
+    """The fact; at most 500 characters once trimmed."""
+    text: String! @constraint(maxLength: 2000)
+  ): MemoryItem!
+  """Deletes every fact the member has for a persona and answers how many."""
+  clearMemory(
+    """The persona."""
+    personaId: ID!
+  ): Int!
+  """
+  Confirms a pending action and applies it now; answers it with its outcome. A
+  second confirm answers the stored outcome and runs nothing. 404
+  `conversations.errors.action-not-found`; 409 `conversations.errors.action-expired`
+  past its expiry (the action becomes EXPIRED; `rejectAction` answers the same).
+  """
+  confirmAction(
+    """The action's id."""
+    id: ID!
+  ): ProposedAction!
+  """
+  Records that the signed-in member is 18 or older, once: a mature persona
+  opens only after it. A second call keeps the first date. Answers the
+  settings.
+  """
+  confirmAdult: MemberSettings!
+  """
+  The code of the authenticator app, for the challenge signIn (or
+  confirmMagicLink) answered. 400 `auth.errors.invalid-code` (with
+  `attemptsLeft`) for a wrong code, a code already used included;
+  `auth.errors.invalid-token` for a challenge unknown, spent or expired; 429
+  `auth.errors.too-many-attempts` past the per-IP limit on passwords and codes.
+  """
+  confirmSecondFactor(
+    """The `challenge` of the SECOND_FACTOR answer."""
+    challenge: String! @constraint(maxLength: 200)
+    """The current code of the authenticator app, at most 20 characters."""
+    code: String! @constraint(maxLength: 20)
+  ): SignInPayload!
+  """
+  Confirms the step-up: the request's session counts as freshly confirmed for
+  10 minutes, and the new `sessionConfirmedUntil` is answered. 400
+  `auth.errors.invalid-code` (with `attemptsLeft`) for a wrong code, and with
+  `reason` `throttled` and `retryAfter` (seconds) once the account's app-code
+  window (five per 15 minutes) is spent;
+  `auth.errors.invalid-token` for a challenge unknown, spent, expired, of
+  another account's session or stale; 409 `auth.errors.second-factor-state`
+  when the second factor changed since requestStepUp (ask again).
+  """
+  confirmStepUp(
+    """The `challenge` of `requestStepUp`."""
+    challenge: String! @constraint(maxLength: 200)
+    """
+    The code of the authenticator app or the mailed one, at most 20 characters.
+    """
+    code: String! @constraint(maxLength: 20)
+  ): DateTime!
+  """
+  Registers a server, disabled unless `enabled`. Administrators only. 409
+  `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
+  `mcp-servers.errors.too-many` past 100; `url` is refused as
+  `mcp-servers.errors.address-refused` and the header name as
+  `mcp-servers.errors.header-not-allowed`.
+  """
+  createMcpServer(
+    """The server."""
+    input: CreateMcpServerInput!
+  ): McpServer!
+  """
+  Creates a persona owned by the signed-in member. 409
+  `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
+  model; `validation.errors.invalid` on `avatarKey` for a key the member did
+  not upload.
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
+  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  """
+  createPersona(
+    """The persona."""
+    input: CreatePersonaInput!
+  ): Persona!
+  """
+  Creates a project. 409 `projects.errors.too-many` past 50 projects; `name` is
+  refused when blank and `instructions` past 4000 characters.
+  """
+  createProject(
+    """Its name and instructions."""
+    input: CreateProjectInput!
+  ): Project!
+  """
+  Removes an upload no message carries yet (its file and its record). 404
+  `attachments.errors.not-found`; 409 `attachments.errors.in-use` once a
+  message carries it. Answers its id.
+  """
+  deleteAttachment(
+    """The attachment's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """
+  Soft-deletes one of the member's conversations; it can be restored for 30
+  days, then it is purged with its messages and exports. 404
+  `conversations.errors.not-found`; 409 `conversations.errors.run-in-progress`
+  while an answer is being written (stop it first).
+  """
+  deleteConversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Deletes a server (soft) and answers its id. Administrators only. Personas keep
+  the id, and the runs ignore it.
+  """
+  deleteMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """Deletes one of the member's facts and answers its id."""
+  deleteMemoryItem(
+    """The item."""
+    id: ID!
+  ): ID!
+  """
+  Soft-deletes one of the member's messages, a member's or an answer, with
+  everything that follows it (its branch); it can be restored for the purge
+  delay (30 days by default). When the branch shown ran through it,
+  `Conversation.activeLeafId` moves to the message's parent. Returns the message
+  with `deletedAt` set. 404 `conversations.errors.message-not-found`; 409
+  `conversations.errors.run-in-progress` while an answer is being written.
+  """
+  deleteMessage(
+    """The message's id."""
+    messageId: ID! @constraint(maxLength: 64)
+  ): Message!
+  """
+  Deletes the member's own persona (and unfeatures it): it leaves every list, and the conversations
+  held with it stay readable. Answers its id. 404 `personas.errors.not-found`,
+  403 `personas.errors.not-owner` as for an update.
+  """
+  deletePersona(
+    """The persona's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """
+  Soft-deletes a project; it can be restored within the purge delay, then it is purged with
+  its documents, chunks and files. Runs stop searching it at once. 404
+  `projects.errors.not-found`.
+  """
+  deleteProject(
+    """The project's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Project!
+  """
+  Removes a document: its chunks, its file and its record. Answers its id. 404
+  `projects.errors.document-not-found`.
+  """
+  deleteProjectDocument(
+    """The document's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """
+  Disables a member: it is signed out and cannot sign in. The last active
+  administrator cannot be disabled: 409 `members.errors.last-admin`.
+  Administrators only.
+  """
+  disableMember(
+    """The member's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Member!
+  """
+  Turns the second factor off, on a current code of the app. Needs a session
+  confirmed within 10 minutes (403 `auth.errors.step-up-required`). A wrong code
+  or no active factor is refused as regenerateRecoveryCodes does. The account is
+  mailed a notice. The factor is optional, for an admin too.
+  """
+  disableSecondFactor(
+    """A current code of the authenticator app, at most 20 characters."""
+    code: String! @constraint(maxLength: 20)
+  ): Boolean!
+  """
+  Copies a persona into a new PRIVATE one owned by the signed-in member: the
+  member's own, or a TEAM one. The copy of someone else's keeps neither their
+  MCP servers nor their projects. 404 `personas.errors.not-found` for a PRIVATE
+  persona of someone else. The copy keeps the model even if it was disabled
+  since: the member may change it, and a conversation refuses a disabled one.
+  A mature persona is copied only when its mature refusals above pass for the
+  viewer.
+  """
+  duplicatePersona(
+    """The persona's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
+  Edits a message of the member's: writes a sibling message (same parent, so
+  a new branch) with `text` and starts the reply, as `sendMessage` does (the
+  same limits and checks; the branch shown becomes the new one). 404
+  `conversations.errors.message-not-found`; 409
+  `conversations.errors.not-editable` for an answer, plus `sendMessage`'s.
+  """
+  editMessage(
+    """
+    The attachments of the new message (at most 10), as `SendMessageInput.attachmentIds`; none are inherited from the edited message.
+    """
+    attachmentIds: [ID!] @constraint(maxItems: 10, maxLength: 64)
+    """The message to edit."""
+    messageId: ID! @constraint(maxLength: 64)
+    """What the member says now."""
+    text: String! @constraint(minLength: 1, maxLength: 20000)
+  ): SendMessagePayload!
+  """Enables a disabled member again. Administrators only."""
+  enableMember(
+    """The member's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Member!
+  """
+  Starts a TOTP second factor: show `uri` as a QR code. Needs a session
+  confirmed within 10 minutes (403 `auth.errors.step-up-required`:
+  requestStepUp, confirmStepUp, then send it again); 409
+  `auth.errors.second-factor-state` when a factor is already active.
+  """
+  enrollSecondFactor: SecondFactorEnrolment!
+  """
+  Stores the conversation as a file and returns its media key: the branch shown
+  for MARKDOWN, the whole tree for JSON. Download it at
+  `/media/conversation-exports/<key>` (the owner alone, while the conversation
+  is live). A newer export of the same conversation and format replaces the
+  previous file, so the previous key stops working: download at once. 404
+  `conversations.errors.not-found` for an unknown, foreign or deleted
+  conversation; 429 `conversations.errors.too-many-exports` past 10 exports an
+  hour (burst 3); 503 `auth.errors.unavailable` when the file cannot be
+  stored.
+  """
+  exportConversation(
+    """The format."""
+    format: ExportFormat!
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): String!
+  """
+  Invites an address with a role and mails it the link. Administrators only.
+  409 `invitations.errors.already-member` for an address that has an account,
+  `invitations.errors.already-pending` for one already invited (revoke first),
+  `invitations.errors.limit` past 200 pending.
+  """
+  inviteMember(
+    """The address to invite."""
+    email: EmailAddress!
+    """The role it gets on accepting."""
+    role: Role!
+  ): Invitation!
+  """
+  Marks one of the member's conversations as read up to now (the mark only
+  moves forward). 404 `conversations.errors.not-found`.
+  """
+  markConversationRead(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """Starts the registration of a passkey for the viewer."""
+  passkeyRegistrationOptions: PasskeyChallenge!
+  """
+  Starts a passkey sign-in: anonymous, counted by the request's address (429
+  `auth.errors.too-many-attempts`). Finish it with `signInWithPasskey`.
+  """
+  passkeySignInOptions: PasskeyChallenge!
+  """
+  Pins or unpins a message (idempotent). 404
+  `conversations.errors.message-not-found`.
+  """
+  pinMessage(
+    """The message's id."""
+    messageId: ID! @constraint(maxLength: 64)
+    """Whether it is pinned."""
+    pinned: Boolean!
+  ): Message!
+  """
+  Toggles the member's reaction: added when absent, taken back when present.
+  `emoji` is one emoji (a single character as the keyboard gives it, at most
+  32 units). 404 `conversations.errors.message-not-found`; 400
+  `validation.errors.invalid-input` with `emoji` invalid
+  (`conversations.errors.invalid-emoji`); 409
+  `conversations.errors.reaction-limit` past 20 reactions on a message.
+  """
+  react(
+    """The emoji."""
+    emoji: String! @constraint(minLength: 1, maxLength: 32)
+    """The message's id."""
+    messageId: ID! @constraint(maxLength: 64)
+  ): Message!
+  """
+  A recovery code instead of the app's, for a lost phone; each works once. The
+  account is mailed a notice. Refused as confirmSecondFactor.
+  """
+  recoverSecondFactor(
+    """The `challenge` of the SECOND_FACTOR answer."""
+    challenge: String! @constraint(maxLength: 200)
+    """One unused recovery code, at most 40 characters."""
+    recoveryCode: String! @constraint(maxLength: 40)
+  ): SignInPayload!
+  """
+  Writes a new reply to the same member's message, as a new run and a new
+  branch. `modelId` becomes the conversation's model. 404
+  `conversations.errors.message-not-found`; 409
+  `conversations.errors.not-regenerable` for a member's message,
+  `conversations.errors.model-unavailable` (field `modelId`), plus
+  `sendMessage`'s.
+  """
+  regenerate(
+    """The answer to answer again."""
+    messageId: ID! @constraint(maxLength: 64)
+    """The model to answer with; the conversation's when left out."""
+    modelId: String @constraint(minLength: 1, maxLength: 200)
+  ): SendMessagePayload!
+  """
+  Replaces all the recovery codes with ten new ones, on a current code of the
+  app: the old ones stop working. Needs a session confirmed within 10 minutes
+  (403 `auth.errors.step-up-required`). A wrong code is `auth.errors.invalid-code`
+  (with `attemptsLeft`; past five tries per account in a 15-minute window,
+  every call is refused, the right code included, with `extensions.reason`
+  `throttled` and `extensions.retryAfter` in seconds; janus counts these tries
+  together with the app codes given to confirmStepUp, which disableSecondFactor
+  also goes through); no active factor is
+  `auth.errors.second-factor-state`.
+  """
+  regenerateRecoveryCodes(
+    """A current code of the authenticator app."""
+    code: String! @constraint(maxLength: 20)
+  ): RecoveryCodes!
+  """
+  Finishes it. Needs a session confirmed within 10 minutes (403
+  `auth.errors.step-up-required`). 400 `auth.errors.passkey-invalid` (a response
+  that does not verify, a bad name); 409 `auth.errors.passkey-taken` for a
+  credential already registered and `auth.errors.passkey-limit` past the most an
+  account may hold.
+  """
+  registerPasskey(
+    """The `challenge` of `passkeyRegistrationOptions`."""
+    challenge: String! @constraint(maxLength: 200)
+    """The name to give it, 1 to 100 characters."""
+    name: String! @constraint(minLength: 1, maxLength: 100)
+    """What `navigator.credentials.create` produced."""
+    response: JSONObject!
+  ): Passkey!
+  """
+  Indexes a FAILED (or never started) document again and answers it PENDING. A
+  PDF cannot be retried: 409 `projects.errors.document-not-retryable`, also for
+  an INDEXED one. 404 `projects.errors.document-not-found`.
+  """
+  reindexProjectDocument(
+    """The document's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ProjectDocument!
+  """
+  Rejects a pending action: nothing runs. Answers an action already decided as it
+  stands. 404 `conversations.errors.action-not-found`; 409
+  `conversations.errors.action-expired` past its expiry (the action becomes EXPIRED).
+  """
+  rejectAction(
+    """The action's id."""
+    id: ID!
+  ): ProposedAction!
+  """
+  Removes one of the viewer's passkeys; false for one that is not theirs. Needs
+  a session confirmed within 10 minutes (403 `auth.errors.step-up-required`).
+  """
+  removePasskey(
+    """The passkey's credential id."""
+    id: ID! @constraint(maxLength: 200)
+  ): Boolean!
+  """
+  Renames one of the viewer's passkeys; false for one that is not theirs.
+  """
+  renamePasskey(
+    """The passkey's credential id."""
+    id: ID! @constraint(maxLength: 200)
+    """The new name, 1 to 100 characters."""
+    name: String! @constraint(minLength: 1, maxLength: 100)
+  ): Boolean!
+  """
+  Puts the featured personas in this order: `ids` first, then the featured ones
+  it leaves out, in their order. Administrators only: 403
+  `auth.errors.forbidden`. All or nothing: an id that is not featured is
+  `personas.errors.not-found` on `ids.<i>` of one `validation.errors.invalid-input`.
+  Answers the featured personas in their new order.
+  """
+  reorderFeatured(
+    """
+    The featured personas' ids, in the wanted order (at most 100, each once).
+    """
+    ids: [ID!]! @constraint(maxItems: 100, maxLength: 64)
+  ): [Persona!]!
+  """
+  Sends a password-reset link (`/auth/reset-password`). True once accepted,
+  whether or not the e-mail holds an account; throttled as `requestMagicLink`.
+  """
+  requestPasswordReset(
+    """The address to mail the link to, at most 320 characters."""
+    email: String! @constraint(maxLength: 320)
+  ): Boolean!
+  """
+  Starts a step-up of the request's session: a code of the authenticator app
+  when the account has an active second factor, else a code mailed to the
+  account's current address. 401 without a viewer; 429
+  `auth.errors.too-many-attempts` past five mailed codes in 10 minutes.
+  """
+  requestStepUp: StepUpChallenge!
+  """
+  Sets a new password from a reset link's token, and signs the account out
+  everywhere: sign in again after it. 400 `auth.errors.invalid-token`, 400
+  `validation.errors.invalid-input` (a `too-short` issue on `password`); 429
+  past the per-IP limit on tokens.
+  """
+  resetPassword(
+    """The new password; at least 8, at most 1024 characters."""
+    password: String! @constraint(maxLength: 1024)
+    """The token of the reset link, at most 200 characters."""
+    token: String! @constraint(maxLength: 200)
+  ): Boolean!
+  """
+  Brings back a conversation deleted within the purge delay (a live one is
+  returned as it is). 404 `conversations.errors.not-found`; 409
+  `conversations.errors.restore-expired`.
+  """
+  restoreConversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Brings back a message deleted within the purge delay, with what that delete
+  took (a live one is returned as it is); the shown branch returns to the leaf
+  it had when it is still where the delete left it. 404
+  `conversations.errors.message-not-found`; 409
+  `conversations.errors.parent-deleted` while the message it follows is still
+  deleted (restore that one first), `conversations.errors.message-restore-expired`
+  past the delay and `conversations.errors.run-in-progress` while an answer is
+  being written.
+  """
+  restoreMessage(
+    """The message's id."""
+    messageId: ID! @constraint(maxLength: 64)
+  ): Message!
+  """
+  Brings back a project deleted within the purge delay (a live one is returned as it is). 404 `projects.errors.not-found` for an unknown one or one past the window.
+  """
+  restoreProject(
+    """The project's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Project!
+  """
+  Cancels a pending invitation. Administrators only. 404 `invitations.errors.not-found`, 409 `invitations.errors.not-pending`.
+  """
+  revokeInvitation(
+    """The invitation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Invitation!
+  """
+  Sends a message and starts the run that answers it. 404
+  `conversations.errors.not-found`; 400 `validation.errors.invalid-input` with
+  `parentId` invalid (`conversations.errors.invalid-parent`) or an attachment id
+  that cannot be attached (`attachments.errors.not-attachable`); 409
+  `conversations.errors.run-in-progress` while an answer is still being written
+  in the conversation; 409 `conversations.errors.persona-unavailable` once the
+  persona is someone else's PRIVATE one; 409 `models.errors.offline` or
+  `models.errors.disabled` for a model that cannot answer (nothing is written);
+  429 `conversations.errors.too-many-messages`.
+  """
+  sendMessage(
+    """The conversation, its parent message and the text."""
+    input: SendMessageInput!
+  ): SendMessagePayload!
+  """
+  Shows the branch through a message: `Conversation.activeLeafId` moves to the
+  deepest leaf below it, following the latest child at each step. 404
+  `conversations.errors.not-found` or `conversations.errors.message-not-found`;
+  409 `conversations.errors.run-in-progress` while an answer is being written.
+  """
+  setActiveBranch(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """A message of the branch to show."""
+    messageId: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Changes the model of one of the member's conversations. 404
+  `conversations.errors.not-found`, 409 `conversations.errors.model-unavailable`
+  (field `modelId`) for a model that is unknown or not enabled.
+  """
+  setConversationModel(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The model the next message goes to."""
+    modelId: String! @constraint(minLength: 1, maxLength: 200)
+  ): Conversation!
+  """
+  Pins or unpins one of the member's conversations (idempotent). 404
+  `conversations.errors.not-found`.
+  """
+  setConversationPinned(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """True to pin it, false to unpin it."""
+    pinned: Boolean!
+  ): Conversation!
+  """
+  Puts one of the member's conversations in one of their live projects, or takes
+  it out of its project with a null `projectId`. From the next message on, runs
+  carry the project's instructions and the `search_project` tool. 404
+  `conversations.errors.not-found`; 404 `projects.errors.not-found` for an
+  unknown, deleted or another member's project.
+  """
+  setConversationProject(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The project, or null for none."""
+    projectId: ID @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Sets the default monthly budget, in USD (0 to 100000; 0 allows no paid model). Administrators only.
+  """
+  setDefaultBudget(
+    """The default monthly budget, in USD."""
+    monthlyUsd: Float! @constraint(min: 0, max: 100000)
+  ): BudgetSettings!
+  """
+  Turns a server on or off for the personas. Administrators only; no test is required first.
+  """
+  setMcpServerEnabled(
+    """The new state."""
+    enabled: Boolean!
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServer!
+  """
+  Sets a member's own monthly budget in USD, or null to follow the default.
+  A raised budget lifts a refusal at once. Administrators only. 404
+  `members.errors.not-found`.
+  """
+  setMemberBudget(
+    """The member's id."""
+    memberId: ID! @constraint(maxLength: 64)
+    """
+    The member's monthly budget in USD (0 to 100000); null follows the default.
+    """
+    monthlyUsd: Float @constraint(min: 0, max: 100000)
+  ): MemberBudget!
+  """
+  Gives a member its one role. The last administrator cannot be demoted: 409
+  `members.errors.last-admin`. Administrators only.
+  """
+  setMemberRole(
+    """The member's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The role to give."""
+    role: Role!
+  ): Member!
+  """
+  Enables or disables a model for conversations (a no-op when it already is).
+  Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model.
+  """
+  setModelEnabled(
+    """Whether conversations may use it."""
+    enabled: Boolean!
+    """The model's public id."""
+    id: ID! @constraint(maxLength: 200)
+  ): Model!
+  """
+  Marks a model as unfiltered (or not): what a mature persona needs. A no-op
+  when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model. Recorded in the
+  audit log.
+  """
+  setModelUnfiltered(
+    """The model's public id."""
+    id: ID! @constraint(maxLength: 200)
+    """Whether it answers adult content."""
+    unfiltered: Boolean!
+  ): Model!
+  """
+  Features a TEAM persona in the catalogue, last in the order (or unfeatures
+  it). Administrators only: 403 `auth.errors.forbidden`. 404
+  `personas.errors.not-found` for a persona that is deleted or not TEAM (a
+  PRIVATE one is never revealed).
+  """
+  setPersonaFeatured(
+    """Whether to feature it."""
+    featured: Boolean!
+    """The persona's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
+  Signs in with an e-mail and a password. 401 `auth.errors.invalid-credentials`
+  for an unknown address, a disabled account and a wrong password alike; 429
+  `auth.errors.too-many-attempts` (with `retryAfter`) past the per-address
+  limits.
+  """
+  signIn(
+    """The credentials."""
+    input: SignInInput!
+  ): SignInPayload!
+  """
+  Finishes a passkey sign-in with what `navigator.credentials.get` produced. No
+  password and no code: the device's verification is the whole proof. 401
+  `auth.errors.invalid-credentials` for any refusal; 400
+  `auth.errors.invalid-token` for a challenge unknown, spent or lapsed.
+  """
+  signInWithPasskey(
+    """The `challenge` of `passkeySignInOptions`."""
+    challenge: String! @constraint(maxLength: 200)
+    """The browser's JSON, as received."""
+    response: JSONObject!
+  ): SignInPayload!
+  """Revokes the request's session. False when it presented none."""
+  signOut: Boolean!
+  """
+  Starts an empty conversation with a persona the member may read. 404
+  `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
+  409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
+  is unknown or not enabled (an offline Ollama model is accepted).
+  """
+  startConversation(
+    """The persona and the model."""
+    input: StartConversationInput!
+  ): Conversation!
+  """
+  Stops the run of an answer being written: the reply keeps what was written
+  and becomes STOPPED. Stopping a run that already ended returns its message
+  unchanged. 404 `conversations.errors.run-not-found` for an unknown run or
+  another member's (the admin's too).
+  """
+  stopRun(
+    """The run's id (the reply message's id)."""
+    runId: ID! @constraint(maxLength: 64)
+  ): Message!
+  """
+  Connects to a server, enabled or not, and lists all its tools (10 seconds).
+  Administrators only. A failure to connect is the answer, not an error.
+  """
+  testMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServerTest!
+  """
+  Transcribes a recording the member uploaded (`PUT /media/voice-clips` with
+  the audio as the body, up to 10 MiB, answers `{ key, contentType, size }`) and
+  removes it. At most 5 minutes of speech. Refusals: 404
+  `voice.errors.clip-not-found` (unknown, another member's, the admin's, or
+  already transcribed); 413 `voice.errors.clip-too-long`; 429
+  `voice.errors.too-many-transcriptions` (also when one is already running for the member); 503 `voice.errors.unavailable` (the
+  clip is kept, the member may try again).
+  """
+  transcribe(
+    """The media key the upload answered."""
+    mediaKey: String! @constraint(maxLength: 64)
+  ): Transcription!
+  """
+  Changes the team's default model, mature-persona switch and purge delay. The model must be enabled:
+  404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
+  only; recorded in the audit log.
+  """
+  updateAdminSettings(
+    """The fields to change; a field left out stays."""
+    input: AdminSettingsInput!
+  ): AdminSettings!
+  """
+  Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`.
+  """
+  updateMcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+    """What to change."""
+    input: UpdateMcpServerInput!
+  ): McpServer!
+  """Changes the signed-in member's own settings and answers them."""
+  updateMemberSettings(
+    """The settings to change."""
+    input: MemberSettingsInput!
+  ): MemberSettings!
+  """
+  Replaces the text of one of the member's facts. 404 `memory.errors.not-found` for any other.
+  """
+  updateMemoryItem(
+    """The item."""
+    id: ID!
+    """The new text; at most 500 characters once trimmed."""
+    text: String! @constraint(maxLength: 2000)
+  ): MemoryItem!
+  """
+  Changes the member's own persona. 404 `personas.errors.not-found` for an
+  unknown or PRIVATE one of someone else, 403 `personas.errors.not-owner` for a
+  TEAM one of someone else, 409 `personas.errors.version-conflict` for a stale
+  `version`, 409 `personas.errors.model-unavailable` for a model not enabled.
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
+  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  """
+  updatePersona(
+    """The persona's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The changes."""
+    input: UpdatePersonaInput!
+  ): Persona!
+  """
+  Changes a project. 404 `projects.errors.not-found`; 409
+  `projects.errors.version-conflict` when `version` is not the current one.
+  """
+  updateProject(
+    """The project's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What to change."""
+    input: UpdateProjectInput!
+  ): Project!
+}
+
+"""A Nano ID: 21 characters of A-Z, a-z, 0-9, _ and -."""
+scalar NanoID @specifiedBy(url: "https://github.com/ai/nanoid")
+
+"""A finite number below 0."""
+scalar NegativeFloat
+
+"""An integer from -2147483648 to -1."""
+scalar NegativeInt
+
+"""A string that is not empty and not only white space."""
+scalar NonEmptyString
+
+"""A finite number, 0 or above."""
+scalar NonNegativeFloat
+
+"""An integer from 0 to 2147483647."""
+scalar NonNegativeInt
+
+"""A finite number, 0 or below."""
+scalar NonPositiveFloat
+
+"""An integer from -2147483648 to 0."""
+scalar NonPositiveInt
+
+"""A MongoDB ObjectId: 24 hexadecimal digits."""
+scalar ObjectID @specifiedBy(url: "https://www.mongodb.com/docs/manual/reference/method/ObjectId/")
+
+"""
+Where a page of a list ends. Paging is forward only: `endCursor` is the
+`after` of the next page; to go back, a client keeps the cursors it has
+visited. `startCursor` is the `after` this page was asked with, and
+`hasPreviousPage` says whether it was given.
+"""
+type PageInfo {
+  """
+  Opaque cursor of the last item of the page: pass it as `after` to read the
+  next page. Null when the page is empty.
+  """
+  endCursor: String
+  """Whether more items follow this page."""
+  hasNextPage: Boolean!
+  """Whether this page was asked with an `after`, so it is not the first."""
+  hasPreviousPage: Boolean!
+  """
+  The `after` this page was asked with; null on the first page or an empty one.
+  """
+  startCursor: String
+}
+
+"""
+A passkey of the viewer: a credential held by a device or a password manager.
+"""
+type Passkey {
+  """Whether the credential is synced across the viewer's devices."""
+  backedUp: Boolean!
+  """When it was registered."""
+  createdAt: DateTime!
+  """
+  The authenticator's credential id (base64url): what `renamePasskey` and `removePasskey` name.
+  """
+  id: ID!
+  """When it last signed in, or null when it never has."""
+  lastUsedAt: DateTime
+  """The name the viewer gave it, 1 to 100 characters."""
+  name: String!
+}
+
+"""
+What the browser needs to make or use a passkey: `options` goes to
+`navigator.credentials.create` (registration) or `.get` (sign-in), and
+`challenge` is kept for the call that finishes the flow. One challenge is one
+attempt.
+"""
+type PasskeyChallenge {
+  """Keep it for the next call only (never in a URL)."""
+  challenge: String!
+  """When the challenge stops working."""
+  expiresAt: DateTime!
+  """The JSON for the WebAuthn call of the browser."""
+  options: JSONObject!
+}
+
+"""
+An AI persona (spec 4.3): the contact a member talks to. A member reads their
+own and the team's; the admin reads the team's only, never a member's PRIVATE
+ones.
+"""
+type Persona {
+  """Its age in years; null when none is given. At least 18 when `mature`."""
+  age: Int
+  """
+  Key of the avatar file (never a URL): the UI shows a size of it at
+  `/media/persona-avatars/<key>/256` (or `/64`). Null until one is set.
+  """
+  avatarKey: String
+  """Key of the chat background picture (never a URL); null for none."""
+  chatBackgroundKey: String
+  """Key of its cover picture (never a URL); null for none."""
+  coverKey: String
+  """When it was created."""
+  createdAt: DateTime!
+  """The model a new conversation with it starts on."""
+  defaultModelId: String!
+  """
+  Whether an administrator features it in the catalogue (a TEAM persona only).
+  """
+  featured: Boolean!
+  """Its place among the featured, from 0; null while not featured."""
+  featuredRank: Int
+  """Its pictures, at most 12, in order."""
+  gallery: [PersonaGalleryItem!]!
+  """What it says to open a conversation; null for none."""
+  greeting: String
+  """The persona's id."""
+  id: ID!
+  """What it likes talking about."""
+  interests: [String!]!
+  """
+  Whether it is an adult persona. It needs `age` of 18 or more, a team that allows
+  mature personas, a member who confirmed being 18 or older and an unfiltered
+  model. The UI hides it in a Play-mode shell.
+  """
+  mature: Boolean!
+  """Whether the signed-in member owns it (and so may edit and delete it)."""
+  mine: Boolean!
+  """Display name."""
+  name: String!
+  """
+  Its owner: id and name only, for a persona the viewer may already read.
+  """
+  owner: PersonaOwner!
+  """The account id of its owner."""
+  ownerId: ID!
+  """
+  The free-text instructions. The system prompt is the structured profile
+  above (when any of it is set) followed by these.
+  """
+  personality: String!
+  """
+  Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
+  """
+  projectIds: [String!]!
+  """How it is addressed, e.g. `she/her`; null for none."""
+  pronouns: String
+  """Its role or occupation; null for none."""
+  role: String
+  """How it talks (tone, vocabulary, length); null for none."""
+  speakingStyle: String
+  """Its background; null for none."""
+  story: String
+  """One line that says who it is."""
+  tagline: String!
+  """What it may use. `mcpServerIds` is empty for anyone but its owner."""
+  tools: PersonaTools!
+  """A few words that describe its character."""
+  traits: [String!]!
+  """What it is for."""
+  type: PersonaType!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """Send it back as `version` in an update: a stale one is refused."""
+  version: Int!
+  """Who may see it."""
+  visibility: PersonaVisibility!
+  """
+  The voice it speaks with (stored as given, not looked up yet); null for none.
+  """
+  voiceId: String
+}
+
+"""What the catalogue shows."""
+input PersonaCatalogueFilter {
+  """Only the featured ones, in the administrator's order."""
+  featuredOnly: Boolean = false
+  """
+  Only the personas whose name or tagline contains this text, ignoring case.
+  """
+  search: String @constraint(maxLength: 80)
+}
+
+"""A page of personas."""
+type PersonaConnection {
+  """The personas of the page."""
+  edges: [PersonaEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many personas there are in all."""
+  totalCount: Int!
+}
+
+"""One persona of a page."""
+type PersonaEdge {
+  """The persona."""
+  node: Persona!
+}
+
+"""One picture of a persona's gallery."""
+type PersonaGalleryItem {
+  """What it shows."""
+  description: String!
+  """The picture's media key (never a URL)."""
+  key: String!
+  """Whether the UI hides it until the member chooses to see it."""
+  sensitive: Boolean!
+}
+
+"""One picture of a gallery."""
+input PersonaGalleryItemInput {
+  """What it shows."""
+  description: String @constraint(maxLength: 200)
+  """The picture's media key."""
+  key: String! @constraint(maxLength: 64)
+  """
+  Whether the UI hides it until the member chooses to see it; false by default.
+  """
+  sensitive: Boolean
+}
+
+"""
+What a persona shows of its owner: the member's id and name, nothing else.
+"""
+type PersonaOwner {
+  """The owner's account id."""
+  id: ID!
+  """The owner's display name."""
+  name: String!
+}
+
+"""
+What a conversation kept of its persona when it started, so it stays readable once the persona is renamed or deleted.
+"""
+type PersonaSnapshot {
+  """
+  The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
+  """
+  avatarKey: String
+  """The persona's name then."""
+  name: String!
+}
+
+"""What a persona may use in a conversation."""
+type PersonaTools {
+  """Whether it may produce artifacts."""
+  artifacts: Boolean!
+  """Ids of the enabled MCP servers it may call."""
+  mcpServerIds: [String!]!
+  """Whether it keeps a long-term memory."""
+  memory: Boolean!
+  """Whether it may search the web."""
+  webSearch: Boolean!
+}
+
+"""What `PersonaToolsInput` may change; a field left out is kept."""
+input PersonaToolsInput {
+  """Whether it may produce artifacts."""
+  artifacts: Boolean
+  """
+  The MCP servers it may call, replacing the list (at most 20, each up to 64 characters).
+  """
+  mcpServerIds: [String!] @constraint(maxItems: 20, minLength: 1, maxLength: 64)
+  """Whether it keeps a long-term memory."""
+  memory: Boolean
+  """Whether it may search the web."""
+  webSearch: Boolean
+}
+
+"""What a persona is for."""
+enum PersonaType {
+  """
+  A helper for tasks: the default, and what every persona was before the type existed.
+  """
+  ASSISTANT
+  """
+  A character a member chats with, with a profile (pronouns, traits, story, speaking style) and pictures.
+  """
+  COMPANION
+}
+
+"""Who may see a persona."""
+enum PersonaVisibility {
+  """Only its owner."""
+  PRIVATE
+  """
+  Every member reads and starts it, only the owner edits it; others may duplicate it.
+  """
+  TEAM
+}
+
+"""A phone number in E.164 form, such as +33612345678."""
+scalar PhoneNumber @specifiedBy(url: "https://www.itu.int/rec/T-REC-E.164")
+
+"""A TCP or UDP port number, from 0 to 65535."""
+scalar Port
+
+"""A finite number above 0."""
+scalar PositiveFloat
+
+"""An integer from 1 to 2147483647."""
+scalar PositiveInt
+
+"""
+A member's project (spec 4.7): instructions the model reads in every run of
+the project, the documents it searches, and the personas bound to it. Only its
+owner reads it: another member gets `projects.errors.not-found`, and so does the
+admin.
+"""
+type Project {
+  """When it was created."""
+  createdAt: DateTime!
+  """When it was deleted; null while it is live."""
+  deletedAt: DateTime
+  """The ids of its documents, oldest first."""
+  documentIds: [ID!]!
+  """Its documents, oldest first."""
+  documents: [ProjectDocument!]!
+  """The project's id."""
+  id: ID!
+  """
+  What the model is told about the project (the member's own notes), up to 4000 characters.
+  """
+  instructions: String!
+  """Its name, up to 80 characters."""
+  name: String!
+  """The ids of the member's personas bound to it."""
+  personaIds: [ID!]!
+  """
+  When a deleted project is purged for good, with its documents; null while it is live.
+  """
+  purgeAt: DateTime
+  """When it last changed."""
+  updatedAt: DateTime!
+  """The version an update names to lock on."""
+  version: Int!
+}
+
+"""
+A file of a project (spec 4.7): uploaded with `PUT /media/project-documents`
+(the file as the body, its name in `x-file-name` and the project's id in
+`x-project-id`; Markdown, plain text and PDF), which answers `{ id, key,
+contentType, size, name, status }`. The file is read at
+`GET /media/project-documents/<key>` by its owner alone. A PDF is stored but
+not searchable yet: it is FAILED with `errorCode` `PDF_TEXT_UNAVAILABLE`, until
+text extraction exists. Only the first 400,000 characters of a text file are
+indexed (about 140 chunks); the rest of a larger file is stored but not
+searchable, and nothing on the document says so. Never a URL.
+"""
+type ProjectDocument {
+  """Its size in bytes."""
+  bytes: Int!
+  """How many chunks are searchable (0 until INDEXED)."""
+  chunkCount: Int!
+  """When it was uploaded."""
+  createdAt: DateTime!
+  """
+  Why it is FAILED, else null: `PDF_TEXT_UNAVAILABLE`, `NOT_TEXT`,
+  `EMPTY_DOCUMENT`, `FILE_MISSING`, `EMBEDDINGS_UNAVAILABLE`, `QUEUE_UNAVAILABLE`
+  or `INDEXING_FAILED`.
+  """
+  errorCode: String
+  """The document's id."""
+  id: ID!
+  """The media key of the file (never a URL)."""
+  key: String!
+  """The content type the server checked."""
+  mime: String!
+  """The name the file was uploaded with."""
+  name: String!
+  """The project it belongs to."""
+  projectId: ID!
+  """Where the indexing stands."""
+  status: DocumentStatus!
+}
+
+"""
+A write the model asked for (memory's `remember` and `forget`, later the MCP
+tools) that waits for the member's word (spec 4.8, 4.9). Only its owner reads
+it: another member gets `conversations.errors.action-not-found`, and so does the
+admin. Confirming applies it; it does not start a new model turn.
+"""
+type ProposedAction {
+  """The conversation whose run proposed it."""
+  conversationId: ID!
+  """When it was proposed."""
+  createdAt: DateTime!
+  """
+  When the member answered, or it expired; null while PENDING or RUNNING.
+  """
+  decidedAt: DateTime
+  """After this instant it can no longer be confirmed."""
+  expiresAt: DateTime!
+  """The action's id: `actionId` of the message's proposed-action part."""
+  id: ID!
+  """What the model sent."""
+  input: JSON!
+  """The assistant message that carries it."""
+  messageId: ID!
+  """The tool's output once CONFIRMED; null otherwise."""
+  result: JSON
+  """The tool's error code once FAILED; null otherwise."""
+  resultCode: String
+  """Where it stands: a pending action past its expiry reads EXPIRED."""
+  status: ProposedActionStatus!
+  """
+  What the confirmation card says, in words; null when the tool gave none.
+  """
+  summary: String
+  """The tool the model called."""
+  tool: String!
+}
+
+"""Where a proposed action stands."""
+enum ProposedActionStatus {
+  """Confirmed and applied; `result` holds the tool's output."""
+  CONFIRMED
+  """Nobody answered within 15 minutes; nothing ran."""
+  EXPIRED
+  """
+  Confirmed but the tool failed (or stayed RUNNING for 5 minutes); `resultCode` says why.
+  """
+  FAILED
+  """Waiting for the member to confirm or reject it."""
+  PENDING
+  """The member said no; nothing ran."""
+  REJECTED
+  """Confirmed; its tool is running."""
+  RUNNING
+}
+
+"""
+Read operations. A signed-in viewer is needed unless a field says otherwise;
+an unauthenticated call is 401 `auth.errors.unauthenticated`.
+"""
+type Query {
+  """The team's default settings. Administrators only."""
+  adminSettings: AdminSettings!
+  """
+  One of the member's artifacts, with its versions. 404
+  `artifacts.errors.not-found` for any other, or one of a deleted conversation.
+  """
+  artifact(
+    """The artifact."""
+    id: ID!
+  ): Artifact!
+  """
+  One of the member's attachments. 404 `attachments.errors.not-found` for another member's (the admin's too), an unknown one, or one whose conversation is deleted.
+  """
+  attachment(
+    """The attachment's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Attachment!
+  """
+  A page of the audit log, the latest first. Administrators only. 400 `admin.errors.invalid-cursor`.
+  """
+  auditLog(
+    """The cursor of the previous page's end."""
+    after: String @constraint(maxLength: 500)
+    """How many entries to return, at most 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): AuditEntryConnection!
+  """The team's budget settings. Administrators only."""
+  budgetSettings: BudgetSettings!
+  """
+  The TEAM personas, by name (the featured ones, in order, with
+  `featuredOnly`). Every role reads the same list: PRIVATE personas never
+  appear. 400 `personas.errors.invalid-cursor` for a cursor of another list.
+  """
+  catalogue(
+    """The `endCursor` of the page before."""
+    after: String @constraint(maxLength: 500)
+    """What to show."""
+    filter: PersonaCatalogueFilter
+    """Page size, 1 to 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): PersonaConnection!
+  """
+  One of the member's conversations. 404 `conversations.errors.not-found` for
+  an unknown one, another member's, or a malformed id (the admin's reads
+  nothing of the members').
+  """
+  conversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  The artifacts of one of the member's conversations, oldest first (at most
+  50). 404 `conversations.errors.not-found` for any other conversation.
+  """
+  conversationArtifacts(
+    """The conversation."""
+    conversationId: ID!
+  ): [Artifact!]!
+  """
+  The signed-in member's conversations, the pinned ones first and then the
+  others, each group most recently written first, with the empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor
+  of another list.
+  """
+  conversations(
+    """The `endCursor` of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """What to narrow to."""
+    filter: ConversationFilter
+    """How many conversations to read."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): ConversationConnection!
+  """
+  Every API error message in a language (the request's language when none is
+  given: `Accept-Language`, then `lang`, then the cookie, else French). Public:
+  sign-in screens need it, so no viewer is asked for. Word
+  a refusal by taking `messages` for its `extensions.code` and filling it with
+  its `extensions.params`.
+  """
+  errorCatalogue(
+    """The catalogue's language; the request's language when omitted."""
+    language: Language
+  ): ErrorCatalogue!
+  """
+  The `version` of `errorCatalogue(language)`, a cheap read to revalidate a
+  cached catalogue. Public.
+  """
+  errorCatalogueVersion(
+    """The catalogue's language; the request's language when omitted."""
+    language: Language
+  ): String!
+  """
+  What an invitation link is for, by its token. Anonymous, counted by the
+  caller's address. 400 `invitations.errors.invalid` for an unknown, spent or
+  expired token.
+  """
+  invitationPreview(
+    """The token of the mailed link."""
+    token: String! @constraint(maxLength: 200)
+  ): InvitationPreview!
+  """
+  A page of the invitations, newest first. Administrators only: 403 `auth.errors.forbidden`.
+  """
+  invitations(
+    """The cursor of the previous page's end."""
+    after: String @constraint(maxLength: 500)
+    """How many invitations to return, at most 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    """Only the invitations in this state."""
+    status: InvitationStatus
+  ): InvitationConnection!
+  """
+  One server. 404 `mcp-servers.errors.not-found` for a disabled one when the viewer is a member.
+  """
+  mcpServer(
+    """The server."""
+    id: ID! @constraint(maxLength: 64)
+  ): McpServer!
+  """
+  The team's enabled servers, by name. `includeDisabled` is for administrators
+  (403 `auth.errors.forbidden` for a member).
+  """
+  mcpServers(
+    """Also the disabled ones; administrators only."""
+    includeDisabled: Boolean = false
+  ): [McpServer!]!
+  """One member. Administrators only. 404 `members.errors.not-found`."""
+  member(
+    """The member's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Member!
+  """
+  A page of the members, oldest first. Administrators only: 403 `auth.errors.forbidden`.
+  """
+  members(
+    """The cursor of the previous page's end."""
+    after: String @constraint(maxLength: 500)
+    """How many members to return, at most 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): MemberConnection!
+  """
+  The member's remembered facts for a persona they may read (a deleted one
+  too), newest first, at most 200. 404 `personas.errors.not-found` for a
+  persona the member cannot read.
+  """
+  memoryItems(
+    """The persona."""
+    personaId: ID!
+  ): [MemoryItem!]!
+  """
+  The models, Claude first, then by name. Members see the enabled ones;
+  `includeDisabled: true` also lists the disabled and is for administrators
+  only: 403 `auth.errors.forbidden`.
+  """
+  models(
+    """Also list the models an administrator has not enabled."""
+    includeDisabled: Boolean = false
+  ): [Model!]!
+  """
+  The member's actions still waiting in a conversation, oldest first (the
+  expired ones are left out). 404 `conversations.errors.not-found` for a
+  conversation that is not the member's.
+  """
+  pendingActions(
+    """The conversation."""
+    conversationId: ID!
+  ): [ProposedAction!]!
+  """
+  One persona: the member's own, or a TEAM one. 404 `personas.errors.not-found`
+  for anything else, another member's PRIVATE persona and a deleted one
+  included, for every role. A mature persona is opened only when the team
+  allows them and the member confirmed being 18 or older: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`.
+  """
+  persona(
+    """The persona's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """The signed-in member's own personas, most recently changed first."""
+  personas(
+    """The `endCursor` of the page before."""
+    after: String @constraint(maxLength: 500)
+    """Page size, 1 to 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): PersonaConnection!
+  """
+  Answers `pong`: the cheapest round trip through /graphql, for a client or a smoke test.
+  """
+  ping: String!
+  """
+  The pinned messages of one of the member's conversations, oldest first (at
+  most 100). 404 `conversations.errors.not-found`.
+  """
+  pinnedMessages(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): [Message!]!
+  """
+  One of the member's live projects. 404 `projects.errors.not-found` for an unknown, deleted or another member's one (the admin's too).
+  """
+  project(
+    """The project's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Project!
+  """The member's live projects, most recently changed first, at most 50."""
+  projects: [Project!]!
+  """
+  The team's usage per member and per model for a month. Administrators only: 403 `auth.errors.forbidden`.
+  """
+  teamUsage(
+    """The month, `YYYY-MM`; default the current month."""
+    month: String @constraint(pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$")
+  ): TeamUsage!
+  """
+  How many of the member's live conversations are unread (the shell's badge).
+  """
+  unreadConversationCount: Int!
+  """
+  The signed-in member's usage for a month (`YYYY-MM`, default the current month in America/Toronto).
+  """
+  usage(
+    """The month, `YYYY-MM`."""
+    month: String @constraint(pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$")
+  ): Usage!
+  """
+  The signed-in account, or null for an anonymous request. Refuses nothing.
+  """
+  viewer: Viewer
+  """
+  The voices installed on the voice server, by id, those of one language when
+  `language` is given (`fr`, `fr_FR` and `fr-CA` all read `fr`). 503
+  `voice.errors.unavailable` when no voice server is configured or it does not
+  answer.
+  """
+  voices(
+    """Keeps the voices of this language."""
+    language: String @constraint(maxLength: 16)
+  ): [Voice!]!
+}
+
+"""A CSS rgb() color, such as rgb(255, 0, 0)."""
+scalar RGB @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
+
+"""A CSS rgba() color, such as rgba(255, 0, 0, 0.5)."""
+scalar RGBA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
+
+"""
+The recovery codes of a second factor, from activateSecondFactor or
+regenerateRecoveryCodes.
+"""
+type RecoveryCodes {
+  """Ten single-use codes, shown once: no call answers them again."""
+  recoveryCodes: [String!]!
+}
+
+"""
+A member's role (CONTEXT.md "Role"): an administrator manages the members and
+the invitations; a member uses the app. One role per account.
+"""
+enum Role {
+  """Manages the members, the invitations and the app's settings."""
+  ADMIN
+  """Uses the app; reaches only its own conversations and data."""
+  MEMBER
+}
+
+"""A SHA-256 digest: 64 hexadecimal digits."""
+scalar SHA256 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/final")
+
+"""A SHA-512 digest: 128 hexadecimal digits."""
+scalar SHA512 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/final")
+
+"""An integer from -9007199254740991 to 9007199254740991."""
+scalar SafeInt
+
+"""
+A second factor started but not yet active: the secret to load into the
+authenticator app, as text and as an otpauth:// URI. Active only after
+activateSecondFactor accepts the app's first code.
+"""
+type SecondFactorEnrolment {
+  """Base32, for a user who types it in."""
+  secret: String!
+  """otpauth://, to show as a QR code."""
+  uri: String!
+}
+
+"""The state of the viewer's TOTP second factor (an authenticator app)."""
+type SecondFactorStatus {
+  """Active: sign-in asks for a code of the app."""
+  enabled: Boolean!
+  """
+  The recovery codes not yet used; null without an active factor, 0 when all are spent (regenerate them).
+  """
+  recoveryCodesLeft: Int
+}
+
+"""A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
+scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")
+
+"""What to send in a conversation."""
+input SendMessageInput {
+  """
+  Attachments to send with the text (at most 10): each is the member's own
+  unlinked upload or one already in this conversation. All or nothing: any that
+  cannot be attached refuses the send with `attachments.errors.not-attachable`
+  on `attachmentIds.<i>`, and nothing is written.
+  """
+  attachmentIds: [ID!] @constraint(maxItems: 10, maxLength: 64)
+  """The conversation to write in."""
+  conversationId: ID! @constraint(maxLength: 64)
+  """
+  The assistant message the new one follows. Left out: the end of the branch
+  shown (`Conversation.activeLeafId`). Naming an earlier assistant message
+  starts a new branch there.
+  """
+  parentId: ID @constraint(maxLength: 64)
+  """What the member says."""
+  text: String! @constraint(minLength: 1, maxLength: 20000)
+}
+
+"""
+A send's outcome: the answer is being written by a run that goes on whether or
+not the client stays. Follow it at `GET /runs/<runId>/events`.
+"""
+type SendMessagePayload {
+  """
+  The conversation, its `activeRunId` and `activeLeafId` now pointing at the reply.
+  """
+  conversation: Conversation!
+  """The assistant's message, STREAMING until the run ends."""
+  reply: Message!
+  """
+  The run's id: the reply message's id. Open `GET /runs/<runId>/events` with it.
+  """
+  runId: ID!
+  """The member's message, written."""
+  userMessage: Message!
+}
+
+"""
+The messages that follow the same parent (edits of a message, regenerated
+answers), oldest first.
+"""
+type Siblings {
+  """Their ids, in creation order, this message's included."""
+  ids: [ID!]!
+  """This message's place in `ids`, from 0."""
+  index: Int!
+}
+
+"""The credentials of a password sign-in."""
+input SignInInput {
+  """The account's address, at most 320 characters."""
+  email: String! @constraint(maxLength: 320)
+  """The password, at most 1024 characters."""
+  password: String! @constraint(maxLength: 1024)
+}
+
+"""
+What a sign-in or an accepted invitation answers. The token is for a backend
+(the BFF), which keeps it in its own httpOnly cookie and calls the API with
+`Authorization: Bearer <token>`; never readable by the page's scripts, never in
+a URL or in page data.
+"""
+type SignInPayload {
+  """SECOND_FACTOR: keep it for the next call only."""
+  challenge: String
+  """
+  SIGNED_IN: when the session ends. SECOND_FACTOR: when the challenge does.
+  """
+  expiresAt: DateTime
+  """Which of the outcomes happened; the other fields depend on it."""
+  status: SignInStatus!
+  """The session token, set only with SIGNED_IN."""
+  token: String
+  """The signed-in account, set only with SIGNED_IN."""
+  viewer: Viewer
+}
+
+"""What a sign-in step answered and what the client does next."""
+enum SignInStatus {
+  """
+  The password was right and the account has a second factor: send a code with
+  `challenge` to confirmSecondFactor (or a recovery code to recoverSecondFactor)
+  before `expiresAt`, five minutes. The challenge is single-use and takes five
+  wrong codes; then sign in again.
+  """
+  SECOND_FACTOR
+  """
+  Signed in: `token` is the session's, to send as `Authorization: Bearer`.
+  """
+  SIGNED_IN
+}
+
+"""
+The direction of a sort. ASC is the order the sorted field documents as its
+own; DESC is its exact reverse, ties included.
+"""
+enum SortDirection {
+  """The documented order."""
+  ASC
+  """The reverse of the documented order."""
+  DESC
+}
+
+"""The conversation to start."""
+input StartConversationInput {
+  """The model to start on; the persona's default model when left out."""
+  modelId: String @constraint(minLength: 1, maxLength: 200)
+  """The persona to talk to: the member's own or a TEAM one."""
+  personaId: ID! @constraint(maxLength: 64)
+}
+
+"""
+A step-up under way: keep `challenge` (never in a URL) and post it to confirmStepUp with the code.
+"""
+type StepUpChallenge {
+  """Opaque, single-use value to post to `confirmStepUp` with the code."""
+  challenge: String!
+  """When the challenge and its code stop working (10 minutes)."""
+  expiresAt: DateTime!
+  """How the code is delivered and confirmed."""
+  method: StepUpMethod!
+}
+
+"""How a step-up is confirmed."""
+enum StepUpMethod {
+  """
+  A code of the authenticator app: the account has an active second factor. Nothing is mailed.
+  """
+  AUTHENTICATOR
+  """A six-digit code mailed to the account's current address."""
+  EMAIL
+}
+
+"""The team's usage for a month: figures only, never content or titles."""
+type TeamUsage {
+  """The default monthly budget, in USD."""
+  defaultBudgetUsd: Float!
+  """Every member, the biggest spender first."""
+  members: [MemberUsage!]!
+  """The team's figures per model, the dearest first."""
+  models: [ModelUsage!]!
+  """The month, `YYYY-MM`."""
+  month: String!
+  """What the whole team spent, in USD."""
+  spentUsd: Float!
+}
+
+"""A time of day with its offset, such as 10:15:30Z (RFC 3339 full-time)."""
+scalar Time @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""An IANA time zone name, such as Europe/Paris."""
+scalar TimeZone @specifiedBy(url: "https://www.iana.org/time-zones")
+
+"""
+An instant, as an integer number of milliseconds since 1970-01-01T00:00:00Z.
+"""
+scalar Timestamp
+
+"""
+What a clip of speech says (spec 4.13): the text the Whisper server heard, the
+language it detected and how long the audio lasts.
+"""
+type Transcription {
+  """How long the audio lasts, in seconds."""
+  durationSeconds: Float!
+  """
+  The language the server detected (`fr`, `en`); null when it did not say.
+  """
+  language: String
+  """The transcribed text, trimmed. Empty when the clip holds no speech."""
+  text: String!
+}
+
+"""A ULID: 26 characters of Crockford base32."""
+scalar ULID @specifiedBy(url: "https://github.com/ulid/spec")
+
+"""An absolute http or https URL."""
+scalar URL @specifiedBy(url: "https://url.spec.whatwg.org/")
+
+"""A UUID in its 8-4-4-4-12 hexadecimal form."""
+scalar UUID @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
+
+"""A version 4 (random) UUID."""
+scalar UUIDv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
+
+"""A version 7 (time-ordered) UUID."""
+scalar UUIDv7 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
+
+"""
+What to change on a server: a field left out stays. The slug cannot change.
+"""
+input UpdateMcpServerInput {
+  """The new allow-list, replacing the stored one."""
+  allowList: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """A new authentication header, replacing the stored one."""
+  authHeader: McpAuthHeaderInput
+  """True removes the authentication header; not with `authHeader`."""
+  clearAuthHeader: Boolean
+  """The new name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """The new address."""
+  url: String @constraint(minLength: 1, maxLength: 2000)
+  """The version the client read: another write since is a 409."""
+  version: Int
+}
+
+"""
+The changes to a persona. A field left out stays as it is; `avatarKey`,
+`voiceId`, `age`, `pronouns`, `role`, `story`, `speakingStyle`, `greeting`,
+`coverKey` and `chatBackgroundKey` given as null are cleared; any other field
+given as null is refused (`validation.errors.required` in `extensions.fields`).
+"""
+input UpdatePersonaInput {
+  """
+  Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`).
+  """
+  age: Int @constraint(min: 0, max: 150)
+  """
+  An avatar key the member uploaded to `/media/persona-avatars`; null removes the avatar.
+  """
+  avatarKey: String @constraint(maxLength: 64)
+  """A media key for the chat background."""
+  chatBackgroundKey: String @constraint(maxLength: 64)
+  """A media key for its cover picture."""
+  coverKey: String @constraint(maxLength: 64)
+  """The model a new conversation starts on: an enabled model."""
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
+  """Its pictures, at most 12, replacing the list."""
+  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
+  """What it says to open a conversation."""
+  greeting: String @constraint(maxLength: 500)
+  """What it likes talking about (at most 12, each up to 40 characters)."""
+  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """
+  Whether it is an adult persona; false by default. See `Persona.mature`.
+  """
+  mature: Boolean
+  """Display name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """The system prompt."""
+  personality: String @constraint(maxLength: 20000)
+  """
+  The projects it may read, replacing the list (at most 50, each up to 64 characters).
+  """
+  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """How it is addressed."""
+  pronouns: String @constraint(maxLength: 40)
+  """Its role or occupation."""
+  role: String @constraint(maxLength: 80)
+  """How it talks."""
+  speakingStyle: String @constraint(maxLength: 500)
+  """Its background."""
+  story: String @constraint(maxLength: 4000)
+  """One line that says who it is."""
+  tagline: String @constraint(maxLength: 160)
+  """What it may use; only the fields given change."""
+  tools: PersonaToolsInput
+  """
+  A few words that describe its character (at most 12, each up to 40 characters).
+  """
+  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """What it is for; ASSISTANT by default."""
+  type: PersonaType
+  """
+  The version read: another write since is refused (`personas.errors.version-conflict`). Left out, the change applies to the current version.
+  """
+  version: Int
+  """Who may see it; PRIVATE again unfeatures it."""
+  visibility: PersonaVisibility
+  """The voice it speaks with; null clears it."""
+  voiceId: String @constraint(maxLength: 100)
+}
+
+"""
+What to change of a project. A field left out stays as it is; `name` and
+`instructions` given as null are refused (`validation.errors.required`).
+"""
+input UpdateProjectInput {
+  """
+  The new instructions; at most 4000 characters once trimmed (the field takes 100 more for the whitespace around them).
+  """
+  instructions: String @constraint(maxLength: 4100)
+  """The new name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """
+  The version the client read: another write since is 409 `projects.errors.version-conflict`.
+  """
+  version: Int
+}
+
+"""The signed-in member's usage for a month: figures only."""
+type Usage {
+  """The month's budget, in USD."""
+  budgetUsd: Float!
+  """Tokens read from the cache."""
+  cacheReadTokens: Int!
+  """Tokens written to the cache."""
+  cacheWriteTokens: Int!
+  """Input tokens."""
+  inputTokens: Int!
+  """How many replies."""
+  messages: Int!
+  """The same figures per model, the dearest first."""
+  models: [ModelUsage!]!
+  """The month, `YYYY-MM`."""
+  month: String!
+  """Output tokens."""
+  outputTokens: Int!
+  """How much of the budget is spent, in percent."""
+  percent: Float!
+  """What the replies cost, in USD."""
+  spentUsd: Float!
+  """Web searches."""
+  webSearches: Int!
+}
+
+"""A UTC offset from -12:00 to +14:00, such as +05:30."""
+scalar UtcOffset
+
+"""The signed-in account."""
+type Viewer {
+  """Where the member stands against its budget this month."""
+  budgetStatus: BudgetStatus!
+  """The sign-in address."""
+  email: EmailAddress!
+  """Identifier of the account (the user id), also the member's id."""
+  id: ID!
+  """
+  The account's preferred language: the one of its mails and security notices. French until the viewer chooses (updateMemberSettings).
+  """
+  locale: Language!
+  """Display name."""
+  name: String!
+  """The viewer's passkeys, oldest first."""
+  passkeys: [Passkey!]!
+  """
+  The account's one role. An account with none is refused: 403 `auth.errors.forbidden`.
+  """
+  role: Role!
+  """
+  The account's TOTP second factor: whether it is active, and the recovery codes left.
+  """
+  secondFactor: SecondFactorStatus!
+  """
+  Until when the request's session counts as freshly confirmed: its sign-in or
+  its last step-up, plus 10 minutes. In the past when it no longer does; null
+  when no session was read. A second factor or a passkey changes only on a
+  session within it (403 `auth.errors.step-up-required`).
+  """
+  sessionConfirmedUntil: DateTime
+  """
+  When the request's session ends: the BFF sets its cookie's expiry to it. Sessions last 7 days and slide.
+  """
+  sessionExpiresAt: DateTime
+  """The member's own settings."""
+  settings: MemberSettings!
+}
+
+"""
+A voice the Piper server has installed (spec 4.13). A persona's `voiceId` names
+one; a message is read with its persona's voice, or a default one of the
+member's language when the persona has none or its voice is gone.
+"""
+type Voice {
+  """The voice's id, as the server names it (`fr_FR-siwis-medium`)."""
+  id: String!
+  """The language family, lower case (`fr`, `en`)."""
+  language: String!
+  """The region the voice was made for (`fr_FR`)."""
+  locale: String!
+  """
+  The voice's quality tier (`low`, `medium`, `high`); null when not listed.
+  """
+  quality: String
+}
+
+"""No value: always null."""
+scalar Void
+
+"""An xid: 20 characters of lowercase base32hex."""
+scalar XID @specifiedBy(url: "https://github.com/rs/xid")

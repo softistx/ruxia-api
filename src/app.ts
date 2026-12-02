@@ -1,0 +1,250 @@
+import { health } from "@softistx/alxia";
+import { graphql, type ServerContext } from "@softistx/alxia-graphql";
+import type { MediaBucket } from "@softistx/alxia-media";
+import {
+  janusGraxia,
+  janusGraxiaMaskError,
+} from "@softistx/janus-graphql/graxia";
+import type { Auth } from "./auth/auth";
+import { janusViewer, type Viewer } from "./auth/viewer";
+import { serverAuth } from "./config/auth";
+import { appMongo, closeDatabases } from "./config/db";
+import { serverEmbedder } from "./config/embeddings";
+import { env } from "./config/env";
+import { serverMcp } from "./config/mcp";
+import { serverMedia } from "./config/media";
+import { serverModels } from "./config/models";
+import { redis, serverStatuses, serverThrottle } from "./config/redis";
+import { serverIndexQueue, serverVectors } from "./config/vectors";
+import { serverVoice } from "./config/voice";
+import { serverWebSearch } from "./config/web-search";
+import { type Base, type BaseOptions, createBase } from "./http/context";
+import { clientHeader } from "./http/csrf";
+import { graphqlPlugins } from "./http/graphql-plugins";
+import { schema } from "./http/schema";
+import type { Throttle } from "./limits/throttle";
+import { AttachmentFiles } from "./modules/attachments";
+import {
+  ExportFiles,
+  type ModelAdapters,
+  type RunOptions,
+  runEvents,
+  runTransport,
+  type WebSearchTools,
+} from "./modules/conversations";
+import type { McpConnector } from "./modules/mcp-servers";
+import { appMedia } from "./modules/media";
+import type { StatusStore } from "./modules/models";
+import { AvatarsService } from "./modules/personas";
+import {
+  DocumentFiles,
+  type IndexQueue,
+  type ProjectEmbedder,
+  type VectorIndex,
+} from "./modules/projects";
+import { avatarMaturity, type Services, services } from "./modules/services";
+import { cataloguesLoaded } from "./modules/translations";
+import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
+
+// The largest body /graphql reads.
+export const BODY_LIMIT = 100 * 1024;
+
+// POST and GET /graphql over the schema: the context carries the request's
+// services. The IDE (Apollo Sandbox) is given the client header.
+function graphqlRoute(
+  app: Base,
+  auth: Auth,
+  servicesOf: (
+    viewer: Viewer | null,
+    request: Request,
+    ip: string | undefined,
+  ) => Services,
+) {
+  return graphql(app, {
+    schema,
+    context: ({
+      request,
+      serverContext: { viewer, ip },
+    }: {
+      request: Request;
+      serverContext: ServerContext<Base["~context"]>;
+    }) => ({ services: servicesOf(viewer, request, ip) }),
+    plugins: [
+      ...graphqlPlugins,
+      janusGraxia({ auth: auth.accounts, clock: auth.clock }),
+    ],
+    maskError: janusGraxiaMaskError(),
+    // The app's own depth, cost and breadth limits (src/http/query-limits.ts).
+    limits: {
+      depth: false,
+      aliases: false,
+      rootFields: false,
+      directives: false,
+      cost: false,
+    },
+    ide: "apollo-sandbox",
+    sandbox: { initialHeaders: { [clientHeader]: "apollo-sandbox" } },
+  });
+}
+
+// What `createApp` takes: the base's and the runs' options, and the ports a
+// spec gives its own.
+export type AppOptions = BaseOptions &
+  RunOptions & {
+    auth?: Auth;
+    throttle?: Throttle;
+    statuses?: StatusStore;
+    // The provider adapters conversations call: `serverModels` by default.
+    adapters?: ModelAdapters;
+    // The web search an Ollama model is given: `SEARXNG_URL`'s by default.
+    webSearch?: WebSearchTools;
+    // The one clock of the services: the real now by default.
+    now?: () => Date;
+    // The cheap model that titles conversations: `TITLE_MODEL_ID` by default.
+    titleModelId?: string;
+    // The private bucket of the media routes: `S3_*`'s by default.
+    media?: MediaBucket;
+    // The projects' ports: `EMBED_BASE_URL`'s embeddings, the MongoDB vector
+    // index and the indexing queue, by default.
+    embedder?: ProjectEmbedder;
+    vectors?: VectorIndex;
+    indexQueue?: IndexQueue;
+    // The MCP servers' connector: `serverMcp` by default.
+    mcp?: McpConnector;
+    // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
+    voice?: VoicePorts;
+    catalogues?: () => boolean;
+  };
+
+// The probes (GET /health, GET /ready), then POST and GET /graphql behind the
+// base's middlewares. The IDE (Apollo Sandbox, on a browser's GET) follows
+// alxia's dev switch: on under `bun dev` (NODE_ENV=development), off
+// otherwise. /graphql refuses a request without `x-ruxia-client`
+// (src/http/csrf.ts), which Apollo Sandbox is given. /ready answers 503 while
+// MongoDB does not (src/config/db.ts), and until the error catalogue is loaded
+// (src/modules/translations); a spec gives its own `catalogues`.
+//
+// Who sends a request is janus's account (`janusViewer`, src/auth/viewer.ts),
+// and the anonymous operations count the client's address in `throttle`
+// (`serverThrottle`, src/config/redis.ts); a spec gives its own `auth` (a
+// memory mailer, a fixed clock) and `throttle`.
+export function createApp(options: AppOptions = {}) {
+  const auth = options.auth ?? serverAuth();
+  const throttle = options.throttle ?? serverThrottle;
+  const statuses = options.statuses ?? serverStatuses;
+  const media = options.media ?? serverMedia;
+  const embedder = options.embedder ?? serverEmbedder;
+  const vectors = options.vectors ?? serverVectors;
+  const indexQueue = options.indexQueue ?? serverIndexQueue;
+  const mcp = options.mcp ?? serverMcp;
+  const voice = options.voice ?? serverVoice;
+  const adapters = options.adapters ?? serverModels;
+  const webSearch = options.webSearch ?? serverWebSearch;
+  const now = options.now ?? (() => new Date());
+  const titleModelId = options.titleModelId ?? env.TITLE_MODEL_ID;
+  const { runtime, observers, heartbeatMs } = runTransport(options);
+  const cataloguesReady = options.catalogues ?? cataloguesLoaded;
+  const servicesOf = servicesFactory({
+    auth,
+    throttle,
+    statuses,
+    adapters,
+    webSearch,
+    titleModelId,
+    runtime,
+    observers,
+    media,
+    embedder,
+    vectors,
+    indexQueue,
+    mcp,
+    voice,
+    now,
+  });
+  return (
+    createBase({
+      ...options,
+      resolveViewer: options.resolveViewer ?? janusViewer(auth),
+    })
+      .plugin(probes(cataloguesReady))
+      // The answers being written, beside /graphql: the same viewer and client
+      // header, the events of a run a client follows and resumes.
+      .plugin(runEvents(runtime, heartbeatMs))
+      // The audio of a message read aloud, beside /graphql too.
+      .plugin(
+        speechRoute(
+          (viewer, request, ip) => servicesOf(viewer, request, ip).speech,
+        ),
+      )
+      // The files, beside /graphql (the persona avatars and the exports of
+      // conversations): the viewer is resolved above, the kinds' callbacks
+      // read it. Mounted before the body limit, which is /graphql's.
+      .plugin(filesOf(throttle, media, indexQueue, now))
+      // A body past 100 KiB is refused (413) before it is read, for /graphql
+      // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
+      .bodyLimit(BODY_LIMIT)
+      .plugin((app) => graphqlRoute(app, auth, servicesOf))
+      .onStop(async () => {
+        // The runs end first (FAILED `INTERRUPTED`, written before the
+        // database closes); the open streams have ended with the shutdown.
+        await runtime.abortAll();
+        await closeDatabases();
+        await redis?.close();
+      })
+  );
+}
+
+// The services of a request: what every request shares, bound to its viewer,
+// its request and its client address.
+function servicesFactory(
+  shared: Omit<
+    Parameters<typeof services>[0],
+    "request" | "viewer" | "clientIp"
+  >,
+) {
+  return (viewer: Viewer | null, request: Request, ip: string | undefined) =>
+    services({ ...shared, request, viewer, clientIp: ip });
+}
+
+// The files beside /graphql: the persona avatars, the conversation exports, the
+// attachments and the project documents.
+function filesOf(
+  throttle: Throttle,
+  media: MediaBucket,
+  indexQueue: IndexQueue,
+  now: () => Date,
+) {
+  return appMedia(
+    {
+      avatars: new AvatarsService(appMongo, avatarMaturity(appMongo)),
+      exports: new ExportFiles(appMongo),
+      attachments: new AttachmentFiles(appMongo),
+      documents: new DocumentFiles(appMongo, indexQueue, (message) =>
+        console.warn(message),
+      ),
+      clips: clipsOf(media, (message) => console.warn(message), now),
+      warn: (message) => console.warn(message),
+      throttle,
+    },
+    media,
+  );
+}
+
+// /health and /ready: Mongo answers a ping within a second, and the error
+// catalogue is loaded (`cataloguesLoaded`: 503 until the first load).
+function probes(cataloguesReady: () => boolean) {
+  return health({
+    checks: {
+      mongo: async () =>
+        Object.values(await appMongo.ping({ timeoutMS: 1_000 })).every(
+          (result) => result.ok,
+        ),
+      catalogues: async () => cataloguesReady(),
+    },
+  });
+}
+
+// The app the server runs.
+export const app = createApp();
+
+export type App = typeof app;

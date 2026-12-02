@@ -1,0 +1,78 @@
+import type { Resolvers } from "@/generated/graphql/resolvers";
+import { requireMember } from "../../../auth/guards";
+import { isUnread } from "../conversations.list.utils";
+import { purgeAt } from "../conversations.rules";
+
+// Guards first: every operation is a member's, and the services read only
+// that member's conversations.
+export const conversations: Resolvers = {
+  Query: {
+    conversations: (_, args, ctx) => {
+      requireMember(ctx);
+      return ctx.services.search.list(args);
+    },
+    unreadConversationCount: (_, __, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.unreadCount();
+    },
+    conversation: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.find(id);
+    },
+  },
+  Mutation: {
+    startConversation: (_, { input }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.start(input);
+    },
+    setConversationModel: (_, { id, modelId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.setModel(id, modelId);
+    },
+    setConversationProject: (_, { id, projectId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.setProject(id, projectId ?? null);
+    },
+    markConversationRead: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.markRead(id);
+    },
+    setConversationPinned: (_, { id, pinned }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.marks.setPinned(id, pinned);
+    },
+    deleteConversation: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.delete(id);
+    },
+    restoreConversation: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.restore(id);
+    },
+    exportConversation: (_, { id, format }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.exports.export(id, format);
+    },
+  },
+  Conversation: {
+    id: (conversation) => String(conversation._id),
+    personaId: (conversation) => String(conversation.personaId),
+    persona: (conversation, _, ctx) =>
+      ctx.services.conversations.personaOf(conversation),
+    activeLeafId: (conversation) =>
+      conversation.activeLeafId === null
+        ? null
+        : String(conversation.activeLeafId),
+    unread: (conversation) => isUnread(conversation),
+    deletedAt: (conversation) => conversation.deletedAt,
+    purgeAt: async (conversation, _, ctx) =>
+      conversation.deletedAt === null
+        ? null
+        : purgeAt(
+            conversation.deletedAt,
+            await ctx.services.teamDefaults.restoreWindowMs(),
+          ),
+    messages: (conversation, args, ctx) =>
+      ctx.services.messages.page(conversation, args),
+  },
+};

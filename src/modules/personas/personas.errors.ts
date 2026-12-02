@@ -1,0 +1,64 @@
+import { defineCodes } from "../../i18n/define-codes";
+import { fail } from "../../shared/errors";
+
+// The module's refusals (CONTEXT.md lists their codes). `not-found` covers a
+// persona that does not exist, is deleted, or is another member's PRIVATE one:
+// the three look alike on purpose. `not-owner`: a team persona is read-only to
+// everybody but its owner.
+export const codes = defineCodes("personas", [
+  "not-found",
+  "not-owner",
+  "model-unavailable",
+  "version-conflict",
+  "invalid-cursor",
+  "mature-age-required",
+  "mature-not-allowed",
+  "adult-not-confirmed",
+  "mature-model-filtered",
+]);
+
+// An id that names no persona the viewer may read (or a malformed one).
+export const notFound = () =>
+  fail("personas.errors.not-found", { status: 404 });
+
+// A persona the viewer may read but not change.
+export const notOwner = () =>
+  fail("personas.errors.not-owner", { status: 403 });
+
+// `defaultModelId` names no model, or one an administrator has not enabled. An
+// Ollama model that is merely offline is accepted.
+export const modelUnavailable = () =>
+  fail("personas.errors.model-unavailable", {
+    status: 409,
+    field: "defaultModelId",
+  });
+
+// The persona changed since the client read it: read it again.
+export const versionConflict = () =>
+  fail("personas.errors.version-conflict", { status: 409 });
+
+// A cursor that does not belong to this list.
+export const invalidCursor = () =>
+  fail("personas.errors.invalid-cursor", { status: 400 });
+
+// A mature persona needs an age of 18 or more.
+export const matureAgeRequired = () =>
+  fail("personas.errors.mature-age-required", {
+    status: 422,
+    field: "age",
+  });
+
+// The team's administrators do not allow mature personas.
+export const matureNotAllowed = () =>
+  fail("personas.errors.mature-not-allowed", { status: 403 });
+
+// The member has not confirmed being 18 or older (`confirmAdult`).
+export const adultNotConfirmed = () =>
+  fail("personas.errors.adult-not-confirmed", { status: 403 });
+
+// A mature persona only accepts a model an administrator marked unfiltered.
+export const matureModelFiltered = () =>
+  fail("personas.errors.mature-model-filtered", {
+    status: 409,
+    field: "defaultModelId",
+  });

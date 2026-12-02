@@ -1,0 +1,549 @@
+# ruxia-api, production: mongo (a one-node replica set) with its search
+# component (mongot, for the projects' vector index), redis, minio, ollama-embed
+# (the documents' embeddings), searxng (the web search of the personas on Ollama
+# models), whisper and piper (the voice: speech to text and text to speech), the API and its migration one-shot. Run from this folder (deploy.sh does):
+#
+#   cp .env.example .env     # fill every value, mode 600
+#   ./deploy.sh
+#
+# No `ports:` anywhere: the API is reached by ruxia-ui's BFF over the external
+# `proxy` network, with API_PROXY_SECRET. Mongo, Redis and MinIO sit on the
+# stack's own internal network and have no route in. Every service has
+# resource limits and a light healthcheck (every 30 s once up).
+name: ruxia
+
+networks:
+  proxy:
+    external: true
+  data:
+    internal: true
+  # Only the API and searxng: searxng reaches the engines over `egress`, and no
+  # other service of the stack (mongo, redis, minio) is on a network it shares.
+  search:
+    internal: true
+  # Only the API, whisper and piper: the voice servers answer the API and no one else
+  # (whisper-model, which fetches the model, is on `egress` alone).
+  voice:
+    internal: true
+  # Only the API and ollama-embed (with its one-shot ollama-pull): the embeddings
+  # server answers the API and no one else; it keeps `egress` to pull its model.
+  embed:
+    internal: true
+  # Outbound only: ollama-embed pulls its model from the Ollama registry,
+  # whisper-model from Hugging Face, and searxng queries the search engines.
+  egress: {}
+
+volumes:
+  mongo-data:
+  redis-data:
+  minio-data:
+  mongot-data:
+  ollama-data:
+  whisper-data:
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "3000"
+  MONGO_URI: mongodb://ruxia-mongo:27017/?replicaSet=rs0
+  MONGO_DATABASE: ruxia
+  REDIS_URL: redis://ruxia-redis:6379
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+  EMBED_BASE_URL: http://ruxia-ollama-embed:11434
+  SEARXNG_URL: http://searxng:8080
+  WHISPER_URL: http://ruxia-whisper:8000
+  WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+  PIPER_URL: http://ruxia-piper:5000
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  TITLE_MODEL_ID: ${TITLE_MODEL_ID:-claude-haiku-5-5}
+  UI_ORIGIN: ${UI_ORIGIN:?}
+  MAIL_FROM: ${MAIL_FROM:?}
+  SMTP_HOST: ${SMTP_HOST:?}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_TLS_SERVERNAME: ${SMTP_TLS_SERVERNAME:-}
+  API_PROXY_SECRET: ${API_PROXY_SECRET:?}
+  TOTP_KEYS: ${TOTP_KEYS:?}
+  S3_ENDPOINT: http://ruxia-minio:9000
+  MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
+  S3_REGION: us-east-1
+  S3_BUCKET: ruxia-media
+  # The API's own MinIO user, bound to the bucket-scoped policy of
+  # minio/ruxia-media-policy.json (made by minio-init): never the root account.
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+
+services:
+  mongo:
+    image: mongo:8.3.17
+    container_name: ruxia-mongo
+    restart: unless-stopped
+    init: true
+    # The search parameters point mongod at mongot (gRPC, port 27028, no TLS on
+    # the internal network). See deploy/mongot/mongot.yml.
+    command:
+      - --replSet=rs0
+      - --bind_ip_all
+      - --setParameter=mongotHost=ruxia-mongot:27028
+      - --setParameter=searchIndexManagementHostAndPort=ruxia-mongot:27028
+      - --setParameter=useGrpcForSearch=true
+      - --setParameter=searchTLSMode=disabled
+    networks: [data]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval
+          "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'ruxia-mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+
+  redis:
+    image: redis:7-alpine
+    container_name: ruxia-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    networks: [data]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:268d68a2a3b6fc65f905a61f84d7eab6345ce6bff14f551e2b028ec31e6a1341
+    container_name: ruxia-minio
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment:
+      MINIO_BROWSER: "off"
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    networks: [data]
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      # No curl in the image: bash opens the socket itself.
+      test:
+        - CMD
+        - bash
+        - -c
+        - |-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # Makes the bucket, its policy and the API's user, once (idempotent). The only
+  # service besides minio that holds the root credentials.
+  minio-init:
+    image: ruxia-minio-init:local
+    build:
+      dockerfile_inline: |
+        FROM cgr.dev/chainguard/minio-client@sha256:59f1924e417b6fcfdc0aca321e3bdebe8a56fd0efa7da80037d5eb65a203d687 AS mc
+        FROM cgr.dev/chainguard/wolfi-base@sha256:88a20e2d017bd20cdc0cb3910de603e7bea9512a6c351a8dd3c9df212ab03d73
+        COPY --from=mc /usr/bin/mc /usr/local/bin/mc
+    container_name: ruxia-minio-init
+    restart: "no"
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      S3_BUCKET: ruxia-media
+    networks: [data]
+    volumes:
+      - ./minio/init.sh:/init.sh:ro
+      - ./minio/ruxia-media-policy.json:/policy/ruxia-media-policy.json:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  # The user mongot syncs with (role searchCoordinator), made once: idempotent.
+  mongot-user:
+    image: mongo:8.3.17
+    container_name: ruxia-mongot-user
+    restart: "no"
+    entrypoint:
+      ["mongosh", "--quiet", "mongodb://ruxia-mongo:27017/admin?replicaSet=rs0"]
+    command:
+      - --eval
+      - >-
+        if (!db.getUser('mongotUser')) db.createUser({ user: 'mongotUser', pwd: process.env.MONGOT_PASSWORD, roles: ['searchCoordinator'] })
+    environment:
+      MONGOT_PASSWORD: ${MONGOT_PASSWORD:?}
+    networks: [data]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  mongot:
+    image: mongodb/mongodb-community-search:1.79.1
+    container_name: ruxia-mongot
+    restart: unless-stopped
+    networks: [data]
+    volumes:
+      - mongot-data:/data/mongot
+      - ./mongot/mongot.yml:/mongot-on-prem/config.default.yml:ro
+    secrets: [mongot_password]
+    # mongot refuses a password file readable by anyone but its owner, and a
+    # compose secret is mounted 0444: copy it to a tmpfs as 0400 first.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -m 400 /run/secrets/mongot_password /run/mongot/password &&
+        exec /mongot-on-prem/mongot --config /mongot-on-prem/config.default.yml
+    tmpfs:
+      - /run/mongot:mode=0700
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mongot-user:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS http://localhost:8080/health || wget -q -O /dev/null http://localhost:8080/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+
+  # The embeddings of the projects' documents: nomic-embed-text, on the CPU.
+  ollama-embed:
+    image: ollama/ollama:0.40.18
+    container_name: ruxia-ollama-embed
+    restart: unless-stopped
+    networks: [embed, egress]
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/11434'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+
+  # Pulls the model once (a no-op when it is there), then ends. The API does not
+  # wait for it: a document indexed before the pull ends is FAILED
+  # EMBEDDINGS_UNAVAILABLE or retried, and `reindexProjectDocument` brings it back.
+  ollama-pull:
+    image: ollama/ollama:0.40.18
+    container_name: ruxia-ollama-pull
+    restart: "no"
+    entrypoint: ["ollama", "pull", "nomic-embed-text"]
+    environment:
+      OLLAMA_HOST: ruxia-ollama-embed:11434
+    networks: [embed, egress]
+    depends_on:
+      ollama-embed:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # The web search of an Ollama model (`web_search`): a SearXNG for the API only.
+  # No `ports:`; it joins `egress` to query the engines and `search`, which only
+  # the API shares, to be reached.
+  # Read-only, with no capability but those its entrypoint needs to drop root.
+  searxng:
+    image: searxng/searxng:2026.11.30-ac80ddb03
+    container_name: ruxia-searxng
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?}
+    networks: [search, egress]
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    tmpfs:
+      - /tmp
+      - /var/cache/searxng
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 200
+
+  # The Whisper model, fetched once (a no-op when it is there), then the job
+  # ends. It is the only one of the voice services on `egress`: whisper itself
+  # runs on `voice` alone and reads the model from `whisper-data`.
+  whisper-model:
+    image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    container_name: ruxia-whisper-model
+    restart: "no"
+    # root, so it can write the volume whoever created it: whisper's image
+    # seeds it as ubuntu (1000) when that container mounts it first, a fresh
+    # one is root-owned 755. It keeps only CHOWN, DAC_OVERRIDE and FOWNER, and
+    # hands the cache to 1000:1000 so whisper (ubuntu) reads it. The root
+    # filesystem is read-only.
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        pip install --no-cache-dir --target /tmp/py huggingface_hub==1.9.2 &&
+        PYTHONPATH=/tmp/py python -c
+        "from huggingface_hub import snapshot_download; import os; snapshot_download(os.environ['WHISPER_MODEL'])" &&
+        chown -R 1000:1000 /cache
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      HF_HUB_CACHE: /cache
+      # plain HTTPS download: the Xet client does not load in this locked-down
+      # container (read-only root, no capability beyond the three above).
+      HF_HUB_DISABLE_XET: "1"
+      HOME: /tmp
+    networks: [egress]
+    volumes:
+      - whisper-data:/cache
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+          pids: 100
+
+  # Speech to text: faster-whisper behind an OpenAI-shaped
+  # `/v1/audio/transcriptions` (speaches), on the CPU. No outbound network: the
+  # model is in `whisper-data` (whisper-model above), and the Hugging Face hub
+  # is not reached. Read-only, no capability, like searxng.
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    container_name: ruxia-whisper
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      WHISPER__MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      HF_HUB_OFFLINE: "1"
+    networks: [voice]
+    volumes:
+      - whisper-data:/home/ubuntu/.cache/huggingface/hub
+    tmpfs:
+      - /tmp
+    depends_on:
+      whisper-model:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+          pids: 200
+
+  # Text to speech: Piper's HTTP server with the voices baked into the image
+  # (deploy/piper/Dockerfile), no outbound network once built.
+  piper:
+    build:
+      context: ./piper
+    image: ruxia-piper:latest
+    container_name: ruxia-piper
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    networks: [voice]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5000/voices > /dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 100
+
+  api-migrate:
+    build:
+      context: ..
+      secrets: [npm_read]
+    image: ruxia-api:latest
+    container_name: ruxia-api-migrate
+    restart: "no"
+    command:
+      [
+        "sh",
+        "-c",
+        "bun --no-install dist/scripts/db-sync.js && bun --no-install dist/scripts/db-migrate.js",
+      ]
+    environment: *api-env
+    networks: [data]
+    depends_on:
+      mongo:
+        condition: service_healthy
+      # db-sync creates the vector index: mongot must be serving.
+      mongot:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  api:
+    image: ruxia-api:latest
+    container_name: ruxia-api
+    restart: unless-stopped
+    environment: *api-env
+    networks: [data, search, voice, embed, proxy]
+    depends_on:
+      api-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+
+  # ── the UI (ruxia-ui, built from its checkout beside this one) ──────────────
+  # The build context must hold the Font Awesome sprites (git-ignored, never in
+  # this repository): see ruxia-ui's README, "Docker image". Traefik reaches it
+  # over the external `proxy` network, as it does for publix.
+  ui:
+    build:
+      context: ${UI_CONTEXT:-../../ruxia-ui}
+      dockerfile: Dockerfile
+      secrets: [npm_read]
+    image: ruxia-ui:latest
+    container_name: ruxia-ui
+    restart: unless-stopped
+    networks: [proxy]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      RUXIA_API_URL: http://ruxia-api:3000/graphql
+      APP_ORIGIN: ${UI_ORIGIN:?}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      # Cloudflare Tunnel path: visitor -> Cloudflare -> cloudflared (proxy
+      # network) -> traefik -> ui. The docker range covers both proxies and
+      # checks the peer. Safe because the UI publishes no port and origin 443
+      # is closed (same as publix).
+      TRUSTED_PROXIES: "172.16.0.0/12"
+      # Sent to the API as x-ruxia-proxy-secret: the API's own API_PROXY_SECRET.
+      API_PROXY_SECRET: ${API_PROXY_SECRET:?}
+    healthcheck:
+      # busybox wget (alpine): no Bun process per check.
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 768M
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ruxia-ui.rule=Host(`${UI_HOSTNAME:-ruxia.softistx.com}`)
+      - traefik.http.routers.ruxia-ui.entrypoints=${TRAEFIK_HTTP_ENTRYPOINTS:-websecure}
+      - traefik.http.routers.ruxia-ui.tls=${TRAEFIK_USE_TLS:-true}
+      - traefik.http.routers.ruxia-ui.service=ruxia-ui
+      - traefik.http.services.ruxia-ui.loadbalancer.server.port=3000
+
+secrets:
+  npm_read:
+    environment: NPM_SOFTISTX_READ_TOKEN
+  mongot_password:
+    environment: MONGOT_PASSWORD

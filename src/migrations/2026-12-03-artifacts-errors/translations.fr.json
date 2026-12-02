@@ -1,0 +1,5 @@
+{
+  "artifacts.errors.not-found": "Cet artefact n'existe pas.",
+  "artifacts.errors.too-many": "Cette conversation contient déjà {max, plural, one {# artefact} other {# artefacts}}, le maximum qu'elle peut garder.",
+  "artifacts.errors.too-many-versions": "Cet artefact compte déjà {max, plural, one {# version} other {# versions}}, le maximum qu'il peut garder. Créez plutôt un nouvel artefact."
+}

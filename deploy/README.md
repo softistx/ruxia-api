@@ -1,0 +1,154 @@
+# Deploying ruxia-api
+
+`deploy.sh` builds the image and runs `docker-compose.yaml` (mongo with its search
+component `mongot`, redis, minio, `ollama-embed`, `searxng`, `whisper`, `piper`, the API and its
+migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
+
+## Pinned images and where the tags come from
+
+Checked on 2026-11-26 on Docker Hub.
+
+| Image                              | Tag                    | Source                                                                                                     |
+| ---------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `mongo`                            | `8.3.17`               | https://hub.docker.com/_/mongo/tags (the docs ask for MongoDB 8.3 or later for self-managed Search)        |
+| `mongodb/mongodb-community-search` | `1.79.1`               | https://hub.docker.com/r/mongodb/mongodb-community-search/tags                                             |
+| `ollama/ollama`                    | `0.40.18`              | https://hub.docker.com/r/ollama/ollama/tags (the newest tag that is not a release candidate)               |
+| `searxng/searxng`                  | `2026.11.30-ac80ddb03` | https://hub.docker.com/r/searxng/searxng/tags (the newest dated tag on 2026-12-01; `latest` is not pinned) |
+
+The search component's setup follows
+https://www.mongodb.com/docs/search/self-managed/current/installation/docker/.
+That page gives `docker run` commands, not a compose file, and its sample is
+"insecure, for local experimentation": the compose here is a translation of it.
+
+## To check before the first deploy
+
+0. **The first administrator.** A fresh install has none: once the stack is up, invite one
+   (the acceptance link is mailed; `--print-link` also prints it on the terminal, a secret):
+   `docker compose run --rm api bun --no-install dist/scripts/admin-create.js <email> [--print-link]`
+   (exit 0 done, 1 refused, 2 bad arguments).
+
+None of these has been run: the compose was only validated with
+`docker compose config`.
+
+1. **`setParameter` names.** mongod is started with `mongotHost`,
+   `searchIndexManagementHostAndPort`, `useGrpcForSearch` and `searchTLSMode`
+   as `--setParameter`. Check each is accepted by `mongo:8.3.17` (`docker logs
+   ruxia-mongo`), and whether `skipAuthenticationToSearchIndexManagementServer`
+   is needed: our mongod has no access control, and the docs' sample sets it to
+   `false`.
+2. **mongot config path.** `./mongot/mongot.yml` is mounted at
+   `/mongot-on-prem/config.default.yml`, the path the docs use. Check mongot
+   starts from it (`docker logs ruxia-mongot`).
+3. **`curl` (or `wget`) in the mongot image.** Its healthcheck tries both
+   against `localhost:8080/health`. The docs run the check from the host, so
+   neither is guaranteed. If both are missing, `mongot` stays unhealthy and
+   `api-migrate` never starts: replace the check (a TCP probe) or
+   `depends_on` `service_started`.
+4. **Secret file mode.** `MONGOT_PASSWORD` is mounted at
+   `/run/mongot/password (copied from /run/secrets/mongot_password as 0400 at start)`; the docs say `chmod 400` and no trailing
+   newline. Check mongot reads it (a compose secret from `environment:` is
+   mode 0444 and may or may not end with a newline).
+5. **`mongotUser`.** `mongot-user` creates it with the `searchCoordinator` role;
+   check `docker logs ruxia-mongot-user` and that mongot syncs
+   (`replicationReader.readPreference` is `primaryPreferred`: one node).
+6. **Index readiness.** `bun run db:sync` creates the `chunks_vector` index
+   (`vectorIndex` in its output: created, updated or unchanged). mongot
+   answering `SERVING` does not mean the index is queryable: run a search from
+   `mongosh` (`$vectorSearch` on `chunks`) before relying on `search_project`.
+7. **VPS capacity.** The limits set here (mongo 1 CPU / 1 GB, mongot 1 CPU / 1
+   GB, ollama-embed 2 CPU / 2 GB) are my own. A 400,000 character document is
+   about 140 chunks; time one indexing against the queue's 10 minute timeout.
+8. **Egress.** `ollama-embed` and `ollama-pull` join the non-internal `egress`
+   network to pull `nomic-embed-text` once. Check `docker exec ruxia-ollama-embed
+   ollama list` shows it, and that nothing else but `whisper-model` is on `egress`.
+9. **The model is pulled after the API starts.** The API does not wait for
+   `ollama-pull`; a document indexed before it ends is retried, then FAILED
+   `EMBEDDINGS_UNAVAILABLE` (the member reindexes it). Check the first upload.
+10. **Pruning and disk.** The volumes `mongot-data` (the index files) and
+    `ollama-data` (the model, about 300 MB) are new; `deploy.sh`'s image pruning
+    must not remove them or the old images the next deploy needs. Check
+    `docker system df` after a deploy.
+11. **SearXNG (web search of the Ollama models).** `searxng` is on `search` (an
+    internal network only the API and it share: the API reaches it at
+    `http://searxng:8080`, `SEARXNG_URL`) and on `egress` (it queries the
+    engines); it is not on `data` and publishes no port. Its settings are
+    `deploy/searxng/settings.yml` (the `json` format on, the limiter off) and
+    `SEARXNG_SECRET` comes from `.env`. **Tried on 2026-12-01** with
+    `docker compose up -d --no-deps searxng` and a throwaway secret: it went
+    `healthy` (the `wget` on `/healthz` works), under `read_only`, the three
+    capabilities and `pids: 200`, and `/search?q=test&format=json` answered a
+    JSON `results` list from inside the container and from a container on the
+    `search` network; no port is published. The API itself was not started.
+    Check, once deployed:
+    - `docker logs ruxia-searxng`: the wikipedia, wikidata and openstreetmap
+      engines say they need `general.contact_url` and stay off (the default
+      engines still answer), and `update-ca-certificates` cannot write under the
+      read-only root: both are harmless. Set `SEARXNG_CONTACT_URL` in the
+      compose if those engines are wanted.
+    - From the host the instance is not reachable (`docker port ruxia-searxng`
+      prints nothing), and from `mongo`, `redis` and `minio` neither.
+    - The API's logs at boot do not say `web search off for Ollama models`.
+    - A persona on an Ollama model with web search on, asked for something
+      recent, answers with sources: its message shows web citations
+      (`MessageWebCitationPart`) and its `usage.webSearches` is at least 1.
+
+## Voice: to check before the first deploy
+
+`whisper` (speech to text) and `piper` (text to speech) were only validated with
+`docker compose config`; their image names and endpoints are from the projects'
+documentation, not from a run.
+
+1. **Whisper image and tag.** `ghcr.io/speaches-ai/speaches:0.8.3-cpu` (the
+   OpenAI-shaped `POST /v1/audio/transcriptions`, `GET /health`). Check the tag
+   exists, that `curl` is in the image (its healthcheck), that `WHISPER__MODEL`
+   is the variable it reads for the default model, and where it keeps its
+   Hugging Face cache (`whisper-data` is mounted at
+   `/home/ubuntu/.cache/huggingface/hub`). `whisper` is on `voice` only, read-only
+   with no capability: check it starts with a read-only root and `/tmp` as tmpfs,
+   and that `HF_HUB_OFFLINE=1` finds the model. The model is fetched by the
+   one-shot `whisper-model` (on `egress`, `huggingface_hub` `snapshot_download`
+   into `whisper-data`): it runs as root (`user: "0:0"`, no capability, read-only
+   root) because a fresh named volume is root-owned 755 and uid 1000 cannot write
+   it. Check it ends 0 and that the cache layout is the one `whisper` reads.
+   **Reverse proxy.** `transcribe` and `GET /speech/:messageId` wait on the voice
+   servers for up to 130 s (each asks Bun for 150 s of idle time on its own
+   request): the reverse proxy must allow more than 130 s (read timeout) on those
+   routes, or it cuts them first.
+2. **Piper server.** `deploy/piper/Dockerfile` installs `piper-tts[http]==1.8.0` (the base image is pinned by digest), downloads
+   `fr_FR-siwis-medium` and `en_US-lessac-medium` at build time and starts
+   `python -m piper.http_server`. Check the flags (`--data-dir`, `-m`), that
+   `GET /voices` lists both voices as an object keyed by id with `language.code`
+   and `language.family`, and that `POST /` with `{ text, voice }` answers audio
+   for the voice named (not only the one started with `-m`).
+3. **Resources.** whisper 2 CPU / 2 GB and piper 1 CPU / 512 MB are my own
+   figures; time a one-minute clip with the small model.
+4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
+   `whisper-model` is on `egress` alone.
+
+## UI
+
+The `ui` service builds ruxia-ui (`UI_CONTEXT`, default `../../ruxia-ui`, a checkout of
+`feat/v1` or `develop` beside this one) with the same `npm_read` BuildKit secret, and waits for the API to be
+healthy. It publishes no port: traefik reaches it by label on the external `proxy` network
+(`Host(UI_HOSTNAME)`, default `ruxia.softistx.com`, websecure, TLS) and it reaches the API
+at `http://ruxia-api:3000/graphql`.
+
+- **Before the first build**, the checkout's `public/assets/icons/sprites/` must hold the Font
+  Awesome Pro sprites (licensed, git-ignored, never committed here or there); the image
+  build fails otherwise. See ruxia-ui's README, "Docker image".
+- **Variables**: `UI_ORIGIN` (also the API's CORS and mail origin; becomes the UI's `APP_ORIGIN`),
+  `UI_HOSTNAME`, `UI_CONTEXT`, `CONTACT_EMAIL`, and `API_PROXY_SECRET`, shared with the API
+  (a secret). Optional: `TRAEFIK_HTTP_ENTRYPOINTS`, `TRAEFIK_USE_TLS`.
+- **Reverse proxy timeouts.** Traefik's read timeout is an entrypoint setting, not a router
+  label, so none is set here: raise it past 130 s on the `websecure` entrypoint (see the
+  voice routes in "Whisper" above) or the voice requests are cut.
+
+## MinIO: the API never holds the root account
+
+`minio-init` (Chainguard minio-client in a wolfi-base image, `deploy/minio/init.sh`) runs once per deploy,
+idempotently: it makes the `ruxia-media` bucket, the policy
+`deploy/minio/ruxia-media-policy.json` (list, get, put and delete on that bucket
+alone) and the user `S3_ACCESS_KEY` / `S3_SECRET_KEY` bound to it. The API gets
+only that user; `MINIO_ROOT_*` stay on `minio` and `minio-init`. Check after the
+first deploy: `docker logs ruxia-minio-init`, and that the API reads and writes
+a file while the API's key cannot list buckets (`mc ls local` as that user).

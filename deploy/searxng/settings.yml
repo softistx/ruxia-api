@@ -1,0 +1,26 @@
+# The web search of the personas on Ollama models (ruxia-api's `web_search`
+# tool). Only the API reaches it, over the stack's internal network; it answers
+# JSON to the API's queries and nothing else.
+use_default_settings: true
+
+general:
+  instance_name: ruxia-searxng
+
+search:
+  # `json` is what the API asks for (`/search?format=json`); the default
+  # instance answers 403 to it.
+  formats:
+    - html
+    - json
+  safe_search: 1
+
+server:
+  bind_address: "0.0.0.0"
+  port: 8080
+  # No limiter: no public instance, no client but the API (a limiter would need
+  # a Redis of its own and would answer the API's own queries with 429).
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  # `secret_key` is read from SEARXNG_SECRET (the environment wins over this
+  # file), never written here.

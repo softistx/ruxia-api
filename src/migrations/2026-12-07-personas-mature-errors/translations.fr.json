@@ -1,0 +1,6 @@
+{
+  "personas.errors.mature-age-required": "Un persona mature doit avoir un âge de 18 ans ou plus.",
+  "personas.errors.mature-not-allowed": "Les personas matures ne sont pas autorisés ici : demandez à un administrateur.",
+  "personas.errors.adult-not-confirmed": "Confirmez que vous avez 18 ans ou plus pour utiliser un persona mature.",
+  "personas.errors.mature-model-filtered": "Un persona mature a besoin d'un modèle non filtré : choisissez-en un qu'un administrateur a marqué comme tel."
+}

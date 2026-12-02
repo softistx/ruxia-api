@@ -29,10 +29,10 @@ side is `ruxia-ui/docs/spec.md`; the slices are the issues listed in the trackin
 
 ## 2. Models
 
-| Provider | Package | Notes |
-| --- | --- | --- |
-| Claude | `@softistx/ai-anthropic` | streaming, thinking, prompt caching, vision; web search via the Anthropic server tool |
-| Ollama on the owner's Mac | `@softistx/ai-ollama` | reached over Tailscale; free (no cost counted); **offline** when the Mac is off |
+| Provider                  | Package                  | Notes                                                                                 |
+| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
+| Claude                    | `@softistx/ai-anthropic` | streaming, thinking, prompt caching, vision; web search via the Anthropic server tool |
+| Ollama on the owner's Mac | `@softistx/ai-ollama`    | reached over Tailscale; free (no cost counted); **offline** when the Mac is off       |
 
 - A **model catalogue** (`models` module) lists the enabled models: id, provider, label,
   capabilities (`tools`, `vision`, `thinking`, `webSearch`), context window, prices per
@@ -45,21 +45,21 @@ side is `ruxia-ui/docs/spec.md`; the slices are the issues listed in the trackin
 
 ## 3. Reuse of the house AI SDK
 
-| Need | Package | Status |
-| --- | --- | --- |
-| agent loop, zod tools, proposed actions (confirmed writes), structured output | `@softistx/ai-core` | shipped |
-| Claude adapter | `@softistx/ai-anthropic` | shipped; server web search tool: **upstream** |
-| Ollama adapter | `@softistx/ai-ollama` | shipped; health and installed models, image parts: **upstream** |
-| conversation store and compaction | `@softistx/ai-memory/mongo` | shipped (threads and messages scoped by owner) |
-| MCP servers' tools as agent tools, confirmation for writes | `@softistx/ai-mcp/client` | shipped |
-| request middleware (abort, language), SSE reply | `@softistx/ai-alxia` | shipped |
-| run spans with `gen_ai.*` attributes | `@softistx/ai-telemetry` | shipped |
-| fake model in specs | `@softistx/ai-testing` | shipped |
-| embeddings for RAG | `@softistx/ai-core` + `@softistx/ai-ollama` | **upstream** (an embeddings port) |
-| web search for Ollama models | — | **upstream** (SearXNG tool) |
-| cost of a usage | `@softistx/ai-anthropic` | **upstream** (price table) |
-| a run that outlives its client, resumable SSE | `@softistx/ai-alxia` | **upstream** |
-| PDF attachments sent whole | `@softistx/ai-core` + `@softistx/ai-anthropic` | **upstream** (softistx/ai#154) |
+| Need                                                                          | Package                                        | Status                                                          |
+| ----------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------- |
+| agent loop, zod tools, proposed actions (confirmed writes), structured output | `@softistx/ai-core`                            | shipped                                                         |
+| Claude adapter                                                                | `@softistx/ai-anthropic`                       | shipped; server web search tool: **upstream**                   |
+| Ollama adapter                                                                | `@softistx/ai-ollama`                          | shipped; health and installed models, image parts: **upstream** |
+| conversation store and compaction                                             | `@softistx/ai-memory/mongo`                    | shipped (threads and messages scoped by owner)                  |
+| MCP servers' tools as agent tools, confirmation for writes                    | `@softistx/ai-mcp/client`                      | shipped                                                         |
+| request middleware (abort, language), SSE reply                               | `@softistx/ai-alxia`                           | shipped                                                         |
+| run spans with `gen_ai.*` attributes                                          | `@softistx/ai-telemetry`                       | shipped                                                         |
+| fake model in specs                                                           | `@softistx/ai-testing`                         | shipped                                                         |
+| embeddings for RAG                                                            | `@softistx/ai-core` + `@softistx/ai-ollama`    | **upstream** (an embeddings port)                               |
+| web search for Ollama models                                                  | —                                              | **upstream** (SearXNG tool)                                     |
+| cost of a usage                                                               | `@softistx/ai-anthropic`                       | **upstream** (price table)                                      |
+| a run that outlives its client, resumable SSE                                 | `@softistx/ai-alxia`                           | **upstream**                                                    |
+| PDF attachments sent whole                                                    | `@softistx/ai-core` + `@softistx/ai-anthropic` | **upstream** (softistx/ai#154)                                  |
 
 No app-side replacement is written for an upstream gap: the slice that needs it waits for
 the release (`Temporary, until` only if the owner asks for a stopgap).
@@ -99,13 +99,19 @@ probe, the price table (from upstream; overridable by a migration).
   `featured` personas and their order (`setPersonaFeatured`, `reorderFeatured`).
 - A deleted persona keeps its past conversations readable (snapshot of name and avatar on
   the conversation).
-- Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`.
+- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, a structured profile
+  (`pronouns`, `role`, `traits`, `interests`, `story`, `speakingStyle`, `greeting`) compiled into
+  the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
+  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
+  called `confirmAdult` and a model an administrator marked `unfiltered`.
+- Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
+  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
 
 ### 4.4 `conversations`
 
 - `Conversation { id, ownerId, personaId, personaSnapshot, modelId, title, pinned,
   archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId? }`.
-- List: cursor connection ordered by `lastMessageAt`, filters (persona, pinned, archived),
+- List: cursor connection, pinned first then by `lastMessageAt`, filters (persona, unread, archived),
   full-text **search** over titles and message text (MongoDB text index, owner-scoped).
 - Title generated after the first exchange (a short `generateObject` on a cheap model).
 - `exportConversation(id, format: MARKDOWN | JSON)` returns a media key of the file;
@@ -118,11 +124,10 @@ probe, the price table (from upstream; overridable by a migration).
   citations, artifact refs), modelId, usage, cost, status: STREAMING | DONE | FAILED | STOPPED,
   reactions[], pinned, createdAt }`.
 - `sendMessage(conversationId, parentId?, text, attachmentIds[])` starts a run and returns
-  its `runId`; the reply streams at `GET /runs/:runId/events` (SSE through `agentEvents`,
-  with a heartbeat). A run **continues when the client leaves** (a phone locks, a tab
-  closes) and its events are buffered so a reconnect resumes from `Last-Event-ID`; today
-  `agentEvents` stops the run on disconnect, so this waits for the upstream detached run
-  and resumable stream.
+  its `runId`; the reply streams at `GET /runs/:runId/events` (SSE, through ai-alxia's
+  detached runs, with a heartbeat). A run **continues when the client leaves** (a phone
+  locks, a tab closes) and its events are buffered so a reconnect resumes from
+  `Last-Event-ID`.
 - `stopRun(runId)` aborts; the partial reply is kept with `status: STOPPED`.
 - **Edit**: `editMessage(messageId, text)` creates a sibling user message and a new reply
   (a new branch). **Regenerate**: `regenerate(messageId, modelId?)` creates a sibling
@@ -141,7 +146,8 @@ probe, the price table (from upstream; overridable by a migration).
 - Upload through `@alxia/media` over a private `@softistx/s3` bucket: images (jpeg, png,
   webp, gif, ≤ 10 MB), PDF and text files (≤ 20 MB). MIME type sniffed server side.
 - Images go to the model as `image` parts (Claude; Ollama vision once upstream). PDF:
-  text extracted for every model; sent whole to Claude once softistx/ai#154 ships.
+  sent whole to Claude; for a model without document input its text is extracted (bounded,
+  cached on the attachment) and a PDF with no readable text is refused.
 - Per-user upload throttle; keys only in the schema.
 
 ### 4.7 `projects` and RAG
@@ -170,12 +176,16 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.9 `mcp-servers`
 
-- Admin registers servers: `McpServer { id, name, url (Streamable HTTP), authHeaderSecret
-  (encrypted at rest), allowList[], enabled }`; stdio servers are not allowed on the VPS.
-- `testMcpServer(id)` lists its tools. Each persona enables the servers it uses.
-- Tools come from `@softistx/ai-mcp/client` (`mcpTools`) with a name prefix; **every tool
-  that is not annotated read-only is proposed and runs only once the user confirms**
-  (`confirmAction(actionId)`, `rejectAction(actionId)`; TTL 15 min).
+- Admin registers servers: `McpServer { id, name, slug, url (Streamable HTTP), authHeader
+  (sealed at rest, never returned), allowList[], enabled }`; stdio servers are not allowed
+  on the VPS. A member reads the enabled ones; `url` and the header's name are the admin's.
+- `testMcpServer(id)` lists its tools (never throws; a failure is the answer). Each persona
+  enables the servers it uses (`tools.mcpServerIds`), for its owner's own conversations only.
+- Tools come from `@softistx/ai-mcp/client` (`mcpTools`) with the prefix `mcp_<slug>_`;
+  **every tool that is not annotated read-only is proposed and runs only once the user
+  confirms** (`confirmAction(actionId)`, `rejectAction(actionId)`; TTL 15 min).
+- Outbound requests go through an SSRF guard: https only, no private address after the DNS,
+  no redirect, a 4 MiB body cap; `MCP_ALLOWED_HOSTS` lists the exceptions.
 - Output framed as untrusted data (the SDK does it).
 
 ### 4.10 Web search
@@ -186,9 +196,13 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.11 Artifacts
 
-- A tool `create_artifact({ kind: HTML | SVG | MARKDOWN | CODE | MERMAID, title, content })`
-  and `update_artifact(id, content)`; each update is a new version.
-- `Artifact { id, conversationId, messageId, kind, title, versions[] }`; served to the UI
+- A tool `create_artifact({ kind: HTML | SVG | MARKDOWN | CODE | MERMAID, title, language?, content })`
+  and `update_artifact(id, content)`; each update is a new version (at most 50 versions,
+  100,000 characters, 50 artifacts per conversation). Offered when the persona has
+  `tools.artifacts`; not a confirmed action (it writes the member's own conversation).
+- `Artifact { id, conversationId, messageId, kind, title, language, latestVersion, versions[] }`
+  with `artifact(id)` and `conversationArtifacts(conversationId)`, owner only; a message
+  shows an artifact part (`MessageArtifactPart`); served to the UI
   as content (never executed by the API). The UI renders HTML and SVG in a sandboxed
   iframe on a separate origin-less `srcdoc` with a strict CSP (see UI spec).
 
@@ -211,7 +225,7 @@ probe, the price table (from upstream; overridable by a migration).
   (faster-whisper HTTP, compose with limits).
 - **Text to speech**: `GET /speech/:messageId` streams audio from Piper on the VPS with
   the persona's `voiceId` (a list of installed Piper voices per language).
-- Audio files are attachments (owner-scoped, throttled).
+- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments.
 
 ### 4.14 Push
 

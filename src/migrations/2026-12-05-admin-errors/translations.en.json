@@ -1,0 +1,3 @@
+{
+  "admin.errors.invalid-cursor": "This page of the audit log cannot be read again: start from the first page."
+}

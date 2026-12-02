@@ -1,0 +1,37 @@
+// The pure rules of the admin (docs/spec.md, section 4.15).
+
+// How long a deleted conversation or project is kept before its purge, in
+// days: 30 until an administrator sets another, within these bounds.
+export const PURGE_DAYS = 30;
+export const MIN_PURGE_DAYS = 7;
+export const MAX_PURGE_DAYS = 365;
+
+// Every mutation an administrator alone may call, and what its audit entry
+// names as the target: an argument of the call, the id of its result, or
+// nothing. The registry wraps exactly these (`auditedResolvers`), and a spec
+// proves every other mutation is a member's, so a new administrator mutation
+// cannot go unaudited.
+export type AuditTarget = { arg: string } | { result: string } | { none: true };
+
+const none: AuditTarget = { none: true };
+const arg = (name: string): AuditTarget => ({ arg: name });
+
+export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
+  createMcpServer: { result: "_id" },
+  deleteMcpServer: arg("id"),
+  disableMember: arg("id"),
+  enableMember: arg("id"),
+  inviteMember: { result: "id" },
+  reorderFeatured: none,
+  revokeInvitation: arg("id"),
+  setDefaultBudget: none,
+  setMcpServerEnabled: arg("id"),
+  setMemberBudget: arg("memberId"),
+  setMemberRole: arg("id"),
+  setModelEnabled: arg("id"),
+  setModelUnfiltered: arg("id"),
+  setPersonaFeatured: arg("id"),
+  testMcpServer: arg("id"),
+  updateAdminSettings: none,
+  updateMcpServer: arg("id"),
+};

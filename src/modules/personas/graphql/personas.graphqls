@@ -1,0 +1,390 @@
+"Who may see a persona."
+enum PersonaVisibility {
+  "Only its owner."
+  PRIVATE
+  "Every member reads and starts it, only the owner edits it; others may duplicate it."
+  TEAM
+}
+
+"What a persona is for."
+enum PersonaType {
+  "A helper for tasks: the default, and what every persona was before the type existed."
+  ASSISTANT
+  "A character a member chats with, with a profile (pronouns, traits, story, speaking style) and pictures."
+  COMPANION
+}
+
+"One picture of a persona's gallery."
+type PersonaGalleryItem {
+  "The picture's media key (never a URL)."
+  key: String!
+  "What it shows."
+  description: String!
+  "Whether the UI hides it until the member chooses to see it."
+  sensitive: Boolean!
+}
+
+"What a persona may use in a conversation."
+type PersonaTools {
+  "Whether it may search the web."
+  webSearch: Boolean!
+  "Whether it may produce artifacts."
+  artifacts: Boolean!
+  "Whether it keeps a long-term memory."
+  memory: Boolean!
+  "Ids of the enabled MCP servers it may call."
+  mcpServerIds: [String!]!
+}
+
+"What a persona shows of its owner: the member's id and name, nothing else."
+type PersonaOwner {
+  "The owner's account id."
+  id: ID!
+  "The owner's display name."
+  name: String!
+}
+
+"""
+An AI persona (spec 4.3): the contact a member talks to. A member reads their
+own and the team's; the admin reads the team's only, never a member's PRIVATE
+ones.
+"""
+type Persona {
+  "The persona's id."
+  id: ID!
+  "The account id of its owner."
+  ownerId: ID!
+  "Its owner: id and name only, for a persona the viewer may already read."
+  owner: PersonaOwner!
+  "Whether the signed-in member owns it (and so may edit and delete it)."
+  mine: Boolean!
+  "Display name."
+  name: String!
+  """
+  Key of the avatar file (never a URL): the UI shows a size of it at
+  `/media/persona-avatars/<key>/256` (or `/64`). Null until one is set.
+  """
+  avatarKey: String
+  "What it is for."
+  type: PersonaType!
+  """
+  Whether it is an adult persona. It needs `age` of 18 or more, a team that allows
+  mature personas, a member who confirmed being 18 or older and an unfiltered
+  model. The UI hides it in a Play-mode shell.
+  """
+  mature: Boolean!
+  "Its age in years; null when none is given. At least 18 when `mature`."
+  age: Int
+  "One line that says who it is."
+  tagline: String!
+  "How it is addressed, e.g. `she/her`; null for none."
+  pronouns: String
+  "Its role or occupation; null for none."
+  role: String
+  "A few words that describe its character."
+  traits: [String!]!
+  "What it likes talking about."
+  interests: [String!]!
+  "Its background; null for none."
+  story: String
+  "How it talks (tone, vocabulary, length); null for none."
+  speakingStyle: String
+  "What it says to open a conversation; null for none."
+  greeting: String
+  "Key of its cover picture (never a URL); null for none."
+  coverKey: String
+  "Key of the chat background picture (never a URL); null for none."
+  chatBackgroundKey: String
+  "Its pictures, at most 12, in order."
+  gallery: [PersonaGalleryItem!]!
+  """
+  The free-text instructions. The system prompt is the structured profile
+  above (when any of it is set) followed by these.
+  """
+  personality: String!
+  "The model a new conversation with it starts on."
+  defaultModelId: String!
+  "What it may use. `mcpServerIds` is empty for anyone but its owner."
+  tools: PersonaTools!
+  "Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects."
+  projectIds: [String!]!
+  "The voice it speaks with (stored as given, not looked up yet); null for none."
+  voiceId: String
+  "Who may see it."
+  visibility: PersonaVisibility!
+  "Whether an administrator features it in the catalogue (a TEAM persona only)."
+  featured: Boolean!
+  "Its place among the featured, from 0; null while not featured."
+  featuredRank: Int
+  "When it was created."
+  createdAt: DateTime!
+  "When it last changed."
+  updatedAt: DateTime!
+  "Send it back as `version` in an update: a stale one is refused."
+  version: Int!
+}
+
+"One persona of a page."
+type PersonaEdge {
+  "The persona."
+  node: Persona!
+}
+
+"A page of personas."
+type PersonaConnection {
+  "The personas of the page."
+  edges: [PersonaEdge!]!
+  "Where the page stands."
+  pageInfo: PageInfo!
+  "How many personas there are in all."
+  totalCount: Int!
+}
+
+"One picture of a gallery."
+input PersonaGalleryItemInput {
+  "The picture's media key."
+  key: String! @constraint(maxLength: 64)
+  "What it shows."
+  description: String @constraint(maxLength: 200)
+  "Whether the UI hides it until the member chooses to see it; false by default."
+  sensitive: Boolean
+}
+
+"What `PersonaToolsInput` may change; a field left out is kept."
+input PersonaToolsInput {
+  "Whether it may search the web."
+  webSearch: Boolean
+  "Whether it may produce artifacts."
+  artifacts: Boolean
+  "The MCP servers it may call, replacing the list (at most 20, each up to 64 characters)."
+  mcpServerIds: [String!] @constraint(maxItems: 20, minLength: 1, maxLength: 64)
+  "Whether it keeps a long-term memory."
+  memory: Boolean
+}
+
+"The persona to create. The owner is the signed-in member."
+input CreatePersonaInput {
+  "Display name."
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  "An avatar key the member uploaded to `/media/persona-avatars`."
+  avatarKey: String @constraint(maxLength: 64)
+  "One line that says who it is; empty by default."
+  tagline: String @constraint(maxLength: 160)
+  "What it is for; ASSISTANT by default."
+  type: PersonaType
+  "Whether it is an adult persona; false by default. See `Persona.mature`."
+  mature: Boolean
+  "Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`)."
+  age: Int @constraint(min: 0, max: 150)
+  "How it is addressed."
+  pronouns: String @constraint(maxLength: 40)
+  "Its role or occupation."
+  role: String @constraint(maxLength: 80)
+  "A few words that describe its character (at most 12, each up to 40 characters)."
+  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  "What it likes talking about (at most 12, each up to 40 characters)."
+  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  "Its background."
+  story: String @constraint(maxLength: 4000)
+  "How it talks."
+  speakingStyle: String @constraint(maxLength: 500)
+  "What it says to open a conversation."
+  greeting: String @constraint(maxLength: 500)
+  "A media key for its cover picture."
+  coverKey: String @constraint(maxLength: 64)
+  "A media key for the chat background."
+  chatBackgroundKey: String @constraint(maxLength: 64)
+  "Its pictures, at most 12."
+  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
+  "The system prompt; empty by default."
+  personality: String @constraint(maxLength: 20000)
+  "The model a new conversation starts on: an enabled model."
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
+  "What it may use; nothing by default."
+  tools: PersonaToolsInput
+  "The projects it may read (at most 50, each up to 64 characters)."
+  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  "The voice it speaks with."
+  voiceId: String @constraint(maxLength: 100)
+  "Who may see it; PRIVATE by default."
+  visibility: PersonaVisibility
+}
+
+"""
+The changes to a persona. A field left out stays as it is; `avatarKey`,
+`voiceId`, `age`, `pronouns`, `role`, `story`, `speakingStyle`, `greeting`,
+`coverKey` and `chatBackgroundKey` given as null are cleared; any other field
+given as null is refused (`validation.errors.required` in `extensions.fields`).
+"""
+input UpdatePersonaInput {
+  "The version read: another write since is refused (`personas.errors.version-conflict`). Left out, the change applies to the current version."
+  version: Int
+  "Display name."
+  name: String @constraint(minLength: 1, maxLength: 80)
+  "An avatar key the member uploaded to `/media/persona-avatars`; null removes the avatar."
+  avatarKey: String @constraint(maxLength: 64)
+  "One line that says who it is."
+  tagline: String @constraint(maxLength: 160)
+  "What it is for; ASSISTANT by default."
+  type: PersonaType
+  "Whether it is an adult persona; false by default. See `Persona.mature`."
+  mature: Boolean
+  "Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`)."
+  age: Int @constraint(min: 0, max: 150)
+  "How it is addressed."
+  pronouns: String @constraint(maxLength: 40)
+  "Its role or occupation."
+  role: String @constraint(maxLength: 80)
+  "A few words that describe its character (at most 12, each up to 40 characters)."
+  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  "What it likes talking about (at most 12, each up to 40 characters)."
+  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  "Its background."
+  story: String @constraint(maxLength: 4000)
+  "How it talks."
+  speakingStyle: String @constraint(maxLength: 500)
+  "What it says to open a conversation."
+  greeting: String @constraint(maxLength: 500)
+  "A media key for its cover picture."
+  coverKey: String @constraint(maxLength: 64)
+  "A media key for the chat background."
+  chatBackgroundKey: String @constraint(maxLength: 64)
+  "Its pictures, at most 12, replacing the list."
+  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
+  "The system prompt."
+  personality: String @constraint(maxLength: 20000)
+  "The model a new conversation starts on: an enabled model."
+  defaultModelId: String @constraint(minLength: 1, maxLength: 200)
+  "What it may use; only the fields given change."
+  tools: PersonaToolsInput
+  "The projects it may read, replacing the list (at most 50, each up to 64 characters)."
+  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  "The voice it speaks with; null clears it."
+  voiceId: String @constraint(maxLength: 100)
+  "Who may see it; PRIVATE again unfeatures it."
+  visibility: PersonaVisibility
+}
+
+"What the catalogue shows."
+input PersonaCatalogueFilter {
+  "Only the personas whose name or tagline contains this text, ignoring case."
+  search: String @constraint(maxLength: 80)
+  "Only the featured ones, in the administrator's order."
+  featuredOnly: Boolean = false
+}
+
+extend type Query {
+  "The signed-in member's own personas, most recently changed first."
+  personas(
+    "Page size, 1 to 100."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The `endCursor` of the page before."
+    after: String @constraint(maxLength: 500)
+  ): PersonaConnection!
+
+  """
+  One persona: the member's own, or a TEAM one. 404 `personas.errors.not-found`
+  for anything else, another member's PRIVATE persona and a deleted one
+  included, for every role. A mature persona is opened only when the team
+  allows them and the member confirmed being 18 or older: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`.
+  """
+  persona("The persona's id." id: ID! @constraint(maxLength: 64)): Persona!
+
+  """
+  The TEAM personas, by name (the featured ones, in order, with
+  `featuredOnly`). Every role reads the same list: PRIVATE personas never
+  appear. 400 `personas.errors.invalid-cursor` for a cursor of another list.
+  """
+  catalogue(
+    "What to show."
+    filter: PersonaCatalogueFilter
+    "Page size, 1 to 100."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The `endCursor` of the page before."
+    after: String @constraint(maxLength: 500)
+  ): PersonaConnection!
+}
+
+extend type Mutation {
+  """
+  Creates a persona owned by the signed-in member. 409
+  `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
+  model; `validation.errors.invalid` on `avatarKey` for a key the member did
+  not upload.
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
+  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  """
+  createPersona("The persona." input: CreatePersonaInput!): Persona!
+
+  """
+  Changes the member's own persona. 404 `personas.errors.not-found` for an
+  unknown or PRIVATE one of someone else, 403 `personas.errors.not-owner` for a
+  TEAM one of someone else, 409 `personas.errors.version-conflict` for a stale
+  `version`, 409 `personas.errors.model-unavailable` for a model not enabled.
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
+  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  """
+  updatePersona(
+    "The persona's id."
+    id: ID! @constraint(maxLength: 64)
+    "The changes."
+    input: UpdatePersonaInput!
+  ): Persona!
+
+  """
+  Copies a persona into a new PRIVATE one owned by the signed-in member: the
+  member's own, or a TEAM one. The copy of someone else's keeps neither their
+  MCP servers nor their projects. 404 `personas.errors.not-found` for a PRIVATE
+  persona of someone else. The copy keeps the model even if it was disabled
+  since: the member may change it, and a conversation refuses a disabled one.
+  A mature persona is copied only when its mature refusals above pass for the
+  viewer.
+  """
+  duplicatePersona(
+    "The persona's id."
+    id: ID! @constraint(maxLength: 64)
+  ): Persona!
+
+  """
+  Deletes the member's own persona (and unfeatures it): it leaves every list, and the conversations
+  held with it stay readable. Answers its id. 404 `personas.errors.not-found`,
+  403 `personas.errors.not-owner` as for an update.
+  """
+  deletePersona("The persona's id." id: ID! @constraint(maxLength: 64)): ID!
+
+  """
+  Features a TEAM persona in the catalogue, last in the order (or unfeatures
+  it). Administrators only: 403 `auth.errors.forbidden`. 404
+  `personas.errors.not-found` for a persona that is deleted or not TEAM (a
+  PRIVATE one is never revealed).
+  """
+  setPersonaFeatured(
+    "The persona's id."
+    id: ID! @constraint(maxLength: 64)
+    "Whether to feature it."
+    featured: Boolean!
+  ): Persona!
+
+  """
+  Puts the featured personas in this order: `ids` first, then the featured ones
+  it leaves out, in their order. Administrators only: 403
+  `auth.errors.forbidden`. All or nothing: an id that is not featured is
+  `personas.errors.not-found` on `ids.<i>` of one `validation.errors.invalid-input`.
+  Answers the featured personas in their new order.
+  """
+  reorderFeatured(
+    "The featured personas' ids, in the wanted order (at most 100, each once)."
+    ids: [ID!]! @constraint(maxItems: 100, maxLength: 64)
+  ): [Persona!]!
+}

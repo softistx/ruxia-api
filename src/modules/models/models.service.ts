@@ -1,0 +1,131 @@
+import { ConflictError, NotFoundError } from "@softistx/mongo";
+import type { AppMongo } from "../../config/db";
+import { disabled, notFound, offline } from "./models.errors";
+import type { ModelDocument } from "./models.model";
+import type { StatusStore } from "./models.status";
+import {
+  failureCode,
+  inCatalogueOrder,
+  isAvailable,
+  viewOf,
+} from "./models.utils";
+
+// The model catalogue, for one request: the resolver ran the guard first
+// (member to list, admin to list the disabled and to enable). Availability is
+// read from the status the probe cached, never probed here.
+export class ModelsService {
+  constructor(
+    private readonly mongo: Pick<AppMongo, "db">,
+    private readonly statuses: StatusStore,
+    // Already throttled (src/modules/services.ts): called on every failure.
+    private readonly warn: (message: string) => void,
+  ) {}
+
+  // The last probe's answer; a store that fails reads as "no answer", so the
+  // Ollama models are unavailable rather than the query failing.
+  private async status() {
+    try {
+      return await this.statuses.get();
+    } catch (error) {
+      this.warn(`models status unavailable: ${failureCode(error)}`);
+      return undefined;
+    }
+  }
+
+  async list(options: { includeDisabled: boolean }) {
+    const [found, status] = await Promise.all([
+      this.mongo.db.models.findMany(
+        options.includeDisabled ? {} : { filter: { enabled: true } },
+      ),
+      this.status(),
+    ]);
+    return found.sort(inCatalogueOrder).map((model) => viewOf(model, status));
+  }
+
+  // Enables or disables a model; one already in that state is left as it is.
+  // A write that lost a race is read again and retried once.
+  setEnabled(id: string, enabled: boolean) {
+    return this.change(id, { enabled });
+  }
+
+  // Marks a model unfiltered or not, the same way.
+  setUnfiltered(id: string, unfiltered: boolean) {
+    return this.change(id, { unfiltered });
+  }
+
+  private async change(
+    id: string,
+    patch: { enabled: boolean } | { unfiltered: boolean },
+  ) {
+    try {
+      return await this.apply(id, patch);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      return this.apply(id, patch);
+    }
+  }
+
+  private async apply(
+    id: string,
+    patch: { enabled: boolean } | { unfiltered: boolean },
+  ) {
+    const models = this.mongo.db.models;
+    const model = await models.findById(id);
+    if (!model) throw notFound();
+    try {
+      const saved = Object.entries(patch).every(
+        ([field, value]) => model[field as keyof typeof patch] === value,
+      )
+        ? model
+        : await models.update(id, patch);
+      return viewOf(saved, await this.status());
+    } catch (error) {
+      if (error instanceof NotFoundError) throw notFound();
+      throw error;
+    }
+  }
+
+  // Whether the catalogue holds the model and an administrator enabled it:
+  // what a persona's default model must be. Availability is not asked, so an
+  // Ollama model that is offline still counts (`requireAvailable` is the
+  // send's check).
+  async enabled(id: string): Promise<boolean> {
+    const model = await this.mongo.db.models.findById(id);
+    return model?.enabled === true;
+  }
+
+  // Whether an administrator marked the model unfiltered (false for an id the
+  // catalogue lacks): what a mature persona needs.
+  async unfiltered(id: string): Promise<boolean> {
+    const model = await this.mongo.db.models.findById(id);
+    return model?.unfiltered === true;
+  }
+
+  // The model, or `not-found` for an id the catalogue lacks and `disabled` for
+  // one an administrator has not enabled: what the team's default model must
+  // be. Availability is not asked.
+  async requireEnabled(id: string): Promise<ModelDocument> {
+    const model = await this.mongo.db.models.findById(id);
+    if (!model) throw notFound();
+    if (!model.enabled) throw disabled(model);
+    return model;
+  }
+
+  // The provider of a model of the catalogue, undefined for an id that names
+  // none: what a send reads to tell a paid model from a free one, before
+  // `requireAvailable` refuses the unknown, disabled or offline ones.
+  async providerOf(id: string) {
+    return (await this.mongo.db.models.findById(id))?.provider;
+  }
+
+  // What a send to `id` calls before it reaches the provider: the model, or
+  // `not-found`, `disabled` (an admin has not enabled it) and `offline` (an
+  // Ollama server that is off or does not have it).
+  async requireAvailable(id: string): Promise<ModelDocument> {
+    const model = await this.mongo.db.models.findById(id);
+    if (!model) throw notFound();
+    if (!model.enabled) throw disabled(model);
+    if (!isAvailable(model, await this.status())) throw offline(model);
+    return model;
+  }
+}
