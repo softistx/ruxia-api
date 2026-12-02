@@ -45,7 +45,7 @@ None of these has been run: the compose was only validated with
    `api-migrate` never starts: replace the check (a TCP probe) or
    `depends_on` `service_started`.
 4. **Secret file mode.** `MONGOT_PASSWORD` is mounted at
-   `/run/secrets/mongot_password`; the docs say `chmod 400` and no trailing
+   `/run/mongot/password (copied from /run/secrets/mongot_password as 0400 at start)`; the docs say `chmod 400` and no trailing
    newline. Check mongot reads it (a compose secret from `environment:` is
    mode 0444 and may or may not end with a newline).
 5. **`mongotUser`.** `mongot-user` creates it with the `searchCoordinator` role;
