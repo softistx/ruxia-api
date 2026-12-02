@@ -8,12 +8,12 @@ migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
 
 Checked on 2026-12-02 on Docker Hub.
 
-| Image                              | Tag                    | Source                                                                                                     |
-| ---------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `mongo`                            | `8.3.17`               | https://hub.docker.com/_/mongo/tags (the docs ask for MongoDB 8.3 or later for self-managed Search)        |
-| `mongodb/mongodb-community-search` | `1.79.1`               | https://hub.docker.com/r/mongodb/mongodb-community-search/tags                                             |
-| `ollama/ollama`                    | `0.40.19`              | https://hub.docker.com/r/ollama/ollama/tags (the newest tag that is not a release candidate)               |
-| `searxng/searxng`                  | `2026.12.1-21ec6283b`    | https://hub.docker.com/r/searxng/searxng/tags (the newest dated tag on 2026-12-02; `latest` is not pinned) |
+| Image                              | Tag                   | Source                                                                                                     |
+| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `mongo`                            | `8.3.17`              | https://hub.docker.com/_/mongo/tags (the docs ask for MongoDB 8.3 or later for self-managed Search)        |
+| `mongodb/mongodb-community-search` | `1.79.1`              | https://hub.docker.com/r/mongodb/mongodb-community-search/tags                                             |
+| `ollama/ollama`                    | `0.40.19`             | https://hub.docker.com/r/ollama/ollama/tags (the newest tag that is not a release candidate)               |
+| `searxng/searxng`                  | `2026.12.1-21ec6283b` | https://hub.docker.com/r/searxng/searxng/tags (the newest dated tag on 2026-12-02; `latest` is not pinned) |
 
 The search component's setup follows
 https://www.mongodb.com/docs/search/self-managed/current/installation/docker/.
