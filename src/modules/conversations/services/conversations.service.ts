@@ -151,8 +151,9 @@ export class ConversationsService {
     return found;
   }
 
-  // The member's conversations, last written first; the empty ones (nothing
-  // said yet) are left out. With `filter.deleted`, the trash instead: the ones
+  // The member's conversations, last written first; an assistant's empty ones
+  // (nothing said yet) are left out, a companion's thread is listed empty (it
+  // shows the greeting). With `filter.deleted`, the trash instead: the ones
   // deleted within the team's purge delay, the latest deletion first.
   async list(args: Page) {
     const personaId = args.filter?.personaId ?? undefined;
@@ -167,7 +168,7 @@ export class ConversationsService {
     const unreadOnly = !trash && args.filter?.unreadOnly === true;
     const filter = {
       ownerId: this.actor,
-      activeLeafId: { $ne: null },
+      $or: [{ activeLeafId: { $ne: null } }, { companion: "active" as const }],
       // A companion's older threads (kept by the migration) are unlisted.
       companion: { $ne: "retired" as const },
       ...(trash && {

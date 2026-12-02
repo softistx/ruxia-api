@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mediaObjectKey } from "@softistx/alxia-media";
-import { Collection } from "mongodb";
+import { Collection, ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { ask, memberOf, scripted, startedBy } from "~/conversations";
 import { memoryBucket } from "~/media";
@@ -48,6 +48,24 @@ describe("ExportsService", () => {
     expect(
       await appMongo.db.conversationExports.count({ conversationId: id }),
     ).toBe(2);
+  });
+
+  test("an export replacing an older one gets a fresh createdAt", async () => {
+    const ada = await memberOf(kit, { adapters: scripted("one") });
+    const id = await startedBy(ada);
+    await ask(kit, ada, id, "question");
+    await ada.exports.export(id, "JSON");
+    const old = new Date(0);
+    const conversationId = new ObjectId(id);
+    await appMongo.db.conversationExports.raw.updateMany(
+      { conversationId },
+      { $set: { createdAt: old } },
+    );
+    await ada.exports.export(id, "JSON");
+    const record = await appMongo.db.conversationExports.raw.findOne({
+      conversationId,
+    });
+    expect(record?.createdAt.getTime()).toBeGreaterThan(old.getTime());
   });
 
   test("two concurrent exports of one conversation leave one file and one record", async () => {
