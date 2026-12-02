@@ -48,8 +48,9 @@ export type ConversationAttachments = Pick<
 >;
 
 // What a run takes of the memory: the facts for the system prompt and the
-// tools, when the persona enables memory. `MemoryService` implements it.
-export type ConversationMemory = Pick<MemoryService, "kit">;
+// tools, when the persona enables memory; and `clear`, which a companion's
+// reset empties it with. `MemoryService` implements it.
+export type ConversationMemory = Pick<MemoryService, "kit" | "clear">;
 
 // What a run takes of the artifacts: the `create_artifact` and
 // `update_artifact` tools, when the persona enables them.

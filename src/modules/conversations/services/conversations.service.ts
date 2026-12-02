@@ -1,4 +1,5 @@
 import {
+  ConflictError,
   InvalidCursorError,
   isObjectIdString,
   NotFoundError,
@@ -12,9 +13,13 @@ import type {
 } from "../../../generated/graphql/resolvers";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
 import type { RestoreWindow } from "../../../shared/retention";
+import { isDuplicateKey } from "../../../shared/retry";
+import type { PersonaDocument } from "../../personas";
 import {
+  companionThread,
   invalidCursor,
   modelUnavailable,
+  notACompanion,
   notFound,
   restoreExpired,
   runInProgress,
@@ -73,8 +78,57 @@ export class ConversationsService {
 
   // Starts an empty conversation with a persona the member may read, on the
   // asked model or the persona's default; its name and avatar are kept.
+  // A companion has one thread per member: starting one opens that thread
+  // (the asked model and scenario only apply when it is created).
   async start(input: StartConversationInput): Promise<ConversationDocument> {
     const persona = await this.personas.find(input.personaId);
+    if (persona.type === "companion") return this.thread(persona, input);
+    return this.create(persona, input, null);
+  }
+
+  // The member's one conversation with a companion, created with the persona's
+  // greeting when there is none (the greeting is the persona's own: the first
+  // run opens with it, and `Persona.greetingShown` shows it before). 409
+  // `conversations.errors.not-a-companion` for an assistant.
+  async open(personaId: string): Promise<ConversationDocument> {
+    const persona = await this.personas.find(personaId);
+    if (persona.type !== "companion") throw notACompanion();
+    return this.thread(persona, {});
+  }
+
+  // Finds the member's active thread with the companion, else creates it. Two
+  // opens at once: the unique index lets one create, the other reads it.
+  private async thread(
+    persona: PersonaDocument,
+    input: Pick<StartConversationInput, "modelId" | "scenario">,
+  ): Promise<ConversationDocument> {
+    const existing = await this.activeThread(persona._id);
+    if (existing) return existing;
+    try {
+      return await this.create(persona, input, "active");
+    } catch (error) {
+      if (!isDuplicateKey(error) && !(error instanceof ConflictError)) {
+        throw error;
+      }
+      const raced = await this.activeThread(persona._id);
+      if (!raced) throw error;
+      return raced;
+    }
+  }
+
+  private activeThread(personaId: PersonaDocument["_id"]) {
+    return this.conversations.findFirst({
+      ownerId: this.actor,
+      personaId,
+      companion: "active",
+    });
+  }
+
+  private async create(
+    persona: PersonaDocument,
+    input: Pick<StartConversationInput, "modelId" | "scenario">,
+    companion: "active" | null,
+  ) {
     const modelId = input.modelId ?? persona.defaultModelId;
     await this.requireModel(modelId);
     return this.conversations.create({
@@ -85,6 +139,7 @@ export class ConversationsService {
       lastMessageAt: this.now(),
       lastReadAt: this.now(),
       scenario: sceneOf(input.scenario),
+      companion,
     });
   }
 
@@ -113,6 +168,8 @@ export class ConversationsService {
     const filter = {
       ownerId: this.actor,
       activeLeafId: { $ne: null },
+      // A companion's older threads (kept by the migration) are unlisted.
+      companion: { $ne: "retired" as const },
       ...(trash && {
         deletedAt: {
           $gte: new Date(this.now().getTime() - (await this.restoreWindowMs())),
@@ -185,6 +242,7 @@ export class ConversationsService {
   // (stop it first). Restorable for the team's purge delay (30 days by default).
   async delete(id: string) {
     const conversation = await this.find(id);
+    if (conversation.companion === "active") throw companionThread();
     await this.idle.require(conversation);
     const { filter, update } = deleteConversationWrite({
       conversationId: conversation._id,

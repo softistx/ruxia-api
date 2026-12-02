@@ -45,6 +45,10 @@ export const conversations = defineCollection({
     // The conversation's own scene: replaces the persona's scenario for this
     // conversation only. Null follows the persona's, whatever it becomes.
     scenario: z.string().max(2000).nullable().default(null),
+    // A companion persona has one thread per member: "active" is it (at most
+    // one per member and persona, a unique index), "retired" an older one a
+    // migration kept stored but unlisted. Null for an assistant's.
+    companion: z.enum(["active", "retired"]).nullable().default(null),
   }),
   timestamps: true,
   softDelete: true,
@@ -77,6 +81,12 @@ export const conversations = defineCollection({
       key: { deletedAt: 1 },
       name: "conversations_deleted",
       partialFilterExpression: { deletedAt: { $type: "date" } },
+    },
+    {
+      key: { ownerId: 1, personaId: 1 },
+      name: "conversations_companion_thread",
+      unique: true,
+      partialFilterExpression: { companion: "active" },
     },
     {
       key: { activeRunId: 1 },

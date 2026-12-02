@@ -1,5 +1,6 @@
 export * from "./conversations.actions.utils";
 export * from "./conversations.adapters";
+export * from "./conversations.erase";
 export * from "./conversations.errors";
 export * from "./conversations.events";
 export * from "./conversations.history.utils";

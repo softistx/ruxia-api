@@ -15,12 +15,17 @@ export class AttachmentsPurge {
 
   // Deletes the attachments of a conversation: files first, then records, so
   // a failure leaves the records for the next try.
-  async ofConversation(conversationId: ObjectId) {
+  // `before` keeps what was created after that instant.
+  async ofConversation(conversationId: ObjectId, before?: Date) {
     const raw = this.mongo.db.attachments.raw;
-    for (const file of await raw.find({ conversationId }).toArray()) {
+    const filter =
+      before === undefined
+        ? { conversationId }
+        : { conversationId, createdAt: { $lte: before } };
+    for (const file of await raw.find(filter).toArray()) {
       await this.media.delete(filePlace(file));
     }
-    await raw.deleteMany({ conversationId });
+    await raw.deleteMany(filter);
   }
 
   // Deletes the attachments that messages carried (files first, then records),

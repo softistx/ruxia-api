@@ -26,14 +26,20 @@ import {
   TeamDefaults,
 } from "../src/modules/admin";
 import {
+  ArtifactsPurge,
   ArtifactsRunsService,
   ArtifactsService,
 } from "../src/modules/artifacts";
-import { AttachmentsService } from "../src/modules/attachments";
+import {
+  AttachmentsPurge,
+  AttachmentsService,
+} from "../src/modules/attachments";
 import { type AlertHook, BudgetsService, noPush } from "../src/modules/budgets";
 import {
   ActionsService,
   BranchesService,
+  CompanionService,
+  ConversationEraser,
   type ConversationsRuntime,
   ConversationsService,
   combinedActionTools,
@@ -101,6 +107,7 @@ type MemberOptions = {
   // The bucket the exports go to (a memory one by default).
   media?: ExportBucket | MediaBucket;
   exports?: Throttle["exports"];
+  resets?: Throttle["resets"];
   // The Ollama probe's cached answer (none: Ollama is offline).
   statuses?: StatusStore;
   // The MCP servers' connector (fail-closed by default: no tool).
@@ -330,6 +337,27 @@ function servicesOfMember(
       viewer,
       now,
       new TeamDefaults(appMongo).restoreWindowMs,
+    ),
+    companion: new CompanionService(
+      appMongo,
+      conversations,
+      core.personas,
+      core.models,
+      memory,
+      new ConversationEraser(
+        appMongo,
+        { ...memoryBucket().bucket, ...options.media },
+        new AttachmentsPurge(
+          appMongo,
+          { ...memoryBucket().bucket, ...options.media },
+          warn,
+        ),
+        new ArtifactsPurge(appMongo),
+      ),
+      idle,
+      options.resets ?? unthrottled.resets,
+      viewer,
+      now,
     ),
     exports: new ExportsService(
       appMongo,

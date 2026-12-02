@@ -9,7 +9,7 @@ import { unthrottled } from "../../limits/throttle";
 import { memoryActionTools } from "../memory";
 import { conversationsServices } from "./conversations.registry";
 
-test("builds the eleven conversations services, wired to the viewer", async () => {
+test("builds the thirteen conversations services, wired to the viewer", async () => {
   const kit = authApp();
   const ada = await memberOf(kit);
   const group = conversationsServices({
@@ -36,13 +36,17 @@ test("builds the eleven conversations services, wired to the viewer", async () =
     sends: unthrottled.sends,
     media: memoryBucket().bucket,
     exports: unthrottled.exports,
+    resets: unthrottled.resets,
+    erasure: { erase: async () => {} },
     warn: () => {},
     now: () => new Date(),
   });
   expect(Object.keys(group).sort()).toEqual([
     "actions",
     "branches",
+    "companion",
     "conversations",
+    "deletion",
     "exports",
     "marks",
     "messages",

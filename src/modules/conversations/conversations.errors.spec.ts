@@ -4,11 +4,14 @@ import {
   actionExpired,
   actionNotFound,
   codes,
+  companionThread,
   invalidCursor,
   limitedExport,
+  limitedReset,
   limitedSend,
   messageNotFound,
   modelUnavailable,
+  notACompanion,
   notEditable,
   notFound,
   notRegenerable,
@@ -19,6 +22,7 @@ import {
   runNotFound,
   tooManyExports,
   tooManyMessages,
+  tooManyResets,
 } from "./conversations.errors";
 
 const status = (error: { extensions: Record<string, unknown> }) =>
@@ -74,9 +78,29 @@ describe("conversations errors", () => {
     await expect(broken).rejects.toThrow("boom");
   });
 
-  test("the inventory names all seventeen", () => {
-    expect(codes).toHaveLength(17);
+  test("the inventory names all twenty-two", () => {
+    expect(codes).toHaveLength(22);
     expect(codes).toContain("conversations.errors.invalid-parent");
+    expect(codes).toContain("conversations.errors.not-a-companion");
+    expect(codes).toContain("conversations.errors.companion-thread");
+    expect(codes).toContain("conversations.errors.too-many-resets");
+  });
+
+  test("the companion refusals have their status, and too-many-resets carries the wait", async () => {
+    expect(notACompanion().extensions["field"]).toBe("personaId");
+    expect(status(notACompanion())).toEqual({ status: 409 });
+    expect(status(companionThread())).toEqual({ status: 409 });
+    const error = tooManyResets(90);
+    expect(error.extensions["code"]).toBe(
+      "conversations.errors.too-many-resets",
+    );
+    expect(error.extensions["minutes"]).toBe(2);
+    await expect(
+      limitedReset(async () => {
+        throw new Throttled("resets", 90);
+      }),
+    ).rejects.toMatchObject({ extensions: { minutes: 2 } });
+    await limitedReset(async () => {});
   });
 
   test("too-many-exports carries the wait, and limitedExport maps a Throttled", async () => {

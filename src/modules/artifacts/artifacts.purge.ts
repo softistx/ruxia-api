@@ -7,7 +7,12 @@ export class ArtifactsPurge {
   constructor(private readonly mongo: Pick<AppMongo, "db">) {}
 
   // Deletes the artifacts of a purged conversation.
-  async ofConversation(conversationId: ObjectId) {
-    await this.mongo.db.artifacts.raw.deleteMany({ conversationId });
+  // `before` keeps what was created after that instant.
+  async ofConversation(conversationId: ObjectId, before?: Date) {
+    await this.mongo.db.artifacts.raw.deleteMany(
+      before === undefined
+        ? { conversationId }
+        : { conversationId, createdAt: { $lte: before } },
+    );
   }
 }

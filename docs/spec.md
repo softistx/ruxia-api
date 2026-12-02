@@ -113,6 +113,7 @@ probe, the price table (from upstream; overridable by a migration).
   outlive a soft-deleted persona. The member never sees raw macros in shown text:
   `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
   stay raw for editing).
+- **One conversation per companion** (owner, 2026-12-02): a member has one thread with each COMPANION persona (`openCompanionConversation`, or `startConversation`, returns it); assistants keep several. `resetCompanionConversation(personaId, scenario?)` erases it for good (messages, attachments, memory of that persona, scene, pins) and starts it afresh; older companion threads stay stored but unlisted. See CONTEXT.md.
 - **Roleplay convention**: a COMPANION always, an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`ROLEPLAY_BLOCK`, worded with `{{char}}`/`{{user}}`). Speech is plain text; `*actions and narration*` go between single asterisks; `((thoughts))` between double parentheses; another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). The member's `((thoughts))` are cut from the member messages sent to the model (their `*actions*` stay; stored messages are untouched); read-aloud keeps only speech (actions, narration and thoughts dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
 - **Creation is minimal**: name, type, optional avatar, a short description (the start of
   `description`), the mature flag and age, and the model (prefilled server-side). Everything else
@@ -274,7 +275,7 @@ auto-play.
   through proposed actions; artifacts never run on the app origin.
 - Secrets: MCP auth headers encrypted with a key from the environment; never returned.
 - Rate limits through the Throttle port (Redis): sign-in, invitation, sends per minute,
-  uploads, transcriptions.
+  uploads, transcriptions, companion resets (6 an hour, burst 3).
 
 ## 6. Out of v1
 
