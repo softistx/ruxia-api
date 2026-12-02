@@ -1,7 +1,9 @@
 import { costOf } from "@softistx/ai-anthropic";
 import {
   type AgentEvent,
+  addUsage,
   costOfUsage,
+  emptyUsage,
   FREE_PRICE,
   type Message,
   type ModelPrice,
@@ -69,6 +71,18 @@ export function partialParts(events: readonly AgentEvent[]): StoredPart[] {
     }
   }
   return parts;
+}
+
+// What the steps of a run that threw had used: the sum of its `usage` events
+// (one per ended step), null when none ended.
+export function usageOfEvents(events: readonly AgentEvent[]): Usage | null {
+  let total: Usage | null = null;
+  for (const event of events) {
+    if (event.type === "usage") {
+      total = addUsage(total ?? emptyUsage(), event.usage);
+    }
+  }
+  return total;
 }
 
 // The searches a run made with the `web_search` tool (an Ollama model's: Claude's
