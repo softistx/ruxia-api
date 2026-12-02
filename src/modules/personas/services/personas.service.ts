@@ -117,7 +117,10 @@ export class PersonasService {
   async catalogue(
     args: Page & { filter?: PersonaCatalogueFilter | null | undefined },
   ) {
-    const { filter, orderBy, scope } = catalogueQuery(args.filter);
+    const { filter, orderBy, scope } = catalogueQuery(
+      args.filter,
+      await this.checks.matureOpen(),
+    );
     return this.page(args, {
       filter,
       orderBy,
@@ -135,6 +138,13 @@ export class PersonasService {
     const found = await this.read(id);
     await this.checks.requireOpenable(found);
     return found;
+  }
+
+  // Refuses a mature persona the viewer may not open (the team forbids them,
+  // or the viewer has not confirmed being 18 or older): a run or a send in an
+  // existing conversation asks it, whoever owns the persona.
+  requireOpenable(persona: { mature: boolean }) {
+    return this.checks.requireOpenable(persona);
   }
 
   // The persona's own page: the owner always reads theirs (to clear the flag

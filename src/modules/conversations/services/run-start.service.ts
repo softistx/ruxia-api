@@ -126,6 +126,9 @@ export class RunStartService {
     const modelId = modelOverride ?? conversation.modelId;
     const model = await models.requireAvailable(modelId);
     const persona = await this.persona(conversation);
+    // The team may have switched mature personas off since the conversation
+    // began, or the member never confirmed being an adult.
+    await this.deps.personas.requireOpenable(persona);
     // An administrator may unmark the model after the persona was made: a
     // mature persona never runs on a filtered one.
     if (persona.mature && !(await models.unfiltered(modelId))) {

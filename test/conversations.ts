@@ -72,7 +72,7 @@ import { adaptersByModel } from "./ai";
 // conversations, messages and personas services of one viewer.
 import { type authApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
-import { maturityOf } from "./maturity";
+import { avatarMaturityOf, maturityOf } from "./maturity";
 import { mcpServiceOf, noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { noWebSearch } from "./web-search";
@@ -101,6 +101,8 @@ type MemberOptions = {
   statuses?: StatusStore;
   // The MCP servers' connector (fail-closed by default: no tool).
   mcp?: McpConnector;
+  // The maturity answers, read at each call: a spec flips them mid-way.
+  maturity?: { allowed?: boolean; confirmed?: boolean };
 };
 
 type Kit = ReturnType<typeof authApp>;
@@ -127,13 +129,13 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
   const personas = new PersonasService(
     appMongo,
     models,
-    new AvatarsService(appMongo),
+    new AvatarsService(appMongo, avatarMaturityOf(options.maturity)),
     projects,
     mcpServers,
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
-    maturityOf(),
+    maturityOf(options.maturity),
   );
   const messages = new MessagesService(appMongo, viewer, now);
   const attachments = new AttachmentsService(

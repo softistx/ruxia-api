@@ -17,6 +17,14 @@ export interface PersonaMaturity {
   confirmed(): Promise<boolean>;
 }
 
+// What reading a TEAM persona's avatar asks about maturity: the team's
+// switch, and whether the given member confirmed being 18 or older (the
+// media routes have no request-bound members service).
+export interface AvatarMaturity {
+  allowed(): Promise<boolean>;
+  confirmedBy(viewerId: string): Promise<boolean>;
+}
+
 // Who uploaded an avatar file, and who may use it: `AvatarsService`
 // implements it.
 export interface AvatarClaims {

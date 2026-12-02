@@ -42,7 +42,7 @@ import {
   type ProjectEmbedder,
   type VectorIndex,
 } from "./modules/projects";
-import { type Services, services } from "./modules/services";
+import { avatarMaturity, type Services, services } from "./modules/services";
 import { cataloguesLoaded } from "./modules/translations";
 import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
 
@@ -216,7 +216,7 @@ function filesOf(
 ) {
   return appMedia(
     {
-      avatars: new AvatarsService(appMongo),
+      avatars: new AvatarsService(appMongo, avatarMaturity(appMongo)),
       exports: new ExportFiles(appMongo),
       attachments: new AttachmentFiles(appMongo),
       documents: new DocumentFiles(appMongo, indexQueue, (message) =>

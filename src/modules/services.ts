@@ -3,7 +3,7 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import DataLoader from "dataloader";
 import type { Auth } from "../auth/auth";
 import type { Viewer } from "../auth/viewer";
-import { appMongo } from "../config/db";
+import { type AppMongo, appMongo } from "../config/db";
 import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
 import { i18n } from "../i18n";
 import type { Throttle } from "../limits/throttle";
@@ -34,7 +34,11 @@ import {
 import { MembersService, memberRenamer } from "./members";
 import { MemoryService, memoryActionTools } from "./memory";
 import { ModelsService, oncePerMinute, type StatusStore } from "./models";
-import { AvatarsService, PersonasService } from "./personas";
+import {
+  type AvatarMaturity,
+  AvatarsService,
+  PersonasService,
+} from "./personas";
 import {
   DocumentsService,
   type IndexQueue,
@@ -82,6 +86,18 @@ export type ServiceDeps = {
 // What a request builds anew, so none is shared between requests: the
 // services over janus, with the request's own limit (bound to its client
 // address). Modules join with their slices.
+// What the media routes ask about maturity, with no request viewer: the
+// team's switch, and a given member's confirmation.
+export function avatarMaturity(mongo: Pick<AppMongo, "db">): AvatarMaturity {
+  const team = new TeamDefaults(mongo);
+  return {
+    allowed: () => team.allowMaturePersonas(),
+    confirmedBy: async (viewerId) =>
+      (await mongo.db.members.findById(viewerId))?.adultConfirmedAt instanceof
+      Date,
+  };
+}
+
 export function services(deps: ServiceDeps) {
   const limit = deps.throttle.client(deps.clientIp);
   const members = new MembersService(appMongo, deps.auth, deps.viewer);
@@ -106,7 +122,7 @@ export function services(deps: ServiceDeps) {
   const personas = new PersonasService(
     appMongo,
     modelCatalogue,
-    new AvatarsService(appMongo),
+    new AvatarsService(appMongo, avatarMaturity(appMongo)),
     projects,
     mcpServers,
     deps.viewer,

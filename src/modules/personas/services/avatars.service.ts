@@ -1,13 +1,16 @@
 import type { AppMongo } from "../../../config/db";
-import type { AvatarClaims } from "../personas.integrity";
+import type { AvatarClaims, AvatarMaturity } from "../personas.integrity";
 
 // The avatar files of the personas, for the media routes (`personas.media.ts`):
 // who uploaded a key, and who may read it. A key is read by its uploader, by
 // the owner of a persona that carries it, and by anyone for a TEAM persona
-// that carries it, deleted or not (a conversation keeps showing the avatar).
+// that carries it, deleted or not, a mature one only for a viewer who may open mature personas (a conversation keeps showing the avatar).
 // Never an admin's privilege: a PRIVATE persona's avatar is its owner's.
 export class AvatarsService implements AvatarClaims {
-  constructor(private readonly mongo: Pick<AppMongo, "as" | "db">) {}
+  constructor(
+    private readonly mongo: Pick<AppMongo, "as" | "db">,
+    private readonly maturity: AvatarMaturity,
+  ) {}
 
   // Remembers that `ownerId` uploaded `key`.
   async record(ownerId: string, key: string) {
@@ -30,10 +33,20 @@ export class AvatarsService implements AvatarClaims {
   // The read right of `viewerId` on `key`.
   async mayRead(viewerId: string, key: string) {
     if (await this.uploadedBy(viewerId, key)) return true;
+    const matureOpen =
+      (await this.maturity.allowed()) &&
+      (await this.maturity.confirmedBy(viewerId));
     return this.mongo.db.personas.exists(
       {
         avatarKey: key,
-        $or: [{ ownerId: viewerId }, { visibility: "team" }],
+        $or: [
+          { ownerId: viewerId },
+          // A mature TEAM persona's avatar follows the persona's own gate.
+          {
+            visibility: "team",
+            ...(!matureOpen && { mature: { $ne: true } }),
+          },
+        ],
       },
       { withDeleted: true },
     );
