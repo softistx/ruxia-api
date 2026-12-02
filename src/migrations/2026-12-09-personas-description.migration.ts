@@ -67,6 +67,7 @@ export const personasDescription = defineMigration({
             },
           },
         })),
+        // Old-shape documents no longer pass the new validator.
         { ...options, bypassDocumentValidation: true },
       );
     }

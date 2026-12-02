@@ -57,7 +57,7 @@ async function startedBy(ada: Member, extra: { modelId?: string } = {}) {
   const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
-    description: "You are Sage.",
+    description: "Be kind.",
   });
   const conversation = await ada.conversations.start({
     personaId: String(sage._id),
@@ -108,7 +108,7 @@ describe("RunsService: a send", () => {
       sent.conversation.lastMessageAt.getTime(),
     );
     expect(model.requests[0]?.system?.map((block) => block.text)).toEqual([
-      "You are Sage.",
+      "You are Sage.\nBe kind.",
       "Reply in French.",
     ]);
   });

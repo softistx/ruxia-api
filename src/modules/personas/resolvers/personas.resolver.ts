@@ -1,6 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
-import { shownType, shownVisibility, taglineOf } from "../personas.utils";
+import { taglineOf } from "../personas.prompt";
+import { shownType, shownVisibility } from "../personas.utils";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
 // service decides what the member may read (their own and the team's).

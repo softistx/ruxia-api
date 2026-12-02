@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 
 const kit = authApp();
@@ -28,7 +29,7 @@ beforeAll(async () => {
 type Member = Awaited<ReturnType<typeof memberOf>>;
 
 const persona = (ada: Member, extra = {}) =>
-  ada.personas.create({ name: "Sage", defaultModelId: sonnet, ...extra });
+  makePersona(ada.personas, { name: "Sage", defaultModelId: sonnet, ...extra });
 
 // Gives a conversation a first exchange, so it is listed.
 async function said(ada: Member, id: string, at: Date) {
