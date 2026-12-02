@@ -62,6 +62,8 @@ export type ConversationsDeps = {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
+  // "Mode Play" (the Play Store app): no unfiltered model.
+  play: boolean;
   // The private bucket the exports are stored in.
   media: ExportBucket;
   exports: Throttle["exports"];
@@ -111,6 +113,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       observers: deps.observers,
       background: deps.background,
       sends: deps.sends,
+      play: deps.play,
       warn: (message) => deps.warn("runs", message),
       now,
     },

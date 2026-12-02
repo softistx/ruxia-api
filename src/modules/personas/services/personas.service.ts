@@ -218,6 +218,7 @@ export class PersonasService {
       ]);
     }
     await this.checks.requireModel(defaultModelId);
+    this.checks.requireNoMinorContent([input.name, input.description]);
     const profile = profileOf(input);
     await this.checks.requireMature({ ...profile, modelId: defaultModelId });
     return this.personas.create({
@@ -250,6 +251,13 @@ export class PersonasService {
       )),
     ];
     if (issues.length > 0) throw invalidInput(issues);
+    this.checks.requireNoMinorContent([
+      input.name,
+      input.tagline,
+      input.description,
+      input.scenario,
+      input.greeting,
+    ]);
     if (
       typeof input.defaultModelId === "string" &&
       input.defaultModelId !== persona.defaultModelId

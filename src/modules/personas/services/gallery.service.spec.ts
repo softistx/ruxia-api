@@ -227,10 +227,10 @@ describe("GalleryService", () => {
     const bea = await member();
     const key = files[0]?.key ?? "";
     await ada.service.gallery.add(id, files);
-    expect(await avatars.mayRead(ada.id, key)).toBe(true);
-    expect(await avatars.mayRead(bea.id, key)).toBe(false);
+    expect(await avatars.mayRead(ada.id, key, false)).toBe(true);
+    expect(await avatars.mayRead(bea.id, key, false)).toBe(false);
     await ada.service.update(id, { visibility: "TEAM" });
-    expect(await avatars.mayRead(bea.id, key)).toBe(true);
+    expect(await avatars.mayRead(bea.id, key, false)).toBe(true);
   });
 
   test("a copy has its own picture ids over the same files", async () => {

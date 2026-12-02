@@ -36,14 +36,14 @@ describe("AvatarsService", () => {
     await avatars.record(owner, key);
     expect(await avatars.uploadedBy(owner, key)).toBe(true);
     expect(await avatars.uploadedBy(other, key)).toBe(false);
-    expect(await avatars.mayRead(owner, key)).toBe(true);
-    expect(await avatars.mayRead(other, key)).toBe(false);
+    expect(await avatars.mayRead(owner, key, false)).toBe(true);
+    expect(await avatars.mayRead(other, key, false)).toBe(false);
   });
 
   test("a key nobody uploaded is read by nobody", async () => {
     const key = crypto.randomUUID();
     expect(await avatars.uploadedBy(owner, key)).toBe(false);
-    expect(await avatars.mayRead(owner, key)).toBe(false);
+    expect(await avatars.mayRead(owner, key, false)).toBe(false);
   });
 
   test("a PRIVATE persona's avatar stays its owner's, a TEAM one's is the team's, deleted or not", async () => {
@@ -51,26 +51,45 @@ describe("AvatarsService", () => {
     const shared = crypto.randomUUID();
     await persona(hidden, "private");
     const team = await persona(shared, "team");
-    expect(await avatars.mayRead(owner, hidden)).toBe(true);
-    expect(await avatars.mayRead(other, hidden)).toBe(false);
-    expect(await avatars.mayRead(other, shared)).toBe(true);
+    expect(await avatars.mayRead(owner, hidden, false)).toBe(true);
+    expect(await avatars.mayRead(other, hidden, false)).toBe(false);
+    expect(await avatars.mayRead(other, shared, false)).toBe(true);
     await appMongo.as(owner).db.personas.delete(team._id);
-    expect(await avatars.mayRead(other, shared)).toBe(true);
+    expect(await avatars.mayRead(other, shared, false)).toBe(true);
   });
 
   test("a mature TEAM persona's avatar is read only by a member who may open it", async () => {
     const key = crypto.randomUUID();
     await persona(key, "team", true);
     adults.add(other);
+    adults.add(owner);
     teamAllows = true;
-    expect(await avatars.mayRead(owner, key)).toBe(true);
-    expect(await avatars.mayRead(other, key)).toBe(true);
+    expect(await avatars.mayRead(owner, key, false)).toBe(true);
+    expect(await avatars.mayRead(other, key, false)).toBe(true);
     const stranger = "0190b1c0-0000-7000-8000-000000000003";
-    expect(await avatars.mayRead(stranger, key)).toBe(false);
+    expect(await avatars.mayRead(stranger, key, false)).toBe(false);
     teamAllows = false;
-    expect(await avatars.mayRead(other, key)).toBe(false);
-    expect(await avatars.mayRead(owner, key)).toBe(true);
+    expect(await avatars.mayRead(other, key, false)).toBe(false);
+    // The owner's files follow the same gate: a team that forbids mature
+    // personas serves none of them.
+    expect(await avatars.mayRead(owner, key, false)).toBe(false);
     teamAllows = true;
+  });
+
+  test("a mature persona's files are refused to its owner until they confirmed, and in mode Play", async () => {
+    const key = crypto.randomUUID();
+    const upload = crypto.randomUUID();
+    adults.delete(owner);
+    await persona(key, "private", true);
+    await avatars.record(owner, key);
+    teamAllows = true;
+    expect(await avatars.mayRead(owner, key, false)).toBe(false);
+    adults.add(owner);
+    expect(await avatars.mayRead(owner, key, false)).toBe(true);
+    expect(await avatars.mayRead(owner, key, true)).toBe(false);
+    // A plain upload no persona carries stays its uploader's, Play or not.
+    await avatars.record(owner, upload);
+    expect(await avatars.mayRead(owner, upload, true)).toBe(true);
   });
 
   test("a mature TEAM persona's cover, background and gallery files follow the same gate", async () => {
@@ -100,11 +119,12 @@ describe("AvatarsService", () => {
     const confirmed = "0190b1c0-0000-7000-8000-000000000004";
     const unconfirmed = "0190b1c0-0000-7000-8000-000000000005";
     adults.add(confirmed);
+    adults.add(owner);
     teamAllows = true;
     for (const key of [cover, background, picture]) {
-      expect(await avatars.mayRead(owner, key)).toBe(true);
-      expect(await avatars.mayRead(confirmed, key)).toBe(true);
-      expect(await avatars.mayRead(unconfirmed, key)).toBe(false);
+      expect(await avatars.mayRead(owner, key, false)).toBe(true);
+      expect(await avatars.mayRead(confirmed, key, false)).toBe(true);
+      expect(await avatars.mayRead(unconfirmed, key, false)).toBe(false);
     }
   });
 });

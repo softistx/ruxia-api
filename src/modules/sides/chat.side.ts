@@ -1,4 +1,5 @@
 import { appMongo } from "../../config/db";
+import { isPlayMode } from "../../shared/play";
 import { TeamDefaults } from "../admin";
 import { ArtifactsPurge, ArtifactsRunsService } from "../artifacts";
 import { AttachmentsPurge, AttachmentsService } from "../attachments";
@@ -13,7 +14,6 @@ import { type MemoryService, memoryActionTools } from "../memory";
 import type { ModelsService } from "../models";
 import type { NicknamesService, PersonasService } from "../personas";
 import { ProjectSearchService, type ProjectsService } from "../projects";
-
 import { type ServiceDeps, statusWarning } from "./deps";
 
 // The attachments and the conversations, which share them: the runs read the
@@ -63,6 +63,7 @@ export function chatSide(
     observers: deps.observers,
     background: deps.auth.background,
     sends: deps.throttle.sends,
+    play: isPlayMode(deps.request),
     media: deps.media,
     exports: deps.throttle.exports,
     resets: deps.throttle.resets,

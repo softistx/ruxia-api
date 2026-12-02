@@ -64,6 +64,7 @@ async function member(
     defaultModelId?: string;
     allowed?: boolean;
     confirmed?: boolean;
+    play?: boolean;
   } = {},
 ) {
   const account = await signedInAccount(kit, options);
@@ -431,7 +432,7 @@ describe("PersonasService: duplicating", () => {
     // The source goes private and then away: the copy's owner still reads it.
     await ada.service.update(String(made._id), { visibility: "PRIVATE" });
     await ada.service.remove(String(made._id));
-    expect(await avatars.mayRead(bea.id, key)).toBe(true);
+    expect(await avatars.mayRead(bea.id, key, false)).toBe(true);
   });
 
   test("duplicating a persona whose model is disabled since succeeds", async () => {
@@ -479,7 +480,7 @@ describe("PersonasService: deleting", () => {
       expect(kept).toMatchObject({ name: "Gone Soon", avatarKey: key });
       expect(kept.deletedAt).toBeInstanceOf(Date);
     }
-    expect(await avatars.mayRead(bea.id, key)).toBe(true);
+    expect(await avatars.mayRead(bea.id, key, false)).toBe(true);
     await expect(ada.service.remove(id)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
     );
@@ -611,6 +612,50 @@ describe("PersonasService: mature personas", () => {
     expect(
       (await ada.service.update(String(made._id), { mature: false })).mature,
     ).toBe(false);
+  });
+
+  test("mode Play refuses to make, open or copy a mature persona, whatever else holds", async () => {
+    const ada = await member();
+    const made = String(
+      (await mature(ada.service, { visibility: "TEAM" }))._id,
+    );
+    const playing = await member({ play: true });
+    await expect(mature(playing.service)).rejects.toMatchObject(
+      refused("personas.errors.mature-play-mode"),
+    );
+    await expect(playing.service.find(made)).rejects.toMatchObject(
+      refused("personas.errors.mature-play-mode"),
+    );
+    await expect(playing.service.duplicate(made)).rejects.toMatchObject(
+      refused("personas.errors.mature-play-mode"),
+    );
+    // A plain persona is untouched by the flag.
+    expect((await create(playing.service, "Plain")).mature).toBe(false);
+  });
+
+  test("a persona's text that pairs sexual content with a minor is refused, mature or not", async () => {
+    const ada = await member();
+    await expect(
+      create(ada.service, "Mia", {
+        description: "A 15 year old girl, naked in a bedroom.",
+      }),
+    ).rejects.toMatchObject(refused("personas.errors.minor-content"));
+    const made = await create(ada.service, "Fine");
+    for (const input of [
+      { scenario: "The schoolgirl undresses for the sex scene." },
+      { greeting: "Hi, I am 14 years old and I want sex." },
+    ]) {
+      await expect(
+        ada.service.update(String(made._id), input),
+      ).rejects.toMatchObject(refused("personas.errors.minor-content"));
+    }
+    expect(
+      (
+        await ada.service.update(String(made._id), {
+          description: "A 35 year old teacher who writes novels.",
+        })
+      ).description,
+    ).toBe("A 35 year old teacher who writes novels.");
   });
 
   test("opens a mature persona only when the team allows it and the member confirmed", async () => {

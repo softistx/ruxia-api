@@ -24,6 +24,7 @@ import { conversationsScenario } from "./2026-12-11-conversations-scenario.migra
 import { personasRoleplay } from "./2026-12-12-personas-roleplay.migration";
 import { companionErrors } from "./2026-12-13-companion-errors.migration";
 import { conversationsCompanion } from "./2026-12-13-conversations-companion.migration";
+import { matureGateErrors } from "./2026-12-14-mature-gate-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -53,4 +54,5 @@ export const migrations: Migration[] = [
   personasRoleplay,
   companionErrors,
   conversationsCompanion,
+  matureGateErrors,
 ];

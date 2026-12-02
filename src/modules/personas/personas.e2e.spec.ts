@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { codeOf } from "~/fixtures";
@@ -618,6 +618,8 @@ describe("a member's nickname for a persona", () => {
 });
 
 describe("a sealed mature persona", () => {
+  afterAll(() => appMongo.db.adminSettings.raw.deleteMany({}));
+
   test("shows its name only to a member who may not open it", async () => {
     const kit = authApp();
     const ada = await signedInAccount(kit);
@@ -655,6 +657,10 @@ describe("a sealed mature persona", () => {
     expect(owner.data?.persona.age).toBe(30);
     // The team forbids mature personas: the admin's page is refused, and the
     // persona the featuring answers shows its name only.
+    await appMongo.db.adminSettings.upsert(
+      { _id: "team" },
+      { allowMaturePersonas: false },
+    );
     const admin = await signedInAccount(kit, { role: "admin" });
     const refused = await kit
       .client(admin.token)

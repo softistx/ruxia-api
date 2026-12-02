@@ -1,0 +1,6 @@
+{
+  "personas.errors.mature-play-mode": "Mature personas are not available in this version of the app.",
+  "personas.errors.minor-content": "This persona's text describes sexual content involving a minor. It is refused.",
+  "conversations.errors.model-play-mode": "This model is not available in this version of the app.",
+  "conversations.errors.minor-content": "This message describes sexual content involving a minor. It is refused."
+}

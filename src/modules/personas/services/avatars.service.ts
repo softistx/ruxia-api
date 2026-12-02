@@ -31,11 +31,16 @@ export class AvatarsService implements AvatarClaims {
   }
 
   // The read right of `viewerId` on `key`.
-  async mayRead(viewerId: string, key: string) {
-    if (await this.uploadedBy(viewerId, key)) return true;
+  // A mature persona's files (its owner's and uploader's included) are served
+  // only once the viewer confirmed being 18 or older, the team allows them and
+  // the request is not "mode Play".
+  async mayRead(viewerId: string, key: string, play: boolean) {
     const matureOpen =
+      !play &&
       (await this.maturity.allowed()) &&
       (await this.maturity.confirmedBy(viewerId));
+    if (!matureOpen && (await this.carriedByMature(key))) return false;
+    if (await this.uploadedBy(viewerId, key)) return true;
     return this.mongo.db.personas.exists(
       {
         // Two conditions, each an `$or`: the file is one of the persona's
@@ -60,6 +65,22 @@ export class AvatarsService implements AvatarClaims {
               },
             ],
           },
+        ],
+      },
+      { withDeleted: true },
+    );
+  }
+
+  // Whether a mature persona carries the file (deleted or not).
+  private carriedByMature(key: string) {
+    return this.mongo.db.personas.exists(
+      {
+        mature: true,
+        $or: [
+          { avatarKey: key },
+          { coverKey: key },
+          { chatBackgroundKey: key },
+          { "gallery.key": key },
         ],
       },
       { withDeleted: true },

@@ -6,7 +6,7 @@ import type {
   ConversationBudgets,
   ConversationModels,
 } from "../conversations.integrity";
-import { finishOf } from "../conversations.rules";
+import { finishOf, screened } from "../conversations.rules";
 import { FINALISE_FAILED, INTERRUPTED } from "../conversations.run-codes";
 import { ShutdownError } from "../conversations.runtime";
 import { joinedText } from "../conversations.utils";
@@ -61,13 +61,15 @@ export class RunEndService {
     const { runMessages, warn } = this.deps;
     const runId = String(exchange.assistant._id);
     try {
-      const finish = finishOf({
-        result,
-        events,
-        model: exchange.model,
-        abortReason,
-        warn,
-      });
+      const finish = screened(
+        finishOf({
+          result,
+          events,
+          model: exchange.model,
+          abortReason,
+          warn,
+        }),
+      );
       finish.untrusted = untrusted;
       if (error instanceof AiError) finish.errorCode = error.code;
       if (error instanceof ShutdownError) finish.errorCode = INTERRUPTED;

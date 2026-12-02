@@ -1,10 +1,13 @@
 import type { Viewer } from "../../../auth/viewer";
 import type { FieldIssue } from "../../../shared/errors";
+import { anySexualMinorContent } from "../../../shared/minors";
 import {
   adultNotConfirmed,
   matureAgeRequired,
   matureModelFiltered,
   matureNotAllowed,
+  maturePlayMode,
+  minorContent,
   modelUnavailable,
 } from "../personas.errors";
 import type {
@@ -44,6 +47,7 @@ export class PersonaChecksService {
   // being 18 or older.
   async requireOpenable(persona: { mature: boolean }) {
     if (!persona.mature) return;
+    if (this.maturity.play) throw maturePlayMode();
     if (!(await this.maturity.allowed())) throw matureNotAllowed();
     if (!(await this.maturity.confirmed())) throw adultNotConfirmed();
   }
@@ -54,7 +58,9 @@ export class PersonaChecksService {
   // every persona.
   matureOpen(): Promise<boolean> {
     this.open ??= (async () =>
-      (await this.maturity.allowed()) && (await this.maturity.confirmed()))();
+      !this.maturity.play &&
+      (await this.maturity.allowed()) &&
+      (await this.maturity.confirmed()))();
     return this.open;
   }
 
@@ -72,6 +78,12 @@ export class PersonaChecksService {
     if (!(await this.models.unfiltered(persona.modelId))) {
       throw matureModelFiltered();
     }
+  }
+
+  // The legal floor, whatever the persona's flags: its texts never pair sexual
+  // content with a minor.
+  requireNoMinorContent(texts: readonly (string | null | undefined)[]) {
+    if (anySexualMinorContent(texts)) throw minorContent();
   }
 
   // An avatar, cover or chat background key is the viewer's to link when they

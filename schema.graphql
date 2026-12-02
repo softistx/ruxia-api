@@ -110,7 +110,7 @@ messages, attachments, memory or projects.
 """
 type AdminSettings {
   """
-  Whether members may make and open mature personas; false until an administrator allows it.
+  Whether members may make and open mature personas; true by default; an administrator may forbid them.
   """
   allowMaturePersonas: Boolean!
   """
