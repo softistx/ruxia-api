@@ -196,7 +196,8 @@ export class BudgetsService {
   // After a run ended: raises the member's 80 % alert for the month the run
   // counts in (`at` is its assistant message's creation, so a run that crossed
   // midnight on the 1st is checked in the month it was spent in), once. The
-  // member is read and the mail built first; then the alert is recorded, and
+  // alert is looked up first (cheap, no member read, no mail built); then the
+  // member is read and the mail built, the alert is recorded, and
   // its unique index is the one-winner gate: only the run that records it
   // sends. The mail and the push hook go out in the background; a failed send
   // is logged and not retried (the alert stays recorded, so it is never sent
@@ -216,6 +217,12 @@ export class BudgetsService {
       percent,
       resetsAt: window.end,
     };
+    // Cheap pre-check: past 80 % every run end comes here, and the alert is
+    // almost always recorded already. The unique index below stays the gate.
+    const existing = await this.deps.mongo
+      .as(memberId)
+      .db.budgetAlerts.findFirst({ memberId, month });
+    if (existing !== undefined) return;
     const member = await this.deps.members.find(memberId);
     const message = alertMail(member, alert, this.deps.mail.from);
     if (!(await this.record(alert, this.deps.now()))) return;
