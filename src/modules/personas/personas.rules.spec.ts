@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   createIssues,
+  newItemsIssues,
   nicknameIssues,
   nicknameOf,
+  reorderIssues,
   updateIssues,
 } from "./personas.rules";
 
@@ -21,16 +23,41 @@ describe("personas rules", () => {
     ).toEqual([]);
   });
 
-  test("a cover, a background and a gallery key that are not media keys are refused on their path", () => {
-    expect(
-      updateIssues({
-        coverKey: "x",
-        chatBackgroundKey: key,
-        gallery: [{ key }, { key: "y" }],
-      }),
-    ).toEqual([
+  test("a cover and a background key that are not media keys are refused on their path", () => {
+    expect(updateIssues({ coverKey: "x", chatBackgroundKey: key })).toEqual([
       { path: "coverKey", code: "validation.errors.invalid" },
-      { path: "gallery.1.key", code: "validation.errors.invalid" },
+    ]);
+  });
+
+  test("new gallery pictures: a media key, not stored nor repeated, one-line caption", () => {
+    expect(
+      newItemsIssues(
+        [
+          { key },
+          { key },
+          { key: "x" },
+          { key: "0f8fad5b-d9cb-469f-a165-70867728950f", caption: "a\nb" },
+          { key: "0f8fad5b-d9cb-469f-a165-70867728950a" },
+        ],
+        [{ key: "0f8fad5b-d9cb-469f-a165-70867728950a" }],
+      ),
+    ).toEqual([
+      { path: "items.1.key", code: "validation.errors.invalid" },
+      { path: "items.2.key", code: "validation.errors.invalid" },
+      { path: "items.3.caption", code: "validation.errors.invalid" },
+      { path: "items.4.key", code: "validation.errors.invalid" },
+    ]);
+  });
+
+  test("a reorder names exactly the stored pictures once each", () => {
+    const stored = [{ id: "a" }, { id: "b" }];
+    expect(reorderIssues(["b", "a"], stored)).toEqual([]);
+    expect(reorderIssues(["a", "a", "z"], stored)).toEqual([
+      { path: "ids.1", code: "validation.errors.invalid" },
+      { path: "ids.2", code: "validation.errors.invalid" },
+    ]);
+    expect(reorderIssues(["a"], stored)).toEqual([
+      { path: "ids", code: "validation.errors.invalid" },
     ]);
   });
 
@@ -41,12 +68,11 @@ describe("personas rules", () => {
         mature: null,
         description: null,
         scenario: null,
-        gallery: null,
         age: null,
         greeting: null,
         coverKey: null,
       }).map((issue) => issue.path),
-    ).toEqual(["description", "scenario", "type", "mature", "gallery"]);
+    ).toEqual(["description", "scenario", "type", "mature"]);
   });
 
   test("an update refuses a null on what cannot be cleared, not on the avatar or voice", () => {

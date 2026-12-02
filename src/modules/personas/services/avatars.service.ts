@@ -38,13 +38,27 @@ export class AvatarsService implements AvatarClaims {
       (await this.maturity.confirmedBy(viewerId));
     return this.mongo.db.personas.exists(
       {
-        avatarKey: key,
-        $or: [
-          { ownerId: viewerId },
-          // A mature TEAM persona's avatar follows the persona's own gate.
+        // Two conditions, each an `$or`: the file is one of the persona's
+        // (avatar, cover, chat background, gallery picture), and the viewer
+        // reads that persona.
+        $and: [
           {
-            visibility: "team",
-            ...(!matureOpen && { mature: { $ne: true } }),
+            $or: [
+              { avatarKey: key },
+              { coverKey: key },
+              { chatBackgroundKey: key },
+              { "gallery.key": key },
+            ],
+          },
+          {
+            $or: [
+              { ownerId: viewerId },
+              // A mature TEAM persona's files follow the persona's own gate.
+              {
+                visibility: "team",
+                ...(!matureOpen && { mature: { $ne: true } }),
+              },
+            ],
           },
         ],
       },

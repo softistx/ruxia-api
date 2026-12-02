@@ -8,13 +8,21 @@ export type PersonaVisibility = (typeof personaVisibilities)[number];
 export const personaTypes = ["assistant", "companion"] as const;
 export type PersonaType = (typeof personaTypes)[number];
 
-// One picture of a companion's gallery: a media key (never a URL), what it
-// shows, and whether it must be hidden until the member chooses to see it.
+// The longest caption of a gallery picture.
+export const CAPTION_MAX = 140;
+
+// One picture of a companion's gallery: its own id (what the gallery
+// mutations name), a media key (never a URL), a one-line caption (what the
+// picture shows; the model reads it when it sends the picture), and whether it
+// must be hidden until the member chooses to see it. Its place is its place
+// in the array.
 export const personaGalleryItem = z.object({
+  id: z.uuid(),
   key: z.string().max(64),
-  description: z.string().trim().max(200).default(""),
+  caption: z.string().trim().max(CAPTION_MAX).default(""),
   sensitive: z.boolean().default(false),
 });
+export type PersonaGalleryItem = z.infer<typeof personaGalleryItem>;
 
 // The most pictures a gallery holds.
 export const MAX_GALLERY = 12;
@@ -81,6 +89,7 @@ export const personas = defineCollection({
       name: "personas_catalogue",
     },
     { key: { avatarKey: 1 }, name: "personas_avatar", sparse: true },
+    { key: { "gallery.key": 1 }, name: "personas_gallery_key", sparse: true },
   ],
 });
 

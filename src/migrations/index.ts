@@ -19,6 +19,7 @@ import { attachmentsPdfErrors } from "./2026-12-06-attachments-pdf-errors.migrat
 import { personasMatureErrors } from "./2026-12-07-personas-mature-errors.migration";
 import { messagesDeleteErrors } from "./2026-12-08-messages-delete-errors.migration";
 import { personasDescription } from "./2026-12-09-personas-description.migration";
+import { personasGallery } from "./2026-12-10-personas-gallery.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -43,4 +44,5 @@ export const migrations: Migration[] = [
   personasMatureErrors,
   messagesDeleteErrors,
   personasDescription,
+  personasGallery,
 ];

@@ -72,4 +72,39 @@ describe("AvatarsService", () => {
     expect(await avatars.mayRead(owner, key)).toBe(true);
     teamAllows = true;
   });
+
+  test("a mature TEAM persona's cover, background and gallery files follow the same gate", async () => {
+    const [cover, background, picture] = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ];
+    await appMongo.as(owner).db.personas.create({
+      ownerId: owner,
+      name: "M",
+      defaultModelId: "claude-sonnet-5-5",
+      visibility: "team",
+      mature: true,
+      age: 30,
+      coverKey: cover,
+      chatBackgroundKey: background,
+      gallery: [
+        {
+          id: crypto.randomUUID(),
+          key: picture,
+          caption: "",
+          sensitive: false,
+        },
+      ],
+    });
+    const confirmed = "0190b1c0-0000-7000-8000-000000000004";
+    const unconfirmed = "0190b1c0-0000-7000-8000-000000000005";
+    adults.add(confirmed);
+    teamAllows = true;
+    for (const key of [cover, background, picture]) {
+      expect(await avatars.mayRead(owner, key)).toBe(true);
+      expect(await avatars.mayRead(confirmed, key)).toBe(true);
+      expect(await avatars.mayRead(unconfirmed, key)).toBe(false);
+    }
+  });
 });

@@ -53,11 +53,12 @@ describe("the persona avatars over /media", () => {
     expect([...objects.keys()].sort()).toEqual([
       `persona-avatars/${body["key"]}/256`,
       `persona-avatars/${body["key"]}/64`,
+      `persona-avatars/${body["key"]}/full`,
     ]);
     expect((await read(kit, ada.token, `${body["key"]}`)).status).toBe(404);
     const got = await read(kit, ada.token, `${body["key"]}/256`);
     expect(got.status).toBe(200);
-    expect(got.headers.get("content-type")).toBe("image/png");
+    expect(got.headers.get("content-type")).toBe("image/webp");
     expect(got.headers.get("cache-control")).toBe("private, no-cache");
   });
 
@@ -69,7 +70,7 @@ describe("the persona avatars over /media", () => {
       415,
     );
     expect((await upload(kit, ada.token, "not a png")).status).toBe(415);
-    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    const big = new Uint8Array(10 * 1024 * 1024 + 1);
     expect((await upload(kit, ada.token, big)).status).toBe(413);
   });
 
