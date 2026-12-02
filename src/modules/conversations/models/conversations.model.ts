@@ -42,6 +42,9 @@ export const conversations = defineCollection({
     activeLeafId: objectId().nullable().default(null),
     activeRunId: z.string().max(64).nullable().default(null),
     projectId: z.string().max(64).nullable().default(null),
+    // The conversation's own scene: replaces the persona's scenario for this
+    // conversation only. Null follows the persona's, whatever it becomes.
+    scenario: z.string().max(2000).nullable().default(null),
   }),
   timestamps: true,
   softDelete: true,

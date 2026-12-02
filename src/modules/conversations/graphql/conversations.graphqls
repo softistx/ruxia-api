@@ -31,6 +31,17 @@ type Conversation {
   lastMessageAt: DateTime!
   "The project the conversation belongs to (its instructions and documents join every run); null when it has none."
   projectId: ID
+  """
+  The conversation's own scenario (macros `{{char}}`, `{{persona}}` and
+  `{{user}}` allowed, as stored), which replaces the persona's for this
+  conversation only; null when the persona's scenario applies.
+  """
+  scenario: String
+  """
+  True when the conversation has a scenario of its own, false when it uses the
+  persona's (and follows it when the persona changes).
+  """
+  scenarioOverridden: Boolean!
   "The last message of the branch shown; null while nothing was said."
   activeLeafId: ID
   "The id of the answer being written (the assistant message's id); null while idle."
@@ -131,6 +142,12 @@ input StartConversationInput {
   personaId: ID! @constraint(maxLength: 64)
   "The model to start on; the persona's default model when left out."
   modelId: String @constraint(minLength: 1, maxLength: 200)
+  """
+  The scene of this conversation, replacing the persona's scenario (trimmed,
+  at most 2,000 characters, macros allowed). Left out, null or blank: the
+  persona's scenario applies.
+  """
+  scenario: String @constraint(maxLength: 2000)
 }
 
 extend type Query {
@@ -200,6 +217,20 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 64)
     "The project, or null for none."
     projectId: ID @constraint(maxLength: 64)
+  ): Conversation!
+
+  """
+  Sets the scene of one of the member's conversations (trimmed, at most 2,000
+  characters, macros allowed), replacing the persona's scenario for this
+  conversation only; the persona is not changed. A null or blank `scenario`
+  clears it, so the persona's scenario applies again (and follows its later
+  changes). 404 `conversations.errors.not-found`.
+  """
+  setConversationScenario(
+    "The conversation's id."
+    id: ID! @constraint(maxLength: 64)
+    "The scene, or null to use the persona's."
+    scenario: String @constraint(maxLength: 2000)
   ): Conversation!
 
   """

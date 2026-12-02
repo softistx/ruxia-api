@@ -25,7 +25,7 @@ import type {
   ConversationProjectLookup,
 } from "../conversations.integrity";
 import { pinnedFirst, unreadFilter } from "../conversations.list.utils";
-import { isPersonaMissing } from "../conversations.utils";
+import { isPersonaMissing, sceneOf } from "../conversations.utils";
 import {
   deleteConversationWrite,
   restoreConversationWrite,
@@ -84,6 +84,7 @@ export class ConversationsService {
       modelId,
       lastMessageAt: this.now(),
       lastReadAt: this.now(),
+      scenario: sceneOf(input.scenario),
     });
   }
 
@@ -244,6 +245,21 @@ export class ConversationsService {
     if (projectId !== null) await this.projects.require(projectId);
     try {
       return await this.conversations.update(conversation._id, { projectId });
+    } catch (error) {
+      if (error instanceof NotFoundError) throw notFound();
+      throw error;
+    }
+  }
+
+  // Sets the conversation's own scenario (trimmed; macros allowed), or clears it
+  // with null or a blank text so the persona's applies again. The persona is
+  // never touched.
+  async setScenario(id: string, scenario: string | null) {
+    const conversation = await this.find(id);
+    try {
+      return await this.conversations.update(conversation._id, {
+        scenario: sceneOf(scenario),
+      });
     } catch (error) {
       if (error instanceof NotFoundError) throw notFound();
       throw error;

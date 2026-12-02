@@ -16,6 +16,7 @@ import {
   pageOfPath,
   partialParts,
   partsOf,
+  sceneOf,
   textMessage,
   usageOf,
 } from "./conversations.utils";
@@ -264,5 +265,14 @@ describe("attachments in messages", () => {
     expect(
       attachmentTokens([message("user", [{ type: "text", text: "x" }])]),
     ).toBe(0);
+  });
+});
+
+describe("sceneOf", () => {
+  test("trims, and blank or missing is null", () => {
+    expect(sceneOf("  A quay.  ")).toBe("A quay.");
+    expect(sceneOf("   ")).toBeNull();
+    expect(sceneOf(null)).toBeNull();
+    expect(sceneOf(undefined)).toBeNull();
   });
 });

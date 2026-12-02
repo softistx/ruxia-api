@@ -50,17 +50,20 @@ export function expandMacros(text: string, names: MacroNames) {
 // The system prompt of a persona: its identity (name, age), its description,
 // the greeting it opens with, then its scenario as a block of its own. It
 // always opens with who the persona is. Macros are expanded in the three
-// texts with `user`, the member's name for the conversation.
+// texts with `user`, the member's name for the conversation. `scene` is the
+// conversation's own scenario: when given (not null) it replaces the
+// persona's for this conversation.
 export function promptOf(
   persona: Pick<
     PersonaDocument,
     "name" | "age" | "description" | "scenario" | "greeting"
   >,
   user = "User",
+  scene: string | null = null,
 ) {
   const names = { char: persona.name, user };
   const description = expandMacros(persona.description, names).trim();
-  const scenario = expandMacros(persona.scenario, names).trim();
+  const scenario = expandMacros(scene ?? persona.scenario, names).trim();
   const greeting = expandMacros(persona.greeting ?? "", names).trim();
   return [
     `You are ${persona.name}.`,

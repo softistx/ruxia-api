@@ -185,3 +185,10 @@ export function pageOfPath(
 export const isPersonaMissing = (error: unknown) =>
   (error as GraphQLError | undefined)?.extensions?.["code"] ===
   "personas.errors.not-found";
+
+// A conversation's scenario as stored: trimmed, null when blank or left out
+// (null follows the persona's own scenario).
+export const sceneOf = (text: string | null | undefined) => {
+  const scene = text?.trim() ?? "";
+  return scene === "" ? null : scene;
+};

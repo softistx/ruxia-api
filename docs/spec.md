@@ -123,7 +123,12 @@ probe, the price table (from upstream; overridable by a migration).
 ### 4.4 `conversations`
 
 - `Conversation { id, ownerId, personaId, personaSnapshot, modelId, title, pinned,
-  archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId? }`.
+  archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId?, scenario? }`.
+- **Own scenario**: a conversation may carry its own `scenario` (at most 2000 characters,
+  macros allowed), set at `startConversation` or later by `setConversationScenario`; it replaces
+  the persona's scenario in that conversation's prompt only. Null (or cleared with a blank value)
+  uses the persona's, and follows its later changes; the persona is never written.
+  `Conversation.scenarioOverridden` says which applies.
 - List: cursor connection, pinned first then by `lastMessageAt`, filters (persona, unread, archived),
   full-text **search** over titles and message text (MongoDB text index, owner-scoped).
 - Title generated after the first exchange (a short `generateObject` on a cheap model).
