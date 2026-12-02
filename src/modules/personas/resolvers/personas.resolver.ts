@@ -91,6 +91,9 @@ export const personas: Resolvers = {
       (await ctx.services.personas.sealed(persona)) ? "" : persona.scenario,
     avatarKey: async (persona, _, ctx) =>
       (await ctx.services.personas.sealed(persona)) ? null : persona.avatarKey,
+    // Its age goes with the rest of the profile: a mature persona is 18 or more.
+    age: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.age,
     // A mature persona the viewer may not open shows none of its pictures.
     gallery: async (persona, _, ctx) =>
       (await ctx.services.personas.sealed(persona))

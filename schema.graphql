@@ -2197,7 +2197,9 @@ own and the team's; the admin reads the team's only, never a member's PRIVATE
 ones.
 """
 type Persona {
-  """Its age in years; null when none is given. At least 18 when `mature`."""
+  """
+  Its age in years; null when none is given or when the persona is sealed to the viewer. At least 18 when `mature`.
+  """
   age: Int
   """
   Key of the avatar file (never a URL): the UI shows a size of it at
@@ -2405,7 +2407,7 @@ What a conversation kept of its persona when it started, so it stays readable on
 """
 type PersonaSnapshot {
   """
-  The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
+  The persona's avatar key then; null when the persona is mature and sealed to the viewer (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
   """
   avatarKey: String
   """The persona's name then."""

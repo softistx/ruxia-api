@@ -91,7 +91,7 @@ const MY_NICKNAME_QUERY = graphql(`
 const SEALED_QUERY = graphql(`
   query Sealed($id: ID!) {
     persona(id: $id) {
-      id name avatarKey tagline description scenario greeting greetingShown
+      id name age avatarKey tagline description scenario greeting greetingShown
     }
   }
 `);
@@ -99,10 +99,25 @@ const SEALED_QUERY = graphql(`
 const SEALED_FEATURED_MUTATION = graphql(`
   mutation SealedFeatured($id: ID!) {
     setPersonaFeatured(id: $id, featured: true) {
-      id name avatarKey tagline description scenario greeting greetingShown
+      id name age avatarKey tagline description scenario greeting greetingShown
     }
   }
 `);
+const SEALED_CONVERSATION_QUERY = graphql(`
+  query SealedConversation($id: ID!) {
+    conversation(id: $id) {
+      personaSnapshot { name avatarKey }
+      persona { name age avatarKey }
+    }
+  }
+`);
+
+const SEALED_START_MUTATION = graphql(`
+  mutation SealedStart($input: StartConversationInput!) {
+    startConversation(input: $input) { id }
+  }
+`);
+
 const CREATE_PROJECT_MUTATION = graphql(`
   mutation PersonaSpecProject($name: String!) {
     createProject(input: { name: $name }) { id }
@@ -608,6 +623,7 @@ describe("a sealed mature persona", () => {
       greeting: "Hi {{user}}",
     });
     expect(owner.data?.persona.avatarKey).not.toBeNull();
+    expect(owner.data?.persona.age).toBe(30);
     // The team forbids mature personas: the admin's page is refused, and the
     // persona the featuring answers shows its name only.
     const admin = await signedInAccount(kit, { role: "admin" });
@@ -620,6 +636,7 @@ describe("a sealed mature persona", () => {
       .query(SEALED_FEATURED_MUTATION, { variables: { id } });
     expect(featured.data?.setPersonaFeatured).toMatchObject({
       name: "Secret",
+      age: null,
       avatarKey: null,
       tagline: "",
       description: "",
@@ -627,5 +644,65 @@ describe("a sealed mature persona", () => {
       greeting: null,
       greetingShown: null,
     });
+  });
+  test("closes the avatar snapshot of a conversation started before it was sealed", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const made = await kit.client(ada.token).query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Muse", defaultModelId: model } },
+    });
+    const id = made.data?.createPersona.id ?? "";
+    await kit.client(ada.token).query(UPDATE_PERSONA_MUTATION, {
+      variables: {
+        id,
+        input: {
+          version: made.data?.createPersona.version ?? 0,
+          visibility: "TEAM",
+        },
+      },
+    });
+    const avatarKey = crypto.randomUUID();
+    await appMongo.db.personas.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { avatarKey } },
+    );
+    const bea = await signedInAccount(kit, { name: "Bea" });
+    const started = await kit.client(bea.token).query(SEALED_START_MUTATION, {
+      variables: { input: { personaId: id } },
+    });
+    const conversationId = started.data?.startConversation.id ?? "";
+    const own = await kit.client(ada.token).query(SEALED_START_MUTATION, {
+      variables: { input: { personaId: id } },
+    });
+    const ownId = own.data?.startConversation.id ?? "";
+    const open = await kit
+      .client(bea.token)
+      .query(SEALED_CONVERSATION_QUERY, { variables: { id: conversationId } });
+    expect(open.data?.conversation.personaSnapshot).toEqual({
+      name: "Muse",
+      avatarKey,
+    });
+    // The persona becomes mature afterwards: the team forbids it for bea.
+    await appMongo.db.personas.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { mature: true, age: 30 } },
+    );
+    const sealed = await kit
+      .client(bea.token)
+      .query(SEALED_CONVERSATION_QUERY, { variables: { id: conversationId } });
+    expect(sealed.data?.conversation.personaSnapshot).toEqual({
+      name: "Muse",
+      avatarKey: null,
+    });
+    expect(sealed.data?.conversation.persona).toMatchObject({
+      name: "Muse",
+      age: null,
+      avatarKey: null,
+    });
+    // Its owner still sees the avatar.
+    const mine = await kit.client(ada.token).query(SEALED_CONVERSATION_QUERY, {
+      variables: { id: ownId },
+    });
+    expect(mine.data?.conversation.personaSnapshot.avatarKey).toBe(avatarKey);
   });
 });
