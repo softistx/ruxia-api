@@ -2,6 +2,7 @@ import {
   defineMediaKind,
   type MediaKey,
   type MediaUploaded,
+  mediaObjectKey,
 } from "@softistx/alxia-media";
 import { withImageRendition } from "@softistx/alxia-media/image";
 import type { Viewer } from "../../auth/viewer";
@@ -12,6 +13,17 @@ import type { AvatarsService } from "./services/avatars.service";
 // The name of the kind: the URL segment (`/media/persona-avatars/<key>/256`) the UI
 // builds from a persona's `avatarKey`, and the bucket's folder.
 export const personaAvatarName = "persona-avatars";
+
+// The sizes one upload is stored as (the kind's renditions): the bucket holds
+// no other object for a key, so removing a file removes these.
+export const avatarSizes = ["256", "64", "full"] as const;
+
+// Where each stored object of an avatar file lives in the bucket: the one place
+// that spells it, for the sweep.
+export const avatarPlaces = (key: MediaKey | string) =>
+  avatarSizes.map((size) => ({
+    key: mediaObjectKey(personaAvatarName, key as MediaKey, size),
+  }));
 
 // What the kind's callbacks read: the base's viewer (src/http/context.ts).
 export type MediaViewer = { viewer: Viewer | null };
@@ -24,7 +36,8 @@ export type PersonaAvatarPorts = {
 };
 
 // How many avatar files a member may have uploaded, kept ones included: files
-// are never deleted by a request, so the quota bounds the storage.
+// are never deleted by a request (the sweep removes the unlinked ones, see
+// `PersonaAvatarsPurge`), so the quota bounds the storage.
 export const avatarQuota = 200;
 
 // The one kind of file this module serves: a persona's avatar, a picture
@@ -32,7 +45,8 @@ export const avatarQuota = 200;
 // adds to a gallery (`addPersonaGalleryItems`).
 // Authorization is per kind: any member uploads (counted per account), and a
 // read is decided per key from the records that carry it. PRIVATE files are
-// never public, and there is no DELETE route (files are kept, see CONTEXT.md).
+// never public, and there is no DELETE route: the daily sweep removes a file nothing carries
+// (see CONTEXT.md).
 export function avatarKind(ports: PersonaAvatarPorts) {
   return defineMediaKind<MediaViewer>({
     name: personaAvatarName,
