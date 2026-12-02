@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { ask, memberOf, scripted, sonnet } from "~/conversations";
@@ -114,24 +115,60 @@ describe("CompanionService: reset", () => {
     expect(await ada.memory.list(personaId)).toHaveLength(0);
   });
 
-  test("a message written after the reset's own write is not erased", async () => {
+  test("a send committing right after the reset's write survives, with no backdating", async () => {
+    let late: ObjectId | undefined;
+    let thread: ObjectId | undefined;
+    const ada = await memberOf(kit, {
+      adapters: scripted("Hello back"),
+      // The send lands between the reset's write and its erasure.
+      erasure: (real) => ({
+        snapshot: (id) => real.snapshot(id),
+        erase: async (id, only) => {
+          if (only !== undefined && thread !== undefined) {
+            late = new ObjectId();
+            const model = await appMongo.db.messages.raw.findOne({
+              conversationId: thread,
+            });
+            if (!model) throw new Error("no message to copy");
+            await appMongo.db.messages.raw.insertOne({
+              ...model,
+              _id: late,
+              createdAt: new Date(0),
+            });
+          }
+          await real.erase(id, only);
+        },
+      }),
+    });
+    const lia = await companion(ada);
+    const personaId = String(lia._id);
+    const opened = await ada.conversations.open(personaId);
+    thread = opened._id;
+    await ask(kit, ada, String(opened._id), "Hello");
+    await ada.companion.reset(personaId, null);
+    const left = await appMongo.db.messages.raw
+      .find({ conversationId: opened._id })
+      .toArray();
+    expect(left.map((m) => m._id)).toEqual([late as ObjectId]);
+  });
+
+  test("a thread that vanished during the reset is not-found, not run-in-progress", async () => {
     const ada = await memberWith("Hello back");
     const lia = await companion(ada);
     const personaId = String(lia._id);
     const thread = await ada.conversations.open(personaId);
-    const sent = await ask(kit, ada, String(thread._id), "Hello");
-    const later = new Date(Date.now() + 60_000);
-    await appMongo.db.messages.raw.updateOne(
-      { _id: sent.userMessage._id },
-      { $set: { createdAt: later } },
+    const real = ada.companion as unknown as {
+      erasure: { snapshot(id: ObjectId): Promise<unknown> };
+    };
+    const snapshot = real.erasure.snapshot.bind(real.erasure);
+    real.erasure.snapshot = async (id) => {
+      const held = await snapshot(id);
+      await appMongo.db.conversations.raw.deleteOne({ _id: thread._id });
+      return held;
+    };
+    await expect(ada.companion.reset(personaId, null)).rejects.toMatchObject(
+      refused("conversations.errors.not-found"),
     );
-    await ada.companion.reset(personaId, null);
-    const left = await appMongo.db.messages.raw
-      .find({ conversationId: thread._id })
-      .toArray();
-    expect(left.map((m) => String(m._id))).toEqual([
-      String(sent.userMessage._id),
-    ]);
   });
 
   test("the member's retired threads of the persona are erased too", async () => {

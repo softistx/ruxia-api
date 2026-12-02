@@ -6,6 +6,7 @@ import type { ConversationErasure } from "../conversations.erase";
 import {
   limitedReset,
   notACompanion,
+  notFound,
   runInProgress,
 } from "../conversations.errors";
 import type {
@@ -41,12 +42,14 @@ export class CompanionService {
   }
 
   // Starts the companion's thread afresh, for good ("a memory wipe"). The
-  // thread document goes first, in one write that only matches while no
-  // answer is being written (`run-in-progress` otherwise, nothing erased):
+  // ids of what the thread holds are read first, then the thread document
+  // goes, in one write that only matches while no answer is being written
+  // (`run-in-progress` otherwise, nothing erased; `not-found` when the thread
+  // vanished meanwhile):
   // no title, project or pin, the persona's default model, the scene
   // `scenario` (trimmed; blank or absent follows the persona's own), no
   // leaf. Then the messages (every branch), attachments, artifacts, exports
-  // and their files are erased, the member's memory of the persona is
+  // and their files of that snapshot are erased, the member's memory of the persona is
   // cleared, and so are the member's retired threads of the persona. It is
   // the same conversation document, so the member still has exactly one
   // thread. Counted against the account's limit first. Each later step is
@@ -58,8 +61,11 @@ export class CompanionService {
     const thread = await this.conversations.open(personaId);
     await this.idle.require(thread);
     const at = this.now();
+    // Read before the write: only what exists now is erased, so a send that
+    // commits right after the write survives.
+    const held = await this.erasure.snapshot(thread._id);
     const fresh = await this.restart(thread._id, persona, scenario, at);
-    await this.erasure.erase(thread._id, at);
+    await this.erasure.erase(thread._id, held);
     await this.memory.clear(personaId);
     await this.dropRetired(persona._id);
     return fresh;
@@ -106,11 +112,12 @@ export class CompanionService {
         $inc: { version: 1 },
       },
     );
-    if (done.matchedCount === 0) throw runInProgress();
     const read = await this.mongo
       .as(this.actor)
       .db.conversations.findFirst({ _id: id });
-    if (!read) throw runInProgress();
+    // Nothing matched: a run took the thread meanwhile, or it is gone.
+    if (done.matchedCount === 0) throw read ? runInProgress() : notFound();
+    if (!read) throw notFound();
     return read;
   }
 }

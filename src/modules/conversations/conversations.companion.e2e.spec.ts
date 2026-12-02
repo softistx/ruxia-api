@@ -25,6 +25,12 @@ const START_COMPANION_MUTATION = graphql(`
   }
 `);
 
+const LIST_QUERY = graphql(`
+  query CompanionList {
+    conversations { totalCount edges { node { id personaId } } }
+  }
+`);
+
 const kit = authApp();
 
 async function member() {
@@ -73,6 +79,19 @@ describe("a companion's single conversation over GraphQL", () => {
       id: opened.data?.openCompanionConversation.id,
       scenario: "A quiet library",
     });
+  });
+
+  test("an empty companion thread is listed, an empty assistant one is not", async () => {
+    const { ada, client, companion, assistant } = await member();
+    await ada.conversations.start({ personaId: assistant });
+    const opened = await client.query(OPEN_COMPANION_MUTATION, {
+      variables: { personaId: companion },
+    });
+    const list = await client.query(LIST_QUERY, { variables: {} });
+    expect(list.data?.conversations.edges.map((e) => e.node.id)).toEqual([
+      opened.data?.openCompanionConversation.id ?? "",
+    ]);
+    expect(list.data?.conversations.totalCount).toBe(1);
   });
 
   test("an assistant is refused on open and on reset", async () => {

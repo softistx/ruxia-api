@@ -40,6 +40,7 @@ import {
   BranchesService,
   CompanionService,
   ConversationEraser,
+  type ConversationErasure,
   type ConversationsRuntime,
   ConversationsService,
   combinedActionTools,
@@ -108,6 +109,9 @@ type MemberOptions = {
   media?: ExportBucket | MediaBucket;
   exports?: Throttle["exports"];
   resets?: Throttle["resets"];
+  // Wraps the companion reset's erasure: a spec runs a step between its
+  // write and its erasure.
+  erasure?: (real: ConversationErasure) => ConversationErasure;
   // The Ollama probe's cached answer (none: Ollama is offline).
   statuses?: StatusStore;
   // The MCP servers' connector (fail-closed by default: no tool).
@@ -344,15 +348,17 @@ function servicesOfMember(
       core.personas,
       core.models,
       memory,
-      new ConversationEraser(
-        appMongo,
-        { ...memoryBucket().bucket, ...options.media },
-        new AttachmentsPurge(
+      (options.erasure ?? ((real) => real))(
+        new ConversationEraser(
           appMongo,
           { ...memoryBucket().bucket, ...options.media },
-          warn,
+          new AttachmentsPurge(
+            appMongo,
+            { ...memoryBucket().bucket, ...options.media },
+            warn,
+          ),
+          new ArtifactsPurge(appMongo),
         ),
-        new ArtifactsPurge(appMongo),
       ),
       idle,
       options.resets ?? unthrottled.resets,

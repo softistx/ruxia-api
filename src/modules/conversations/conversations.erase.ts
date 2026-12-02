@@ -5,11 +5,27 @@ import type { ArtifactsPurge } from "../artifacts";
 import type { AttachmentsPurge } from "../attachments";
 import { exportPlace } from "./conversations.media";
 
+// What a conversation held at an instant: the ids of what an erasure may
+// delete. An export is its id and file key, so a record replaced since by a
+// newer file is not the one that was read.
+export interface ConversationSnapshot {
+  exports: { _id: ObjectId; key: string }[];
+  attachments: ObjectId[];
+  artifacts: ObjectId[];
+  proposedActions: ObjectId[];
+  messages: ObjectId[];
+}
+
 // What the services need of the erasure: a conversation's content goes for
 // good, the conversation itself stays. `ConversationEraser` implements it.
+// `erase` with a snapshot deletes exactly what the snapshot names; without
+// one, everything the conversation holds.
 export interface ConversationErasure {
-  erase(conversationId: ObjectId, before?: Date): Promise<void>;
+  snapshot(conversationId: ObjectId): Promise<ConversationSnapshot>;
+  erase(conversationId: ObjectId, only?: ConversationSnapshot): Promise<void>;
 }
+
+const idsOf = (docs: { _id: ObjectId }[]) => docs.map((doc) => doc._id);
 
 // Deletes everything a conversation holds, for good: its exports (the files
 // and their records), attachments (files and records), artifacts, proposed
@@ -27,23 +43,56 @@ export class ConversationEraser implements ConversationErasure {
     private readonly artifacts: Pick<ArtifactsPurge, "ofConversation">,
   ) {}
 
-  // `before` limits it to what was created up to that instant (the reset's
-  // own write): a send that starts after it keeps its new messages.
-  async erase(conversationId: ObjectId, before?: Date) {
-    const cut = before === undefined ? {} : { createdAt: { $lte: before } };
+  // The ids of what the conversation holds now. The reset reads it before its
+  // own write and erases only that: a send committing after the write is
+  // never in it, whatever its timestamps say.
+  async snapshot(conversationId: ObjectId): Promise<ConversationSnapshot> {
+    const { db } = this.mongo;
+    const only = { projection: { _id: 1 } };
+    const [exports, attachments, artifacts, proposedActions, messages] =
+      await Promise.all([
+        db.conversationExports.raw
+          .find({ conversationId }, { projection: { _id: 1, key: 1 } })
+          .toArray(),
+        db.attachments.raw.find({ conversationId }, only).toArray(),
+        db.artifacts.raw.find({ conversationId }, only).toArray(),
+        db.proposedActions.raw.find({ conversationId }, only).toArray(),
+        db.messages.raw.find({ conversationId }, only).toArray(),
+      ]);
+    return {
+      exports: exports.map(({ _id, key }) => ({ _id, key })),
+      attachments: idsOf(attachments),
+      artifacts: idsOf(artifacts),
+      proposedActions: idsOf(proposedActions),
+      messages: idsOf(messages),
+    };
+  }
+
+  async erase(conversationId: ObjectId, only?: ConversationSnapshot) {
     const exports = this.mongo.db.conversationExports.raw;
-    for (const file of await exports
-      .find({ conversationId, ...cut })
-      .toArray()) {
-      await this.media.delete(exportPlace(file.key));
+    const files =
+      only === undefined
+        ? await exports.find({ conversationId }).toArray()
+        : only.exports;
+    const named =
+      only === undefined
+        ? { conversationId }
+        : { $or: files.map(({ _id, key }) => ({ _id, key })) };
+    if (only === undefined || files.length > 0) {
+      for (const file of files) await this.media.delete(exportPlace(file.key));
+      await exports.deleteMany({ conversationId, ...named });
     }
-    await exports.deleteMany({ conversationId, ...cut });
-    await this.attachments.ofConversation(conversationId, before);
-    await this.artifacts.ofConversation(conversationId, before);
-    await this.mongo.db.proposedActions.raw.deleteMany({
-      conversationId,
-      ...cut,
-    });
-    await this.mongo.db.messages.raw.deleteMany({ conversationId, ...cut });
+    await this.attachments.ofConversation(conversationId, only?.attachments);
+    await this.artifacts.ofConversation(conversationId, only?.artifacts);
+    await this.mongo.db.proposedActions.raw.deleteMany(
+      only === undefined
+        ? { conversationId }
+        : { conversationId, _id: { $in: only.proposedActions } },
+    );
+    await this.mongo.db.messages.raw.deleteMany(
+      only === undefined
+        ? { conversationId }
+        : { conversationId, _id: { $in: only.messages } },
+    );
   }
 }

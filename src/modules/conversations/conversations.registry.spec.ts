@@ -37,7 +37,16 @@ test("builds the thirteen conversations services, wired to the viewer", async ()
     media: memoryBucket().bucket,
     exports: unthrottled.exports,
     resets: unthrottled.resets,
-    erasure: { erase: async () => {} },
+    erasure: {
+      snapshot: async () => ({
+        exports: [],
+        attachments: [],
+        artifacts: [],
+        proposedActions: [],
+        messages: [],
+      }),
+      erase: async () => {},
+    },
     warn: () => {},
     now: () => new Date(),
   });
