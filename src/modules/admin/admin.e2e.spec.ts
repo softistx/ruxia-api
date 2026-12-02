@@ -8,14 +8,14 @@ import { AUDITED_MUTATIONS } from "./admin.rules";
 
 const SETTINGS_QUERY = graphql(`
   query AdminSettingsRead {
-    adminSettings { defaultMonthlyUsd defaultModelId purgeDelayDays }
+    adminSettings { defaultMonthlyUsd defaultModelId allowMaturePersonas purgeDelayDays }
   }
 `);
 
 const UPDATE_SETTINGS = graphql(`
   mutation UpdateAdminSettings($input: AdminSettingsInput!) {
     updateAdminSettings(input: $input) {
-      defaultMonthlyUsd defaultModelId purgeDelayDays
+      defaultMonthlyUsd defaultModelId allowMaturePersonas purgeDelayDays
     }
   }
 `);
@@ -68,6 +68,8 @@ describe("admin over /graphql", () => {
     expect((await zoe.query(SETTINGS_QUERY)).data?.adminSettings).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: null,
+      // Mature personas are allowed until an administrator forbids them.
+      allowMaturePersonas: true,
       purgeDelayDays: 30,
     });
     const updated = await zoe.query(UPDATE_SETTINGS, {
@@ -78,6 +80,7 @@ describe("admin over /graphql", () => {
     expect(updated.data?.updateAdminSettings).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: "claude-sonnet-5-5",
+      allowMaturePersonas: true,
       purgeDelayDays: 60,
     });
     expect((await zoe.query(SETTINGS_QUERY)).data?.adminSettings).toMatchObject(

@@ -105,7 +105,7 @@ probe, the price table (from upstream; overridable by a migration).
   section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
   falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
 - **Gallery** (companions): up to 12 pictures `{ id, key, caption, sensitive }` in order, added several at once (all or nothing; the 13th is `gallery-full`), reordered (`reorderPersonaGallery`), captioned and flagged (`updatePersonaGalleryItem`, caption one line of at most 140 characters), removed (`removePersonaGalleryItem`); the avatar, the cover and the chat background are chosen from the gallery without copying the file (`setPersonaMediaRole`; `Persona.mediaRoles` says which picture holds each) or uploaded apart. Removing a picture clears the roles that used it. Only the owner changes the gallery; readers see it all, sensitive flag included. See CONTEXT.md, "Gallery".
-  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
+  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`, on by default; an administrator can forbid it), a member who
   called `confirmAdult` and a model an administrator marked `unfiltered`.
 - **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
   `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
