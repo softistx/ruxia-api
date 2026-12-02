@@ -1,6 +1,10 @@
 // The dynamic `import()`s below are deliberate: a bad argument is refused
 // before anything of the application (its env, its database) is loaded, so it
 // neither needs the .env nor connects to MongoDB.
+// First: @peculiar/x509 (reached through passkeys) needs tsyringe's reflect
+// polyfill loaded before it, which the server's import order gives it and this
+// script's dynamic imports do not.
+import "reflect-metadata";
 import { GraphQLError } from "graphql";
 import { InvalidArguments } from "../operator.errors";
 import { parseCreateArgs, usage } from "./args";
