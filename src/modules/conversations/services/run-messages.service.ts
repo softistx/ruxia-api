@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { exhausted } from "../../../shared/errors";
-import { retryWriteConflicts } from "../../../shared/retry";
+import { isDuplicateKey, retryWriteConflicts } from "../../../shared/retry";
 import type { Tx } from "../../../shared/tx";
 import type { AttachmentsService } from "../../attachments";
 import { actionDocs, type Proposals } from "../conversations.actions.utils";
@@ -144,6 +144,8 @@ export class RunMessagesService {
           return true;
         }),
       exhausted,
+      // The spend upsert's `spend_one` race on a month's first message.
+      isDuplicateKey,
     );
   }
 

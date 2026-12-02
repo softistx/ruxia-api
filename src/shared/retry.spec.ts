@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { attempts, retryWriteConflicts } from "./retry";
+import { attempts, isDuplicateKey, retryWriteConflicts } from "./retry";
 
 const conflict = () => Object.assign(new Error("conflict"), { code: 112 });
 const exhausted = () => new Error("exhausted");
@@ -50,5 +50,25 @@ describe("retryWriteConflicts", () => {
     }, exhausted);
     await expect(run).rejects.toThrow("boom");
     expect(calls).toBe(1);
+  });
+
+  test("a duplicate key is thrown unless the caller opts in", async () => {
+    const duplicate = () => Object.assign(new Error("dup"), { code: 11000 });
+    await expect(
+      retryWriteConflicts(async () => {
+        throw duplicate();
+      }, exhausted),
+    ).rejects.toMatchObject({ code: 11000 });
+    let calls = 0;
+    const value = await retryWriteConflicts(
+      async () => {
+        calls += 1;
+        if (calls === 1) throw duplicate();
+        return "ok";
+      },
+      exhausted,
+      isDuplicateKey,
+    );
+    expect([value, calls]).toEqual(["ok", 2]);
   });
 });

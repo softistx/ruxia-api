@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, test } from "bun:test";
-import { ObjectId } from "mongodb";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { Collection, ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { clearBudgets } from "~/budgets";
 import { memberOf, sonnet } from "~/conversations";
@@ -282,6 +282,53 @@ describe("RunMessagesService: the spend ledger", () => {
       messages: 8,
       inputTokens: 800,
       outputTokens: 160,
+    });
+  });
+
+  test("a write conflict after the spend write reruns the transaction: the ledger holds one increment", async () => {
+    const ada = await memberOf(kit);
+    const conversation = await ada.conversations.find(await started(ada));
+    const { assistant } = await ada.runMessages.insertExchange({
+      assistantId: new ObjectId(),
+      conversation,
+      parentId: null,
+      text: "hello",
+      modelId: sonnet,
+    });
+    const original = Collection.prototype.updateOne;
+    let injected = 0;
+    // Code 112 once, on the conversation's release: the last write of the
+    // transaction, after the spend upsert, so the whole transaction aborts.
+    const spy = spyOn(Collection.prototype, "updateOne").mockImplementation(
+      function (
+        this: Collection,
+        ...args: Parameters<Collection["updateOne"]>
+      ) {
+        if (this.collectionName === "conversations" && injected === 0) {
+          injected += 1;
+          throw Object.assign(new Error("write conflict"), { code: 112 });
+        }
+        return original.apply(this, args);
+      } as typeof original,
+    );
+    try {
+      expect(
+        await ada.runMessages.finalise(assistant, {
+          ...finish,
+          usage,
+          cost: 1,
+        }),
+      ).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(injected).toBe(1);
+    const rows = await ledger(ada.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      costUsd: 1,
+      messages: 1,
+      inputTokens: 100,
     });
   });
 });
