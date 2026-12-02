@@ -22,6 +22,11 @@ That page gives `docker run` commands, not a compose file, and its sample is
 
 ## To check before the first deploy
 
+0. **The first administrator.** A fresh install has none: once the stack is up, invite one
+   (the acceptance link is mailed; `--print-link` also prints it on the terminal, a secret):
+   `docker compose run --rm api bun --no-install dist/scripts/admin-create.js <email> [--print-link]`
+   (exit 0 done, 1 refused, 2 bad arguments).
+
 None of these has been run: the compose was only validated with
 `docker compose config`.
 
@@ -120,9 +125,27 @@ documentation, not from a run.
 4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
    `whisper-model` is on `egress` alone.
 
+## UI
+
+The `ui` service builds ruxia-ui (`UI_CONTEXT`, default `../../ruxia-ui`, a checkout of
+`feat/v1` or `develop` beside this one) with the same `npm_read` BuildKit secret, and waits for the API to be
+healthy. It publishes no port: traefik reaches it by label on the external `proxy` network
+(`Host(UI_HOSTNAME)`, default `ruxia.softistx.com`, websecure, TLS) and it reaches the API
+at `http://ruxia-api:3000/graphql`.
+
+- **Before the first build**, the checkout's `public/assets/icons/sprites/` must hold the Font
+  Awesome Pro sprites (licensed, git-ignored, never committed here or there); the image
+  build fails otherwise. See ruxia-ui's README, "Docker image".
+- **Variables**: `UI_ORIGIN` (also the API's CORS and mail origin; becomes the UI's `APP_ORIGIN`),
+  `UI_HOSTNAME`, `UI_CONTEXT`, `CONTACT_EMAIL`, and `API_PROXY_SECRET`, shared with the API
+  (a secret). Optional: `TRAEFIK_HTTP_ENTRYPOINTS`, `TRAEFIK_USE_TLS`.
+- **Reverse proxy timeouts.** Traefik's read timeout is an entrypoint setting, not a router
+  label, so none is set here: raise it past 130 s on the `websecure` entrypoint (see the
+  voice routes in "Whisper" above) or the voice requests are cut.
+
 ## MinIO: the API never holds the root account
 
-`minio-init` (the `minio/mc` image, `deploy/minio/init.sh`) runs once per deploy,
+`minio-init` (Chainguard minio-client in a wolfi-base image, `deploy/minio/init.sh`) runs once per deploy,
 idempotently: it makes the `ruxia-media` bucket, the policy
 `deploy/minio/ruxia-media-policy.json` (list, get, put and delete on that bucket
 alone) and the user `S3_ACCESS_KEY` / `S3_SECRET_KEY` bound to it. The API gets
