@@ -4,6 +4,7 @@ import { fakeModel } from "@softistx/ai-testing";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { memoryBucket } from "~/media";
+import { makePersona } from "~/personas";
 import { fakeEmbedder, indexerOf, uploadDocument } from "~/projects";
 import { appMongo } from "../../../config/db";
 import { MAX_BOUND_PROJECTS, TOP_CHUNKS } from "../projects.rules";
@@ -242,7 +243,7 @@ describe("search_project in the real loop", () => {
     const id = await make("Taxes", {
       "invoices.md": "The invoice number is 4711.",
     });
-    const persona = await ada.personas.create({
+    const persona = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -330,7 +331,7 @@ describe("search_project in the real loop", () => {
     const { ada, make } = await member(kit, bucket);
     const long = `${"filler words about taxes ".repeat(30)} the vault code is 8812 end`;
     const id = await make("Long", { "long.md": long });
-    const persona = await ada.personas.create({
+    const persona = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
     });

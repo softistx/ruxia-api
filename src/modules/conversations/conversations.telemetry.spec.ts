@@ -5,6 +5,7 @@ import { createTelemetry, memoryExporter } from "@softistx/telemetry";
 import { adaptersByModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 
 beforeAll(async () => {
@@ -22,10 +23,10 @@ test("a run is written as spans, and no span holds the user's text or the reply"
       [sonnet]: fakeModel([{ text: "The reply nobody may log" }]),
     }),
   });
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
-    personality: "A persona prompt nobody may log",
+    description: "A persona prompt nobody may log",
   });
   const started = await ada.conversations.start({
     personaId: String(sage._id),

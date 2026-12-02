@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import { adaptersByModel, gatedModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 import { conversationsRuntime } from "../conversations.runtime";
 import { RunsService } from "./runs.service";
@@ -53,10 +54,10 @@ afterAll(() =>
 type Member = Awaited<ReturnType<typeof memberOf>>;
 
 async function startedBy(ada: Member, extra: { modelId?: string } = {}) {
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
-    personality: "You are Sage.",
+    description: "Be kind.",
   });
   const conversation = await ada.conversations.start({
     personaId: String(sage._id),
@@ -107,7 +108,7 @@ describe("RunsService: a send", () => {
       sent.conversation.lastMessageAt.getTime(),
     );
     expect(model.requests[0]?.system?.map((block) => block.text)).toEqual([
-      "You are Sage.",
+      "You are Sage.\nBe kind.",
       "Reply in French.",
     ]);
   });
@@ -250,7 +251,7 @@ describe("RunsService: the exchange", () => {
     const bea = await memberOf(kit, {
       adapters: adaptersByModel({ [sonnet]: fakeModel([{ text: "Hi" }]) }),
     });
-    const team = await ada.personas.create({
+    const team = await makePersona(ada.personas, {
       name: "Shared",
       defaultModelId: sonnet,
       visibility: "TEAM",

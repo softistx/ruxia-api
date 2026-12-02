@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
+import { ConversationsService } from "./conversations.service";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });
@@ -28,7 +30,7 @@ beforeAll(async () => {
 type Member = Awaited<ReturnType<typeof memberOf>>;
 
 const persona = (ada: Member, extra = {}) =>
-  ada.personas.create({ name: "Sage", defaultModelId: sonnet, ...extra });
+  makePersona(ada.personas, { name: "Sage", defaultModelId: sonnet, ...extra });
 
 // Gives a conversation a first exchange, so it is listed.
 async function said(ada: Member, id: string, at: Date) {
@@ -357,5 +359,58 @@ describe("ConversationsService: projects", () => {
     await expect(bea.conversations.setProject(id, hers)).rejects.toMatchObject(
       refused("conversations.errors.not-found"),
     );
+  });
+});
+
+describe("ConversationsService: snapshotShown", () => {
+  const conversation = (avatarKey: string | null) =>
+    ({
+      personaId: new ObjectId(),
+      personaSnapshot: { name: "Sage", avatarKey },
+    }) as never;
+  const serviceOver = (sealed: boolean, found: boolean) =>
+    new ConversationsService(
+      {} as never,
+      {} as never,
+      {
+        findIncludingDeleted: async () => {
+          if (!found) throw refusedNotFound();
+          return { mature: true };
+        },
+        sealed: async () => sealed,
+      } as never,
+      {} as never,
+      null,
+      () => new Date(),
+      {} as never,
+      (async () => 0) as never,
+    );
+  const refusedNotFound = () =>
+    Object.assign(new Error("not found"), {
+      extensions: { code: "personas.errors.not-found" },
+    });
+
+  test("keeps the avatar when the persona is open to the viewer", async () => {
+    expect(
+      await serviceOver(false, true).snapshotShown(conversation("k")),
+    ).toEqual({
+      name: "Sage",
+      avatarKey: "k",
+    });
+  });
+
+  test("closes the avatar, keeping the name, when the persona is sealed", async () => {
+    expect(
+      await serviceOver(true, true).snapshotShown(conversation("k")),
+    ).toEqual({
+      name: "Sage",
+      avatarKey: null,
+    });
+  });
+
+  test("closes the avatar when the persona is no longer readable", async () => {
+    expect(
+      await serviceOver(false, false).snapshotShown(conversation("k")),
+    ).toEqual({ name: "Sage", avatarKey: null });
   });
 });

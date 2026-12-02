@@ -37,6 +37,7 @@ import { ModelsService, oncePerMinute, type StatusStore } from "./models";
 import {
   type AvatarMaturity,
   AvatarsService,
+  NicknamesService,
   PersonasService,
 } from "./personas";
 import {
@@ -119,6 +120,7 @@ export function services(deps: ServiceDeps) {
     deps.viewer,
     (message) => statusWarning("mcp", message),
   );
+  const nicknames = new NicknamesService(appMongo, deps.viewer);
   const personas = new PersonasService(
     appMongo,
     modelCatalogue,
@@ -132,6 +134,7 @@ export function services(deps: ServiceDeps) {
       allowed: () => teamDefaults.allowMaturePersonas(),
       confirmed: () => members.adultConfirmed(),
     },
+    nicknames,
   );
   // The month's spend is conversations' aggregate; the budgets read it through
   // their port and the runs ask the budgets back (the send stop, the alert).
@@ -154,6 +157,7 @@ export function services(deps: ServiceDeps) {
     modelCatalogue,
     budgets,
     personas,
+    nicknames,
     memory,
     mcpServers,
     projects,
@@ -212,6 +216,7 @@ export function services(deps: ServiceDeps) {
     models: modelCatalogue,
     budgets,
     personas,
+    nicknames,
     memory,
     artifacts,
     voice,
@@ -271,6 +276,7 @@ function chatSide(
   models: ModelsService,
   budgets: BudgetsService,
   personas: PersonasService,
+  nicknames: NicknamesService,
   memory: MemoryService,
   mcpServers: McpServersService,
   projects: ProjectsService,
@@ -287,6 +293,7 @@ function chatSide(
     models,
     budgets,
     personas,
+    nicknames,
     attachments,
     memory,
     artifacts: new ArtifactsRunsService(appMongo, deps.viewer, deps.now),

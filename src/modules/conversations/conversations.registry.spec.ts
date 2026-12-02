@@ -18,6 +18,7 @@ test("builds the eleven conversations services, wired to the viewer", async () =
     models: ada.deps.models,
     budgets: ada.budgets,
     personas: ada.deps.personas,
+    nicknames: ada.deps.nicknames,
     attachments: ada.attachments,
     memory: ada.memory,
     artifacts: ada.artifactRuns,

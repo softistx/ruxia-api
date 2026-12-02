@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createIssues, updateIssues } from "./personas.rules";
+import {
+  createIssues,
+  newItemsIssues,
+  nicknameIssues,
+  nicknameOf,
+  reorderIssues,
+  updateIssues,
+} from "./personas.rules";
 
 const key = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -16,18 +23,41 @@ describe("personas rules", () => {
     ).toEqual([]);
   });
 
-  test("a cover, a background and a gallery key that are not media keys are refused on their path", () => {
-    expect(
-      createIssues({
-        name: "Ada",
-        defaultModelId: "m",
-        coverKey: "x",
-        chatBackgroundKey: key,
-        gallery: [{ key }, { key: "y" }],
-      }),
-    ).toEqual([
+  test("a cover and a background key that are not media keys are refused on their path", () => {
+    expect(updateIssues({ coverKey: "x", chatBackgroundKey: key })).toEqual([
       { path: "coverKey", code: "validation.errors.invalid" },
-      { path: "gallery.1.key", code: "validation.errors.invalid" },
+    ]);
+  });
+
+  test("new gallery pictures: a media key, not stored nor repeated, one-line caption", () => {
+    expect(
+      newItemsIssues(
+        [
+          { key },
+          { key },
+          { key: "x" },
+          { key: "0f8fad5b-d9cb-469f-a165-70867728950f", caption: "a\nb" },
+          { key: "0f8fad5b-d9cb-469f-a165-70867728950a" },
+        ],
+        [{ key: "0f8fad5b-d9cb-469f-a165-70867728950a" }],
+      ),
+    ).toEqual([
+      { path: "items.1.key", code: "validation.errors.invalid" },
+      { path: "items.2.key", code: "validation.errors.invalid" },
+      { path: "items.3.caption", code: "validation.errors.invalid" },
+      { path: "items.4.key", code: "validation.errors.invalid" },
+    ]);
+  });
+
+  test("a reorder names exactly the stored pictures once each", () => {
+    const stored = [{ id: "a" }, { id: "b" }];
+    expect(reorderIssues(["b", "a"], stored)).toEqual([]);
+    expect(reorderIssues(["a", "a", "z"], stored)).toEqual([
+      { path: "ids.1", code: "validation.errors.invalid" },
+      { path: "ids.2", code: "validation.errors.invalid" },
+    ]);
+    expect(reorderIssues(["a"], stored)).toEqual([
+      { path: "ids", code: "validation.errors.invalid" },
     ]);
   });
 
@@ -36,14 +66,13 @@ describe("personas rules", () => {
       updateIssues({
         type: null,
         mature: null,
-        traits: null,
-        interests: null,
-        gallery: null,
+        description: null,
+        scenario: null,
         age: null,
-        pronouns: null,
+        greeting: null,
         coverKey: null,
       }).map((issue) => issue.path),
-    ).toEqual(["type", "mature", "traits", "interests", "gallery"]);
+    ).toEqual(["description", "scenario", "type", "mature"]);
   });
 
   test("an update refuses a null on what cannot be cleared, not on the avatar or voice", () => {
@@ -51,7 +80,6 @@ describe("personas rules", () => {
       updateIssues({
         name: null,
         tagline: null,
-        personality: null,
         defaultModelId: null,
         tools: null,
         projectIds: null,
@@ -62,12 +90,39 @@ describe("personas rules", () => {
     ).toEqual([
       "name",
       "tagline",
-      "personality",
       "defaultModelId",
       "tools",
       "projectIds",
       "visibility",
     ]);
     expect(updateIssues({ avatarKey: null, voiceId: null })).toEqual([]);
+  });
+
+  test("a tagline is one line: a line break is refused on its path", () => {
+    expect(updateIssues({ tagline: "one\ntwo" })).toEqual([
+      { path: "tagline", code: "validation.errors.invalid" },
+    ]);
+    expect(createIssues({ name: "Ada", defaultModelId: "m" })).toEqual([]);
+    expect(updateIssues({ tagline: "  a line  " })).toEqual([]);
+  });
+});
+
+describe("nicknames", () => {
+  test("a nickname is one line of at most 60 characters; blank reads as none", () => {
+    expect(nicknameIssues("Sam")).toEqual([]);
+    expect(nicknameIssues(null)).toEqual([]);
+    expect(nicknameIssues("a\nb")).toEqual([
+      { path: "nickname", code: "validation.errors.invalid" },
+    ]);
+    expect(nicknameIssues("x".repeat(61))).toEqual([
+      {
+        path: "nickname",
+        code: "validation.errors.too-long",
+        params: { max: 60 },
+      },
+    ]);
+    expect(nicknameOf("  Sam ")).toBe("Sam");
+    expect(nicknameOf("   ")).toBeNull();
+    expect(nicknameOf(undefined)).toBeNull();
   });
 });

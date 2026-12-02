@@ -25,7 +25,7 @@ import type {
   ConversationProjectLookup,
 } from "../conversations.integrity";
 import { pinnedFirst, unreadFilter } from "../conversations.list.utils";
-import { isPersonaMissing } from "../conversations.utils";
+import { isPersonaMissing, sceneOf } from "../conversations.utils";
 import {
   deleteConversationWrite,
   restoreConversationWrite,
@@ -84,6 +84,7 @@ export class ConversationsService {
       modelId,
       lastMessageAt: this.now(),
       lastReadAt: this.now(),
+      scenario: sceneOf(input.scenario),
     });
   }
 
@@ -250,6 +251,21 @@ export class ConversationsService {
     }
   }
 
+  // Sets the conversation's own scenario (trimmed; macros allowed), or clears it
+  // with null or a blank text so the persona's applies again. The persona is
+  // never touched.
+  async setScenario(id: string, scenario: string | null) {
+    const conversation = await this.find(id);
+    try {
+      return await this.conversations.update(conversation._id, {
+        scenario: sceneOf(scenario),
+      });
+    } catch (error) {
+      if (error instanceof NotFoundError) throw notFound();
+      throw error;
+    }
+  }
+
   // The persona a conversation was started with, while the viewer may still
   // read it (a deleted one too); null once it is someone else's PRIVATE one.
   async personaOf(conversation: ConversationDocument) {
@@ -261,6 +277,18 @@ export class ConversationsService {
       if (isPersonaMissing(error)) return null;
       throw error;
     }
+  }
+
+  // What the conversation shows of the persona it started with: the name
+  // always, the avatar snapshot closed (null) once the persona is mature and
+  // sealed to the viewer, the same seal `Persona` applies.
+  async snapshotShown(conversation: ConversationDocument) {
+    const { name, avatarKey } = conversation.personaSnapshot;
+    if (avatarKey === null) return { name, avatarKey };
+    const persona = await this.personaOf(conversation);
+    // A persona the viewer can no longer read cannot be judged: closed too.
+    const sealed = persona === null || (await this.personas.sealed(persona));
+    return { name, avatarKey: sealed ? null : avatarKey };
   }
 
   private async requireModel(id: string) {

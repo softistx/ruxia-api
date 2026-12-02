@@ -61,7 +61,11 @@ import {
   noStatuses,
   type StatusStore,
 } from "../src/modules/models";
-import { AvatarsService, PersonasService } from "../src/modules/personas";
+import {
+  AvatarsService,
+  NicknamesService,
+  PersonasService,
+} from "../src/modules/personas";
 import {
   DocumentsService,
   ProjectSearchService,
@@ -136,7 +140,9 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
     maturityOf(options.maturity),
+    new NicknamesService(appMongo, viewer),
   );
+  const nicknames = new NicknamesService(appMongo, viewer);
   const messages = new MessagesService(appMongo, viewer, now);
   const attachments = new AttachmentsService(
     appMongo,
@@ -165,6 +171,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
   return {
     models,
     personas,
+    nicknames,
     projects,
     mcpServers,
     attachments,
@@ -234,6 +241,7 @@ function servicesOfMember(
     actions,
     models: core.models,
     personas: core.personas,
+    nicknames: core.nicknames,
     attachments: core.attachments,
     memory,
     artifacts: artifactRuns,

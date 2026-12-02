@@ -13,6 +13,7 @@ import type {
   ConversationMcp,
   ConversationMemory,
   ConversationModels,
+  ConversationNicknames,
   ConversationPersonas,
   ConversationProjectLookup,
   ConversationProjects,
@@ -41,6 +42,7 @@ export type ConversationsDeps = {
   models: ConversationModels;
   budgets: ConversationBudgets;
   personas: ConversationPersonas;
+  nicknames: ConversationNicknames;
   attachments: ConversationAttachments;
   memory: ConversationMemory;
   artifacts: ConversationArtifacts;
@@ -92,6 +94,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       models,
       budgets: deps.budgets,
       personas,
+      nicknames: deps.nicknames,
       attachments: deps.attachments,
       memory: deps.memory,
       artifacts: deps.artifacts,

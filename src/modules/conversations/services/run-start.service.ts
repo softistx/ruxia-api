@@ -23,6 +23,7 @@ import type {
   ConversationMcp,
   ConversationMemory,
   ConversationModels,
+  ConversationNicknames,
   ConversationPersonas,
   ConversationProjects,
 } from "../conversations.integrity";
@@ -57,6 +58,7 @@ export interface RunStartDeps {
   models: ConversationModels;
   budgets: ConversationBudgets;
   personas: ConversationPersonas;
+  nicknames: ConversationNicknames;
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
   attachments: Pick<ConversationAttachments, "expand" | "prepare">;
@@ -233,14 +235,18 @@ export class RunStartService {
     },
   ) {
     const { messages, attachments, runtime, observers } = this.deps;
-    const { assistant, model } = exchange;
+    const { assistant, model, conversation } = exchange;
     // A send that outlived the shutdown's wait fails here, before the context
     // call (a model call), instead of after it.
     if (runtime.stopped()) throw new ShutdownError();
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const base = {
-      personality: promptOf(persona),
+      systemPrompt: promptOf(
+        persona,
+        await this.deps.nicknames.userNameFor(String(persona._id)),
+        conversation.scenario,
+      ),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,

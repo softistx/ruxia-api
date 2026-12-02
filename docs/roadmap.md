@@ -22,6 +22,15 @@ tracking issue lists the v1 slices.
   - team settings the admin sets (default model, how long deleted items are kept before
     their purge) and an audit log of every admin action.
 
+- **Persona page and media (v1 fix)**. A member gets:
+  - a minimal persona creation, then the rest on the persona's own page;
+  - one Description field, with a scenario and a tagline beside it;
+  - `{{char}}` and `{{user}}` macros in the persona's texts, `{{user}}` being the nickname
+    the member chose for that persona (their own, also on a shared persona), else their
+    display name;
+  - gallery management for a persona's pictures;
+  - a per-conversation scene (scenario) set when a conversation starts.
+
 ## Next
 
 - **Companions**: companion personas (AI-companion style) in the same app, as a persona

@@ -4,11 +4,13 @@ import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
 import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
+import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
+import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
 
 const kit = authApp();
@@ -52,6 +54,7 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     ),
   };
 }
@@ -81,7 +84,7 @@ function racing(call: "findById" | "findMany", then: () => Promise<unknown>) {
 
 const refused = (code: string) => ({ extensions: { code } });
 const create = (service: PersonasService, name: string, extra = {}) =>
-  service.create({ name, defaultModelId: model, ...extra });
+  makePersona(service, { name, defaultModelId: model, ...extra });
 
 describe("PersonasService: the featured catalogue", () => {
   async function team(owner: Awaited<ReturnType<typeof member>>, name: string) {
@@ -189,6 +192,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
@@ -224,6 +228,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
+      new NicknamesService(appMongo, viewer),
     );
     const out = await racy.reorderFeatured([b, a]);
     expect(out.map((p) => p.name)).toEqual(["Keep"]);

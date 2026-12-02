@@ -33,6 +33,10 @@ export const conversations: Resolvers = {
       requireMember(ctx);
       return ctx.services.conversations.setProject(id, projectId ?? null);
     },
+    setConversationScenario: (_, { id, scenario }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.setScenario(id, scenario ?? null);
+    },
     markConversationRead: (_, { id }, ctx) => {
       requireMember(ctx);
       return ctx.services.marks.markRead(id);
@@ -59,10 +63,17 @@ export const conversations: Resolvers = {
     personaId: (conversation) => String(conversation.personaId),
     persona: (conversation, _, ctx) =>
       ctx.services.conversations.personaOf(conversation),
+    // The avatar snapshot follows the persona's seal (a mature persona the
+    // viewer may not open shows its name only).
+    personaSnapshot: (conversation, _, ctx) =>
+      ctx.services.conversations.snapshotShown(conversation),
     activeLeafId: (conversation) =>
       conversation.activeLeafId === null
         ? null
         : String(conversation.activeLeafId),
+    scenario: (conversation) => conversation.scenario ?? null,
+    scenarioOverridden: (conversation) =>
+      (conversation.scenario ?? null) !== null,
     unread: (conversation) => isUnread(conversation),
     deletedAt: (conversation) => conversation.deletedAt,
     purgeAt: async (conversation, _, ctx) =>

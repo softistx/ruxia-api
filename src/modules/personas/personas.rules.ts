@@ -9,36 +9,27 @@ import { type FieldIssue, required } from "../../shared/errors";
 const keptFields = [
   "name",
   "tagline",
-  "personality",
+  "description",
+  "scenario",
   "defaultModelId",
   "tools",
   "projectIds",
   "visibility",
   "type",
   "mature",
-  "traits",
-  "interests",
-  "gallery",
 ] as const;
 
-// The media keys of an input, by path: the avatar, the cover, the chat
-// background and each picture of the gallery. Shape only: the media kinds of
-// the cover, background and gallery (and their upload claims) come with the
-// upload pipeline.
+// The media keys of an input, by path: the avatar, the cover and the chat
+// background (the gallery has its own operations).
 function mediaKeys(input: {
   avatarKey?: string | null | undefined;
   coverKey?: string | null | undefined;
   chatBackgroundKey?: string | null | undefined;
-  gallery?: readonly { key: string }[] | null | undefined;
 }): [path: string, key: unknown][] {
   return [
     ["avatarKey", input.avatarKey],
     ["coverKey", input.coverKey],
     ["chatBackgroundKey", input.chatBackgroundKey],
-    ...(input.gallery ?? []).map((item, index): [string, unknown] => [
-      `gallery.${index}.key`,
-      item.key,
-    ]),
   ];
 }
 
@@ -46,14 +37,21 @@ function mediaKeys(input: {
 // that is not one (a UUID). Each issue is on its path.
 function sharedIssues(input: {
   name?: string | null | undefined;
+  tagline?: string | null | undefined;
   avatarKey?: string | null | undefined;
   coverKey?: string | null | undefined;
   chatBackgroundKey?: string | null | undefined;
-  gallery?: readonly { key: string }[] | null | undefined;
 }): FieldIssue[] {
   const issues: FieldIssue[] = [];
   if (typeof input.name === "string" && input.name.trim() === "") {
     issues.push({ path: "name", code: "validation.errors.required" });
+  }
+  // The tagline is one line.
+  if (
+    typeof input.tagline === "string" &&
+    /[\r\n]/.test(input.tagline.trim())
+  ) {
+    issues.push({ path: "tagline", code: "validation.errors.invalid" });
   }
   for (const [path, key] of mediaKeys(input)) {
     if (typeof key === "string" && !isMediaKey(key)) {
@@ -69,3 +67,82 @@ export const updateIssues = (input: UpdatePersonaInput) => [
   ...required(input, keptFields),
   ...sharedIssues(input),
 ];
+
+// The longest nickname a member gives a persona.
+export const NICKNAME_MAX = 60;
+
+// What a member's nickname for a persona becomes: trimmed, null when blank
+// (blank or null clears it). A nickname is one line, at most 60 characters.
+export function nicknameIssues(nickname: string | null | undefined) {
+  const text = nicknameOf(nickname) ?? "";
+  const issues: FieldIssue[] = [];
+  if (/[\r\n]/.test(text)) {
+    issues.push({ path: "nickname", code: "validation.errors.invalid" });
+  }
+  if (text.length > NICKNAME_MAX) {
+    issues.push({
+      path: "nickname",
+      code: "validation.errors.too-long",
+      params: { max: NICKNAME_MAX },
+    });
+  }
+  return issues;
+}
+
+export const nicknameOf = (nickname: string | null | undefined) => {
+  const text = nickname?.trim() ?? "";
+  return text === "" ? null : text;
+};
+
+// What a batch of new gallery pictures must satisfy, each issue on its path
+// (`items.<i>.key`, `items.<i>.caption`): a media key, not already in the
+// gallery nor earlier in the batch, a one-line caption.
+export function newItemsIssues(
+  items: readonly { key: string; caption?: string | null | undefined }[],
+  stored: readonly { key: string }[],
+): FieldIssue[] {
+  const seen = new Set(stored.map((item) => item.key));
+  return items.flatMap((item, index) => {
+    const issues: FieldIssue[] = [];
+    if (!isMediaKey(item.key) || seen.has(item.key)) {
+      issues.push({
+        path: `items.${index}.key`,
+        code: "validation.errors.invalid",
+      });
+    }
+    seen.add(item.key);
+    issues.push(...captionIssues(item.caption, `items.${index}.caption`));
+    return issues;
+  });
+}
+
+// A caption is one line.
+export function captionIssues(
+  caption: string | null | undefined,
+  path = "caption",
+): FieldIssue[] {
+  return typeof caption === "string" && /[\r\n]/.test(caption.trim())
+    ? [{ path, code: "validation.errors.invalid" }]
+    : [];
+}
+
+// A new order of the gallery names exactly the stored pictures, each once: an
+// unknown or repeated id is on `ids.<i>`, a missing one on `ids`.
+export function reorderIssues(
+  ids: readonly string[],
+  stored: readonly { id: string }[],
+): FieldIssue[] {
+  const known = new Set(stored.map((item) => item.id));
+  const seen = new Set<string>();
+  const issues: FieldIssue[] = ids.flatMap((id, index) => {
+    const bad = !known.has(id) || seen.has(id);
+    seen.add(id);
+    return bad
+      ? [{ path: `ids.${index}`, code: "validation.errors.invalid" }]
+      : [];
+  });
+  if (issues.length === 0 && seen.size !== known.size) {
+    issues.push({ path: "ids", code: "validation.errors.invalid" });
+  }
+  return issues;
+}

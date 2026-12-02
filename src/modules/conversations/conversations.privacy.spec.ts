@@ -179,6 +179,7 @@ describe("a member's conversations are private", () => {
       "setConversationModel",
       "setConversationPinned",
       "setConversationProject",
+      "setConversationScenario",
       "startConversation",
       "stopRun",
     ]);

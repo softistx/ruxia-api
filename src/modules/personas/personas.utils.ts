@@ -2,7 +2,6 @@ import { isObjectIdString } from "@softistx/mongo";
 import type {
   CreatePersonaInput,
   PersonaCatalogueFilter,
-  PersonaGalleryItemInput,
   PersonaToolsInput,
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
@@ -44,36 +43,13 @@ export const textOrNull = (text: string | null | undefined) => {
   return trimmed === "" ? null : trimmed;
 };
 
-// A list of words as stored: trimmed, blanks and repeats dropped.
-export const wordsOf = (words: readonly string[] | null | undefined) => [
-  ...new Set((words ?? []).map((word) => word.trim()).filter(Boolean)),
-];
-
-// The gallery as stored: the keys, each description trimmed.
-export const galleryOf = (
-  items: readonly PersonaGalleryItemInput[] | null | undefined,
-) =>
-  (items ?? []).map((item) => ({
-    key: item.key,
-    description: item.description?.trim() ?? "",
-    sensitive: item.sensitive ?? false,
-  }));
-
-// What a new persona stores of its type, maturity, profile and media.
+// What a new persona stores of its type, maturity and description: the rest
+// is set later through the update.
 export const profileOf = (input: CreatePersonaInput) => ({
   type: storedType(input.type ?? "ASSISTANT"),
   mature: input.mature ?? false,
   age: input.age ?? null,
-  pronouns: textOrNull(input.pronouns),
-  role: textOrNull(input.role),
-  traits: wordsOf(input.traits),
-  interests: wordsOf(input.interests),
-  story: textOrNull(input.story),
-  speakingStyle: textOrNull(input.speakingStyle),
-  greeting: textOrNull(input.greeting),
-  coverKey: input.coverKey ?? null,
-  chatBackgroundKey: input.chatBackgroundKey ?? null,
-  gallery: galleryOf(input.gallery),
+  description: input.description?.trim() ?? "",
 });
 
 // What decides whether a persona may be mature, after an update: the input's
@@ -86,45 +62,6 @@ export const maturityAfter = (
   age: input.age === undefined ? current.age : input.age,
   modelId: input.defaultModelId ?? current.defaultModelId,
 });
-
-// The system prompt of a persona: its structured profile (when any of it is
-// set), then its free-text instructions. A persona with no profile reads as
-// its instructions alone.
-export function promptOf(
-  persona: Pick<
-    PersonaDocument,
-    | "name"
-    | "age"
-    | "pronouns"
-    | "role"
-    | "traits"
-    | "interests"
-    | "story"
-    | "speakingStyle"
-    | "greeting"
-    | "personality"
-  >,
-) {
-  const lines = [
-    persona.pronouns && `Pronouns: ${persona.pronouns}`,
-    persona.age !== null && `Age: ${persona.age}`,
-    persona.role && `Role: ${persona.role}`,
-    persona.traits.length > 0 && `Traits: ${persona.traits.join(", ")}`,
-    persona.interests.length > 0 &&
-      `Interests: ${persona.interests.join(", ")}`,
-    persona.story && `Story: ${persona.story}`,
-    persona.speakingStyle && `Speaking style: ${persona.speakingStyle}`,
-    persona.greeting &&
-      `You open a conversation with this greeting: ${persona.greeting}`,
-  ].filter((line): line is string => typeof line === "string");
-  const instructions = persona.personality.trim();
-  if (lines.length === 0) return instructions;
-  return [
-    `You are ${persona.name}.`,
-    ...lines,
-    ...(instructions === "" ? [] : [instructions]),
-  ].join("\n");
-}
 
 // A member reads a persona of their own and every TEAM one; the owner alone
 // changes it. The one place this is decided.
@@ -186,7 +123,13 @@ export function catalogueQuery(
       // A mature persona is listed only to a viewer who may open it.
       ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
-      ...(search !== "" && { $or: [{ name: pattern }, { tagline: pattern }] }),
+      ...(search !== "" && {
+        $or: [
+          { name: pattern },
+          { tagline: pattern },
+          { description: pattern },
+        ],
+      }),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
     scope: cursorScopeOf("catalogue", [
@@ -209,7 +152,8 @@ export function updatePatch(
     ...(given(input.name) && { name: input.name.trim() }),
     ...(input.avatarKey !== undefined && { avatarKey: input.avatarKey }),
     ...(given(input.tagline) && { tagline: input.tagline.trim() }),
-    ...(given(input.personality) && { personality: input.personality }),
+    ...(given(input.description) && { description: input.description.trim() }),
+    ...(given(input.scenario) && { scenario: input.scenario.trim() }),
     ...(given(input.defaultModelId) && {
       defaultModelId: input.defaultModelId,
     }),
@@ -226,16 +170,6 @@ export function updatePatch(
     ...(given(input.type) && { type: storedType(input.type) }),
     ...(given(input.mature) && { mature: input.mature }),
     ...(input.age !== undefined && { age: input.age }),
-    ...(input.pronouns !== undefined && {
-      pronouns: textOrNull(input.pronouns),
-    }),
-    ...(input.role !== undefined && { role: textOrNull(input.role) }),
-    ...(given(input.traits) && { traits: wordsOf(input.traits) }),
-    ...(given(input.interests) && { interests: wordsOf(input.interests) }),
-    ...(input.story !== undefined && { story: textOrNull(input.story) }),
-    ...(input.speakingStyle !== undefined && {
-      speakingStyle: textOrNull(input.speakingStyle),
-    }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),
     }),
@@ -243,7 +177,61 @@ export function updatePatch(
     ...(input.chatBackgroundKey !== undefined && {
       chatBackgroundKey: input.chatBackgroundKey,
     }),
-    ...(given(input.gallery) && { gallery: galleryOf(input.gallery) }),
     ...(makesPrivate && { featured: false, featuredRank: null }),
   };
 }
+
+// The persona field each media role is stored in.
+export const roleFields = {
+  AVATAR: "avatarKey",
+  COVER: "coverKey",
+  CHAT_BACKGROUND: "chatBackgroundKey",
+} as const;
+
+type Roles = Pick<
+  PersonaDocument,
+  "avatarKey" | "coverKey" | "chatBackgroundKey"
+>;
+
+// The gallery picture each role uses: the one whose file the role points at,
+// null for a role that is unset or uses a separate upload.
+export function mediaRolesOf(
+  persona: Roles & { gallery: readonly { id: string; key: string }[] },
+) {
+  const itemOf = (key: string | null) =>
+    key === null
+      ? null
+      : (persona.gallery.find((item) => item.key === key)?.id ?? null);
+  return {
+    avatarItemId: itemOf(persona.avatarKey),
+    coverItemId: itemOf(persona.coverKey),
+    chatBackgroundItemId: itemOf(persona.chatBackgroundKey),
+  };
+}
+
+// The roles to clear when the picture with this file leaves the gallery.
+export function clearedRoles(persona: Roles, key: string) {
+  return {
+    ...(persona.avatarKey === key && { avatarKey: null }),
+    ...(persona.coverKey === key && { coverKey: null }),
+    ...(persona.chatBackgroundKey === key && { chatBackgroundKey: null }),
+  };
+}
+
+// A gallery picture as stored.
+export const newGalleryItem = (
+  item: { key: string; caption?: string | null; sensitive?: boolean | null },
+  id: string,
+) => ({
+  id,
+  key: item.key,
+  caption: item.caption?.trim() ?? "",
+  sensitive: item.sensitive ?? false,
+});
+
+// A key the input changes (a key already stored passes unchecked: a copy keeps
+// the files of the persona it was made from).
+export const changed = (
+  given: string | null | undefined,
+  stored: string | null,
+) => (given === stored ? undefined : given);

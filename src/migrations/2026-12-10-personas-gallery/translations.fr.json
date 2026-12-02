@@ -1,0 +1,4 @@
+{
+  "personas.errors.gallery-full": "Une galerie contient 12 photos au plus : supprimez-en avant d'ajouter celles-ci.",
+  "personas.errors.gallery-item-not-found": "Cette photo n'est pas dans la galerie."
+}

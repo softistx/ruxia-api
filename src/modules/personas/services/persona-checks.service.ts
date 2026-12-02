@@ -28,6 +28,8 @@ export class PersonaChecksService {
     private readonly maturity: PersonaMaturity,
   ) {}
 
+  private open: Promise<boolean> | undefined;
+
   private get actor() {
     if (!this.viewer) throw new Error("personas: an operation needs a viewer");
     return this.viewer.id;
@@ -48,8 +50,12 @@ export class PersonaChecksService {
 
   // Whether the viewer may open a mature persona: the team allows them and
   // the viewer confirmed being 18 or older.
-  async matureOpen() {
-    return (await this.maturity.allowed()) && (await this.maturity.confirmed());
+  // Asked once per request: `sealed()` runs it for every sealed field of
+  // every persona.
+  matureOpen(): Promise<boolean> {
+    this.open ??= (async () =>
+      (await this.maturity.allowed()) && (await this.maturity.confirmed()))();
+    return this.open;
   }
 
   // Making or keeping a persona mature: an age of 18 or more, a team that
@@ -68,12 +74,25 @@ export class PersonaChecksService {
     }
   }
 
-  // An avatar key is the viewer's to link when they uploaded it.
-  async linkIssues(input: { avatarKey?: string | null | undefined }) {
-    const key = input.avatarKey;
-    if (typeof key !== "string") return [];
-    if (await this.avatars.uploadedBy(this.actor, key)) return [];
-    return [{ path: "avatarKey", code: "validation.errors.invalid" } as const];
+  // An avatar, cover or chat background key is the viewer's to link when they
+  // uploaded it (a gallery picture's file is set with `setPersonaMediaRole`).
+  async linkIssues(input: {
+    avatarKey?: string | null | undefined;
+    coverKey?: string | null | undefined;
+    chatBackgroundKey?: string | null | undefined;
+  }): Promise<FieldIssue[]> {
+    const keys = (["avatarKey", "coverKey", "chatBackgroundKey"] as const)
+      .map((path) => [path, input[path]] as const)
+      .filter(
+        (entry): entry is readonly [(typeof entry)[0], string] =>
+          typeof entry[1] === "string",
+      );
+    const claimed = await Promise.all(
+      keys.map(([, key]) => this.avatars.uploadedBy(this.actor, key)),
+    );
+    return keys.flatMap(([path], index) =>
+      claimed[index] ? [] : [{ path, code: "validation.errors.invalid" }],
+    );
   }
 
   // Every project a persona is bound to is one of the viewer's own live ones:

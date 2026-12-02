@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../config/db";
 import { taintedBy, taintedByEvent } from "./memory.rules";
 
@@ -20,7 +21,7 @@ type Member = Awaited<ReturnType<typeof memberOf>>;
 const persona = async (ada: Member, memory = true) =>
   String(
     (
-      await ada.personas.create({
+      await makePersona(ada.personas, {
         name: "Sage",
         defaultModelId: sonnet,
         tools: { memory },
@@ -107,7 +108,7 @@ describe("MemoryService", () => {
   test("a TEAM persona's memory is each member's own", async () => {
     const ada = await memberOf(kit);
     const bea = await memberOf(kit);
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Team Sage",
       defaultModelId: sonnet,
       visibility: "TEAM",

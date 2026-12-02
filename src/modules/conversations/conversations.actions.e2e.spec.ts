@@ -5,6 +5,7 @@ import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
+import { makePersona } from "~/personas";
 import { framesOf, streamRun } from "~/runs";
 
 const usage = {
@@ -66,7 +67,7 @@ async function proposing() {
       "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
     }),
   });
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { memory: true },

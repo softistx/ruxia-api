@@ -90,7 +90,7 @@ probe, the price table (from upstream; overridable by a migration).
 
 ### 4.3 `personas`
 
-- `Persona { id, ownerId, name, avatarKey, tagline, personality (system prompt), defaultModelId,
+- `Persona { id, ownerId, name, avatarKey, tagline, description, scenario, defaultModelId,
   tools: { webSearch, artifacts, memory, mcpServerIds[] }, projectIds[], voiceId,
   visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
 - A member creates, edits, duplicates and deletes their own personas; `visibility: TEAM`
@@ -99,18 +99,36 @@ probe, the price table (from upstream; overridable by a migration).
   `featured` personas and their order (`setPersonaFeatured`, `reorderFeatured`).
 - A deleted persona keeps its past conversations readable (snapshot of name and avatar on
   the conversation).
-- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, a structured profile
-  (`pronouns`, `role`, `traits`, `interests`, `story`, `speakingStyle`, `greeting`) compiled into
-  the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
+- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, one free
+  `description` (role, traits, interests, story, style, pronouns and instructions in one text;
+  `{{char}}`/`{{persona}}` and `{{user}}` are macros replaced when the prompt is built, the text stored as written), an optional `scenario` (at most 2000 characters, its own
+  section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
+  falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
+- **Gallery** (companions): up to 12 pictures `{ id, key, caption, sensitive }` in order, added several at once (all or nothing; the 13th is `gallery-full`), reordered (`reorderPersonaGallery`), captioned and flagged (`updatePersonaGalleryItem`, caption one line of at most 140 characters), removed (`removePersonaGalleryItem`); the avatar, the cover and the chat background are chosen from the gallery without copying the file (`setPersonaMediaRole`; `Persona.mediaRoles` says which picture holds each) or uploaded apart. Removing a picture clears the roles that used it. Only the owner changes the gallery; readers see it all, sensitive flag included. See CONTEXT.md, "Gallery".
   A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
   called `confirmAdult` and a model an administrator marked `unfiltered`.
+- **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
+  `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
+  else their display name. Trimmed, one line, at most 60 characters; blank clears it. The rows
+  outlive a soft-deleted persona. The member never sees raw macros in shown text:
+  `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
+  stay raw for editing).
+- **Creation is minimal**: name, type, optional avatar, a short description (the start of
+  `description`), the mature flag and age, and the model (prefilled server-side). Everything else
+  is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
+  profile fields and `personality` into `description` as labelled paragraphs.
 - Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
   `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
 
 ### 4.4 `conversations`
 
 - `Conversation { id, ownerId, personaId, personaSnapshot, modelId, title, pinned,
-  archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId? }`.
+  archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId?, scenario? }`.
+- **Own scenario**: a conversation may carry its own `scenario` (at most 2000 characters,
+  macros allowed), set at `startConversation` or later by `setConversationScenario`; it replaces
+  the persona's scenario in that conversation's prompt only. Null (or cleared with a blank value)
+  uses the persona's, and follows its later changes; the persona is never written.
+  `Conversation.scenarioOverridden` says which applies.
 - List: cursor connection, pinned first then by `lastMessageAt`, filters (persona, unread, archived),
   full-text **search** over titles and message text (MongoDB text index, owner-scoped).
 - Title generated after the first exchange (a short `generateObject` on a cheap model).

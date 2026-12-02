@@ -30,18 +30,18 @@ import type {
 import { createIssues, updateIssues } from "../personas.rules";
 import {
   catalogueQuery,
+  changed,
   copyName,
   isPersonaId,
   maturityAfter,
-  mergedTools,
   ownedBy,
   profileOf,
   readableBy,
-  storedVisibility,
-  uniqueIds,
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
+import { GalleryService } from "./gallery.service";
+import type { NicknamesService } from "./nicknames.service";
 import { PersonaChecksService } from "./persona-checks.service";
 
 // The admin's featuring is not the owner's edit: a silent update leaves the
@@ -62,6 +62,8 @@ export class PersonasService {
   // same request.
   private readonly checks: PersonaChecksService;
   private readonly featured: FeaturedService;
+  // The persona's pictures, the owner's alone to change.
+  readonly gallery: GalleryService;
 
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
@@ -76,6 +78,8 @@ export class PersonasService {
     private readonly defaultModelId: () => Promise<string | null>,
     // The team's and the viewer's answers a mature persona asks for.
     maturity: PersonaMaturity,
+    // The member's nickname for a persona they may read.
+    private readonly nicknames: Pick<NicknamesService, "set">,
   ) {
     this.checks = new PersonaChecksService(
       models,
@@ -86,6 +90,13 @@ export class PersonasService {
       maturity,
     );
     this.featured = new FeaturedService(mongo, viewer);
+    this.gallery = new GalleryService(
+      mongo,
+      avatars,
+      viewer,
+      (id) => this.owned(id),
+      () => crypto.randomUUID(),
+    );
   }
 
   // Who owns a persona the viewer already read.
@@ -155,6 +166,26 @@ export class PersonasService {
     return found;
   }
 
+  // Sets (or clears) the member's nickname for a persona they may read: the
+  // persona is read first, so another member's PRIVATE one is `not-found` and
+  // a mature one the viewer may not open is refused. Answers the persona.
+  async setNickname(id: string, nickname: string | null | undefined) {
+    const persona = await this.view(id);
+    await this.nicknames.set(id, nickname);
+    return persona;
+  }
+
+  // Whether a mature persona's pictures and profile stay closed to the viewer: a mature
+  // persona of someone else, while the team forbids them or the viewer has
+  // not confirmed being an adult.
+  async sealed(persona: PersonaDocument) {
+    return (
+      persona.mature &&
+      !ownedBy(persona, this.actor) &&
+      !(await this.checks.matureOpen())
+    );
+  }
+
   private async read(id: string): Promise<PersonaDocument> {
     if (!isPersonaId(id)) throw notFound();
     const found = await this.personas.findById(id);
@@ -177,8 +208,6 @@ export class PersonasService {
     const issues = [
       ...createIssues(input),
       ...(await this.checks.linkIssues(input)),
-      ...(await this.checks.projectIssues(input.projectIds)),
-      ...(await this.checks.mcpIssues(input.tools?.mcpServerIds, [])),
     ];
     if (issues.length > 0) throw invalidInput(issues);
     const defaultModelId =
@@ -196,16 +225,7 @@ export class PersonasService {
       ownerId: this.actor,
       name: input.name.trim(),
       avatarKey: input.avatarKey ?? null,
-      tagline: (input.tagline ?? "").trim(),
-      personality: input.personality ?? "",
       defaultModelId,
-      tools: mergedTools(
-        { webSearch: false, artifacts: false, memory: false, mcpServerIds: [] },
-        input.tools,
-      ),
-      projectIds: uniqueIds(input.projectIds ?? []),
-      voiceId: input.voiceId ?? null,
-      visibility: storedVisibility(input.visibility ?? "PRIVATE"),
     });
   }
 
@@ -215,9 +235,14 @@ export class PersonasService {
     const persona = await this.owned(id);
     const issues = [
       ...updateIssues(input),
-      ...(input.avatarKey !== persona.avatarKey
-        ? await this.checks.linkIssues(input)
-        : []),
+      ...(await this.checks.linkIssues({
+        avatarKey: changed(input.avatarKey, persona.avatarKey),
+        coverKey: changed(input.coverKey, persona.coverKey),
+        chatBackgroundKey: changed(
+          input.chatBackgroundKey,
+          persona.chatBackgroundKey,
+        ),
+      })),
       ...(await this.checks.projectIssues(input.projectIds)),
       ...(await this.checks.mcpIssues(
         input.tools?.mcpServerIds,
@@ -268,21 +293,20 @@ export class PersonasService {
       type: source.type,
       mature: source.mature,
       age: source.age,
-      pronouns: source.pronouns,
-      role: source.role,
-      traits: source.traits,
-      interests: source.interests,
-      story: source.story,
-      speakingStyle: source.speakingStyle,
       greeting: source.greeting,
       coverKey: source.coverKey,
       chatBackgroundKey: source.chatBackgroundKey,
-      gallery: source.gallery,
+      // The copy's own pictures: new ids, the same files.
+      gallery: source.gallery.map((item) => ({
+        ...item,
+        id: crypto.randomUUID(),
+      })),
       ownerId: this.actor,
       name: copyName(source.name, this.viewer?.locale ?? "fr"),
       avatarKey: source.avatarKey,
       tagline: source.tagline,
-      personality: source.personality,
+      description: source.description,
+      scenario: source.scenario,
       defaultModelId: source.defaultModelId,
       tools: own ? source.tools : { ...source.tools, mcpServerIds: [] },
       projectIds: own ? source.projectIds : [],

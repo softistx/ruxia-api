@@ -1,6 +1,8 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
-import { shownType, shownVisibility } from "../personas.utils";
+import { expandMacros, taglineOf } from "../personas.prompt";
+import { mediaRolesOf, shownType, shownVisibility } from "../personas.utils";
+import { namesOf } from "./support";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
 // service decides what the member may read (their own and the team's).
@@ -36,6 +38,30 @@ export const personas: Resolvers = {
       requireMember(ctx);
       return ctx.services.personas.remove(id);
     },
+    setPersonaNickname: (_, { personaId, nickname }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.setNickname(personaId, nickname);
+    },
+    addPersonaGalleryItems: (_, { personaId, items }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.add(personaId, items);
+    },
+    reorderPersonaGallery: (_, { personaId, ids }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.reorder(personaId, ids);
+    },
+    updatePersonaGalleryItem: (_, { personaId, itemId, input }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.update(personaId, itemId, input);
+    },
+    removePersonaGalleryItem: (_, { personaId, itemId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.remove(personaId, itemId);
+    },
+    setPersonaMediaRole: (_, { personaId, role, itemId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.setRole(personaId, role, itemId);
+    },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.personas.setFeatured(id, featured);
@@ -48,9 +74,57 @@ export const personas: Resolvers = {
   Persona: {
     id: (persona) => String(persona._id),
     owner: (persona, _, ctx) => ctx.services.personas.ownerOf(persona.ownerId),
+    myNickname: (persona, _, ctx) =>
+      ctx.services.nicknames.of(String(persona._id)),
+    // What the member reads: the macros replaced, never the raw text.
+    greetingShown: async (persona, _, ctx) =>
+      persona.greeting && !(await ctx.services.personas.sealed(persona))
+        ? expandMacros(persona.greeting, await namesOf(persona, ctx))
+        : null,
+    // A mature persona the viewer may not open keeps its name only: its
+    // profile texts and avatar are closed with its pictures.
+    greeting: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.greeting,
+    description: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? "" : persona.description,
+    scenario: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? "" : persona.scenario,
+    avatarKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.avatarKey,
+    // Its age goes with the rest of the profile: a mature persona is 18 or more.
+    age: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.age,
+    // A mature persona the viewer may not open shows none of its pictures.
+    gallery: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? []
+        : persona.gallery.map((item, position) => ({ ...item, position })),
+    mediaRoles: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? {
+            avatarItemId: null,
+            coverItemId: null,
+            chatBackgroundItemId: null,
+          }
+        : mediaRolesOf(persona),
+    coverKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.coverKey,
+    chatBackgroundKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? null
+        : persona.chatBackgroundKey,
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),
+    // Its own tagline, else the first sentence of its description.
+    tagline: async (persona, _, ctx) => {
+      if (await ctx.services.personas.sealed(persona)) return "";
+      const names = await namesOf(persona, ctx);
+      return taglineOf(
+        expandMacros(persona.tagline, names),
+        expandMacros(persona.description, names),
+      );
+    },
     // What points at the owner's own things (their projects, their MCP
     // servers) is the owner's to read: a member who reads a TEAM persona sees
     // none.

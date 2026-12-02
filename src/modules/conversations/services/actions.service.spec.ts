@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
+import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 import { ActionsService } from "./actions.service";
 
@@ -43,7 +44,7 @@ const memberCalling = (
 
 // A conversation with a persona that keeps (or not) a memory, one exchange in.
 async function exchange(ada: Member, memory = true) {
-  const sage = await ada.personas.create({
+  const sage = await makePersona(ada.personas, {
     name: "Sage",
     defaultModelId: sonnet,
     tools: { memory },
@@ -151,7 +152,7 @@ describe("a run that proposes", () => {
       }),
     });
     await ada.members.updateSettings({ rememberWithoutAsking: true });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -183,7 +184,7 @@ describe("a run that proposes", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -214,7 +215,7 @@ describe("a run that proposes", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
     });
@@ -369,7 +370,7 @@ describe("a long remember, a stop, and a stale claim", () => {
         ]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -402,7 +403,7 @@ describe("a long remember, a stop, and a stale claim", () => {
       }),
     });
     await ada.members.updateSettings({ rememberWithoutAsking: true });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -525,7 +526,7 @@ describe("races and settled actions", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -562,7 +563,7 @@ describe("races and settled actions", () => {
     });
     const personas = await Promise.all(
       ["A", "B"].map((name) =>
-        ada.personas.create({
+        makePersona(ada.personas, {
           name,
           defaultModelId: sonnet,
           tools: { memory: true },
@@ -605,7 +606,7 @@ describe("the model's history and the outcomes", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -686,7 +687,7 @@ describe("where an outcome reaches the model", () => {
         "claude-haiku-5-5": fakeModel([{ object: { title: "T" }, usage }]),
       }),
     });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },

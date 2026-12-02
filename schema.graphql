@@ -386,6 +386,17 @@ type Conversation {
   When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live.
   """
   purgeAt: DateTime
+  """
+  The conversation's own scenario (macros `{{char}}`, `{{persona}}` and
+  `{{user}}` allowed, as stored), which replaces the persona's for this
+  conversation only; null when the persona's scenario applies.
+  """
+  scenario: String
+  """
+  True when the conversation has a scenario of its own, false when it uses the
+  persona's (and follows it when the persona changes).
+  """
+  scenarioOverridden: Boolean!
   """A short title written after the first exchange; null until then."""
   title: String
   """
@@ -476,50 +487,22 @@ input CreatePersonaInput {
   age: Int @constraint(min: 0, max: 150)
   """An avatar key the member uploaded to `/media/persona-avatars`."""
   avatarKey: String @constraint(maxLength: 64)
-  """A media key for the chat background."""
-  chatBackgroundKey: String @constraint(maxLength: 64)
-  """A media key for its cover picture."""
-  coverKey: String @constraint(maxLength: 64)
-  """The model a new conversation starts on: an enabled model."""
+  """
+  The model a new conversation starts on: an enabled model; the admin's default model when left out.
+  """
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
-  """Its pictures, at most 12."""
-  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
-  """What it says to open a conversation."""
-  greeting: String @constraint(maxLength: 500)
-  """What it likes talking about (at most 12, each up to 40 characters)."""
-  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
+  """
+  The start of `Persona.description` (at most 30000 characters); the rest is set with `updatePersona`.
+  """
+  description: String @constraint(maxLength: 30000)
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
   mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
-  """The system prompt; empty by default."""
-  personality: String @constraint(maxLength: 20000)
-  """The projects it may read (at most 50, each up to 64 characters)."""
-  projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
-  """How it is addressed."""
-  pronouns: String @constraint(maxLength: 40)
-  """Its role or occupation."""
-  role: String @constraint(maxLength: 80)
-  """How it talks."""
-  speakingStyle: String @constraint(maxLength: 500)
-  """Its background."""
-  story: String @constraint(maxLength: 4000)
-  """One line that says who it is; empty by default."""
-  tagline: String @constraint(maxLength: 160)
-  """What it may use; nothing by default."""
-  tools: PersonaToolsInput
-  """
-  A few words that describe its character (at most 12, each up to 40 characters).
-  """
-  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """What it is for; ASSISTANT by default."""
   type: PersonaType
-  """Who may see it; PRIVATE by default."""
-  visibility: PersonaVisibility
-  """The voice it speaks with."""
-  voiceId: String @constraint(maxLength: 100)
 }
 
 """The project to create."""
@@ -1313,6 +1296,23 @@ type Mutation {
     """The fact; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
+  """
+  Adds the pictures the member uploaded to `/media/persona-avatars` (one upload
+  each, a file up to 10 MiB) to the end of a persona's gallery, all or nothing.
+  Several at once: upload each file, then call this once with every key. The
+  owner only: 404 `personas.errors.not-found`, 403 `personas.errors.not-owner`.
+  409 `personas.errors.gallery-full` (on `items`) when the gallery would pass 12
+  pictures, 409 `personas.errors.version-conflict` when the persona changed
+  since it was read; `validation.errors.invalid` on `items.<i>.key` for a key
+  that is not the member's upload or is already in the gallery (or twice in the
+  batch), on `items.<i>.caption` for a line break. Files are kept.
+  """
+  addPersonaGalleryItems(
+    """The pictures, 1 to 12, in the order they are added."""
+    items: [PersonaGalleryNewItemInput!]! @constraint(minItems: 1, maxItems: 12)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """Deletes every fact the member has for a persona and answers how many."""
   clearMemory(
     """The persona."""
@@ -1387,7 +1387,7 @@ type Mutation {
   `personas.errors.adult-not-confirmed` (the member has not called
   `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
   not unfiltered). `validation.errors.invalid` on `coverKey`,
-  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   createPersona(
     """The persona."""
@@ -1681,6 +1681,19 @@ type Mutation {
     id: ID! @constraint(maxLength: 200)
   ): Boolean!
   """
+  Removes a picture from the gallery. A role (avatar, cover, chat background)
+  that used it is cleared, never kept: set it again from another picture or a
+  separate upload. The file is kept, as everywhere. 404
+  `personas.errors.gallery-item-not-found`. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  removePersonaGalleryItem(
+    """The picture's id."""
+    itemId: ID! @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
   Renames one of the viewer's passkeys; false for one that is not theirs.
   """
   renamePasskey(
@@ -1702,6 +1715,18 @@ type Mutation {
     """
     ids: [ID!]! @constraint(maxItems: 100, maxLength: 64)
   ): [Persona!]!
+  """
+  Puts the gallery in this order. `ids` must be exactly the current pictures'
+  ids, each once (all or nothing): `validation.errors.invalid` on `ids.<i>` for
+  an unknown or repeated id, on `ids` for a missing one. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  reorderPersonaGallery(
+    """Every picture's id, in the wanted order."""
+    ids: [ID!]! @constraint(maxItems: 12, maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """
   Sends a password-reset link (`/auth/reset-password`). True once accepted,
   whether or not the e-mail holds an account; throttled as `requestMagicLink`.
@@ -1828,6 +1853,19 @@ type Mutation {
     projectId: ID @constraint(maxLength: 64)
   ): Conversation!
   """
+  Sets the scene of one of the member's conversations (trimmed, at most 2,000
+  characters, macros allowed), replacing the persona's scenario for this
+  conversation only; the persona is not changed. A null or blank `scenario`
+  clears it, so the persona's scenario applies again (and follows its later
+  changes). 404 `conversations.errors.not-found`.
+  """
+  setConversationScenario(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The scene, or null to use the persona's."""
+    scenario: String @constraint(maxLength: 2000)
+  ): Conversation!
+  """
   Sets the default monthly budget, in USD (0 to 100000; 0 allows no paid model). Administrators only.
   """
   setDefaultBudget(
@@ -1900,6 +1938,35 @@ type Mutation {
     featured: Boolean!
     """The persona's id."""
     id: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
+  Makes a gallery picture the avatar, the cover or the chat background: the
+  role points at the picture's file, which is not copied. A null `itemId`
+  clears the role. 404 `personas.errors.gallery-item-not-found`. The owner
+  only, as `addPersonaGalleryItems`.
+  """
+  setPersonaMediaRole(
+    """The picture's id; null clears the role."""
+    itemId: ID @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The role to set."""
+    role: PersonaMediaRole!
+  ): Persona!
+  """
+  Sets the signed-in member's nickname for a persona they may read (the value
+  of its `{{user}}` macro), or clears it when `nickname` is null or blank. It
+  is trimmed, one line, at most 60 characters: 400 `validation.errors.invalid-input`
+  with `nickname` listed (`validation.errors.invalid` for a line break,
+  `validation.errors.too-long` for a longer one). It never changes the
+  persona, and each member keeps their own on a shared persona. Answers the
+  persona. 404 `personas.errors.not-found`.
+  """
+  setPersonaNickname(
+    """The nickname; null or blank clears it."""
+    nickname: String
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
   Signs in with an e-mail and a password. 401 `auth.errors.invalid-credentials`
@@ -2009,13 +2076,26 @@ type Mutation {
   `personas.errors.adult-not-confirmed` (the member has not called
   `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
   not unfiltered). `validation.errors.invalid` on `coverKey`,
-  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   updatePersona(
     """The persona's id."""
     id: ID! @constraint(maxLength: 64)
     """The changes."""
     input: UpdatePersonaInput!
+  ): Persona!
+  """
+  Changes a picture's caption or sensitive flag. 404
+  `personas.errors.gallery-item-not-found` for an id that is not in the gallery.
+  The owner only, as `addPersonaGalleryItems`.
+  """
+  updatePersonaGalleryItem(
+    """The changes."""
+    input: PersonaGalleryItemChanges!
+    """The picture's id."""
+    itemId: ID! @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
   Changes a project. 404 `projects.errors.not-found`; 409
@@ -2117,7 +2197,9 @@ own and the team's; the admin reads the team's only, never a member's PRIVATE
 ones.
 """
 type Persona {
-  """Its age in years; null when none is given. At least 18 when `mature`."""
+  """
+  Its age in years; null when none is given or when the persona is sealed to the viewer. At least 18 when `mature`.
+  """
   age: Int
   """
   Key of the avatar file (never a URL): the UI shows a size of it at
@@ -2133,27 +2215,53 @@ type Persona {
   """The model a new conversation with it starts on."""
   defaultModelId: String!
   """
+  Everything that says who it is (role, traits, interests, story, speaking
+  style, pronouns and any instructions) as free text. Stored as written: the
+  macros `{{char}}` (or `{{persona}}`) and `{{user}}` are replaced only in
+  what the model reads, by the persona's name and by the member's nickname for
+  it (else their display name).
+  """
+  description: String!
+  """
   Whether an administrator features it in the catalogue (a TEAM persona only).
   """
   featured: Boolean!
   """Its place among the featured, from 0; null while not featured."""
   featuredRank: Int
-  """Its pictures, at most 12, in order."""
+  """
+  Its pictures, at most 12, in order. Any member who reads the persona reads them all, `sensitive` included (the flag is the UI's to honour).
+  """
   gallery: [PersonaGalleryItem!]!
-  """What it says to open a conversation; null for none."""
+  """
+  What it says to open a conversation, as written (macros included); null for none.
+  """
   greeting: String
+  """
+  The greeting as the member reads it: `{{char}}` and `{{user}}` replaced by
+  the persona's name and the member's nickname for it (else their display
+  name); null without a greeting. Show this, never `greeting`, in a chat.
+  """
+  greetingShown: String
   """The persona's id."""
   id: ID!
-  """What it likes talking about."""
-  interests: [String!]!
   """
   Whether it is an adult persona. It needs `age` of 18 or more, a team that allows
   mature personas, a member who confirmed being 18 or older and an unfiltered
   model. The UI hides it in a Play-mode shell.
   """
   mature: Boolean!
+  """
+  Which gallery picture holds the avatar, the cover and the chat background.
+  """
+  mediaRoles: PersonaMediaRoles!
   """Whether the signed-in member owns it (and so may edit and delete it)."""
   mine: Boolean!
+  """
+  What the signed-in member calls themselves for this persona (the `{{user}}`
+  macro), set with `setPersonaNickname`; null when none, the display name is
+  then used. Each member has their own, also on a shared persona.
+  """
+  myNickname: String
   """Display name."""
   name: String!
   """
@@ -2163,28 +2271,21 @@ type Persona {
   """The account id of its owner."""
   ownerId: ID!
   """
-  The free-text instructions. The system prompt is the structured profile
-  above (when any of it is set) followed by these.
-  """
-  personality: String!
-  """
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
-  """How it is addressed, e.g. `she/her`; null for none."""
-  pronouns: String
-  """Its role or occupation; null for none."""
-  role: String
-  """How it talks (tone, vocabulary, length); null for none."""
-  speakingStyle: String
-  """Its background; null for none."""
-  story: String
-  """One line that says who it is."""
+  """
+  The setting of the conversation, at most 2000 characters; empty for none. The
+  system prompt carries it as a section of its own, apart from the description.
+  """
+  scenario: String!
+  """
+  One line that says who it is: its own tagline, else the first sentence of its
+  description (at most 120 characters), macros replaced.
+  """
   tagline: String!
   """What it may use. `mcpServerIds` is empty for anyone but its owner."""
   tools: PersonaTools!
-  """A few words that describe its character."""
-  traits: [String!]!
   """What it is for."""
   type: PersonaType!
   """When it last changed."""
@@ -2227,24 +2328,68 @@ type PersonaEdge {
 
 """One picture of a persona's gallery."""
 type PersonaGalleryItem {
-  """What it shows."""
-  description: String!
-  """The picture's media key (never a URL)."""
+  """
+  One line (at most 200 characters) saying what it shows; the model reads it when it sends the picture. Empty for none.
+  """
+  caption: String!
+  """The picture's id: what the gallery operations name."""
+  id: ID!
+  """
+  The picture's media key (never a URL): the UI shows it at
+  `/media/persona-avatars/<key>/256` (a square), `/64` or `/full` (the whole
+  picture, at most 1600 px on its longer side).
+  """
   key: String!
+  """Its place in the gallery, from 0."""
+  position: Int!
   """Whether the UI hides it until the member chooses to see it."""
   sensitive: Boolean!
 }
 
-"""One picture of a gallery."""
-input PersonaGalleryItemInput {
-  """What it shows."""
-  description: String @constraint(maxLength: 200)
-  """The picture's media key."""
+"""What `updatePersonaGalleryItem` may change; a field left out is kept."""
+input PersonaGalleryItemChanges {
+  """
+  One line saying what it shows, at most 200 characters (no line break); empty clears it.
+  """
+  caption: String @constraint(maxLength: 200)
+  """Whether the UI hides it until the member chooses to see it."""
+  sensitive: Boolean
+}
+
+"""A picture to add to a gallery."""
+input PersonaGalleryNewItemInput {
+  """
+  One line saying what it shows, at most 200 characters; empty by default.
+  """
+  caption: String @constraint(maxLength: 200)
+  """The key of a file the member uploaded to `/media/persona-avatars`."""
   key: String! @constraint(maxLength: 64)
   """
   Whether the UI hides it until the member chooses to see it; false by default.
   """
   sensitive: Boolean
+}
+
+"""A place a picture of the gallery can take."""
+enum PersonaMediaRole {
+  """The avatar (`avatarKey`)."""
+  AVATAR
+  """The chat background (`chatBackgroundKey`)."""
+  CHAT_BACKGROUND
+  """The cover picture (`coverKey`)."""
+  COVER
+}
+
+"""
+Which picture of the gallery each role of a persona uses: the UI badges the tiles. Null for a role that is unset or that uses a separate upload.
+"""
+type PersonaMediaRoles {
+  """The gallery picture that is the avatar."""
+  avatarItemId: ID
+  """The gallery picture that is the chat background."""
+  chatBackgroundItemId: ID
+  """The gallery picture that is the cover."""
+  coverItemId: ID
 }
 
 """
@@ -2262,7 +2407,7 @@ What a conversation kept of its persona when it started, so it stays readable on
 """
 type PersonaSnapshot {
   """
-  The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
+  The persona's avatar key then; null when the persona is mature and sealed to the viewer (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
   """
   avatarKey: String
   """The persona's name then."""
@@ -2302,7 +2447,7 @@ enum PersonaType {
   """
   ASSISTANT
   """
-  A character a member chats with, with a profile (pronouns, traits, story, speaking style) and pictures.
+  A character a member chats with, with a free description, a scenario and pictures.
   """
   COMPANION
 }
@@ -2873,6 +3018,12 @@ input StartConversationInput {
   modelId: String @constraint(minLength: 1, maxLength: 200)
   """The persona to talk to: the member's own or a TEAM one."""
   personaId: ID! @constraint(maxLength: 64)
+  """
+  The scene of this conversation, replacing the persona's scenario (trimmed,
+  at most 2,000 characters, macros allowed). Left out, null or blank: the
+  persona's scenario applies.
+  """
+  scenario: String @constraint(maxLength: 2000)
 }
 
 """
@@ -2972,8 +3123,7 @@ input UpdateMcpServerInput {
 
 """
 The changes to a persona. A field left out stays as it is; `avatarKey`,
-`voiceId`, `age`, `pronouns`, `role`, `story`, `speakingStyle`, `greeting`,
-`coverKey` and `chatBackgroundKey` given as null are cleared; any other field
+`voiceId`, `age`, `greeting`, `coverKey` and `chatBackgroundKey` given as null are cleared; any other field
 given as null is refused (`validation.errors.required` in `extensions.fields`).
 """
 input UpdatePersonaInput {
@@ -2985,46 +3135,40 @@ input UpdatePersonaInput {
   An avatar key the member uploaded to `/media/persona-avatars`; null removes the avatar.
   """
   avatarKey: String @constraint(maxLength: 64)
-  """A media key for the chat background."""
+  """A media key for the chat background, as `coverKey`; null removes it."""
   chatBackgroundKey: String @constraint(maxLength: 64)
-  """A media key for its cover picture."""
+  """
+  A media key for its cover picture: a file the member uploaded to `/media/persona-avatars` and that is not in the gallery (a gallery picture is set with `setPersonaMediaRole`); null removes it.
+  """
   coverKey: String @constraint(maxLength: 64)
   """The model a new conversation starts on: an enabled model."""
   defaultModelId: String @constraint(minLength: 1, maxLength: 200)
-  """Its pictures, at most 12, replacing the list."""
-  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
+  """
+  Everything that says who it is, free text (at most 30000 characters). See `Persona.description`.
+  """
+  description: String @constraint(maxLength: 30000)
   """What it says to open a conversation."""
   greeting: String @constraint(maxLength: 500)
-  """What it likes talking about (at most 12, each up to 40 characters)."""
-  interests: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
   mature: Boolean
   """Display name."""
   name: String @constraint(minLength: 1, maxLength: 80)
-  """The system prompt."""
-  personality: String @constraint(maxLength: 20000)
   """
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
-  """How it is addressed."""
-  pronouns: String @constraint(maxLength: 40)
-  """Its role or occupation."""
-  role: String @constraint(maxLength: 80)
-  """How it talks."""
-  speakingStyle: String @constraint(maxLength: 500)
-  """Its background."""
-  story: String @constraint(maxLength: 4000)
-  """One line that says who it is."""
-  tagline: String @constraint(maxLength: 160)
+  """
+  The setting of the conversation, at most 2000 characters; empty clears it.
+  """
+  scenario: String @constraint(maxLength: 2000)
+  """
+  One line (no line break) that says who it is, at most 120 characters; empty falls back to the first sentence of the description.
+  """
+  tagline: String @constraint(maxLength: 120)
   """What it may use; only the fields given change."""
   tools: PersonaToolsInput
-  """
-  A few words that describe its character (at most 12, each up to 40 characters).
-  """
-  traits: [String!] @constraint(maxItems: 12, minLength: 1, maxLength: 40)
   """What it is for; ASSISTANT by default."""
   type: PersonaType
   """

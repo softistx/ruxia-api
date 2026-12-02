@@ -3,6 +3,7 @@ import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { codeOf } from "~/fixtures";
 import { graphql } from "~/generated/graphql";
+import { makePersona } from "~/personas";
 
 const kit = authApp();
 
@@ -35,7 +36,7 @@ const CLEAR_MUTATION = graphql(`
 describe("memory over /graphql", () => {
   test("a member adds, lists, edits, deletes and clears their own items", async () => {
     const ada = await memberOf(kit);
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
       tools: { memory: true },
@@ -74,7 +75,7 @@ describe("memory over /graphql", () => {
 
   test("a text past 500 characters is refused, and an anonymous caller is not signed in", async () => {
     const ada = await memberOf(kit);
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
     });
@@ -93,7 +94,7 @@ describe("memory over /graphql", () => {
     const ada = await memberOf(kit);
     const bea = await memberOf(kit);
     const admin = await memberOf(kit, { role: "admin" });
-    const sage = await ada.personas.create({
+    const sage = await makePersona(ada.personas, {
       name: "Sage",
       defaultModelId: sonnet,
     });

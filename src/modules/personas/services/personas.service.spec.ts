@@ -4,11 +4,13 @@ import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
 import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
+import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
+import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
 
 const kit = authApp();
@@ -85,13 +87,14 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(options),
+      new NicknamesService(appMongo, viewer),
     ),
   };
 }
 
 const refused = (code: string) => ({ extensions: { code } });
 const create = (service: PersonasService, name: string, extra = {}) =>
-  service.create({ name, defaultModelId: model, ...extra });
+  makePersona(service, { name, defaultModelId: model, ...extra });
 
 describe("PersonasService: own personas", () => {
   test("creates with defaults, lists newest first with a total, and finds", async () => {
@@ -111,7 +114,8 @@ describe("PersonasService: own personas", () => {
     expect(first).toMatchObject({
       ownerId: ada.id,
       tagline: "",
-      personality: "",
+      description: "",
+      scenario: "",
       visibility: "private",
       featured: false,
       featuredRank: null,
@@ -201,7 +205,7 @@ describe("PersonasService: the team's default model", () => {
 describe("PersonasService: updates", () => {
   test("changes what the input names and keeps the rest", async () => {
     const ada = await member();
-    const made = await create(ada.service, "Before", { personality: "kind" });
+    const made = await create(ada.service, "Before", { description: "kind" });
     const saved = await ada.service.update(String(made._id), {
       name: " After ",
       tools: { memory: true },
@@ -209,7 +213,7 @@ describe("PersonasService: updates", () => {
     });
     expect(saved).toMatchObject({
       name: "After",
-      personality: "kind",
+      description: "kind",
       tools: { memory: true, webSearch: false },
       voiceId: "v",
     });
@@ -386,7 +390,7 @@ describe("PersonasService: duplicating", () => {
     const m1 = await enabledServer(ada.mcp);
     const made = await create(ada.service, "Orig", {
       visibility: "TEAM",
-      personality: "p",
+      description: "p",
       tools: { webSearch: true, mcpServerIds: [m1] },
       projectIds: [pr1],
     });
@@ -395,7 +399,7 @@ describe("PersonasService: duplicating", () => {
       name: "Orig (copie)",
       ownerId: ada.id,
       visibility: "private",
-      personality: "p",
+      description: "p",
       projectIds: [pr1],
       tools: { webSearch: true, mcpServerIds: [m1] },
     });
@@ -499,7 +503,6 @@ describe("PersonasService: projects", () => {
     const bound = await ada.service.create({
       name: "Bound",
       defaultModelId: model,
-      projectIds: [],
     });
     await ada.service.create({ name: "Free", defaultModelId: model });
     const project = new ObjectId().toHexString();
@@ -531,7 +534,7 @@ describe("PersonasService: mature personas", () => {
   afterAll(() => appMongo.db.models.raw.deleteOne({ _id: adultModel }));
 
   const mature = (service: PersonasService, extra = {}) =>
-    service.create({
+    makePersona(service, {
       name: "Lea",
       defaultModelId: adultModel,
       type: "COMPANION",
@@ -546,7 +549,7 @@ describe("PersonasService: mature personas", () => {
       type: "assistant",
       mature: false,
       age: null,
-      traits: [],
+      description: "",
       gallery: [],
       coverKey: null,
     });
@@ -555,24 +558,17 @@ describe("PersonasService: mature personas", () => {
   test("stores the type, the profile and the media of a companion", async () => {
     const ada = await member();
     const key = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    await avatars.record(ada.id, key);
     const made = await mature(ada.service, {
-      pronouns: " she/her ",
-      role: "  ",
-      traits: [" kind ", "kind", "witty"],
-      story: "Grew up by the sea.",
+      description: " Grew up by the sea. ",
       coverKey: key,
-      gallery: [{ key, description: " Beach ", sensitive: true }],
     });
     expect(made).toMatchObject({
       type: "companion",
       mature: true,
       age: 30,
-      pronouns: "she/her",
-      role: null,
-      traits: ["kind", "witty"],
-      story: "Grew up by the sea.",
+      description: "Grew up by the sea.",
       coverKey: key,
-      gallery: [{ key, description: "Beach", sensitive: true }],
     });
   });
 
@@ -692,5 +688,60 @@ describe("PersonasService: mature personas", () => {
       age: 40,
     });
     expect((await ada.service.view(String(made._id))).mature).toBe(true);
+  });
+});
+
+test("a soft delete keeps the members' nicknames for the persona", async () => {
+  const ada = await member();
+  const made = await create(ada.service, "Gone");
+  const id = String(made._id);
+  await appMongo
+    .as(ada.id)
+    .db.personaNicknames.upsert(
+      { ownerId: ada.id, personaId: new ObjectId(id) },
+      { nickname: "Cap" },
+    );
+  await ada.service.remove(id);
+  expect(
+    await appMongo.db.personaNicknames.raw.countDocuments({
+      personaId: new ObjectId(id),
+    }),
+  ).toBe(1);
+});
+
+describe("PersonasService.setNickname", () => {
+  test("reads the persona first, then sets or clears the nickname", async () => {
+    const ada = await member();
+    const made = await create(ada.service, "Nick");
+    const id = String(made._id);
+    const shown = await ada.service.setNickname(id, " Cap ");
+    expect(String(shown._id)).toBe(id);
+    expect(
+      (
+        await appMongo.db.personaNicknames.raw.findOne({
+          personaId: new ObjectId(id),
+        })
+      )?.["nickname"],
+    ).toBe("Cap");
+    await ada.service.setNickname(id, null);
+    expect(
+      await appMongo.db.personaNicknames.raw.countDocuments({
+        personaId: new ObjectId(id),
+      }),
+    ).toBe(0);
+  });
+
+  test("another member's private persona is refused and nothing is written", async () => {
+    const ada = await member();
+    const bea = await member();
+    const id = String((await create(ada.service, "Mine"))._id);
+    await expect(bea.service.setNickname(id, "Sneaky")).rejects.toMatchObject(
+      refused("personas.errors.not-found"),
+    );
+    expect(
+      await appMongo.db.personaNicknames.raw.countDocuments({
+        personaId: new ObjectId(id),
+      }),
+    ).toBe(0);
   });
 });
