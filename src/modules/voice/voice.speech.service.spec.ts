@@ -20,6 +20,8 @@ function kit(
     message?: Partial<MessageDocument>;
     voiceId?: string | null;
     persona?: boolean;
+    type?: "assistant" | "companion";
+    roleplay?: boolean;
     voices?: Voice[] | Error;
     throttled?: boolean;
   } = {},
@@ -43,7 +45,11 @@ function kit(
     personaOf: async () =>
       options.persona === false || options.voiceId === undefined
         ? null
-        : ({ voiceId: options.voiceId } as never),
+        : ({
+            voiceId: options.voiceId,
+            type: options.type ?? "assistant",
+            roleplay: options.roleplay ?? false,
+          } as never),
   };
   const service = new SpeechService(
     {
@@ -79,6 +85,44 @@ describe("SpeechService.speak", () => {
     const speech = await service.speak("m1", signal);
     expect(speech.type).toBe("audio/wav");
     expect(spoken).toEqual([{ text: "Bonjour", voice: "fr-b" }]);
+  });
+
+  test("a roleplay persona's message is read as speech only", async () => {
+    const parts = [
+      { type: "text", text: "Salut *sourit* ((hm))\n**Marc :** Hey" },
+    ] as never;
+    for (const options of [
+      { type: "companion" as const },
+      { type: "assistant" as const, roleplay: true },
+    ]) {
+      const { service, spoken } = kit({
+        voiceId: "fr-b",
+        message: { parts },
+        ...options,
+      });
+      await service.speak("m1", signal);
+      expect(spoken).toEqual([{ text: "Salut\nHey", voice: "fr-b" }]);
+    }
+  });
+
+  test("a plain assistant's asterisks are read as written", async () => {
+    const { service, spoken } = kit({
+      voiceId: "fr-b",
+      message: { parts: [{ type: "text", text: "Salut *sourit*" }] as never },
+    });
+    await service.speak("m1", signal);
+    expect(spoken[0]?.text).toBe("Salut *sourit*");
+  });
+
+  test("a message of actions only has nothing to say", async () => {
+    const { service } = kit({
+      voiceId: "fr-b",
+      type: "companion",
+      message: { parts: [{ type: "text", text: "*sourit*" }] as never },
+    });
+    await expect(service.speak("m", signal)).rejects.toMatchObject(
+      refused("voice.errors.nothing-to-say"),
+    );
   });
 
   test("the persona is read through the conversations' own service", async () => {

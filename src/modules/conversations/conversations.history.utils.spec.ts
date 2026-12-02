@@ -9,6 +9,7 @@ import {
   toModelMessages,
   toStored,
   turnsOf,
+  withoutMemberThoughts,
 } from "./conversations.history.utils";
 import type { MessageDocument, StoredPart } from "./models";
 
@@ -323,5 +324,33 @@ describe("a provider's server-tool part", () => {
       toModelMessages([message("assistant", [block, text("a")], { turns })])[0]
         ?.parts,
     ).toHaveLength(2);
+  });
+});
+
+describe("withoutMemberThoughts", () => {
+  test("takes the member's ((thoughts)) out and keeps their actions", () => {
+    const member = message("user", [text("Salut ((il ment)) *sourit*")]);
+    const [seen] = withoutMemberThoughts([member]);
+    expect(seen?.parts).toEqual([text("Salut *sourit*")]);
+    // the stored message is untouched
+    expect(member.parts).toEqual([text("Salut ((il ment)) *sourit*")]);
+  });
+
+  test("leaves the persona's own thoughts in its messages", () => {
+    const reply = message("assistant", [text("Oui ((hm))")]);
+    expect(withoutMemberThoughts([reply])[0]).toBe(reply);
+  });
+
+  test("a message that was only thoughts keeps its turn", () => {
+    const [seen] = withoutMemberThoughts([message("user", [text("((rien))")])]);
+    expect(seen?.parts).toEqual([text("...")]);
+  });
+
+  test("keeps the other parts of a member message", () => {
+    const other: StoredPart = { type: "thinking", text: "r" };
+    const [seen] = withoutMemberThoughts([
+      message("user", [text("((x))"), other]),
+    ]);
+    expect(seen?.parts).toEqual([other]);
   });
 });
