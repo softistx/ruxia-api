@@ -17,7 +17,7 @@ beforeAll(async () => {
   await appMongo.db.personas.raw.deleteMany({});
 });
 
-async function member() {
+async function member(confirmed = true) {
   const account = await signedInAccount(kit, {});
   const viewer = await sessionViewer(kit, account.token);
   const projects = new ProjectsService(
@@ -35,7 +35,7 @@ async function member() {
     viewer,
     async (id) => ({ id, name: "Ada" }),
     async () => null,
-    maturityOf({}),
+    maturityOf({ confirmed }),
   );
   return { id: account.userId, service };
 }
@@ -255,5 +255,30 @@ describe("GalleryService", () => {
         );
       }
     }
+  });
+
+  test("an update that changes nothing keeps the version", async () => {
+    const { ada, id, files } = await setup(1);
+    const added = await ada.service.gallery.add(id, files);
+    const item = added.gallery[0];
+    const same = await ada.service.gallery.update(id, item?.id ?? "", {
+      caption: item?.caption ?? "",
+      sensitive: item?.sensitive ?? false,
+    });
+    expect(same.version).toBe(added.version);
+    const bare = await ada.service.gallery.update(id, item?.id ?? "", {});
+    expect(bare.version).toBe(added.version);
+  });
+
+  test("a mature persona's pictures are sealed to a viewer who may not open it", async () => {
+    const { ada, id } = await setup(1);
+    const persona = await ada.service.find(id);
+    const other = await member(false);
+    const mature = { ...persona, mature: true };
+    expect(await ada.service.sealed(mature)).toBe(false);
+    expect(await other.service.sealed(mature)).toBe(true);
+    expect(await other.service.sealed({ ...persona, mature: false })).toBe(
+      false,
+    );
   });
 });

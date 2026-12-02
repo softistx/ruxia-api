@@ -163,6 +163,17 @@ export class PersonasService {
     return found;
   }
 
+  // Whether a mature persona's pictures stay closed to the viewer: a mature
+  // persona of someone else, while the team forbids them or the viewer has
+  // not confirmed being an adult.
+  async sealed(persona: PersonaDocument) {
+    return (
+      persona.mature &&
+      !ownedBy(persona, this.actor) &&
+      !(await this.checks.matureOpen())
+    );
+  }
+
   private async read(id: string): Promise<PersonaDocument> {
     if (!isPersonaId(id)) throw notFound();
     const found = await this.personas.findById(id);

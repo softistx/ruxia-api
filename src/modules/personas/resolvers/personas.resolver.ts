@@ -83,9 +83,25 @@ export const personas: Resolvers = {
       persona.greeting
         ? expandMacros(persona.greeting, await namesOf(persona, ctx))
         : null,
-    gallery: (persona) =>
-      persona.gallery.map((item, position) => ({ ...item, position })),
-    mediaRoles: (persona) => mediaRolesOf(persona),
+    // A mature persona the viewer may not open shows none of its pictures.
+    gallery: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? []
+        : persona.gallery.map((item, position) => ({ ...item, position })),
+    mediaRoles: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? {
+            avatarItemId: null,
+            coverItemId: null,
+            chatBackgroundItemId: null,
+          }
+        : mediaRolesOf(persona),
+    coverKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona)) ? null : persona.coverKey,
+    chatBackgroundKey: async (persona, _, ctx) =>
+      (await ctx.services.personas.sealed(persona))
+        ? null
+        : persona.chatBackgroundKey,
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),

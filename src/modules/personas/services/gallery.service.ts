@@ -83,20 +83,25 @@ export class GalleryService {
     const persona = await this.owned(personaId);
     const issues = captionIssues(changes.caption);
     if (issues.length > 0) throw invalidInput(issues);
-    this.requireItem(persona, itemId);
+    const current = this.requireItem(persona, itemId);
+    const next = {
+      ...current,
+      ...(typeof changes.caption === "string" && {
+        caption: changes.caption.trim(),
+      }),
+      ...(typeof changes.sensitive === "boolean" && {
+        sensitive: changes.sensitive,
+      }),
+    };
+    // Nothing changes: the persona is returned as it is, its version kept.
+    if (
+      next.caption === current.caption &&
+      next.sensitive === current.sensitive
+    )
+      return persona;
     return this.write(persona, {
       gallery: persona.gallery.map((item) =>
-        item.id === itemId
-          ? {
-              ...item,
-              ...(typeof changes.caption === "string" && {
-                caption: changes.caption.trim(),
-              }),
-              ...(typeof changes.sensitive === "boolean" && {
-                sensitive: changes.sensitive,
-              }),
-            }
-          : item,
+        item.id === itemId ? next : item,
       ),
     });
   }
