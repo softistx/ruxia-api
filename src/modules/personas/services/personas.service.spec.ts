@@ -556,10 +556,10 @@ describe("PersonasService: mature personas", () => {
   test("stores the type, the profile and the media of a companion", async () => {
     const ada = await member();
     const key = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    await avatars.record(ada.id, key);
     const made = await mature(ada.service, {
       description: " Grew up by the sea. ",
       coverKey: key,
-      gallery: [{ key, description: " Beach ", sensitive: true }],
     });
     expect(made).toMatchObject({
       type: "companion",
@@ -567,7 +567,6 @@ describe("PersonasService: mature personas", () => {
       age: 30,
       description: "Grew up by the sea.",
       coverKey: key,
-      gallery: [{ key, description: "Beach", sensitive: true }],
     });
   });
 

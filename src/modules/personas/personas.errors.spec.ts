@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   adultNotConfirmed,
   codes,
+  galleryFull,
+  galleryItemNotFound,
   invalidCursor,
   matureAgeRequired,
   matureModelFiltered,
@@ -24,6 +26,8 @@ describe("personas errors", () => {
       [matureNotAllowed(), "mature-not-allowed", 403],
       [adultNotConfirmed(), "adult-not-confirmed", 403],
       [matureModelFiltered(), "mature-model-filtered", 409],
+      [galleryFull(), "gallery-full", 409],
+      [galleryItemNotFound(), "gallery-item-not-found", 404],
     ] as const;
     for (const [error, slug, status] of refusals) {
       expect(error.extensions["code"]).toBe(`personas.errors.${slug}`);
@@ -40,7 +44,7 @@ describe("personas errors", () => {
     expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all nine", () => {
-    expect(codes).toHaveLength(9);
+  test("the inventory names all eleven", () => {
+    expect(codes).toHaveLength(11);
   });
 });

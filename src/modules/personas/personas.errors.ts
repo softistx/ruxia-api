@@ -15,6 +15,8 @@ export const codes = defineCodes("personas", [
   "mature-not-allowed",
   "adult-not-confirmed",
   "mature-model-filtered",
+  "gallery-full",
+  "gallery-item-not-found",
 ]);
 
 // An id that names no persona the viewer may read (or a malformed one).
@@ -62,3 +64,12 @@ export const matureModelFiltered = () =>
     status: 409,
     field: "defaultModelId",
   });
+
+// A gallery holds at most twelve pictures: adding the batch would pass it (none
+// of it is added).
+export const galleryFull = () =>
+  fail("personas.errors.gallery-full", { status: 409, field: "items" });
+
+// An id that names no picture of the persona's gallery.
+export const galleryItemNotFound = () =>
+  fail("personas.errors.gallery-item-not-found", { status: 404 });

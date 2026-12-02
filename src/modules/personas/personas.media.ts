@@ -25,10 +25,11 @@ export type PersonaAvatarPorts = {
 
 // How many avatar files a member may have uploaded, kept ones included: files
 // are never deleted by a request, so the quota bounds the storage.
-export const avatarQuota = 50;
+export const avatarQuota = 200;
 
-// The one kind of file this module serves: a persona's avatar, a small picture
-// the member uploads, then links with `createPersona` / `updatePersona`.
+// The one kind of file this module serves: a persona's avatar, a picture
+// the member uploads, then links with `createPersona` / `updatePersona` or
+// adds to a gallery (`addPersonaGalleryItems`).
 // Authorization is per kind: any member uploads (counted per account), and a
 // read is decided per key from the records that carry it. PRIVATE files are
 // never public, and there is no DELETE route (files are kept, see CONTEXT.md).
@@ -36,7 +37,7 @@ export function avatarKind(ports: PersonaAvatarPorts) {
   return defineMediaKind<MediaViewer>({
     name: personaAvatarName,
     accept: ["image/png", "image/jpeg", "image/webp"],
-    maxBytes: 2 * 1024 * 1024,
+    maxBytes: 10 * 1024 * 1024,
     authorizeWrite: ({ viewer }) =>
       viewer === null ? { code: "unauthenticated" } : viewer.role !== null,
     authorizeRead: ({ viewer }, key: MediaKey) =>
@@ -44,11 +45,21 @@ export function avatarKind(ports: PersonaAvatarPorts) {
         ? ports.avatars.mayRead(viewer.id, key)
         : false,
     throttle: uploadThrottle(ports.throttle),
-    // A picture is re-encoded into squares of 256 and 64 pixels and the upload
-    // itself is never stored, so its EXIF and GPS data never reach the bucket
-    // (`GET /media/persona-avatars/<key>` is a 404, the sizes are served).
+    // A picture is re-encoded into WebP squares of 256 and 64 pixels and the
+    // whole picture (`full`, at most 1600 px on its longer side, for the
+    // gallery) and the upload itself is never stored, so its EXIF and GPS data
+    // never reach the bucket (`GET /media/persona-avatars/<key>` is a 404, the
+    // sizes are served). One key can be an avatar, a cover, a background or a
+    // gallery picture, with no copy.
     keepOriginal: false,
-    ...withImageRendition({ sizes: [256, 64], minSide: 64, enlarge: false }),
+    ...withImageRendition({
+      sizes: [256, 64],
+      full: { fit: "inside", maxSide: 1600 },
+      format: "webp",
+      quality: 85,
+      minSide: 64,
+      enlarge: false,
+    }),
     quota: async ({ viewer }) => {
       if (viewer === null) return true;
       if ((await ports.avatars.count(viewer.id)) < avatarQuota) return true;

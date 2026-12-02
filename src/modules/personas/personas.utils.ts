@@ -2,7 +2,6 @@ import { isObjectIdString } from "@softistx/mongo";
 import type {
   CreatePersonaInput,
   PersonaCatalogueFilter,
-  PersonaGalleryItemInput,
   PersonaToolsInput,
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
@@ -43,16 +42,6 @@ export const textOrNull = (text: string | null | undefined) => {
   const trimmed = text?.trim() ?? "";
   return trimmed === "" ? null : trimmed;
 };
-
-// The gallery as stored: the keys, each description trimmed.
-export const galleryOf = (
-  items: readonly PersonaGalleryItemInput[] | null | undefined,
-) =>
-  (items ?? []).map((item) => ({
-    key: item.key,
-    description: item.description?.trim() ?? "",
-    sensitive: item.sensitive ?? false,
-  }));
 
 // What a new persona stores of its type, maturity and description: the rest
 // is set later through the update.
@@ -188,7 +177,61 @@ export function updatePatch(
     ...(input.chatBackgroundKey !== undefined && {
       chatBackgroundKey: input.chatBackgroundKey,
     }),
-    ...(given(input.gallery) && { gallery: galleryOf(input.gallery) }),
     ...(makesPrivate && { featured: false, featuredRank: null }),
   };
 }
+
+// The persona field each media role is stored in.
+export const roleFields = {
+  AVATAR: "avatarKey",
+  COVER: "coverKey",
+  CHAT_BACKGROUND: "chatBackgroundKey",
+} as const;
+
+type Roles = Pick<
+  PersonaDocument,
+  "avatarKey" | "coverKey" | "chatBackgroundKey"
+>;
+
+// The gallery picture each role uses: the one whose file the role points at,
+// null for a role that is unset or uses a separate upload.
+export function mediaRolesOf(
+  persona: Roles & { gallery: readonly { id: string; key: string }[] },
+) {
+  const itemOf = (key: string | null) =>
+    key === null
+      ? null
+      : (persona.gallery.find((item) => item.key === key)?.id ?? null);
+  return {
+    avatarItemId: itemOf(persona.avatarKey),
+    coverItemId: itemOf(persona.coverKey),
+    chatBackgroundItemId: itemOf(persona.chatBackgroundKey),
+  };
+}
+
+// The roles to clear when the picture with this file leaves the gallery.
+export function clearedRoles(persona: Roles, key: string) {
+  return {
+    ...(persona.avatarKey === key && { avatarKey: null }),
+    ...(persona.coverKey === key && { coverKey: null }),
+    ...(persona.chatBackgroundKey === key && { chatBackgroundKey: null }),
+  };
+}
+
+// A gallery picture as stored.
+export const newGalleryItem = (
+  item: { key: string; caption?: string | null; sensitive?: boolean | null },
+  id: string,
+) => ({
+  id,
+  key: item.key,
+  caption: item.caption?.trim() ?? "",
+  sensitive: item.sensitive ?? false,
+});
+
+// A key the input changes (a key already stored passes unchecked: a copy keeps
+// the files of the persona it was made from).
+export const changed = (
+  given: string | null | undefined,
+  stored: string | null,
+) => (given === stored ? undefined : given);

@@ -39,14 +39,15 @@ export const clientTokens = defineRateLimit({
   burst: 10,
 });
 
-// What a member may upload to the media routes (persona avatars): per account,
-// counted before the body is read.
+// What a member may upload to the media routes (persona pictures): per account,
+// counted before the body is read. The burst lets a whole gallery (12 pictures)
+// go up in one go.
 export const mediaUploads = defineRateLimit({
   name: "media-uploads",
   key: (p: ViewerParams) => p.viewerId,
-  limit: 30,
+  limit: 60,
   per: hour,
-  burst: 10,
+  burst: 15,
 });
 
 // What a member may send to a conversation: per account, counted before a run

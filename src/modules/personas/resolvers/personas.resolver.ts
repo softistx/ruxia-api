@@ -1,7 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
 import { expandMacros, taglineOf } from "../personas.prompt";
-import { shownType, shownVisibility } from "../personas.utils";
+import { mediaRolesOf, shownType, shownVisibility } from "../personas.utils";
 import { namesOf } from "./support";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
@@ -44,6 +44,26 @@ export const personas: Resolvers = {
       await ctx.services.nicknames.set(personaId, nickname);
       return persona;
     },
+    addPersonaGalleryItems: (_, { personaId, items }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.add(personaId, items);
+    },
+    reorderPersonaGallery: (_, { personaId, ids }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.reorder(personaId, ids);
+    },
+    updatePersonaGalleryItem: (_, { personaId, itemId, input }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.update(personaId, itemId, input);
+    },
+    removePersonaGalleryItem: (_, { personaId, itemId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.remove(personaId, itemId);
+    },
+    setPersonaMediaRole: (_, { personaId, role, itemId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.personas.gallery.setRole(personaId, role, itemId);
+    },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.personas.setFeatured(id, featured);
@@ -63,6 +83,9 @@ export const personas: Resolvers = {
       persona.greeting
         ? expandMacros(persona.greeting, await namesOf(persona, ctx))
         : null,
+    gallery: (persona) =>
+      persona.gallery.map((item, position) => ({ ...item, position })),
+    mediaRoles: (persona) => mediaRolesOf(persona),
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),

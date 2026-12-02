@@ -16,12 +16,40 @@ enum PersonaType {
 
 "One picture of a persona's gallery."
 type PersonaGalleryItem {
-  "The picture's media key (never a URL)."
+  "The picture's id: what the gallery operations name."
+  id: ID!
+  """
+  The picture's media key (never a URL): the UI shows it at
+  `/media/persona-avatars/<key>/256` (a square), `/64` or `/full` (the whole
+  picture, at most 1600 px on its longer side).
+  """
   key: String!
-  "What it shows."
-  description: String!
+  "One line (at most 140 characters) saying what it shows; the model reads it when it sends the picture. Empty for none."
+  caption: String!
   "Whether the UI hides it until the member chooses to see it."
   sensitive: Boolean!
+  "Its place in the gallery, from 0."
+  position: Int!
+}
+
+"Which picture of the gallery each role of a persona uses: the UI badges the tiles. Null for a role that is unset or that uses a separate upload."
+type PersonaMediaRoles {
+  "The gallery picture that is the avatar."
+  avatarItemId: ID
+  "The gallery picture that is the cover."
+  coverItemId: ID
+  "The gallery picture that is the chat background."
+  chatBackgroundItemId: ID
+}
+
+"A place a picture of the gallery can take."
+enum PersonaMediaRole {
+  "The avatar (`avatarKey`)."
+  AVATAR
+  "The cover picture (`coverKey`)."
+  COVER
+  "The chat background (`chatBackgroundKey`)."
+  CHAT_BACKGROUND
 }
 
 "What a persona may use in a conversation."
@@ -111,8 +139,10 @@ type Persona {
   coverKey: String
   "Key of the chat background picture (never a URL); null for none."
   chatBackgroundKey: String
-  "Its pictures, at most 12, in order."
+  "Its pictures, at most 12, in order. Any member who reads the persona reads them all, `sensitive` included (the flag is the UI's to honour)."
   gallery: [PersonaGalleryItem!]!
+  "Which gallery picture holds the avatar, the cover and the chat background."
+  mediaRoles: PersonaMediaRoles!
   "The model a new conversation with it starts on."
   defaultModelId: String!
   "What it may use. `mcpServerIds` is empty for anyone but its owner."
@@ -151,13 +181,21 @@ type PersonaConnection {
   totalCount: Int!
 }
 
-"One picture of a gallery."
-input PersonaGalleryItemInput {
-  "The picture's media key."
+"A picture to add to a gallery."
+input PersonaGalleryNewItemInput {
+  "The key of a file the member uploaded to `/media/persona-avatars`."
   key: String! @constraint(maxLength: 64)
-  "What it shows."
-  description: String @constraint(maxLength: 200)
+  "One line saying what it shows, at most 140 characters; empty by default."
+  caption: String @constraint(maxLength: 140)
   "Whether the UI hides it until the member chooses to see it; false by default."
+  sensitive: Boolean
+}
+
+"What `updatePersonaGalleryItem` may change; a field left out is kept."
+input PersonaGalleryItemChanges {
+  "One line saying what it shows, at most 140 characters (no line break); empty clears it."
+  caption: String @constraint(maxLength: 140)
+  "Whether the UI hides it until the member chooses to see it."
   sensitive: Boolean
 }
 
@@ -213,12 +251,10 @@ input UpdatePersonaInput {
   age: Int @constraint(min: 0, max: 150)
   "What it says to open a conversation."
   greeting: String @constraint(maxLength: 500)
-  "A media key for its cover picture."
+  "A media key for its cover picture: a file the member uploaded to `/media/persona-avatars` and that is not in the gallery (a gallery picture is set with `setPersonaMediaRole`); null removes it."
   coverKey: String @constraint(maxLength: 64)
-  "A media key for the chat background."
+  "A media key for the chat background, as `coverKey`; null removes it."
   chatBackgroundKey: String @constraint(maxLength: 64)
-  "Its pictures, at most 12, replacing the list."
-  gallery: [PersonaGalleryItemInput!] @constraint(maxItems: 12)
   "Everything that says who it is, free text (at most 20000 characters). See `Persona.description`."
   description: String @constraint(maxLength: 20000)
   "The setting of the conversation, at most 2000 characters; empty clears it."
@@ -288,7 +324,7 @@ extend type Mutation {
   `personas.errors.adult-not-confirmed` (the member has not called
   `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
   not unfiltered). `validation.errors.invalid` on `coverKey`,
-  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   createPersona("The persona." input: CreatePersonaInput!): Persona!
 
@@ -303,7 +339,7 @@ extend type Mutation {
   `personas.errors.adult-not-confirmed` (the member has not called
   `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
   not unfiltered). `validation.errors.invalid` on `coverKey`,
-  `chatBackgroundKey` or `gallery.<i>.key` for a key that is not a media key.
+  `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   updatePersona(
     "The persona's id."
@@ -373,4 +409,80 @@ extend type Mutation {
     "The featured personas' ids, in the wanted order (at most 100, each once)."
     ids: [ID!]! @constraint(maxItems: 100, maxLength: 64)
   ): [Persona!]!
+}
+
+extend type Mutation {
+  """
+  Adds the pictures the member uploaded to `/media/persona-avatars` (one upload
+  each, a file up to 10 MiB) to the end of a persona's gallery, all or nothing.
+  Several at once: upload each file, then call this once with every key. The
+  owner only: 404 `personas.errors.not-found`, 403 `personas.errors.not-owner`.
+  409 `personas.errors.gallery-full` (on `items`) when the gallery would pass 12
+  pictures, 409 `personas.errors.version-conflict` when the persona changed
+  since it was read; `validation.errors.invalid` on `items.<i>.key` for a key
+  that is not the member's upload or is already in the gallery (or twice in the
+  batch), on `items.<i>.caption` for a line break. Files are kept.
+  """
+  addPersonaGalleryItems(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "The pictures, 1 to 12, in the order they are added."
+    items: [PersonaGalleryNewItemInput!]! @constraint(minItems: 1, maxItems: 12)
+  ): Persona!
+
+  """
+  Puts the gallery in this order. `ids` must be exactly the current pictures'
+  ids, each once (all or nothing): `validation.errors.invalid` on `ids.<i>` for
+  an unknown or repeated id, on `ids` for a missing one. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  reorderPersonaGallery(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "Every picture's id, in the wanted order."
+    ids: [ID!]! @constraint(maxItems: 12, maxLength: 64)
+  ): Persona!
+
+  """
+  Changes a picture's caption or sensitive flag. 404
+  `personas.errors.gallery-item-not-found` for an id that is not in the gallery.
+  The owner only, as `addPersonaGalleryItems`.
+  """
+  updatePersonaGalleryItem(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "The picture's id."
+    itemId: ID! @constraint(maxLength: 64)
+    "The changes."
+    input: PersonaGalleryItemChanges!
+  ): Persona!
+
+  """
+  Removes a picture from the gallery. A role (avatar, cover, chat background)
+  that used it is cleared, never kept: set it again from another picture or a
+  separate upload. The file is kept, as everywhere. 404
+  `personas.errors.gallery-item-not-found`. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  removePersonaGalleryItem(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "The picture's id."
+    itemId: ID! @constraint(maxLength: 64)
+  ): Persona!
+
+  """
+  Makes a gallery picture the avatar, the cover or the chat background: the
+  role points at the picture's file, which is not copied. A null `itemId`
+  clears the role. 404 `personas.errors.gallery-item-not-found`. The owner
+  only, as `addPersonaGalleryItems`.
+  """
+  setPersonaMediaRole(
+    "The persona's id."
+    personaId: ID! @constraint(maxLength: 64)
+    "The role to set."
+    role: PersonaMediaRole!
+    "The picture's id; null clears the role."
+    itemId: ID @constraint(maxLength: 64)
+  ): Persona!
 }
