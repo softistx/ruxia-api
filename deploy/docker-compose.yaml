@@ -255,7 +255,7 @@ services:
 
   # The embeddings of the projects' documents: nomic-embed-text, on the CPU.
   ollama-embed:
-    image: ollama/ollama:0.40.18
+    image: ollama/ollama:0.40.19
     container_name: ruxia-ollama-embed
     restart: unless-stopped
     networks: [embed, egress]
@@ -278,7 +278,7 @@ services:
   # wait for it: a document indexed before the pull ends is FAILED
   # EMBEDDINGS_UNAVAILABLE or retried, and `reindexProjectDocument` brings it back.
   ollama-pull:
-    image: ollama/ollama:0.40.18
+    image: ollama/ollama:0.40.19
     container_name: ruxia-ollama-pull
     restart: "no"
     entrypoint: ["ollama", "pull", "nomic-embed-text"]
@@ -299,7 +299,7 @@ services:
   # the API shares, to be reached.
   # Read-only, with no capability but those its entrypoint needs to drop root.
   searxng:
-    image: searxng/searxng:2026.11.30-ac80ddb03
+    image: searxng/searxng:2026.12.1-21ec6283b
     container_name: ruxia-searxng
     restart: unless-stopped
     read_only: true
