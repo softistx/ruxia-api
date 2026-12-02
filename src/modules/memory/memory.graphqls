@@ -1,4 +1,4 @@
-"Who wrote a remembered fact."
+"Who wrote a journal entry."
 enum MemorySource {
   "The persona's model, through a confirmed `remember`."
   MODEL
@@ -58,7 +58,7 @@ extend type Mutation {
   addMemoryItem(
     "The persona."
     personaId: ID!
-    "The fact; at most 500 characters once trimmed."
+    "The entry; at most 500 characters once trimmed."
     text: String! @constraint(maxLength: 2000)
     "Fact or moment; a fact when absent."
     kind: MemoryKind = FACT
@@ -72,7 +72,7 @@ extend type Mutation {
     "The new kind; unchanged when absent."
     kind: MemoryKind
   ): MemoryItem!
-  "Deletes one of the member's facts and answers its id."
+  "Deletes one of the member's entries and answers its id."
   deleteMemoryItem("The item." id: ID!): ID!
   "Deletes every fact the member has for a persona and answers how many."
   clearMemory("The persona." personaId: ID!): Int!

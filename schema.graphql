@@ -1012,7 +1012,7 @@ enum MemoryKind {
   MOMENT
 }
 
-"""Who wrote a remembered fact."""
+"""Who wrote a journal entry."""
 enum MemorySource {
   """The persona's model, through a confirmed `remember`."""
   MODEL
@@ -1311,7 +1311,7 @@ type Mutation {
     kind: MemoryKind = FACT
     """The persona."""
     personaId: ID!
-    """The fact; at most 500 characters once trimmed."""
+    """The entry; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
   """
@@ -1448,7 +1448,7 @@ type Mutation {
     """The server."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
-  """Deletes one of the member's facts and answers its id."""
+  """Deletes one of the member's entries and answers its id."""
   deleteMemoryItem(
     """The item."""
     id: ID!
