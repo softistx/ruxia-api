@@ -94,4 +94,29 @@ describe("a companion's single conversation over GraphQL", () => {
     });
     expect(codeOf(reset)).toBe("validation.errors.invalid-input");
   });
+
+  test("another member cannot open, reset or read the memory of the companion's thread", async () => {
+    const { ada, client, companion } = await member();
+    const mine = await client.query(OPEN_COMPANION_MUTATION, {
+      variables: { personaId: companion },
+    });
+    await ada.memory.add(companion, "Ada's fact", "user");
+    const bea = await memberOf(kit);
+    const theirs = kit.client(bea.token);
+    const open = await theirs.query(OPEN_COMPANION_MUTATION, {
+      variables: { personaId: companion },
+    });
+    expect(codeOf(open)).toBe("personas.errors.not-found");
+    const reset = await theirs.query(RESET_COMPANION_MUTATION, {
+      variables: { personaId: companion },
+    });
+    expect(codeOf(reset)).toBe("personas.errors.not-found");
+    expect(await ada.memory.list(companion)).toHaveLength(1);
+    const again = await client.query(OPEN_COMPANION_MUTATION, {
+      variables: { personaId: companion },
+    });
+    expect(again.data?.openCompanionConversation.id).toBe(
+      mine.data?.openCompanionConversation.id,
+    );
+  });
 });

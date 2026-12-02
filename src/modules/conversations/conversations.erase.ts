@@ -8,7 +8,7 @@ import { exportPlace } from "./conversations.media";
 // What the services need of the erasure: a conversation's content goes for
 // good, the conversation itself stays. `ConversationEraser` implements it.
 export interface ConversationErasure {
-  erase(conversationId: ObjectId): Promise<void>;
+  erase(conversationId: ObjectId, before?: Date): Promise<void>;
 }
 
 // Deletes everything a conversation holds, for good: its exports (the files
@@ -27,15 +27,23 @@ export class ConversationEraser implements ConversationErasure {
     private readonly artifacts: Pick<ArtifactsPurge, "ofConversation">,
   ) {}
 
-  async erase(conversationId: ObjectId) {
+  // `before` limits it to what was created up to that instant (the reset's
+  // own write): a send that starts after it keeps its new messages.
+  async erase(conversationId: ObjectId, before?: Date) {
+    const cut = before === undefined ? {} : { createdAt: { $lte: before } };
     const exports = this.mongo.db.conversationExports.raw;
-    for (const file of await exports.find({ conversationId }).toArray()) {
+    for (const file of await exports
+      .find({ conversationId, ...cut })
+      .toArray()) {
       await this.media.delete(exportPlace(file.key));
     }
-    await exports.deleteMany({ conversationId });
-    await this.attachments.ofConversation(conversationId);
-    await this.artifacts.ofConversation(conversationId);
-    await this.mongo.db.proposedActions.raw.deleteMany({ conversationId });
-    await this.mongo.db.messages.raw.deleteMany({ conversationId });
+    await exports.deleteMany({ conversationId, ...cut });
+    await this.attachments.ofConversation(conversationId, before);
+    await this.artifacts.ofConversation(conversationId, before);
+    await this.mongo.db.proposedActions.raw.deleteMany({
+      conversationId,
+      ...cut,
+    });
+    await this.mongo.db.messages.raw.deleteMany({ conversationId, ...cut });
   }
 }

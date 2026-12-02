@@ -57,8 +57,9 @@ export class CompanionService {
     if (persona.type !== "companion") throw notACompanion();
     const thread = await this.conversations.open(personaId);
     await this.idle.require(thread);
-    const fresh = await this.restart(thread._id, persona, scenario);
-    await this.erasure.erase(thread._id);
+    const at = this.now();
+    const fresh = await this.restart(thread._id, persona, scenario, at);
+    await this.erasure.erase(thread._id, at);
     await this.memory.clear(personaId);
     await this.dropRetired(persona._id);
     return fresh;
@@ -81,8 +82,8 @@ export class CompanionService {
     id: ObjectId,
     persona: { name: string; avatarKey: string | null; defaultModelId: string },
     scenario: string | null | undefined,
+    at: Date,
   ) {
-    const at = this.now();
     const kept = (await this.models.enabled(persona.defaultModelId))
       ? { modelId: persona.defaultModelId }
       : {};

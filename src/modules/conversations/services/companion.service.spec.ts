@@ -114,6 +114,26 @@ describe("CompanionService: reset", () => {
     expect(await ada.memory.list(personaId)).toHaveLength(0);
   });
 
+  test("a message written after the reset's own write is not erased", async () => {
+    const ada = await memberWith("Hello back");
+    const lia = await companion(ada);
+    const personaId = String(lia._id);
+    const thread = await ada.conversations.open(personaId);
+    const sent = await ask(kit, ada, String(thread._id), "Hello");
+    const later = new Date(Date.now() + 60_000);
+    await appMongo.db.messages.raw.updateOne(
+      { _id: sent.userMessage._id },
+      { $set: { createdAt: later } },
+    );
+    await ada.companion.reset(personaId, null);
+    const left = await appMongo.db.messages.raw
+      .find({ conversationId: thread._id })
+      .toArray();
+    expect(left.map((m) => String(m._id))).toEqual([
+      String(sent.userMessage._id),
+    ]);
+  });
+
   test("the member's retired threads of the persona are erased too", async () => {
     const ada = await memberWith();
     const lia = await companion(ada);
