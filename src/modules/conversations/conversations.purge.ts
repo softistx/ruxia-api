@@ -13,6 +13,8 @@ export const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // Conversations read per batch, and how long one tick may keep taking batches.
 export const PURGE_BATCH = 100;
+// Soft-deleted messages (a branch the member deleted) taken per read.
+export const MESSAGE_PURGE_BATCH = 500;
 export const PURGE_BUDGET_MS = 5 * 60 * 1000;
 // The longest one conversation may take: well under the hold, so a purge that
 // hangs is given up on before another may take its conversation over.
@@ -21,7 +23,10 @@ export const PURGE_DEADLINE_MS = 5 * 60 * 1000;
 export interface PurgePorts {
   mongo: Pick<AppMongo, "db">;
   media: Pick<MediaBucket, "delete">;
-  attachments: Pick<AttachmentsPurge, "ofConversation" | "sweepUnlinked">;
+  attachments: Pick<
+    AttachmentsPurge,
+    "ofConversation" | "ofMessages" | "sweepUnlinked"
+  >;
   artifacts: Pick<ArtifactsPurge, "ofConversation">;
   ticker: Ticker;
   now: () => Date;
@@ -85,6 +90,7 @@ export class ConversationsPurge {
         purged += taken;
         if (due.length < this.ports.batch || taken === 0 || over()) break;
       }
+      await this.sweepMessages(over);
       await this.sweepUploads();
     } catch (error) {
       this.ports.log(`purge failed: ${(error as Error).name}`);
@@ -92,6 +98,39 @@ export class ConversationsPurge {
       this.running = false;
     }
     return purged;
+  }
+
+  // The messages a member deleted (a branch, in a conversation still live)
+  // more than the purge delay ago: their files, proposed actions and records go
+  // for good, as a deleted conversation's do. The messages are deleted last and
+  // only while still deleted before the cut-off, so a failure leaves them for
+  // the next tick and a restore (refused past the window) is never undone.
+  private async sweepMessages(over: () => boolean) {
+    const { mongo, attachments } = this.ports;
+    for (;;) {
+      if (over()) return;
+      const before = new Date(
+        this.ports.now().getTime() - (await this.ports.restoreWindowMs()),
+      );
+      const found = await mongo.db.messages.raw
+        .find(
+          { deletedAt: { $ne: null, $lt: before } },
+          { projection: { _id: 1 } },
+        )
+        .limit(MESSAGE_PURGE_BATCH)
+        .toArray();
+      if (found.length === 0) return;
+      const ids = found.map((message) => message._id);
+      await attachments.ofMessages(ids);
+      await mongo.db.proposedActions.raw.deleteMany({
+        messageId: { $in: ids },
+      });
+      await mongo.db.messages.raw.deleteMany({
+        _id: { $in: ids },
+        deletedAt: { $ne: null, $lt: before },
+      });
+      if (found.length < MESSAGE_PURGE_BATCH) return;
+    }
   }
 
   // The uploads no message carried within 24 hours: files and records.
