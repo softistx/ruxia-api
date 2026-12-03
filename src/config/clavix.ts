@@ -8,7 +8,7 @@ import { clavixEnv } from "@softistx/alxia-clavix/env";
 import { redisDpopReplayStore } from "@softistx/alxia-redis";
 import type { Auth } from "../auth/auth";
 import { type Viewer, viewerOf } from "../auth/viewer";
-import { janusIdOfSub } from "../modules/members/members.lookup";
+import { janusIdOfSub } from "../modules/members/members.janus";
 import { appMongo, databaseOf } from "./db";
 import { redis } from "./redis";
 

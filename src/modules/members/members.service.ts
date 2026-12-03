@@ -7,7 +7,7 @@ import type { MemberSettingsInput } from "../../generated/graphql/resolvers";
 import { toConnection } from "../../shared/pagination";
 import { authCall } from "../accounts";
 import { invalidCursor, lastAdmin, notFound } from "./members.errors";
-import { janusIdOf } from "./members.lookup";
+import { janusIdOf } from "./members.janus";
 import type { MemberDocument } from "./members.model";
 import { settingsPatch } from "./members.utils";
 
@@ -18,7 +18,6 @@ const LIVE = { movedTo: { $exists: false } };
 // the management, member for the own settings). The role is janus's, read
 // from `auth.roles`, never stored on the document. Janus keeps the id a
 // re-keyed member had (`janusIdOf`), so every call to it goes by that id.
-
 export class MembersService {
   constructor(
     private readonly mongo: AppMongo,
@@ -170,7 +169,9 @@ export class MembersService {
           ...LIVE,
         })
         .toArray()
-    ).map(janusIdOf);
+    )
+      .map(janusIdOf)
+      .filter((id) => admins.includes(id));
     if (!active.includes(janusId)) return;
     if (active.every((admin) => admin === janusId)) throw lastAdmin();
   }
