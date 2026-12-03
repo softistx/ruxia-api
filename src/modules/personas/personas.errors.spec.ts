@@ -8,6 +8,8 @@ import {
   matureAgeRequired,
   matureModelFiltered,
   matureNotAllowed,
+  maturePlayMode,
+  minorContent,
   modelUnavailable,
   notFound,
   notOwner,
@@ -26,6 +28,8 @@ describe("personas errors", () => {
       [matureNotAllowed(), "mature-not-allowed", 403],
       [adultNotConfirmed(), "adult-not-confirmed", 403],
       [matureModelFiltered(), "mature-model-filtered", 409],
+      [maturePlayMode(), "mature-play-mode", 403],
+      [minorContent(), "minor-content", 422],
       [galleryFull(), "gallery-full", 409],
       [galleryItemNotFound(), "gallery-item-not-found", 404],
     ] as const;
@@ -44,7 +48,7 @@ describe("personas errors", () => {
     expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all eleven", () => {
-    expect(codes).toHaveLength(11);
+  test("the inventory names all thirteen", () => {
+    expect(codes).toHaveLength(13);
   });
 });

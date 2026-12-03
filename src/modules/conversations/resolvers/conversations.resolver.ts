@@ -25,6 +25,14 @@ export const conversations: Resolvers = {
       requireMember(ctx);
       return ctx.services.conversations.start(input);
     },
+    openCompanionConversation: (_, { personaId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.conversations.open(personaId);
+    },
+    resetCompanionConversation: (_, { personaId, scenario }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.companion.reset(personaId, scenario);
+    },
     setConversationModel: (_, { id, modelId }, ctx) => {
       requireMember(ctx);
       return ctx.services.conversations.setModel(id, modelId);

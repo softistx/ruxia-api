@@ -1,0 +1,5 @@
+{
+  "conversations.errors.not-a-companion": "Seul un compagnon a une conversation unique et peut être réinitialisé.",
+  "conversations.errors.companion-thread": "La conversation d'un compagnon ne peut pas être supprimée : réinitialisez-la pour repartir de zéro.",
+  "conversations.errors.too-many-resets": "Vous réinitialisez trop souvent : réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
+}

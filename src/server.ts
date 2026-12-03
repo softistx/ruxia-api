@@ -28,6 +28,12 @@ import {
   PROBE_TIMEOUT_MS,
 } from "./modules/models";
 import {
+  AVATAR_PURGE_INTERVAL_MS,
+  AVATAR_UNLINKED_TTL_MS,
+  AvatarsSweep,
+  PersonaAvatarsPurge,
+} from "./modules/personas";
+import {
   DocumentIndexer,
   ensureVectorIndex,
   IndexingWorker,
@@ -186,9 +192,22 @@ const voicePurge = new VoiceClipsPurge({
   log: (message) => console.warn(message),
 });
 voicePurge.start();
+// The daily sweep of the avatar uploads no persona carries.
+const avatarsPurge = new PersonaAvatarsPurge({
+  avatars: new AvatarsSweep(appMongo, serverMedia, (message) =>
+    console.warn(message),
+  ),
+  ticker: intervalTicker,
+  now: () => new Date(),
+  intervalMs: AVATAR_PURGE_INTERVAL_MS,
+  ttlMs: AVATAR_UNLINKED_TTL_MS,
+  log: (message) => console.warn(message),
+});
+avatarsPurge.start();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     voicePurge.stop();
+    avatarsPurge.stop();
     projectsPurge.stop();
     void indexing.stop();
   });

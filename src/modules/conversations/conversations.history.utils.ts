@@ -1,6 +1,7 @@
 import type { Message, Part } from "@softistx/ai-core";
 import type { StoredMessage } from "@softistx/ai-memory";
 import { isAttachment, standIn } from "../attachments";
+import { withoutThoughts } from "../personas";
 import type { MessageDocument, MessageTurn, StoredPart } from "./models";
 
 // The stored parts are the SDK's `Part`s, flat: the cast only widens a tool
@@ -127,3 +128,23 @@ export function startOnMember(messages: readonly Message[]): Message[] {
     ...kept,
   ];
 }
+
+// The path as a roleplay character reads it: the member's ((thoughts)) are
+// taken out of their text parts (their *actions* stay), and a member message
+// left with nothing says "..." so its turn is not lost. The stored messages
+// are untouched; only the copies the model reads change.
+export const withoutMemberThoughts = (
+  path: readonly MessageDocument[],
+): MessageDocument[] =>
+  path.map((doc) => {
+    if (doc.role !== "user") return doc;
+    const parts = doc.parts.flatMap((part): StoredPart[] => {
+      if (part.type !== "text" || !("text" in part)) return [part];
+      const text = withoutThoughts(String(part.text));
+      return text === "" ? [] : [{ ...part, text }];
+    });
+    return {
+      ...doc,
+      parts: parts.length > 0 ? parts : [{ type: "text", text: "..." }],
+    };
+  });

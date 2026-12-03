@@ -55,6 +55,9 @@ export const personas = defineCollection({
     // An adult persona: needs `age >= 18`, a team that allows it, a member who
     // confirmed being 18 or older and an unfiltered model.
     mature: z.boolean().default(false),
+    // The roleplay convention (actions, thoughts, other characters) in the
+    // system prompt: always on for a companion, this switch for an assistant.
+    roleplay: z.boolean().default(false),
     age: z.number().int().min(0).max(150).nullable().default(null),
     // One line; empty reads as the first sentence of the description.
     tagline: z.string().trim().max(160).default(""),

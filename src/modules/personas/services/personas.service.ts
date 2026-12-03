@@ -117,7 +117,10 @@ export class PersonasService {
   // The signed-in member's own personas, most recently changed first.
   async list(args: Page) {
     return this.page(args, {
-      filter: { ownerId: this.actor },
+      // Play hides the member's mature personas too.
+      filter: this.checks.inPlay
+        ? { ownerId: this.actor, mature: { $ne: true } }
+        : { ownerId: this.actor },
       orderBy: "updatedAt",
       direction: "desc",
       scope: cursorScopeOf("personas", [this.actor]),
@@ -162,7 +165,10 @@ export class PersonasService {
   // when the team switched mature personas off); anyone else as `find`.
   async view(id: string): Promise<PersonaDocument> {
     const found = await this.read(id);
-    if (!ownedBy(found, this.actor)) await this.checks.requireOpenable(found);
+    // In Play even the owner's mature persona is closed.
+    if (!ownedBy(found, this.actor) || this.checks.inPlay) {
+      await this.checks.requireOpenable(found);
+    }
     return found;
   }
 
@@ -181,7 +187,7 @@ export class PersonasService {
   async sealed(persona: PersonaDocument) {
     return (
       persona.mature &&
-      !ownedBy(persona, this.actor) &&
+      (this.checks.inPlay || !ownedBy(persona, this.actor)) &&
       !(await this.checks.matureOpen())
     );
   }
@@ -218,6 +224,7 @@ export class PersonasService {
       ]);
     }
     await this.checks.requireModel(defaultModelId);
+    this.checks.requireNoMinorContent([input.name, input.description]);
     const profile = profileOf(input);
     await this.checks.requireMature({ ...profile, modelId: defaultModelId });
     return this.personas.create({
@@ -250,6 +257,13 @@ export class PersonasService {
       )),
     ];
     if (issues.length > 0) throw invalidInput(issues);
+    this.checks.requireNoMinorContent([
+      input.name,
+      input.tagline,
+      input.description,
+      input.scenario,
+      input.greeting,
+    ]);
     if (
       typeof input.defaultModelId === "string" &&
       input.defaultModelId !== persona.defaultModelId
@@ -292,6 +306,7 @@ export class PersonasService {
     return this.personas.create({
       type: source.type,
       mature: source.mature,
+      roleplay: source.roleplay,
       age: source.age,
       greeting: source.greeting,
       coverKey: source.coverKey,

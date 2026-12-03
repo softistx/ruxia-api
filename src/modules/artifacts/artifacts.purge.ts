@@ -7,7 +7,12 @@ export class ArtifactsPurge {
   constructor(private readonly mongo: Pick<AppMongo, "db">) {}
 
   // Deletes the artifacts of a purged conversation.
-  async ofConversation(conversationId: ObjectId) {
-    await this.mongo.db.artifacts.raw.deleteMany({ conversationId });
+  // `only` limits it to those ids: what was written since stays.
+  async ofConversation(conversationId: ObjectId, only?: readonly ObjectId[]) {
+    await this.mongo.db.artifacts.raw.deleteMany(
+      only === undefined
+        ? { conversationId }
+        : { conversationId, _id: { $in: [...only] } },
+    );
   }
 }

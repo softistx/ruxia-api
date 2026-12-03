@@ -102,8 +102,9 @@ export class ExportsService {
     const before = await raw.findOneAndUpdate(
       { conversationId, format },
       {
-        $set: { key, ownerId: this.actor.id, updatedAt: at },
-        $setOnInsert: { _id: new ObjectId(), createdAt: at },
+        // A replacing export is a new one: its own createdAt.
+        $set: { key, ownerId: this.actor.id, createdAt: at, updatedAt: at },
+        $setOnInsert: { _id: new ObjectId() },
       },
       { upsert: true, returnDocument: "before" },
     );

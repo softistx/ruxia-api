@@ -8,7 +8,7 @@ import { appMongo } from "../../config/db";
 
 const CREATE_PERSONA_MUTATION = graphql(`
   mutation CreatePersona($input: CreatePersonaInput!) {
-    createPersona(input: $input) { id ownerId mine name avatarKey tagline description scenario
+    createPersona(input: $input) { id ownerId mine name avatarKey tagline description scenario roleplay
       defaultModelId tools { webSearch artifacts memory mcpServerIds }
       projectIds voiceId visibility featured featuredRank version }
   }
@@ -16,7 +16,7 @@ const CREATE_PERSONA_MUTATION = graphql(`
 
 const UPDATE_PERSONA_MUTATION = graphql(`
   mutation UpdatePersona($id: ID!, $input: UpdatePersonaInput!) {
-    updatePersona(id: $id, input: $input) { id name visibility featured version
+    updatePersona(id: $id, input: $input) { id name visibility featured version roleplay
       description scenario tagline tools { webSearch mcpServerIds } projectIds }
   }
 `);
@@ -29,7 +29,7 @@ const CREATE_MCP_SERVER_MUTATION = graphql(`
 
 const DUPLICATE_PERSONA_MUTATION = graphql(`
   mutation DuplicatePersona($id: ID!) {
-    duplicatePersona(id: $id) { id name mine visibility }
+    duplicatePersona(id: $id) { id name mine visibility roleplay }
   }
 `);
 
@@ -256,6 +256,35 @@ describe("personas over /graphql", () => {
         other === admin ? "personas.errors.not-found" : "auth.errors.forbidden",
       );
     }
+  });
+
+  test("the roleplay switch is off by default, set on create or update, kept by a copy, never nulled", async () => {
+    const kit = authApp();
+    const ada = await signedInAccount(kit);
+    const client = kit.client(ada.token);
+    const plain = await client.query(CREATE_PERSONA_MUTATION, {
+      variables: { input: { name: "Plain", defaultModelId: model } },
+    });
+    expect(plain.data?.createPersona.roleplay).toBe(false);
+    const made = await client.query(CREATE_PERSONA_MUTATION, {
+      variables: {
+        input: { name: "Actor", defaultModelId: model, roleplay: true },
+      },
+    });
+    expect(made.data?.createPersona.roleplay).toBe(true);
+    const id = made.data?.createPersona.id ?? "";
+    const copy = await client.query(DUPLICATE_PERSONA_MUTATION, {
+      variables: { id },
+    });
+    expect(copy.data?.duplicatePersona.roleplay).toBe(true);
+    const off = await client.query(UPDATE_PERSONA_MUTATION, {
+      variables: { id, input: { roleplay: false } },
+    });
+    expect(off.data?.updatePersona.roleplay).toBe(false);
+    const cleared = await client.query(UPDATE_PERSONA_MUTATION, {
+      variables: { id, input: { roleplay: null } },
+    });
+    expect(codeOf(cleared)).toBe("validation.errors.invalid-input");
   });
 
   test("a team persona is readable by others, never editable, and in the catalogue", async () => {

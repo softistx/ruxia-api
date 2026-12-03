@@ -110,7 +110,7 @@ messages, attachments, memory or projects.
 """
 type AdminSettings {
   """
-  Whether members may make and open mature personas; true until an administrator forbids them.
+  Whether members may make and open mature personas; true by default; an administrator may forbid them.
   """
   allowMaturePersonas: Boolean!
   """
@@ -501,6 +501,10 @@ input CreatePersonaInput {
   mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
+  """
+  roleplay: Boolean
   """What it is for; ASSISTANT by default."""
   type: PersonaType
 }
@@ -977,7 +981,7 @@ type MemberUsage {
 }
 
 """
-One fact a persona remembers about the signed-in member (spec 4.8). Only its
+One entry of the relationship journal: a fact a persona remembers about the signed-in member (spec 4.8). Only its
 owner reads it: another member gets `memory.errors.not-found`, and so does the
 admin.
 """
@@ -986,6 +990,8 @@ type MemoryItem {
   createdAt: DateTime!
   """The item's id."""
   id: ID!
+  """Whether it is a fact or a moment."""
+  kind: MemoryKind!
   """The persona it belongs to."""
   personaId: ID!
   """Who wrote it."""
@@ -996,7 +1002,17 @@ type MemoryItem {
   updatedAt: DateTime!
 }
 
-"""Who wrote a remembered fact."""
+"""What a journal entry is."""
+enum MemoryKind {
+  """A lasting fact about the member: a name, a preference, a constraint."""
+  FACT
+  """
+  A moment the member and the persona shared, dated by when it was added.
+  """
+  MOMENT
+}
+
+"""Who wrote a journal entry."""
 enum MemorySource {
   """The persona's model, through a confirmed `remember`."""
   MODEL
@@ -1287,13 +1303,15 @@ type Mutation {
     code: String! @constraint(maxLength: 20)
   ): RecoveryCodes!
   """
-  Adds a fact the member wrote (source USER). 409 `memory.errors.full` past 200
-  items for the persona; `text` is refused when blank or past 500 characters.
+  Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
+  items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
   """
   addMemoryItem(
+    """Fact or moment; a fact when absent."""
+    kind: MemoryKind = FACT
     """The persona."""
     personaId: ID!
-    """The fact; at most 500 characters once trimmed."""
+    """The entry; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
   """
@@ -1313,7 +1331,9 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
-  """Deletes every fact the member has for a persona and answers how many."""
+  """
+  Deletes every entry, facts and moments, the member has for a persona and answers how many.
+  """
   clearMemory(
     """The persona."""
     personaId: ID!
@@ -1414,7 +1434,9 @@ type Mutation {
   Soft-deletes one of the member's conversations; it can be restored for 30
   days, then it is purged with its messages and exports. 404
   `conversations.errors.not-found`; 409 `conversations.errors.run-in-progress`
-  while an answer is being written (stop it first).
+  while an answer is being written (stop it first); 409
+  `conversations.errors.companion-thread` for a companion's thread (reset it
+  instead).
   """
   deleteConversation(
     """The conversation's id."""
@@ -1428,7 +1450,7 @@ type Mutation {
     """The server."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
-  """Deletes one of the member's facts and answers its id."""
+  """Deletes one of the member's entries and answers its id."""
   deleteMemoryItem(
     """The item."""
     id: ID!
@@ -1568,6 +1590,19 @@ type Mutation {
   markConversationRead(
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
+  Opens the member's one conversation with a COMPANION persona: the existing
+  thread, or a new one when there is none (its first run opens with the
+  persona's greeting, shown before as `Persona.greetingShown`). Two calls at
+  once return the same thread. `startConversation` on a companion does the
+  same. An ASSISTANT has as many conversations as the member starts, so 409
+  `conversations.errors.not-a-companion` for one; 404 for an unknown or
+  unreadable persona.
+  """
+  openCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
   ): Conversation!
   """Starts the registration of a passkey for the viewer."""
   passkeyRegistrationOptions: PasskeyChallenge!
@@ -1742,6 +1777,26 @@ type Mutation {
   `auth.errors.too-many-attempts` past five mailed codes in 10 minutes.
   """
   requestStepUp: StepUpChallenge!
+  """
+  Starts the companion's thread afresh, for good (there is no undo): erases its
+  messages (every branch), attachments, artifacts and exports with their files,
+  clears the member's memory of the persona, and puts the thread back to a new
+  one: no title, project or pin, the persona's default model, and the new scene
+  `scenario` when given (blank or absent follows the persona's own). It is the
+  same conversation, so the member still has exactly one. Only the member's
+  own data is touched. 409 `conversations.errors.not-a-companion` for an
+  assistant; 409 `conversations.errors.run-in-progress` while an answer is
+  being written (stop it first); 429 `conversations.errors.too-many-resets`
+  past 6 resets an hour (burst 3).
+  """
+  resetCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+    """
+    The new scene (at most 2000 characters; macros allowed); blank or null follows the persona's scenario.
+    """
+    scenario: String @constraint(maxLength: 2000)
+  ): Conversation!
   """
   Sets a new password from a reset link's token, and signs the account out
   everywhere: sign in again after it. 400 `auth.errors.invalid-token`, 400
@@ -1996,7 +2051,10 @@ type Mutation {
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
-  is unknown or not enabled (an offline Ollama model is accepted).
+  is unknown or not enabled (an offline Ollama model is accepted). For a
+  COMPANION persona the member has one thread: the existing one is returned
+  (the model and scenario only apply when it is created), see
+  `openCompanionConversation`.
   """
   startConversation(
     """The persona and the model."""
@@ -2057,11 +2115,13 @@ type Mutation {
     input: MemberSettingsInput!
   ): MemberSettings!
   """
-  Replaces the text of one of the member's facts. 404 `memory.errors.not-found` for any other.
+  Replaces the text, and the kind when given, of one of the member's entries. 404 `memory.errors.not-found` for any other.
   """
   updateMemoryItem(
     """The item."""
     id: ID!
+    """The new kind; unchanged when absent."""
+    kind: MemoryKind
     """The new text; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
@@ -2274,6 +2334,15 @@ type Persona {
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
+  """
+  Whether it plays by the roleplay convention: *actions and narration* between
+  asterisks, ((thoughts)) between double parentheses, another character's line
+  starting with its name in bold (`**Marc :**`). A COMPANION always does, whatever
+  this says; for an ASSISTANT it is the "Jeu de role" switch of Comportement. The
+  member's ((thoughts)) are then hidden from the model, and read-aloud keeps only
+  speech.
+  """
+  roleplay: Boolean!
   """
   The setting of the conversation, at most 2000 characters; empty for none. The
   system prompt carries it as a section of its own, apart from the description.
@@ -2752,6 +2821,8 @@ type Query {
   persona the member cannot read.
   """
   memoryItems(
+    """Only the entries of this kind; every kind when absent."""
+    kind: MemoryKind
     """The persona."""
     personaId: ID!
   ): [MemoryItem!]!
@@ -3159,6 +3230,10 @@ input UpdatePersonaInput {
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """
+  Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
+  """
+  roleplay: Boolean
   """
   The setting of the conversation, at most 2000 characters; empty clears it.
   """

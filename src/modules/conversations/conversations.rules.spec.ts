@@ -13,9 +13,11 @@ import {
   languageName,
   parentIssues,
   purgeAt,
+  screened,
   statusOf,
   systemOf,
 } from "./conversations.rules";
+import type { Finish } from "./services/run-messages.service";
 
 describe("statusOf", () => {
   test("maps every end reason", () => {
@@ -276,5 +278,35 @@ describe("purgeAt", () => {
     expect(
       purgeAt(deleted, RESTORE_WINDOW_MS).getTime() - deleted.getTime(),
     ).toBe(RESTORE_WINDOW_MS);
+  });
+});
+
+describe("screened", () => {
+  const done = (text: string): Finish => ({
+    status: "done",
+    parts: [{ type: "text", text }],
+    usage: null,
+    cost: 0,
+    finishReason: "end",
+    errorCode: null,
+  });
+
+  test("an answer pairing sexual content with a minor is blanked and fails MINOR_CONTENT", () => {
+    const answer = done("She is a 14 year old girl having sex.");
+    expect(screened(answer)).toMatchObject({
+      status: "failed",
+      parts: [],
+      errorCode: "MINOR_CONTENT",
+    });
+    expect(
+      screened(done("The schoolgirl undresses and they have sex.")),
+    ).toMatchObject({ errorCode: "MINOR_CONTENT" });
+  });
+
+  test("any other answer is returned as it is", () => {
+    const fine = done("She is a 30 year old pilot. They kiss.");
+    expect(screened(fine)).toBe(fine);
+    const adult = done("She is 25 years old. They have sex.");
+    expect(screened(adult)).toBe(adult);
   });
 });

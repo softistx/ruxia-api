@@ -6,7 +6,7 @@ import type {
   ConversationBudgets,
   ConversationModels,
 } from "../conversations.integrity";
-import { finishOf } from "../conversations.rules";
+import { finishOf, screened } from "../conversations.rules";
 import { FINALISE_FAILED, INTERRUPTED } from "../conversations.run-codes";
 import { ShutdownError } from "../conversations.runtime";
 import { joinedText } from "../conversations.utils";
@@ -24,6 +24,8 @@ export interface Started {
   model: Model;
   // The conversation's first exchange: its end names the conversation.
   first: boolean;
+  // A roleplay persona: the member's ((thoughts)) stay out of the title call.
+  roleplay: boolean;
 }
 
 // What the end of a run needs.
@@ -59,13 +61,15 @@ export class RunEndService {
     const { runMessages, warn } = this.deps;
     const runId = String(exchange.assistant._id);
     try {
-      const finish = finishOf({
-        result,
-        events,
-        model: exchange.model,
-        abortReason,
-        warn,
-      });
+      const finish = screened(
+        finishOf({
+          result,
+          events,
+          model: exchange.model,
+          abortReason,
+          warn,
+        }),
+      );
       finish.untrusted = untrusted;
       if (error instanceof AiError) finish.errorCode = error.code;
       if (error instanceof ShutdownError) finish.errorCode = INTERRUPTED;
@@ -108,6 +112,7 @@ export class RunEndService {
         titles.name(exchange.conversation, {
           user: joinedText(exchange.user.parts),
           reply,
+          roleplay: exchange.roleplay,
         }),
       );
     }

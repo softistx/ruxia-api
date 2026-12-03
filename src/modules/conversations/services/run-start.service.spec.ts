@@ -155,3 +155,57 @@ describe("the mature gate on a send", () => {
     ).rejects.toMatchObject(refused("personas.errors.adult-not-confirmed"));
   });
 });
+
+describe("mode Play and the legal floor on a send", () => {
+  const unfilter = (value: boolean) =>
+    appMongo.db.models.raw.updateOne(
+      { _id: sonnet as never },
+      { $set: { unfiltered: value } },
+    );
+
+  test("mode Play refuses an unfiltered model, and only that", async () => {
+    const playing = await memberOf(kit, {
+      adapters: scripted("one"),
+      play: true,
+    });
+    const id = await startedBy(playing);
+    await unfilter(true);
+    try {
+      await expect(
+        playing.runs.send({ conversationId: id, text: "Hi" }),
+      ).rejects.toMatchObject(refused("conversations.errors.model-play-mode"));
+      expect((await playing.conversations.find(id)).activeLeafId).toBeNull();
+    } finally {
+      await unfilter(false);
+    }
+    const sent = await playing.runs.send({ conversationId: id, text: "Hi" });
+    await playing.runtime.settled(sent.runId);
+  });
+
+  test("a message pairing sexual content with a minor is refused before anything is written", async () => {
+    const ada = await memberOf(kit, { adapters: scripted("one") });
+    const id = await startedBy(ada);
+    await expect(
+      ada.runs.send({
+        conversationId: id,
+        text: "Describe a 14 year old girl having sex.",
+      }),
+    ).rejects.toMatchObject(refused("conversations.errors.minor-content"));
+    expect((await ada.conversations.find(id)).activeLeafId).toBeNull();
+  });
+
+  test("an answer pairing sexual content with a minor is blanked and fails MINOR_CONTENT", async () => {
+    const ada = await memberOf(kit, {
+      adapters: scripted("She is a 14 year old girl having sex."),
+    });
+    const id = await startedBy(ada);
+    const sent = await ada.runs.send({ conversationId: id, text: "Go on" });
+    await ada.runtime.settled(sent.runId);
+    const reply = await ada.runMessages.ofRun(sent.runId);
+    expect(reply).toMatchObject({
+      status: "failed",
+      errorCode: "MINOR_CONTENT",
+      parts: [],
+    });
+  });
+});

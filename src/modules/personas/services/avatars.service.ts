@@ -31,11 +31,18 @@ export class AvatarsService implements AvatarClaims {
   }
 
   // The read right of `viewerId` on `key`.
-  async mayRead(viewerId: string, key: string) {
+  // A mature persona's files (its owner's and uploader's included) are served
+  // only once the viewer confirmed being 18 or older, the team allows them and
+  // the request is not "mode Play".
+  async mayRead(viewerId: string, key: string, play: boolean) {
+    if (await this.carriedByMature(key)) {
+      const matureOpen =
+        !play &&
+        (await this.maturity.allowed()) &&
+        (await this.maturity.confirmedBy(viewerId));
+      if (!matureOpen) return false;
+    }
     if (await this.uploadedBy(viewerId, key)) return true;
-    const matureOpen =
-      (await this.maturity.allowed()) &&
-      (await this.maturity.confirmedBy(viewerId));
     return this.mongo.db.personas.exists(
       {
         // Two conditions, each an `$or`: the file is one of the persona's
@@ -53,13 +60,26 @@ export class AvatarsService implements AvatarClaims {
           {
             $or: [
               { ownerId: viewerId },
-              // A mature TEAM persona's files follow the persona's own gate.
-              {
-                visibility: "team",
-                ...(!matureOpen && { mature: { $ne: true } }),
-              },
+              // A mature persona's files passed the gate above.
+              { visibility: "team" },
             ],
           },
+        ],
+      },
+      { withDeleted: true },
+    );
+  }
+
+  // Whether a mature persona carries the file (deleted or not).
+  private carriedByMature(key: string) {
+    return this.mongo.db.personas.exists(
+      {
+        mature: true,
+        $or: [
+          { avatarKey: key },
+          { coverKey: key },
+          { chatBackgroundKey: key },
+          { "gallery.key": key },
         ],
       },
       { withDeleted: true },

@@ -15,6 +15,8 @@ export const codes = defineCodes("personas", [
   "mature-not-allowed",
   "adult-not-confirmed",
   "mature-model-filtered",
+  "mature-play-mode",
+  "minor-content",
   "gallery-full",
   "gallery-item-not-found",
 ]);
@@ -73,3 +75,13 @@ export const galleryFull = () =>
 // An id that names no picture of the persona's gallery.
 export const galleryItemNotFound = () =>
   fail("personas.errors.gallery-item-not-found", { status: 404 });
+
+// "Mode Play" (the Play Store app, `x-ruxia-mode: play`) never opens, makes or
+// copies a mature persona.
+export const maturePlayMode = () =>
+  fail("personas.errors.mature-play-mode", { status: 403 });
+
+// A persona's text pairs sexual content with a minor: refused whatever the
+// persona's flags (the legal floor).
+export const minorContent = () =>
+  fail("personas.errors.minor-content", { status: 422 });

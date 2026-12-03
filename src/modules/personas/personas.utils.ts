@@ -48,6 +48,7 @@ export const textOrNull = (text: string | null | undefined) => {
 export const profileOf = (input: CreatePersonaInput) => ({
   type: storedType(input.type ?? "ASSISTANT"),
   mature: input.mature ?? false,
+  roleplay: input.roleplay ?? false,
   age: input.age ?? null,
   description: input.description?.trim() ?? "",
 });
@@ -169,6 +170,7 @@ export function updatePatch(
     }),
     ...(given(input.type) && { type: storedType(input.type) }),
     ...(given(input.mature) && { mature: input.mature }),
+    ...(given(input.roleplay) && { roleplay: input.roleplay }),
     ...(input.age !== undefined && { age: input.age }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),

@@ -105,20 +105,27 @@ visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
   section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
   falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
 - **Gallery** (companions): up to 12 pictures `{ id, key, caption, sensitive }` in order, added several at once (all or nothing; the 13th is `gallery-full`), reordered (`reorderPersonaGallery`), captioned and flagged (`updatePersonaGalleryItem`, caption one line of at most 140 characters), removed (`removePersonaGalleryItem`); the avatar, the cover and the chat background are chosen from the gallery without copying the file (`setPersonaMediaRole`; `Persona.mediaRoles` says which picture holds each) or uploaded apart. Removing a picture clears the roles that used it. Only the owner changes the gallery; readers see it all, sensitive flag included. See CONTEXT.md, "Gallery".
-  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`, on by default; an administrator can forbid it), a member who
-  called `confirmAdult` and a model an administrator marked `unfiltered`.
+  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
+  called `confirmAdult` and a model an administrator marked `unfiltered`. The team allows them by
+  default (owner, 2026-12-02); an administrator may forbid them. "Mode Play" (header
+  `x-ruxia-mode: play`, the later Play Store app) refuses mature personas, their files and
+  unfiltered models. Sexual content involving a minor is refused whatever the flags (persona text,
+  member message, model output). See CONTEXT.md.
 - **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
   `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
   else their display name. Trimmed, one line, at most 60 characters; blank clears it. The rows
   outlive a soft-deleted persona. The member never sees raw macros in shown text:
   `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
   stay raw for editing).
+- **One conversation per companion** (owner, 2026-12-02): a member has one thread with each COMPANION persona (`openCompanionConversation`, or `startConversation`, returns it); assistants keep several. `resetCompanionConversation(personaId, scenario?)` erases it for good (messages, attachments, memory of that persona, scene, pins) and starts it afresh; older companion threads stay stored but unlisted. See CONTEXT.md.
+- **Roleplay convention**: a COMPANION always, an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`ROLEPLAY_BLOCK`, worded with `{{char}}`/`{{user}}`). Speech is plain text; `*actions and narration*` go between single asterisks; `((thoughts))` between double parentheses; another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). The member's `((thoughts))` are cut from the member messages sent to the model (their `*actions*` stay; stored messages are untouched); read-aloud keeps only speech (actions, narration and thoughts dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
 - **Creation is minimal**: name, type, optional avatar, a short description (the start of
   `description`), the mature flag and age, and the model (prefilled server-side). Everything else
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
   profile fields and `personality` into `description` as labelled paragraphs.
 - Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
-  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`.
+  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`,
+  `.mature-play-mode`, `.minor-content`.
 
 ### 4.4 `conversations`
 
@@ -184,12 +191,14 @@ PENDING | INDEXED | FAILED`.
 
 ### 4.8 `memory` (long-term, per persona and user)
 
-- `MemoryItem { id, ownerId, personaId, text, source: MODEL | USER, createdAt, updatedAt }`.
-- Tools given to a run when the persona enables memory: `remember(text)` (a proposed
+- `MemoryItem { id, ownerId, personaId, text, source: MODEL | USER, kind: FACT | MOMENT, createdAt, updatedAt }`:
+  the relationship journal. A fact is lasting; a moment is something shared, shown to the
+  model with its date. No affinity gauge.
+- Tools given to a run when the persona enables memory: `remember(text, kind)` (a proposed
   action shown to the user, auto-confirmed when the user set "remember without asking"),
   `forget(id)`. The persona's memory items are injected in the system prompt (capped,
   newest first).
-- The user lists, edits, deletes and adds items (`memoryItems(personaId)`,
+- The user lists (optionally by kind), edits, deletes and adds items (`memoryItems(personaId, kind)`,
   `updateMemoryItem`, `deleteMemoryItem`, `clearMemory(personaId)`).
 
 ### 4.9 `mcp-servers`
@@ -273,7 +282,7 @@ auto-play.
   through proposed actions; artifacts never run on the app origin.
 - Secrets: MCP auth headers encrypted with a key from the environment; never returned.
 - Rate limits through the Throttle port (Redis): sign-in, invitation, sends per minute,
-  uploads, transcriptions.
+  uploads, transcriptions, companion resets (6 an hour, burst 3).
 
 ## 6. Out of v1
 

@@ -1,6 +1,7 @@
 import { generateObject } from "@softistx/ai-core";
 import { z } from "zod";
 import type { AppMongo } from "../../../config/db";
+import { withoutThoughts } from "../../personas";
 import type { ModelAdapters } from "../conversations.adapters";
 import type { ConversationModels } from "../conversations.integrity";
 import { textMessage } from "../conversations.utils";
@@ -36,7 +37,7 @@ export class TitlesService {
   // overwritten. A failure is logged without any content and leaves it null.
   async name(
     conversation: ConversationDocument,
-    exchange: { user: string; reply: string },
+    exchange: { user: string; reply: string; roleplay?: boolean },
   ): Promise<string | null> {
     try {
       const model = await this.modelFor(conversation);
@@ -45,7 +46,12 @@ export class TitlesService {
         {
           system: [{ text: instruction }],
           messages: [
-            textMessage("user", exchange.user),
+            textMessage(
+              "user",
+              exchange.roleplay === true
+                ? withoutThoughts(exchange.user) || "..."
+                : exchange.user,
+            ),
             textMessage("assistant", exchange.reply),
             textMessage("user", "Title this conversation."),
           ],

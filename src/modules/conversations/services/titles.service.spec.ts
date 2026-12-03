@@ -46,6 +46,38 @@ function titles(
 }
 
 describe("TitlesService", () => {
+  test("a roleplay exchange titles without the member's thoughts", async () => {
+    const started = await conversation();
+    const run = titles([{ object: { title: "Tides" } }]);
+    await run.service.name(started, {
+      user: "((she looks bored)) *waves* Hi",
+      reply: "Hello",
+      roleplay: true,
+    });
+    expect(JSON.stringify(run.model.requests[0]?.messages)).not.toContain(
+      "bored",
+    );
+    expect(JSON.stringify(run.model.requests[0]?.messages)).toContain("waves");
+  });
+
+  test("a message of thoughts only still titles, with a stand-in", async () => {
+    const started = await conversation();
+    const run = titles([{ object: { title: "Tides" } }]);
+    await run.service.name(started, {
+      user: "((nothing to say))",
+      reply: "Hello",
+      roleplay: true,
+    });
+    expect(JSON.stringify(run.model.requests[0]?.messages)).toContain("...");
+  });
+
+  test("a plain exchange keeps the member's text as written", async () => {
+    const started = await conversation();
+    const run = titles([{ object: { title: "Tides" } }]);
+    await run.service.name(started, { user: "((aside)) Hi", reply: "Hello" });
+    expect(JSON.stringify(run.model.requests[0]?.messages)).toContain("aside");
+  });
+
   test("sets the title once and never overwrites it", async () => {
     const started = await conversation();
     const first = titles([{ object: { title: "Tides" } }]);

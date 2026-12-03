@@ -1,5 +1,6 @@
 export * from "./actions.service";
 export * from "./branches.service";
+export * from "./companion.service";
 export * from "./conversations.service";
 export * from "./exports.service";
 export * from "./idle.service";

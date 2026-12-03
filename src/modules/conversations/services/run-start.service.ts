@@ -7,15 +7,22 @@ import {
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
-import { matureModelFiltered, promptOf } from "@/modules/personas";
+import { isRoleplay, matureModelFiltered, promptOf } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
+import { anySexualMinorContent } from "../../../shared/minors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import { cappedSearches, type ModelAdapters } from "../conversations.adapters";
-import { limitedSend, personaUnavailable } from "../conversations.errors";
+import {
+  limitedSend,
+  minorContent,
+  modelPlayMode,
+  personaUnavailable,
+} from "../conversations.errors";
+import { withoutMemberThoughts } from "../conversations.history.utils";
 import type {
   ConversationArtifacts,
   ConversationAttachments,
@@ -71,6 +78,8 @@ export interface RunStartDeps {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
+  // "Mode Play" (the Play Store app): no unfiltered model.
+  play: boolean;
   warn: (message: string) => void;
   now: () => Date;
 }
@@ -136,6 +145,23 @@ export class RunStartService {
     if (persona.mature && !(await models.unfiltered(modelId))) {
       throw matureModelFiltered();
     }
+    if (this.deps.play && (await models.unfiltered(modelId))) {
+      throw modelPlayMode();
+    }
+    // The legal floor: a message that pairs sexual content with a minor never
+    // reaches a model, whatever the persona.
+    if (
+      anySexualMinorContent([
+        ...("text" in write ? [write.text] : []),
+        persona.tagline,
+        persona.description,
+        persona.scenario,
+        persona.greeting,
+        conversation.scenario,
+      ])
+    ) {
+      throw minorContent();
+    }
     // A PDF for a model that cannot read documents becomes text, or the send
     // is refused, before anything is claimed or written.
     await this.deps.attachments.prepare(
@@ -163,6 +189,7 @@ export class RunStartService {
           "text" in write &&
           conversation.activeLeafId === null &&
           conversation.title === null,
+        roleplay: isRoleplay(persona),
       };
       await this.launchOrFail(exchange, persona);
       return {
@@ -252,7 +279,9 @@ export class RunStartService {
       project: kit.instructions,
     };
     const blocks = systemOf({ ...base, summary: null });
-    const context = await messages.context(path, {
+    // A roleplay character does not see the member's ((thoughts)).
+    const seen = isRoleplay(persona) ? withoutMemberThoughts(path) : path;
+    const context = await messages.context(seen, {
       window: model.contextWindow,
       systemTokens: estimateTokens(
         [

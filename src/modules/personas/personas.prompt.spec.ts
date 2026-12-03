@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { expandMacros, promptOf, taglineOf } from "./personas.prompt";
+import { ROLEPLAY_BLOCK } from "./personas.roleplay.rules";
 
 const profile = {
   name: "Lea",
@@ -137,5 +138,43 @@ describe("promptOf: a conversation's own scenario", () => {
   test("null keeps the persona's; a blank one leaves no scenario at all", () => {
     expect(promptOf(withScene, "Ada", null)).toBe(promptOf(withScene, "Ada"));
     expect(promptOf(withScene, "Ada", "  ")).toBe("You are Lea.\nBe brief.");
+  });
+});
+
+describe("promptOf, the roleplay convention", () => {
+  const block = (user: string) =>
+    ROLEPLAY_BLOCK.replaceAll("{{char}}", "Lea").replaceAll("{{user}}", user);
+
+  test("a companion ends with the block, macros expanded", () => {
+    const prompt = promptOf(
+      { ...profile, type: "companion", roleplay: false },
+      "Sam",
+    );
+    expect(prompt.endsWith(block("Sam"))).toBe(true);
+    expect(prompt).not.toContain("{{");
+    expect(prompt).toContain("*Lea smiles and sits down.*");
+    expect(prompt).toContain("((I hope Sam stays.))");
+  });
+
+  test("an assistant has it only with the switch", () => {
+    expect(
+      promptOf({ ...profile, type: "assistant", roleplay: true }),
+    ).toContain("Roleplay convention.");
+    expect(
+      promptOf({ ...profile, type: "assistant", roleplay: false }),
+    ).not.toContain("Roleplay convention.");
+    expect(promptOf(profile)).not.toContain("Roleplay convention.");
+  });
+
+  test("it comes after the scenario", () => {
+    const prompt = promptOf({
+      ...profile,
+      type: "companion",
+      roleplay: false,
+      scenario: "A quay.",
+    });
+    expect(prompt.indexOf("Scenario:")).toBeLessThan(
+      prompt.indexOf("Roleplay convention."),
+    );
   });
 });

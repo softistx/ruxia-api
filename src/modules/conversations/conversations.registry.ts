@@ -5,6 +5,7 @@ import type { Throttle } from "../../limits/throttle";
 import type { Background } from "../../shared/background";
 import type { RestoreWindow } from "../../shared/retention";
 import type { ModelAdapters } from "./conversations.adapters";
+import type { ConversationErasure } from "./conversations.erase";
 import type {
   ConversationActionTools,
   ConversationArtifacts,
@@ -22,6 +23,7 @@ import type { ConversationsRuntime } from "./conversations.runtime";
 import type { WebSearchTools } from "./conversations.web-search";
 import { ActionsService } from "./services/actions.service";
 import { BranchesService } from "./services/branches.service";
+import { CompanionService } from "./services/companion.service";
 import { ConversationsService } from "./services/conversations.service";
 import { type ExportBucket, ExportsService } from "./services/exports.service";
 import { IdleService } from "./services/idle.service";
@@ -60,9 +62,14 @@ export type ConversationsDeps = {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
+  // "Mode Play" (the Play Store app): no unfiltered model.
+  play: boolean;
   // The private bucket the exports are stored in.
   media: ExportBucket;
   exports: Throttle["exports"];
+  // A companion reset: its limit, and what erases a conversation's content.
+  resets: Throttle["resets"];
+  erasure: ConversationErasure;
   warn: (name: string, message: string) => void;
   now: () => Date;
 };
@@ -106,6 +113,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       observers: deps.observers,
       background: deps.background,
       sends: deps.sends,
+      play: deps.play,
       warn: (message) => deps.warn("runs", message),
       now,
     },
@@ -174,6 +182,18 @@ export function conversationsServices(deps: ConversationsDeps) {
       viewer,
       now,
       deps.restoreWindowMs,
+    ),
+    companion: new CompanionService(
+      mongo,
+      conversations,
+      personas,
+      models,
+      deps.memory,
+      deps.erasure,
+      idle,
+      deps.resets,
+      viewer,
+      now,
     ),
     exports: new ExportsService(
       mongo,

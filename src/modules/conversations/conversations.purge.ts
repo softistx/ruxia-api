@@ -5,7 +5,7 @@ import type { RestoreWindow } from "../../shared/retention";
 import type { ArtifactsPurge } from "../artifacts";
 import { type AttachmentsPurge, UNLINKED_TTL_MS } from "../attachments";
 import type { Ticker } from "../models";
-import { exportPlace } from "./conversations.media";
+import { ConversationEraser } from "./conversations.erase";
 import { PURGE_HOLD_MS } from "./conversations.rules";
 import { claimPurgeWrite } from "./conversations.writes.utils";
 
@@ -53,7 +53,16 @@ export class ConversationsPurge {
   private stopTicking: (() => void) | undefined;
   private running = false;
 
-  constructor(private readonly ports: PurgePorts) {}
+  private readonly eraser: ConversationEraser;
+
+  constructor(private readonly ports: PurgePorts) {
+    this.eraser = new ConversationEraser(
+      ports.mongo,
+      ports.media,
+      ports.attachments,
+      ports.artifacts,
+    );
+  }
 
   start() {
     if (this.stopTicking) return;
@@ -179,7 +188,7 @@ export class ConversationsPurge {
   // Takes the conversation, then deletes: files, records, messages, and the
   // conversation last, so a failure leaves it held and retried later.
   private async purge(conversationId: ObjectId) {
-    const { mongo, media, attachments, artifacts, log, now } = this.ports;
+    const { mongo, log, now } = this.ports;
     try {
       const at = now();
       const window = await this.ports.restoreWindowMs();
@@ -194,15 +203,7 @@ export class ConversationsPurge {
         claim.update,
       );
       if (taken.matchedCount === 0) return false;
-      const exports = mongo.db.conversationExports.raw;
-      for (const file of await exports.find({ conversationId }).toArray()) {
-        await media.delete(exportPlace(file.key));
-      }
-      await exports.deleteMany({ conversationId });
-      await attachments.ofConversation(conversationId);
-      await artifacts.ofConversation(conversationId);
-      await mongo.db.proposedActions.raw.deleteMany({ conversationId });
-      await mongo.db.messages.raw.deleteMany({ conversationId });
+      await this.eraser.erase(conversationId);
       await mongo.db.conversations.raw.deleteOne({
         _id: conversationId,
         purgingAt: { $ne: null },

@@ -27,6 +27,7 @@ export function countingThrottle({
   let uploads = 0;
   let sends = 0;
   let exports = 0;
+  let resets = 0;
   let transcriptions = 0;
   let speeches = 0;
   return {
@@ -49,6 +50,10 @@ export function countingThrottle({
     exports: () => async () => {
       exports += 1;
       if (exports > after) throw new Throttled("exports", retryAfter);
+    },
+    resets: () => async () => {
+      resets += 1;
+      if (resets > after) throw new Throttled("resets", retryAfter);
     },
     transcriptions: () => async () => {
       transcriptions += 1;
