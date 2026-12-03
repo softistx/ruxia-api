@@ -46,6 +46,7 @@ function setup(
     limit?: () => Promise<void>;
     openable?: () => Promise<void>;
     persona?: Partial<PersonaDocument>;
+    play?: boolean;
   } = {},
 ) {
   const model = fakeModel(script);
@@ -84,6 +85,7 @@ function setup(
         mature: false,
         ...options.persona,
       }) as PersonaDocument,
+    options.play ?? false,
     viewer,
     (message) => warnings.push(message),
   );
@@ -96,6 +98,43 @@ const asked = {
   mature: false,
   creativity: "balanced",
 } as const;
+
+describe("DraftsService in Mode Play", () => {
+  test("never falls back to an unfiltered model", async () => {
+    const run = setup([{ text: draftJson, usage }], {
+      play: true,
+      chosen: null,
+      first: local,
+    });
+    await expect(run.service.generate(asked)).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
+  });
+
+  test("uses a filtered chosen model, and refuses a mature draft", async () => {
+    const run = setup([{ text: draftJson, usage }], {
+      play: true,
+      chosen: filtered,
+    });
+    await run.service.generate(asked);
+    expect(run.stopped).toEqual(["anthropic"]);
+    await expect(
+      run.service.generate({ ...asked, mature: true }),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.mature-play-mode" },
+    });
+  });
+
+  test("skips an unfiltered chosen model", async () => {
+    const run = setup([{ text: draftJson, usage }], {
+      play: true,
+      chosen: local,
+    });
+    await expect(run.service.generate(asked)).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
+  });
+});
 
 describe("DraftsService", () => {
   test("generates a draft with the creativity's temperature, and counts one message", async () => {

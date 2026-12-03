@@ -1,0 +1,50 @@
+[
+  {
+    "slug": "profile-photo-prompt",
+    "kind": "image-prompt",
+    "labels": {
+      "fr": "Prompt de photo de profil",
+      "en": "Profile photo prompt"
+    },
+    "prompts": {
+      "fr": "Un prompt pour générer la photo de profil d'un personnage : son apparence, son expression, sa tenue, le cadrage et la lumière. Le personnage : ",
+      "en": "A prompt to generate a character's profile photo: their look, expression, outfit, framing and lighting. The character: "
+    }
+  },
+  {
+    "slug": "bio",
+    "kind": "text",
+    "labels": { "fr": "Biographie", "en": "Bio" },
+    "prompts": {
+      "fr": "Une courte biographie, vivante et à la première personne, pour un personnage. Le personnage : ",
+      "en": "A short, lively first-person bio for a character. The character: "
+    }
+  },
+  {
+    "slug": "scenario",
+    "kind": "text",
+    "labels": { "fr": "Scénario", "en": "Scenario" },
+    "prompts": {
+      "fr": "Un scénario de départ pour une conversation : le lieu, le moment, ce qui lie le personnage à l'utilisateur et ce qui se passe. L'idée : ",
+      "en": "A starting scenario for a conversation: the place, the moment, what ties the character to the user and what is happening. The idea: "
+    }
+  },
+  {
+    "slug": "greeting",
+    "kind": "text",
+    "labels": { "fr": "Message d'accueil", "en": "Greeting" },
+    "prompts": {
+      "fr": "Le premier message qu'un personnage envoie pour ouvrir la conversation, dans sa voix. Le personnage : ",
+      "en": "The first message a character sends to open the conversation, in their voice. The character: "
+    }
+  },
+  {
+    "slug": "short-story",
+    "kind": "text",
+    "labels": { "fr": "Courte histoire", "en": "Short story" },
+    "prompts": {
+      "fr": "Une courte histoire avec un début, un tournant et une fin. Le sujet : ",
+      "en": "A short story with a beginning, a turning point and an end. The subject: "
+    }
+  }
+]

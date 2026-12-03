@@ -1,0 +1,9 @@
+{
+  "generations.errors.not-found": "Cette génération n'existe pas.",
+  "generations.errors.invalid-cursor": "Cette page de générations n'est plus valide. Rechargez la liste.",
+  "generations.errors.version-not-found": "Cette version du texte n'existe pas.",
+  "generations.errors.versions-full": "Cette génération contient déjà le maximum de versions. Commencez-en une nouvelle.",
+  "generations.errors.template-not-found": "Ce modèle n'existe pas.",
+  "generations.errors.templates-full": "Vous avez atteint le nombre de modèles que vous pouvez garder. Supprimez-en un d'abord.",
+  "generations.errors.mature-into-plain-persona": "Ce texte est mature et ce personnage ne l'est pas. Marquez d'abord le personnage comme mature, puis appliquez le texte."
+}

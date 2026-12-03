@@ -1,0 +1,9 @@
+{
+  "generations.errors.not-found": "This generation does not exist.",
+  "generations.errors.invalid-cursor": "This page of generations is no longer valid. Reload the list.",
+  "generations.errors.version-not-found": "This version of the text does not exist.",
+  "generations.errors.versions-full": "This generation holds as many versions as it can. Start a new one.",
+  "generations.errors.template-not-found": "This template does not exist.",
+  "generations.errors.templates-full": "You have reached the number of templates you can keep. Delete one first.",
+  "generations.errors.mature-into-plain-persona": "This text is mature and this persona is not. Mark the persona as mature first, then apply the text."
+}

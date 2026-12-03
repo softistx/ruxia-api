@@ -25,12 +25,8 @@ import {
   type LooseDraft,
   parseDraft,
 } from "../personas.draft.rules";
-import {
-  draftFailed,
-  draftUnavailable,
-  limitedDraft,
-  matureModelFiltered,
-} from "../personas.errors";
+import { draftFailed, limitedDraft } from "../personas.errors";
+import { generatorFor } from "../personas.generator";
 import type {
   DraftBudget,
   DraftModels,
@@ -87,6 +83,8 @@ export class DraftsService {
     >,
     // The persona the viewer owns (the update guard), for an improvement.
     private readonly editable: (id: string) => Promise<PersonaDocument>,
+    // Mode Play: no unfiltered model.
+    private readonly play: boolean,
     private readonly viewer: Viewer | null,
     private readonly warn: (message: string) => void,
   ) {}
@@ -163,33 +161,17 @@ export class DraftsService {
   private async run(run: Run): Promise<Draft> {
     if (run.mature) await this.checks.requireOpenable({ mature: true });
     this.checks.requireNoMinorContent(run.texts);
-    const model = await this.modelFor(run.mature);
+    const model = await generatorFor(
+      { models: this.models, settings: this.settings },
+      run.mature,
+      this.warn,
+      null,
+      this.play,
+    );
     await this.budget.requireWithin(model.provider);
     const draft = await this.ask(model, run);
     this.checks.requireNoMinorContent(draftTexts(draft));
     return draft;
-  }
-
-  // The generator: the administrators' choice, else the first unfiltered local
-  // model; a mature draft needs an unfiltered one.
-  private async modelFor(mature: boolean): Promise<ModelDocument> {
-    const chosen = await this.settings.personaGeneratorModelId();
-    let model: ModelDocument | null = null;
-    if (chosen !== null) {
-      try {
-        model = await this.models.requireAvailable(chosen);
-      } catch {
-        this.warn("persona draft: the chosen generator is not available");
-      }
-    }
-    model ??= await this.models.firstUnfiltered();
-    if (model === null) throw draftUnavailable();
-    if (mature && model.unfiltered !== true) {
-      const unfiltered = await this.models.firstUnfiltered();
-      if (unfiltered === null) throw matureModelFiltered();
-      return unfiltered;
-    }
-    return model;
   }
 
   // The model call: strict JSON, one retry that feeds the problem back, then

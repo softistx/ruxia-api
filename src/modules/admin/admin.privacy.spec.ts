@@ -34,6 +34,12 @@ const ATTACHMENT = graphql(`
 const MEMORY = graphql(`
   query LeakMemory($id: ID!) { memoryItems(personaId: $id) { id } }
 `);
+const GENERATION = graphql(`
+  query LeakGeneration($id: ID!) { generation(id: $id) { id } }
+`);
+const GENERATIONS = graphql(`
+  query LeakGenerations { generations { totalCount edges { node { id } } } }
+`);
 const PROJECT = graphql(`
   query LeakProject($id: ID!) { project(id: $id) { id } }
 `);
@@ -98,6 +104,43 @@ describe("no admin operation reaches a member's content", () => {
     );
   });
 
+  test("the admin reads nothing of a member's generations", async () => {
+    const ada = await memberOf(kit, { name: "Ada" });
+    const admin = await memberOf(kit, { role: "admin" });
+    const generation = await appMongo.as(ada.id).db.generations.create({
+      ownerId: ada.id,
+      title: "Secret",
+      request: "ada's secret request",
+      modelId: "claude-sonnet-5-5",
+      versions: [
+        {
+          text: "ada's secret text",
+          translation: null,
+          instruction: null,
+          createdAt: new Date(),
+          usage: {
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            webSearches: 0,
+          },
+        },
+      ],
+    });
+    const client = kit.client(admin.token);
+    expect(
+      codeOf(
+        await client.query(GENERATION, {
+          variables: { id: String(generation._id) },
+        }),
+      ),
+    ).toBe("generations.errors.not-found");
+    const list = (await client.query(GENERATIONS)).data?.generations;
+    expect(list?.totalCount).toBe(0);
+    expect(list?.edges).toEqual([]);
+  });
+
   test("no type an admin-only operation returns holds a member's content", () => {
     const content = new Set([
       "Conversation",
@@ -109,6 +152,9 @@ describe("no admin operation reaches a member's content", () => {
       "Artifact",
       "ArtifactVersion",
       "ProposedAction",
+      "Generation",
+      "GenerationVersion",
+      "GenerationTemplate",
     ]);
     const roots = [
       ["Query", ["adminSettings", "auditLog", "teamUsage", "budgetSettings"]],

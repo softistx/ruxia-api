@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { escapeRegex } from "../../shared/text";
 import {
   catalogueQuery,
   copyName,
-  escapeRegex,
   given,
   isPersonaId,
   maturityAfter,

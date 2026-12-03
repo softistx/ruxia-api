@@ -22,6 +22,8 @@ tracking issue lists the v1 slices.
   - team settings the admin sets (default model, how long deleted items are kept before
     their purge) and an audit log of every admin action.
 
+- **Studio de génération** : les membres écrivent librement un texte (biographie, scénario, message d'accueil, prompt d'image en anglais traduit) avec un persona en contexte, le regénèrent ou l'affinent, retrouvent leur historique et appliquent le résultat à un persona.
+
 ## Next
 
 - **Companions**: companion personas (AI-companion style) in the same app, as a persona
