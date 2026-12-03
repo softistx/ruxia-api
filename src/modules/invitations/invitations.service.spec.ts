@@ -169,7 +169,7 @@ describe("InvitationsService", () => {
     expect(member[0]).toMatchObject({ _id: sub, name: "Nora" });
     expect((await kit.auth.accounts.findUser(sub))?.email).toBe(email);
     await expect(invitee.accept(token, "Nora")).rejects.toMatchObject(
-      refused("invitations.errors.invalid"),
+      refused("invitations.errors.already-member"),
     );
   });
 
@@ -323,6 +323,53 @@ describe("InvitationsService", () => {
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await kit.auth.roles.roleOf(sub)).toBe("member");
+    expect(await appMongo.db.members.count({ _id: sub })).toBe(1);
+  });
+
+  test("the member write throws after the role was granted: the account and its role go, and the retry succeeds", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("joined");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const sub = uuidv7();
+    let first = true;
+    // As janus does when `onJoined` throws: the role was set, then the whole
+    // acceptance is refused and the invitation stays pending.
+    const flaky = new Proxy(kit.auth, {
+      get: (target, key) =>
+        key === "accounts"
+          ? new Proxy(target.accounts, {
+              get: (accounts, name) =>
+                name === "invitations"
+                  ? new Proxy(accounts.invitations, {
+                      get: (invites, method) =>
+                        method === "accept"
+                          ? async (...args: unknown[]) => {
+                              if (first) {
+                                first = false;
+                                await target.roles.setRole(sub, "member");
+                                throw new Error("onJoined failed");
+                              }
+                              return (
+                                invites.accept as (...a: unknown[]) => unknown
+                              )(...args);
+                            }
+                          : Reflect.get(invites, method),
+                    })
+                  : Reflect.get(accounts, name),
+            })
+          : Reflect.get(target, key),
+    });
+    const invitee = inviteeService({ ...kit, auth: flaky }, { sub, email });
+    await expect(invitee.accept(token, "Nora")).rejects.toThrow(
+      "onJoined failed",
+    );
+    expect(await kit.auth.accounts.findUser(sub)).toBeNull();
+    expect(await kit.auth.roles.roleOf(sub)).toBeNull();
+    const viewer = await invitee.accept(token, "Nora");
+    expect(viewer).toMatchObject({ id: sub, role: "member" });
     expect(await appMongo.db.members.count({ _id: sub })).toBe(1);
   });
 });

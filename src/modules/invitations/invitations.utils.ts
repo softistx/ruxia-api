@@ -65,3 +65,23 @@ export function pageFilter(status: InvitationStatusName | null | undefined) {
 
 // The name an invitation starts with: the address's part before the `@`.
 export const nameOfEmail = (email: string) => email.split("@")[0] ?? email;
+
+// A queue per key: the runs of one key go one after the other, those of two
+// keys side by side. A failed run does not stop the next.
+export function serialBy() {
+  const tails = new Map<string, Promise<unknown>>();
+  return async <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    const turn = (tails.get(key) ?? Promise.resolve()).then(run);
+    const tail = turn.catch(() => {});
+    tails.set(key, tail);
+    try {
+      return await turn;
+    } finally {
+      if (tails.get(key) === tail) tails.delete(key);
+    }
+  };
+}
+
+// Two addresses are the same one whatever their case.
+export const sameEmail = (a: string, b: string) =>
+  a.toLowerCase() === b.toLowerCase();
