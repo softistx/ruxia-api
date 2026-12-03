@@ -209,11 +209,13 @@ export const screenedScene = (text: string | null | undefined) => {
 // gone, or unreadable) the thread is an ordinary one and may go.
 export const requireDeletable = async (
   conversation: { companion: "active" | "retired" | null },
-  personaOf: () => Promise<{ type: string } | null>,
+  personaOf: () => Promise<{ type: string; deletedAt?: Date | null } | null>,
 ) => {
   if (conversation.companion !== "active") return;
   const persona = await personaOf();
-  if (persona?.type === "companion") throw companionThread();
+  // A deleted companion leaves its thread behind: the member may then delete it.
+  if (persona?.type === "companion" && !persona.deletedAt)
+    throw companionThread();
 };
 
 // One line on why a run failed, for the server log: the error's class, code,

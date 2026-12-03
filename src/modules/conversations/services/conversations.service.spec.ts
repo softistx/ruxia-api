@@ -466,6 +466,15 @@ describe("ConversationsService: a companion's single thread", () => {
     ).rejects.toMatchObject(refused("conversations.errors.companion-thread"));
   });
 
+  test("the thread of a deleted companion can be deleted", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const thread = await ada.conversations.open(personaId);
+    await ada.personas.remove(personaId);
+    const gone = await ada.conversations.delete(String(thread._id));
+    expect(gone.deletedAt).not.toBeNull();
+  });
+
   test("the active thread of a persona that is no longer a companion can be deleted", async () => {
     const ada = await memberOf(kit);
     const liaPersona = await lia(ada);
