@@ -246,3 +246,21 @@ describe("ModelsService", () => {
     expect(reply.finishReason).toBe("end");
   });
 });
+
+describe("ModelsService: label", () => {
+  test("renames a model with the trimmed label and refuses a blank, a long or an unknown one", async () => {
+    const service = serviceOf();
+    expect(
+      await service.setLabel("spec-svc:on", "  Qwen rapide "),
+    ).toMatchObject({ label: "Qwen rapide", enabled: true });
+    await expect(service.setLabel("spec-svc:on", "   ")).rejects.toMatchObject(
+      refused("validation.errors.invalid-input"),
+    );
+    await expect(
+      service.setLabel("spec-svc:on", "x".repeat(61)),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    await expect(service.setLabel("nope", "Name")).rejects.toMatchObject(
+      refused("models.errors.not-found"),
+    );
+  });
+});

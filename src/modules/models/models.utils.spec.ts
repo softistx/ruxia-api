@@ -11,6 +11,7 @@ import {
   ollamaId,
   oncePerMinute,
   priceOf,
+  shortLabel,
   undiscovered,
   viewOf,
 } from "./models.utils";
@@ -56,7 +57,7 @@ describe("models utils", () => {
     expect(capabilitiesOf(undefined)).toEqual([]);
   });
 
-  test("a discovered model is disabled, free and named as installed", () => {
+  test("a discovered model is disabled, free and named by its short label", () => {
     const found = discoveredModel({
       name: "llava:7b",
       size: 1,
@@ -67,7 +68,7 @@ describe("models utils", () => {
       _id: "ollama:llava:7b",
       provider: "ollama",
       providerModel: "llava:7b",
-      label: "llava:7b",
+      label: "llava 7b",
       capabilities: ["vision"],
       contextWindow: OLLAMA_CONTEXT_WINDOW,
       enabled: false,
@@ -165,5 +166,30 @@ describe("models utils", () => {
       "ollama:a",
       "ollama:qwen3:14b",
     ]);
+  });
+});
+
+describe("shortLabel", () => {
+  test("drops the Hugging Face prefix, the build noise and the quantisation tag", () => {
+    expect(
+      shortLabel(
+        "hf.co/mradermacher/Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed-GGUF:Q4_K_M",
+      ),
+    ).toBe("Huihui Mistral Small 3.2 24B abliterated");
+  });
+
+  test("keeps a size tag and a short name readable", () => {
+    expect(shortLabel("qwen3.8:27b")).toBe("qwen3.8 27b");
+    expect(shortLabel("llama3:q8_0")).toBe("llama3");
+    expect(shortLabel("mistral")).toBe("mistral");
+  });
+
+  test("cuts at 40 characters on a word boundary, and never returns nothing", () => {
+    const long = shortLabel(
+      "hf.co/o/Alpha-Beta-Gamma-Delta-Epsilon-Zeta-Eta-Theta-Iota:Q8_0",
+    );
+    expect(long).toBe("Alpha Beta Gamma Delta Epsilon Zeta Eta");
+    expect(shortLabel("a".repeat(60))).toHaveLength(40);
+    expect(shortLabel("hf.co/o/GGUF")).toBe("hf.co/o/GGUF");
   });
 });

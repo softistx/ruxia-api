@@ -18,6 +18,10 @@ export const models: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.models.setEnabled(id, enabled);
     },
+    setModelLabel: (_, { id, label }, ctx) => {
+      requireAdmin(ctx);
+      return ctx.services.models.setLabel(id, label);
+    },
     setModelUnfiltered: (_, { id, unfiltered }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.models.setUnfiltered(id, unfiltered);
