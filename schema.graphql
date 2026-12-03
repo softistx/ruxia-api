@@ -1304,7 +1304,7 @@ type Mutation {
   ): RecoveryCodes!
   """
   Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
-  items for the persona; `text` is refused when blank or past 500 characters.
+  items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
   """
   addMemoryItem(
     """Fact or moment; a fact when absent."""

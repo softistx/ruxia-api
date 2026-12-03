@@ -14,7 +14,7 @@ import type {
   ConversationModels,
   ConversationPersonas,
 } from "../conversations.integrity";
-import { sceneOf } from "../conversations.utils";
+import { screenedScene } from "../conversations.utils";
 import type { ConversationsService } from "./conversations.service";
 import type { IdleService } from "./idle.service";
 
@@ -50,7 +50,9 @@ export class CompanionService {
   // `scenario` (trimmed; blank or absent follows the persona's own), no
   // leaf. Then the messages (every branch), attachments, artifacts, exports
   // and their files of that snapshot are erased, the member's memory of the persona is
-  // cleared, and so are the member's retired threads of the persona. It is
+  // cleared, and so are the member's retired threads of the persona, and its
+  // older plain ones (`companion: null`, from before the persona became a
+  // companion). It is
   // the same conversation document, so the member still has exactly one
   // thread. Counted against the account's limit first. Each later step is
   // idempotent: a failure part-way is finished by running the reset again.
@@ -67,18 +69,18 @@ export class CompanionService {
     const fresh = await this.restart(thread._id, persona, scenario, at);
     await this.erasure.erase(thread._id, held);
     await this.memory.clear(personaId);
-    await this.dropRetired(persona._id);
+    await this.dropOlder(persona._id);
     return fresh;
   }
 
-  private async dropRetired(personaId: ObjectId) {
+  private async dropOlder(personaId: ObjectId) {
     const conversations = this.mongo.db.conversations.raw;
-    const retired = {
+    const older = {
       ownerId: this.actor,
       personaId,
-      companion: "retired" as const,
+      companion: { $in: ["retired" as const, null] },
     };
-    for (const old of await conversations.find(retired).toArray()) {
+    for (const old of await conversations.find(older).toArray()) {
       await this.erasure.erase(old._id);
       await conversations.deleteOne({ _id: old._id });
     }
@@ -102,7 +104,7 @@ export class CompanionService {
           title: null,
           pinned: false,
           projectId: null,
-          scenario: sceneOf(scenario),
+          scenario: screenedScene(scenario),
           activeLeafId: null,
           archivedAt: null,
           lastMessageAt: at,

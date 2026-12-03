@@ -4,8 +4,9 @@ import type { ObjectId } from "mongodb";
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import { invalidInput } from "../../shared/errors";
+import { anySexualMinorContent } from "../../shared/minors";
 import type { PersonaDocument } from "../personas/models";
-import { itemNotFound, memoryFull } from "./memory.errors";
+import { itemNotFound, memoryFull, minorContent } from "./memory.errors";
 import type { MemoryMembers, MemoryPersonas } from "./memory.integrity";
 import type {
   MemoryItemDocument,
@@ -93,6 +94,7 @@ export class MemoryService {
   ) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
+    if (anySexualMinorContent([text])) throw minorContent();
     const persona = await this.personas.find(personaId);
     const held = await this.items.count({
       ownerId: this.actor,
@@ -127,6 +129,7 @@ export class MemoryService {
   async update(id: string, text: string, kind?: MemoryKind) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
+    if (anySexualMinorContent([text])) throw minorContent();
     const item = await this.find(id);
     return this.items.update(item._id, {
       text: text.trim(),
@@ -165,7 +168,12 @@ export class MemoryService {
     options: { untrusted: boolean } = { untrusted: false },
   ): Promise<MemoryKit> {
     if (!persona.tools.memory) return { facts: null, tools: [], observer: {} };
-    const items = await this.itemsOf(persona._id);
+    // The legal floor on what was stored before it was screened at write
+    // time: such an item stays listed (the member can delete it) but never
+    // reaches the model.
+    const items = (await this.itemsOf(persona._id)).filter(
+      (item) => !anySexualMinorContent([item.text]),
+    );
     const { settings } = await this.members.mine();
     const run = { tainted: options.untrusted || taintedBy(history) };
     const taint = (call: { name: string }) => {

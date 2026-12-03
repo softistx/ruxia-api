@@ -190,6 +190,27 @@ describe("CompanionService: reset", () => {
     ).toBe(1);
   });
 
+  test("the member's older plain threads of the persona are erased too", async () => {
+    const ada = await memberWith();
+    const lia = await companion(ada);
+    const personaId = String(lia._id);
+    const plain = await ada.conversations.open(personaId);
+    // Started while the persona was an assistant: a plain thread.
+    await appMongo.db.conversations.raw.updateOne(
+      { _id: plain._id },
+      { $set: { companion: null } },
+    );
+    const fresh = await ada.conversations.open(personaId);
+    expect(String(fresh._id)).not.toBe(String(plain._id));
+    await ada.companion.reset(personaId, null);
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({ _id: plain._id }),
+    ).toBe(0);
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({ _id: fresh._id }),
+    ).toBe(1);
+  });
+
   test("an assistant is refused with not-a-companion", async () => {
     const ada = await memberWith();
     const sage = await makePersona(ada.personas, {

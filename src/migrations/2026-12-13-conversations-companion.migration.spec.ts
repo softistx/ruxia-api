@@ -19,7 +19,7 @@ const read = async (_id: string) =>
   (await conversations().findOne({ _id: _id as never }))?.["companion"];
 
 describe(id, () => {
-  test("up keeps the latest thread of each member active, retires the older and the deleted ones and leaves assistants", async () => {
+  test("up keeps the latest thread of each member active, retires the older live ones, leaves the deleted ones in the trash and leaves assistants", async () => {
     const mate = new ObjectId();
     const helper = new ObjectId();
     await db.collection("personas").insertMany([
@@ -45,7 +45,7 @@ describe(id, () => {
     expect(await read("a-old")).toBe("retired");
     expect(await read("a-new")).toBe("active");
     expect(await read("b-only")).toBe("active");
-    expect(await read("a-gone")).toBe("retired");
+    expect(await read("a-gone")).toBeNull();
     expect(await read("h-1")).toBeNull();
     expect(await read("h-2")).toBeNull();
   });
