@@ -25,7 +25,7 @@ function manualTicker() {
   return { ticker, state };
 }
 
-function probeOf(status: OllamaStatusSource) {
+function probeOf(status: OllamaStatusSource, fetchPort?: typeof fetch) {
   const statuses = memoryStatuses();
   const { ticker, state } = manualTicker();
   const logs: string[] = [];
@@ -39,6 +39,7 @@ function probeOf(status: OllamaStatusSource) {
     statuses,
     ticker,
     baseUrl: "http://mac.test:11434",
+    ...(fetchPort && { fetch: fetchPort }),
     intervalMs: 30_000,
     timeoutMs: 2_000,
     log: (message) => logs.push(message),
@@ -50,6 +51,16 @@ const live = async () =>
   (await collection.findMany({ filter: mine })).map((m) => m._id);
 
 describe("ModelsProbe", () => {
+  test("passes its fetch port to the status call, and none when absent", async () => {
+    const port = (async () => new Response("")) as unknown as typeof fetch;
+    const given = probeOf(async () => ollamaUp({}), port);
+    await given.probe.tick();
+    expect(given.asked[0]?.fetch).toBe(port);
+    const plain = probeOf(async () => ollamaUp({}));
+    await plain.probe.tick();
+    expect(plain.asked[0]?.fetch).toBeUndefined();
+  });
+
   test("asks the server with the base URL, the timeout and capabilities, and stores the answer", async () => {
     const answer = ollamaUp({ "spec-probe-a:1": ["tools"] });
     const { probe, statuses, asked } = probeOf(async () => answer);

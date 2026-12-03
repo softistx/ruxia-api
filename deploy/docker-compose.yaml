@@ -48,6 +48,8 @@ x-api-env: &api-env
   MONGO_DATABASE: ruxia
   REDIS_URL: redis://ruxia-redis:6379
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+  OLLAMA_ACCESS_CLIENT_ID: ${OLLAMA_ACCESS_CLIENT_ID:-}
+  OLLAMA_ACCESS_CLIENT_SECRET: ${OLLAMA_ACCESS_CLIENT_SECRET:-}
   EMBED_BASE_URL: http://ruxia-ollama-embed:11434
   SEARXNG_URL: http://searxng:8080
   WHISPER_URL: http://ruxia-whisper:8000

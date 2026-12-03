@@ -145,14 +145,17 @@ export const env = defineEnv(
     // Required in production; unset elsewhere, nothing is throttled
     // (src/config/redis.ts).
     REDIS_URL: orUnset(redisUrl),
-    // OLLAMA_BASE_URL: the Ollama server (the owner's Mac, over Tailscale), e.g.
-    // http://100.64.0.2:11434. Unset, the health probe does not run and every
-    // Ollama model is unavailable (src/modules/models).
+    // OLLAMA_BASE_URL: the Ollama server (Cloudflare Tunnel + Access). Unset,
+    // the probe does not run and Ollama models are unavailable.
     OLLAMA_BASE_URL: z
       .string()
       .transform((value) => value || undefined)
       .pipe(z.url({ protocol: /^https?$/ }).optional())
       .optional(),
+    // OLLAMA_ACCESS_CLIENT_ID / _SECRET: the Access service token, sent to
+    // the Ollama origin only. Both or neither.
+    OLLAMA_ACCESS_CLIENT_ID: unsetIfEmpty,
+    OLLAMA_ACCESS_CLIENT_SECRET: unsetIfEmpty,
     // SEARXNG_URL: the SearXNG instance an Ollama model searches the web through
     // (deploy/searxng), e.g. http://searxng:8080. Unset, a persona's web search
     // gives an Ollama model no tool (a Claude model searches at its provider).
@@ -224,6 +227,7 @@ export const env = defineEnv(
       "S3_ACCESS_KEY",
       "S3_SECRET_KEY",
       "ANTHROPIC_API_KEY",
+      "OLLAMA_ACCESS_CLIENT_SECRET",
       "API_PROXY_SECRET",
       "TOTP_KEYS",
     ],
@@ -235,4 +239,12 @@ if (production && !env.MAIL_URL && !env.SMTP_HOST) {
 }
 if (env.SMTP_USER && !env.SMTP_PASSWORD) {
   throw new Error("SMTP_PASSWORD is required with SMTP_USER");
+}
+if (
+  (env.OLLAMA_ACCESS_CLIENT_ID === undefined) !==
+  (env.OLLAMA_ACCESS_CLIENT_SECRET === undefined)
+) {
+  throw new Error(
+    "OLLAMA_ACCESS_CLIENT_ID and OLLAMA_ACCESS_CLIENT_SECRET are set together",
+  );
 }

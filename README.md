@@ -26,7 +26,10 @@ see CONTEXT.md, "Runs"). Runs live in the API process: run one API container. Th
 SearXNG instance an Ollama model searches through, `deploy/searxng`; unset, such a
 model has no search and the API says so once at boot; a Claude model searches at
 its provider and needs nothing). `ANTHROPIC_API_KEY`, `OLLAMA_BASE_URL` and
-`TITLE_MODEL_ID` are as before.
+`TITLE_MODEL_ID` are as before. `OLLAMA_BASE_URL` is the Ollama server behind a Cloudflare
+Tunnel and Cloudflare Access: `OLLAMA_ACCESS_CLIENT_ID` and `OLLAMA_ACCESS_CLIENT_SECRET`
+(both or neither) are the service token, sent as `CF-Access-Client-Id` and
+`CF-Access-Client-Secret` to that origin only (the chat adapter and the health probe), never to Anthropic.
 
 ## MCP servers
 
