@@ -169,7 +169,12 @@ export class MemoryService {
     options: { untrusted: boolean } = { untrusted: false },
   ): Promise<MemoryKit> {
     if (!persona.tools.memory) return { facts: null, tools: [], observer: {} };
-    const items = await this.itemsOf(persona._id);
+    // The legal floor on what was stored before it was screened at write
+    // time: such an item stays listed (the member can delete it) but never
+    // reaches the model.
+    const items = (await this.itemsOf(persona._id)).filter(
+      (item) => !anySexualMinorContent([item.text]),
+    );
     const { settings } = await this.members.mine();
     const run = { tainted: options.untrusted || taintedBy(history) };
     const taint = (call: { name: string }) => {
