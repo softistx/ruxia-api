@@ -51,4 +51,26 @@ describe("serverClavixUsers", () => {
       await clavix.stop(true);
     }
   });
+
+  test("a Clavix that never answers is 503 unavailable once the timeout passes", async () => {
+    const clavix = Bun.serve({
+      port: 0,
+      fetch: () => new Promise<Response>(() => {}),
+    });
+    try {
+      const dir = mkdtempSync(join(tmpdir(), "ruxia-machine-"));
+      const secret = join(dir, "secret");
+      writeFileSync(secret, "not-a-real-secret");
+      Bun.env["CLAVIX_ISSUER"] = `http://localhost:${clavix.port}`;
+      Bun.env["CLAVIX_MACHINE_CLIENT_ID"] = "ruxia-machine";
+      Bun.env["CLAVIX_MACHINE_SECRET_FILE"] = secret;
+      const started = Date.now();
+      await expect(serverClavixUsers(200).user("sub")).rejects.toMatchObject(
+        unavailable,
+      );
+      expect(Date.now() - started).toBeLessThan(3000);
+    } finally {
+      await clavix.stop(true);
+    }
+  });
 });

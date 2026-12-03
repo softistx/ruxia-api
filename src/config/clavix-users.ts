@@ -24,11 +24,21 @@ export interface ClavixUsers {
 // For a spec that has no Clavix: knows nothing.
 export const noClavixUsers: ClavixUsers = { user: async () => null };
 
+const TIMED_OUT = Symbol("clavix machine timed out");
+
+function withTimeout<T>(call: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(TIMED_OUT), ms);
+  });
+  return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+}
+
 // The machine client (`CLAVIX_MACHINE_CLIENT_ID`, the secret in the file
 // `CLAVIX_MACHINE_SECRET_FILE`, scope `clavix:users.read`), read at its first
-// use: without it the API still boots and `acceptInvitation` answers 503
+// use, each read bounded to `timeoutMs` (5 s): without it, or past it, the API still boots and `acceptInvitation` answers 503
 // `auth.errors.unavailable`.
-export function serverClavixUsers(): ClavixUsers {
+export function serverClavixUsers(timeoutMs = 5000): ClavixUsers {
   let machine: ReturnType<typeof clavixMachine.fromEnv> | undefined;
   return {
     async user(sub) {
@@ -41,9 +51,10 @@ export function serverClavixUsers(): ClavixUsers {
       }
       let found: Awaited<ReturnType<typeof machine.user>>;
       try {
-        found = await machine.user({ id: sub });
+        // A hung Clavix must not hold the acceptance queue of this `sub`.
+        found = await withTimeout(machine.user({ id: sub }), timeoutMs);
       } catch (error) {
-        if (error instanceof ClavixMachineError) {
+        if (error instanceof ClavixMachineError || error === TIMED_OUT) {
           throw fail("auth.errors.unavailable", { status: 503 });
         }
         throw error;
