@@ -1,6 +1,4 @@
-import { JanusError } from "@softistx/janus";
 import type { Role } from "./access";
-import type { Auth } from "./auth";
 
 // Who sends the request: the signed-in janus account, or null. `id` is the
 // account's id, a UUIDv7, which is also the member's id and which every write
@@ -14,6 +12,9 @@ export interface Viewer {
   role: Role | null;
   // An active TOTP second factor (janus reads it off the account).
   hasSecondFactor: boolean;
+  // Whether the address is proved: for a Clavix viewer the token's
+  // `email_verified` (Clavix owns the address), else janus's flag.
+  emailVerified: boolean;
   // The language of the account's mails and notices; French when it holds none.
   locale: "en" | "fr";
   // When the request's session ends; null when no session was read (a fake
@@ -38,20 +39,24 @@ export const viewerOf = (
     email: string;
     name: string;
     hasSecondFactor: boolean;
+    emailVerified?: boolean | undefined;
     locale?: "en" | "fr" | undefined;
   },
   session?: { id?: string; expiresAt: Date; authenticatedAt?: Date },
   role: Role | null = null,
+  // The sign-in time when there is no janus session (a Clavix token's `auth_time`).
+  authenticatedAt: Date | null = null,
 ): Viewer => ({
   id: user.id,
   email: user.email,
   name: user.name,
   role,
   hasSecondFactor: user.hasSecondFactor,
+  emailVerified: user.emailVerified ?? false,
   locale: user.locale ?? "fr",
   sessionExpiresAt: session?.expiresAt ?? null,
   sessionId: session?.id ?? null,
-  sessionAuthenticatedAt: session?.authenticatedAt ?? null,
+  sessionAuthenticatedAt: session?.authenticatedAt ?? authenticatedAt,
 });
 
 // How the request's viewer is read: null for an anonymous request. A store
@@ -59,25 +64,3 @@ export const viewerOf = (
 export type ResolveViewer = (request: Request) => Promise<Viewer | null>;
 
 export const anonymous: ResolveViewer = async () => null;
-
-// The viewer janus authenticates: `Authorization: Bearer`, then
-// `X-Session-Token`, then the session cookie, the first one present wins.
-// ruxia-ui's BFF sends the bearer. A disabled account has no viewer, so a
-// disabled member is signed out at its next request.
-export function janusViewer(
-  auth: Pick<Auth, "accounts" | "roles">,
-): ResolveViewer {
-  return async (request) => {
-    try {
-      const current = await auth.accounts.authenticate(request);
-      if (!current) return null;
-      const role = await auth.roles.roleOf(current.user.id);
-      return viewerOf(current.user, current.session, role);
-    } catch (error) {
-      if (error instanceof JanusError && error.code === "USER_INACTIVE") {
-        return null;
-      }
-      throw error;
-    }
-  };
-}

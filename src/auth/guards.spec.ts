@@ -9,6 +9,7 @@ const viewerWith = (role: Role | null): Viewer => ({
   name: "Someone",
   role,
   hasSecondFactor: false,
+  emailVerified: true,
   locale: "fr",
   sessionExpiresAt: null,
   sessionId: null,

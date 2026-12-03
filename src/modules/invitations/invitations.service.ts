@@ -1,20 +1,17 @@
+import { randomBytes } from "node:crypto";
 import { InvalidCursorError } from "@softistx/janus";
 import { isRole, type Role } from "../../auth/access";
 import { type Auth, INVITATION_SCOPE } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
+import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { ClientLimit } from "../../limits/ports";
-import { invalid } from "../../shared/errors";
-import {
-  authCall,
-  limited,
-  payloadOf,
-  type SignInPayload,
-  signedIn,
-} from "../accounts";
+import { fail, invalid } from "../../shared/errors";
+import { authCall, limited } from "../accounts";
 import type { MemberRenamer } from "../members";
 import {
   alreadyMember,
+  emailMismatch,
   invalidCursor,
   notFound,
   notPending,
@@ -41,6 +38,8 @@ export class InvitationsService {
     >,
     private readonly viewer: Viewer | null,
     private readonly limit: ClientLimit,
+    // What Clavix says of the viewer: the address and its proof, never the token's.
+    private readonly clavixUsers: ClavixUsers,
     private readonly now: () => Date,
     // The members module's write of a name (`memberRenamer`), never defaulted.
     private readonly rename: MemberRenamer,
@@ -156,32 +155,65 @@ export class InvitationsService {
     });
   }
 
-  // Makes the account, with the invitee's own name and password, and signs it
-  // in. An address that already has an account is `already-member`.
-  async accept(
-    token: string,
-    rawName: string,
-    password: string,
-  ): Promise<SignInPayload> {
-    const name = rawName.trim();
-    if (name === "") {
-      throw invalid([{ path: "name", code: "validation.errors.required" }]);
-    }
+  // Accepts the invitation for the signed-in Clavix viewer (who signed up or in
+  // at Clavix first): the token proves the invitation, and the viewer's
+  // verified address must be the invitation's. The account is made keyed on the
+  // viewer's `sub` (no usable password: sign-in is Clavix's), holding the
+  // invitation's role, and the member is recorded. Answers the viewer, now a
+  // member. An address that already has an account is `already-member`.
+  async accept(token: string, rawName?: string | null): Promise<Viewer> {
+    const viewer = this.actor;
     return limited(this.limit, "tokens", async () => {
+      const invitations = this.auth.accounts.invitations;
+      const preview = await authCall(() => invitations.preview(token));
+      const known = await this.clavixUsers.user(viewer.id);
+      if (known === null) {
+        throw fail("auth.errors.unauthenticated", { status: 401 });
+      }
+      if (
+        !known.emailVerified ||
+        known.email.toLowerCase() !== preview.email.toLowerCase()
+      ) {
+        throw emailMismatch();
+      }
+      const name = (rawName ?? known.name ?? preview.name).trim();
+      if (name === "") {
+        throw invalid([{ path: "name", code: "validation.errors.required" }]);
+      }
+      const accounts = this.auth.accounts;
+      if (
+        viewer.role !== null ||
+        (await accounts.findUser(viewer.id)) ||
+        (await accounts.user.findByEmail(preview.email))
+      ) {
+        throw alreadyMember();
+      }
+      // The account of this `sub`, with a password nobody knows: the janus
+      // acceptance below needs one for a new account, and sign-in is Clavix's.
+      const created = await authCall(() =>
+        accounts.user.create(
+          { email: preview.email, name: preview.name },
+          { id: viewer.id },
+        ),
+      );
       const accepted = await authCall(() =>
-        this.auth.accounts.invitations.accept({ code: token, password }),
+        invitations.accept({
+          code: token,
+          password: randomBytes(32).toString("base64url"),
+        }),
       );
       if (accepted.status === "signIn") throw alreadyMember();
-      if (accepted.status === "secondFactor") {
-        return payloadOf(accepted, this.auth.roles);
-      }
-      const users = this.auth.accounts.user;
-      const user = await authCall(() => users.update(accepted.user, { name }));
-      await this.rename(user.id, name);
-      return signedIn(
-        { ...accepted, user },
-        await this.auth.roles.roleOf(user.id),
+      const user = await authCall(() =>
+        accounts.user.update(created, { name }),
       );
+      await this.rename(user.id, name);
+      return {
+        ...viewer,
+        email: user.email,
+        name,
+        emailVerified: true,
+        role: await this.auth.roles.roleOf(user.id),
+      };
     });
   }
 }

@@ -8,6 +8,7 @@ import { createApp } from "../src/app";
 import type { Role } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
 import { totp } from "../src/auth/totp";
+import { type ClavixUsers, noClavixUsers } from "../src/config/clavix-users";
 import { appMongo, databaseOf } from "../src/config/db";
 import { env } from "../src/config/env";
 import { clientHeader } from "../src/http/csrf";
@@ -24,6 +25,7 @@ import { noStatuses, type StatusStore } from "../src/modules/models";
 import { noVoice, type VoicePorts } from "../src/modules/voice";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
+import { janusViewer } from "./janus-viewer";
 import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { projectPorts } from "./projects";
@@ -60,6 +62,7 @@ export function authApp(
     projects = projectPorts(),
     mcp = noMcpConnector,
     voice = noVoice,
+    clavixUsers = noClavixUsers,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -85,6 +88,7 @@ export function authApp(
     mcp?: McpConnector;
     // The Whisper and Piper servers: unconfigured by default (no network).
     voice?: VoicePorts;
+    clavixUsers?: ClavixUsers;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -102,8 +106,11 @@ export function authApp(
     passkeys: { verifier: simpleWebAuthnVerifier() },
     onJoined: memberJoiner(appMongo),
   });
+  // The specs of the domain sign in with janus sessions: the viewer is janus's
+  // here (the Clavix path is src/config/clavix.ts's, not these specs' subject).
   const app = createApp({
     auth,
+    resolveViewer: janusViewer(auth),
     throttle,
     statuses: statuses ?? noStatuses,
     media,
@@ -116,6 +123,7 @@ export function authApp(
     indexQueue: projects.queue,
     mcp,
     voice,
+    clavixUsers,
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });

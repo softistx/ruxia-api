@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { migrate } from "@softistx/mongo/migrations";
+import type { Db } from "mongodb";
+import { insertLegacy } from "../../test/migrations";
+import { appMongo } from "../config/db";
+import {
+  clavixSubs,
+  id,
+  pairsOf,
+  rekeyUsers,
+} from "./2026-12-20-clavix-subs.migration";
+
+const OLD = "01990000-0000-7000-8000-00000000000a";
+const NEW = "01990000-0000-7000-8000-00000000000b";
+const SAME = "01990000-0000-7000-8000-00000000000c";
+
+let db: Db;
+let dir: string;
+beforeEach(async () => {
+  db = appMongo.db.client.db("ruxia-clavix-subs-test");
+  await db.dropDatabase();
+  dir = mkdtempSync(join(tmpdir(), "clavix-subs-"));
+});
+afterEach(() => {
+  delete Bun.env["CLAVIX_USER_MAPPING_FILE"];
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const mapping = (...lines: object[]) => {
+  const file = join(dir, "mapping.jsonl");
+  writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n"));
+  Bun.env["CLAVIX_USER_MAPPING_FILE"] = file;
+};
+
+describe("pairsOf", () => {
+  test("drops identity rows and blank lines", () => {
+    const text = [
+      JSON.stringify({ externalId: OLD, sub: NEW }),
+      "",
+      JSON.stringify({ externalId: SAME, sub: SAME }),
+    ].join("\n");
+    expect(pairsOf(text)).toEqual([{ from: OLD, to: NEW }]);
+  });
+
+  test("refuses a sub that is another user's old id", () => {
+    const text = [
+      JSON.stringify({ externalId: OLD, sub: NEW }),
+      JSON.stringify({ externalId: NEW, sub: SAME }),
+    ].join("\n");
+    expect(() => pairsOf(text)).toThrow();
+  });
+
+  test("refuses a line without externalId and sub", () => {
+    expect(() => pairsOf(JSON.stringify({ sub: NEW }))).toThrow();
+  });
+});
+
+describe(id, () => {
+  test("rekeyUsers moves owners, actor stamps and the member _id", async () => {
+    await insertLegacy(
+      db.collection("members"),
+      { _id: OLD as never, name: "a", createdBy: OLD },
+      { _id: SAME as never, name: "b" },
+    );
+    await insertLegacy(db.collection("personas"), {
+      _id: "p1" as never,
+      ownerId: OLD,
+      updatedBy: OLD,
+    });
+    await insertLegacy(db.collection("personas"), {
+      _id: "p2" as never,
+      ownerId: SAME,
+    });
+    const moved = await rekeyUsers(db, [{ from: OLD, to: NEW }]);
+    expect(moved).toBeGreaterThan(0);
+    const member = await db
+      .collection("members")
+      .findOne({ _id: NEW as never });
+    expect(member?.["janusId"]).toBe(OLD);
+    expect(member?.["createdBy"]).toBe(NEW);
+    expect(
+      await db.collection("members").findOne({ _id: OLD as never }),
+    ).toBeNull();
+    expect(
+      await db.collection("members").findOne({ _id: SAME as never }),
+    ).not.toBeNull();
+    const p1 = await db.collection("personas").findOne({ _id: "p1" as never });
+    expect(p1?.["ownerId"]).toBe(NEW);
+    expect(p1?.["updatedBy"]).toBe(NEW);
+    const p2 = await db.collection("personas").findOne({ _id: "p2" as never });
+    expect(p2?.["ownerId"]).toBe(SAME);
+  });
+
+  test("a second run changes nothing", async () => {
+    await insertLegacy(db.collection("personas"), {
+      _id: "p1" as never,
+      ownerId: OLD,
+    });
+    await rekeyUsers(db, [{ from: OLD, to: NEW }]);
+    expect(await rekeyUsers(db, [{ from: OLD, to: NEW }])).toBe(0);
+  });
+
+  test("up without a mapping file is a no-op", async () => {
+    await insertLegacy(db.collection("personas"), {
+      _id: "p1" as never,
+      ownerId: OLD,
+    });
+    await migrate(db, [clavixSubs]);
+    const p1 = await db.collection("personas").findOne({ _id: "p1" as never });
+    expect(p1?.["ownerId"]).toBe(OLD);
+  });
+
+  test("up with a file re-keys, keeping the old id", async () => {
+    mapping({ externalId: OLD, sub: NEW });
+    await insertLegacy(db.collection("members"), {
+      _id: OLD as never,
+      name: "a",
+    });
+    await insertLegacy(db.collection("personas"), {
+      _id: "p1" as never,
+      ownerId: OLD,
+    });
+    await migrate(db, [clavixSubs]);
+    expect(
+      (await db.collection("personas").findOne({ _id: "p1" as never }))?.[
+        "ownerId"
+      ],
+    ).toBe(NEW);
+    expect(
+      (await db.collection("members").findOne({ _id: NEW as never }))?.[
+        "janusId"
+      ],
+    ).toBe(OLD);
+  });
+});

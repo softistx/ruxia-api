@@ -1,0 +1,129 @@
+import {
+  type ClavixPrincipal,
+  clavixResource,
+  memoryDpopReplayStore,
+} from "@softistx/alxia-clavix";
+import { clavixEnv } from "@softistx/alxia-clavix/env";
+import { redisDpopReplayStore } from "@softistx/alxia-redis";
+import type { Auth } from "../auth/auth";
+import { type Viewer, viewerOf } from "../auth/viewer";
+import { appMongo, databaseOf } from "./db";
+import { redis } from "./redis";
+
+// The Clavix resource server: /graphql and /media (and the routes beside them:
+// the run events, the speech) read their viewer from a Clavix access token
+// (DPoP-bound, sent by ruxia-ui's BFF). A bad environment stops the boot,
+// naming every variable (never a value). `sub` is the account's id (the import
+// keeps the janus id, or `2026-12-20-clavix-subs` re-keys it): the app's own
+// account and role are read from it, and a deactivated account is
+// refused (401 `inactive`). The access token carries no address, so the address and its
+// proof are the janus account's; the machine client that reads them from Clavix
+// is src/config/clavix-users.ts.
+
+// When the user last authenticated at Clavix: the access token's `auth_time`
+// (seconds; user tokens always carry it and a refresh keeps it). It stands for
+// the session's `authenticatedAt` that the freshness checks read. Without it
+// the viewer is never fresh.
+export function authenticatedAtOf(principal: Pick<ClavixPrincipal, "claims">) {
+  const { auth_time: authTime } = principal.claims;
+  return typeof authTime === "number" ? new Date(authTime * 1000) : null;
+}
+
+// The `amr` values (RFC 8176) that show a second factor was proved at Clavix.
+const SECOND_FACTOR_AMR = ["mfa", "otp", "hwk", "swk", "passkey"];
+
+// Whether the token's `amr` shows a second factor (an admin who proved one at
+// Clavix has one, with no janus factor).
+export function secondFactorOf(principal: Pick<ClavixPrincipal, "claims">) {
+  const { amr } = principal.claims;
+  return (
+    Array.isArray(amr) &&
+    amr.some((value) => SECOND_FACTOR_AMR.includes(String(value)))
+  );
+}
+
+// A Clavix user with no account here yet (an invitee who signed up at Clavix
+// and has not accepted): signed in but a member of nothing (`role` null, so
+// every member operation is 403) and able to `acceptInvitation`. The access
+// token carries no address or name, so it has none (`email` is ""): the
+// acceptance reads them from Clavix through the machine client.
+export function provisionalViewer(principal: ClavixPrincipal): Viewer {
+  return viewerOf(
+    {
+      id: principal.subject,
+      email: "",
+      name: "",
+      hasSecondFactor: secondFactorOf(principal),
+      emailVerified: false,
+    },
+    undefined,
+    null,
+    authenticatedAtOf(principal),
+  );
+}
+
+// The principal's account as the API's viewer: its role read now, no janus
+// session, and the token's sign-in time as `sessionAuthenticatedAt`. A missing
+// account is `provisionalViewer`; a deactivated one is null (401 `inactive`).
+//
+// The janus account is the `sub`'s own (the import keeps a UUIDv7 id), else the
+// one `members.janusId` names (2026-12-20-clavix-subs moved the records to the
+// `sub` and kept the old id there). The viewer's id is always the `sub`.
+export const janusIdOf = async (sub: string) => {
+  const member = await databaseOf(appMongo)
+    .collection<{ _id: string; janusId?: string | null }>("members")
+    .findOne({ _id: sub }, { projection: { janusId: 1 } });
+  return member?.janusId ?? null;
+};
+
+export function clavixViewerOf(
+  auth: Pick<Auth, "accounts" | "roles">,
+  janusId: (sub: string) => Promise<string | null> = janusIdOf,
+) {
+  return async (principal: ClavixPrincipal): Promise<Viewer | null> => {
+    const sub = principal.subject;
+    let user = await auth.accounts.findUser(sub);
+    if (!user) {
+      const old = await janusId(sub);
+      user = old === null ? null : await auth.accounts.findUser(old);
+    }
+    if (!user) return provisionalViewer(principal);
+    if (user.active === false) return null;
+    const role = await auth.roles.roleOf(user.id);
+    return viewerOf(
+      {
+        ...user,
+        id: sub,
+        emailVerified: user.emailVerified,
+        hasSecondFactor: user.hasSecondFactor || secondFactorOf(principal),
+      },
+      undefined,
+      role,
+      authenticatedAtOf(principal),
+    );
+  };
+}
+
+// Every route that carries a Clavix viewer: the API's only entry points beside
+// the probes.
+export const clavixRoutes = (request: Request) => {
+  const { pathname } = new URL(request.url);
+  return !["/health", "/ready"].includes(pathname);
+};
+
+export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {
+  const settings = clavixEnv({ resource: true });
+  return clavixResource<Viewer>({
+    issuer: settings.issuer,
+    audience: settings.audience,
+    origin: settings.origin,
+    scope: settings.scope,
+    // Shared by every instance; the in-process store only without Redis (development).
+    replay: redis
+      ? redisDpopReplayStore(redis.client, { name: "ruxia:dpop" })
+      : memoryDpopReplayStore(),
+    carries: clavixRoutes,
+    viewerOf: clavixViewerOf(auth),
+    onError: (error) => console.error("clavix viewer failed", error),
+  });
+}

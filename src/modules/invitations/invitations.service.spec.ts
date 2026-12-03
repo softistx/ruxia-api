@@ -7,10 +7,12 @@ import {
   uniqueEmail,
 } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { noClavixUsers } from "../../config/clavix-users";
 import { appMongo } from "../../config/db";
 import { memberRenamer } from "../members";
 import { InvitationsService } from "./invitations.service";
 
+const uuidv7 = () => Bun.randomUUIDv7();
 const refused = (code: string) => ({ extensions: { code } });
 const unlimited = async () => {};
 
@@ -22,6 +24,7 @@ async function adminService(kit: AuthApp) {
     kit.auth,
     viewer,
     unlimited,
+    noClavixUsers,
     () => kit.clock.now(),
     memberRenamer(appMongo),
   );
@@ -34,6 +37,38 @@ const anonymousService = (kit: AuthApp) =>
     kit.auth,
     null,
     unlimited,
+    noClavixUsers,
+    () => kit.clock.now(),
+    memberRenamer(appMongo),
+  );
+
+// A Clavix user with no account yet: signed in, a member of nothing.
+const inviteeService = (
+  kit: AuthApp,
+  {
+    sub,
+    email,
+    verified = true,
+  }: { sub: string; email: string; verified?: boolean },
+) =>
+  new InvitationsService(
+    appMongo,
+    kit.auth,
+    {
+      id: sub,
+      email: "",
+      name: "",
+      role: null,
+      hasSecondFactor: false,
+      emailVerified: false,
+      locale: "fr",
+      sessionExpiresAt: null,
+      sessionId: null,
+      sessionAuthenticatedAt: null,
+    },
+    unlimited,
+    // What Clavix says of the signed-in user.
+    { user: async () => ({ email, emailVerified: verified, name: null }) },
     () => kit.clock.now(),
     memberRenamer(appMongo),
   );
@@ -105,7 +140,7 @@ describe("InvitationsService", () => {
     );
   });
 
-  test("a bad token is invalid; a good one previews, then accepts with the chosen name", async () => {
+  test("a bad token is invalid; a good one previews, then the Clavix viewer accepts with the chosen name", async () => {
     const kit = authApp();
     const { service } = await adminService(kit);
     const anonymous = anonymousService(kit);
@@ -120,23 +155,70 @@ describe("InvitationsService", () => {
       email,
       role: "admin",
     });
-    const payload = await anonymous.accept(
-      token,
-      "  Nora  ",
-      "a long password",
-    );
-    expect(payload.status).toBe("SIGNED_IN");
+    const sub = uuidv7();
+    const invitee = inviteeService(kit, { sub, email });
+    const viewer = await invitee.accept(token, "  Nora  ");
+    expect(viewer).toMatchObject({ id: sub, name: "Nora", role: "admin" });
     const member = await appMongo.db.members.find({ email }).toArray();
-    expect(member[0]).toMatchObject({ name: "Nora" });
+    expect(member[0]).toMatchObject({ _id: sub, name: "Nora" });
+    expect((await kit.auth.accounts.findUser(sub))?.email).toBe(email);
+    await expect(invitee.accept(token, "Nora")).rejects.toMatchObject(
+      refused("invitations.errors.invalid"),
+    );
+  });
+
+  test("an unverified or different address is refused and the invitation stays", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("guarded");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const mismatch = refused("invitations.errors.email-mismatch");
     await expect(
-      anonymous.accept(token, "Nora", "a long password"),
-    ).rejects.toMatchObject(refused("invitations.errors.invalid"));
+      inviteeService(kit, { sub: uuidv7(), email, verified: false }).accept(
+        token,
+        "Nora",
+      ),
+    ).rejects.toMatchObject(mismatch);
+    await expect(
+      inviteeService(kit, {
+        sub: uuidv7(),
+        email: uniqueEmail("other"),
+      }).accept(token, "Nora"),
+    ).rejects.toMatchObject(mismatch);
+    expect(await anonymousService(kit).preview(token)).toMatchObject({ email });
+  });
+
+  test("without a name the Clavix name stays", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("noname");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const viewer = await inviteeService(kit, { sub: uuidv7(), email }).accept(
+      token,
+    );
+    expect(viewer.name).toBe(email.split("@")[0] as string);
+  });
+
+  test("accepting needs a signed-in viewer", async () => {
+    const kit = authApp();
+    await expect(
+      anonymousService(kit).accept("token", "Nora"),
+    ).rejects.toThrow();
   });
 
   test("a blank name is a validation issue", async () => {
     const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("blank");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
     await expect(
-      anonymousService(kit).accept("token", "   ", "a long password"),
+      inviteeService(kit, { sub: uuidv7(), email }).accept(token, "   "),
     ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
   });
 });

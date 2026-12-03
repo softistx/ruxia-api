@@ -1,5 +1,5 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireAdmin } from "../../auth/guards";
+import { requireAdmin, requireViewer } from "../../auth/guards";
 
 // Guards first. The management is the administrators'; the preview and the
 // acceptance are anonymous (the service counts them by address).
@@ -21,7 +21,9 @@ export const invitations: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.invitations.revoke(id);
     },
-    acceptInvitation: (_, { token, name, password }, ctx) =>
-      ctx.services.invitations.accept(token, name, password),
+    acceptInvitation: (_, { token, name }, ctx) => {
+      requireViewer(ctx);
+      return ctx.services.invitations.accept(token, name);
+    },
   },
 };

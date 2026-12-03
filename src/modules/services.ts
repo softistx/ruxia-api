@@ -8,7 +8,6 @@ import { McpServersService } from "./mcp-servers";
 import { MembersService } from "./members";
 import { MemoryService } from "./memory";
 import { ModelsService } from "./models";
-import { accountsSide } from "./sides/accounts.side";
 import { budgetsSide } from "./sides/budgets.side";
 import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
@@ -80,7 +79,6 @@ export function services(deps: ServiceDeps) {
   );
   const { voice, speech } = voiceSide(deps, chat);
   return {
-    ...accountsSide(deps, limit),
     members,
     teamDefaults,
     ...teamSide(deps, { members, budgets, modelCatalogue, limit }),

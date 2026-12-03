@@ -65,6 +65,16 @@ x-api-env: &api-env
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_TLS_SERVERNAME: ${SMTP_TLS_SERVERNAME:-}
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
+  # Clavix, the identity provider: the API verifies its DPoP-bound access tokens
+  # (a resource server, no secret). The audience is the API's bare origin.
+  CLAVIX_ISSUER: ${CLAVIX_ISSUER:-https://ruxia.clavixid.com}
+  CLAVIX_AUDIENCE: ${CLAVIX_AUDIENCE:-https://ruxia.softistx.com/}
+  CLAVIX_API_ORIGIN: ${CLAVIX_API_ORIGIN:-https://ruxia.softistx.com}
+  CLAVIX_SCOPE: ${CLAVIX_SCOPE:-ruxia:api}
+  # The machine client that reads a user's address from Clavix (acceptInvitation),
+  # scope clavix:users.read. Its secret is the mounted file, never an env value.
+  CLAVIX_MACHINE_CLIENT_ID: ${CLAVIX_MACHINE_CLIENT_ID:-ruxia-machine}
+  CLAVIX_MACHINE_SECRET_FILE: /run/secrets/ruxia-machine-client-secret
   TOTP_KEYS: ${TOTP_KEYS:?}
   S3_ENDPOINT: http://ruxia-minio:9000
   MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
@@ -470,6 +480,9 @@ services:
     container_name: ruxia-api
     restart: unless-stopped
     environment: *api-env
+    # 0400 file owned by the container's user, in CLAVIX_SECRETS_DIR.
+    secrets:
+      - ruxia-machine-client-secret
     networks: [data, search, voice, embed, proxy]
     depends_on:
       api-migrate:
@@ -527,6 +540,21 @@ services:
       TRUSTED_PROXIES: "172.16.0.0/12"
       # Sent to the API as x-ruxia-proxy-secret: the API's own API_PROXY_SECRET.
       API_PROXY_SECRET: ${API_PROXY_SECRET:?}
+      # Clavix sign-in (BFF client, PAR + DPoP). The two secrets are 0400 files
+      # owned by uid 1000 in CLAVIX_SECRETS_DIR, mounted read-only, never in env.
+      CLAVIX_ISSUER: https://ruxia.clavixid.com
+      CLAVIX_AUDIENCE: https://ruxia.softistx.com/
+      CLAVIX_SCOPE: ruxia:api
+      CLAVIX_CLIENT_ID: ruxia
+      CLAVIX_CLIENT_SECRET_FILE: /run/secrets/ruxia-client-secret
+      CLAVIX_SESSION_SECRET_FILE: /run/secrets/ruxia-session-secret
+      CLAVIX_REDIRECT_URI: https://ruxia.softistx.com/auth/clavix/callback
+      CLAVIX_POST_LOGOUT_REDIRECT_URI: https://ruxia.softistx.com/
+      # The DPoP proof's htu origin: must equal the API's CLAVIX_API_ORIGIN.
+      API_PUBLIC_URL: https://ruxia.softistx.com
+    secrets:
+      - ruxia-client-secret
+      - ruxia-session-secret
     healthcheck:
       # busybox wget (alpine): no Bun process per check.
       test:
@@ -554,3 +582,9 @@ secrets:
     environment: NPM_SOFTISTX_READ_TOKEN
   mongot_password:
     environment: MONGOT_PASSWORD
+  ruxia-client-secret:
+    file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-client-secret
+  ruxia-session-secret:
+    file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-session-secret
+  ruxia-machine-client-secret:
+    file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-machine-client-secret

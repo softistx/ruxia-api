@@ -6,8 +6,10 @@ import {
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
 import type { Auth } from "./auth/auth";
-import { janusViewer, type Viewer } from "./auth/viewer";
+import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
+import { clavixViewer } from "./config/clavix";
+import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -113,6 +115,8 @@ export type AppOptions = BaseOptions &
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
     voice?: VoicePorts;
+    // What Clavix says of a user: its machine client by default.
+    clavixUsers?: ClavixUsers;
     catalogues?: () => boolean;
   };
 
@@ -124,7 +128,8 @@ export type AppOptions = BaseOptions &
 // MongoDB does not (src/config/db.ts), and until the error catalogue is loaded
 // (src/modules/translations); a spec gives its own `catalogues`.
 //
-// Who sends a request is janus's account (`janusViewer`, src/auth/viewer.ts),
+// Who sends a request is the account of its Clavix access token (`clavixViewer`,
+// src/config/clavix.ts; docs/clavix.md),
 // and the anonymous operations count the client's address in `throttle`
 // (`serverThrottle`, src/config/redis.ts); a spec gives its own `auth` (a
 // memory mailer, a fixed clock) and `throttle`.
@@ -138,6 +143,7 @@ export function createApp(options: AppOptions = {}) {
   const indexQueue = options.indexQueue ?? serverIndexQueue;
   const mcp = options.mcp ?? serverMcp;
   const voice = options.voice ?? serverVoice;
+  const clavixUsers = options.clavixUsers ?? serverClavixUsers();
   const adapters = options.adapters ?? serverModels;
   const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
@@ -159,12 +165,17 @@ export function createApp(options: AppOptions = {}) {
     indexQueue,
     mcp,
     voice,
+    clavixUsers,
     now,
   });
+  // The viewer of every route is Clavix's: the API takes no other token. A
+  // spec's own `resolveViewer` replaces it.
+  const clavix =
+    options.clavix ?? (options.resolveViewer ? undefined : clavixViewer(auth));
   return (
     createBase({
       ...options,
-      resolveViewer: options.resolveViewer ?? janusViewer(auth),
+      ...(clavix && { clavix }),
     })
       .plugin(probes(cataloguesReady))
       // The answers being written, beside /graphql: the same viewer and client

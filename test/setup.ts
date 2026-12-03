@@ -12,6 +12,13 @@ Bun.env["MONGO_URI"] = replSet.getUri();
 // Specs never throttle through a Redis of the developer's .env, nor mail
 // through its SMTP server: they inject their own.
 delete Bun.env["REDIS_URL"];
+// The Clavix resource (src/config/clavix.ts) needs its environment to boot; no
+// spec reaches the issuer (a request with a token is not sent without a fake).
+Bun.env["CLAVIX_ISSUER"] = "http://localhost:3100";
+Bun.env["CLAVIX_AUDIENCE"] = "https://ruxia.test/";
+Bun.env["CLAVIX_API_ORIGIN"] = "https://ruxia.test";
+delete Bun.env["CLAVIX_SCOPE"];
+delete Bun.env["CLAVIX_USER_MAPPING_FILE"];
 delete Bun.env["MAIL_URL"];
 delete Bun.env["SMTP_HOST"];
 // ... nor store files in a bucket of the developer's .env: they use

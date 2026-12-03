@@ -1,7 +1,8 @@
 # ruxia-api: rules for agents and contributors
 
 The GraphQL API of ruxia, a messaging app whose contacts are AI personas: Bun, alxia,
-GraphQL Yoga, `@softistx/mongo`, `@softistx/redis`, `@softistx/s3`, `@softistx/janus` and
+GraphQL Yoga, `@softistx/mongo`, `@softistx/redis`, `@softistx/s3`, `@softistx/janus` (accounts, roles, invitations; sign-in is Clavix's, see
+[docs/clavix.md](docs/clavix.md)) and
 the house AI SDK `@softistx/ai-*`. The specification is [docs/spec.md](docs/spec.md), the
 roadmap [docs/roadmap.md](docs/roadmap.md).
 
