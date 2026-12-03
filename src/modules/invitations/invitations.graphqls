@@ -80,7 +80,7 @@ extend type Query {
   ): InvitationPreview!
 }
 
-type Mutation {
+extend type Mutation {
   """
   Invites an address with a role and mails it the link. Administrators only.
   409 `invitations.errors.already-member` for an address that has an account,

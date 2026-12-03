@@ -11,7 +11,12 @@ import {
 const principal = (
   claims: Record<string, unknown>,
   subject = "01990000-0000-7000-8000-000000000001",
-) => ({ subject, claims }) as unknown as ClavixPrincipal;
+) =>
+  // A token bound to a DPoP key, as the BFF's always are.
+  ({
+    subject,
+    claims: { cnf: { jkt: "thumbprint" }, ...claims },
+  }) as unknown as ClavixPrincipal;
 
 describe("claims", () => {
   test("auth_time is the authentication instant", () => {
@@ -86,6 +91,17 @@ describe("clavixViewerOf", () => {
       async () => null,
     );
     expect(await of(principal({}, "gone"))).toBeNull();
+  });
+
+  test("a token with no DPoP binding is refused, for a member and for a new user", async () => {
+    const of = clavixViewerOf(
+      auth({ u1: account({ id: "u1" }) }),
+      async () => null,
+    );
+    for (const cnf of [undefined, {}, { jkt: "" }, { jkt: 7 }]) {
+      expect(await of(principal({ cnf }, "u1"))).toBeNull();
+      expect(await of(principal({ cnf }, "new"))).toBeNull();
+    }
   });
 
   test("no account is the provisional viewer, whatever the token holds", async () => {

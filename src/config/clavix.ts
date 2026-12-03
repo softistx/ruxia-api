@@ -1,5 +1,6 @@
 import {
   type ClavixPrincipal,
+  type ClavixResource,
   clavixResource,
   memoryDpopReplayStore,
 } from "@softistx/alxia-clavix";
@@ -7,6 +8,7 @@ import { clavixEnv } from "@softistx/alxia-clavix/env";
 import { redisDpopReplayStore } from "@softistx/alxia-redis";
 import type { Auth } from "../auth/auth";
 import { type Viewer, viewerOf } from "../auth/viewer";
+import { janusIdOfSub } from "../modules/members";
 import { appMongo, databaseOf } from "./db";
 import { redis } from "./redis";
 
@@ -69,18 +71,19 @@ export function provisionalViewer(principal: ClavixPrincipal): Viewer {
 // The janus account is the `sub`'s own (the import keeps a UUIDv7 id), else the
 // one `members.janusId` names (2026-12-20-clavix-subs moved the records to the
 // `sub` and kept the old id there). The viewer's id is always the `sub`.
-export const janusIdOf = async (sub: string) => {
-  const member = await databaseOf(appMongo)
-    .collection<{ _id: string; janusId?: string | null }>("members")
-    .findOne({ _id: sub }, { projection: { janusId: 1 } });
-  return member?.janusId ?? null;
-};
+export const janusIdOf = (sub: string) =>
+  janusIdOfSub(databaseOf(appMongo), sub);
 
 export function clavixViewerOf(
   auth: Pick<Auth, "accounts" | "roles">,
   janusId: (sub: string) => Promise<string | null> = janusIdOf,
 ) {
   return async (principal: ClavixPrincipal): Promise<Viewer | null> => {
+    // Temporary: alxia-clavix has no require-bound option yet
+    // A token without a DPoP key (`cnf.jkt`) is refused: the API serves only
+    // sender-constrained tokens.
+    const bound = principal.claims["cnf"] as { jkt?: unknown } | undefined;
+    if (typeof bound?.jkt !== "string" || bound.jkt === "") return null;
     const sub = principal.subject;
     let user = await auth.accounts.findUser(sub);
     if (!user) {
@@ -126,4 +129,14 @@ export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {
     viewerOf: clavixViewerOf(auth),
     onError: (error) => console.error("clavix viewer failed", error),
   });
+}
+
+// The options of the base app with the viewer of every route Clavix's: the API
+// takes no other token. A spec's own `resolveViewer` or `clavix` replaces it.
+export function withClavix<
+  T extends { clavix?: ClavixResource<Viewer>; resolveViewer?: unknown },
+>(options: T, auth: Pick<Auth, "accounts" | "roles">): T {
+  const clavix =
+    options.clavix ?? (options.resolveViewer ? undefined : clavixViewer(auth));
+  return clavix ? { ...options, clavix } : options;
 }

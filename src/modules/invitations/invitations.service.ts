@@ -181,39 +181,58 @@ export class InvitationsService {
         throw invalid([{ path: "name", code: "validation.errors.required" }]);
       }
       const accounts = this.auth.accounts;
+      const existing = await accounts.findUser(viewer.id);
+      // An account of this `sub` that holds no role and no member record is
+      // the leftover of an acceptance that stopped half-way: it is resumed.
+      const resuming =
+        existing !== null &&
+        viewer.role === null &&
+        existing.email.toLowerCase() === preview.email.toLowerCase() &&
+        (await this.mongo.db.members.count({ _id: viewer.id })) === 0;
       if (
-        viewer.role !== null ||
-        (await accounts.findUser(viewer.id)) ||
-        (await accounts.user.findByEmail(preview.email))
+        !resuming &&
+        (viewer.role !== null ||
+          existing ||
+          (await accounts.user.findByEmail(preview.email)))
       ) {
         throw alreadyMember();
       }
       // The account of this `sub`, with a password nobody knows: the janus
       // acceptance below needs one for a new account, and sign-in is Clavix's.
-      const created = await authCall(() =>
-        accounts.user.create(
-          { email: preview.email, name: preview.name },
-          { id: viewer.id },
-        ),
-      );
-      const accepted = await authCall(() =>
-        invitations.accept({
-          code: token,
-          password: randomBytes(32).toString("base64url"),
-        }),
-      );
-      if (accepted.status === "signIn") throw alreadyMember();
-      const user = await authCall(() =>
-        accounts.user.update(created, { name }),
-      );
-      await this.rename(user.id, name);
-      return {
-        ...viewer,
-        email: user.email,
-        name,
-        emailVerified: true,
-        role: await this.auth.roles.roleOf(user.id),
-      };
+      const created =
+        resuming && existing
+          ? existing
+          : await authCall(() =>
+              accounts.user.create(
+                { email: preview.email, name: preview.name },
+                { id: viewer.id },
+              ),
+            );
+      try {
+        const accepted = await authCall(() =>
+          invitations.accept({
+            code: token,
+            password: randomBytes(32).toString("base64url"),
+          }),
+        );
+        if (accepted.status === "signIn") throw alreadyMember();
+        const user = await authCall(() =>
+          accounts.user.update(created, { name }),
+        );
+        await this.rename(user.id, name);
+        return {
+          ...viewer,
+          email: user.email,
+          name,
+          emailVerified: true,
+          role: await this.auth.roles.roleOf(user.id),
+        };
+      } catch (error) {
+        // Whatever failed after the account was made, it goes: a retry then
+        // starts clean. An account that was resumed is left as it was found.
+        if (!resuming) await accounts.user.delete(created).catch(() => false);
+        throw error;
+      }
     });
   }
 }

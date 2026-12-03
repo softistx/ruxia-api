@@ -36,3 +36,22 @@ export function settingsView(member: MemberDocument) {
     ...member.settings,
   };
 }
+
+// The id a member had in janus before 2026-12-20-clavix-subs moved it to its
+// Clavix `sub`; null when the id did not change or the member is unknown.
+export async function janusIdOfSub(
+  db: { collection: (name: "members") => MembersCollection },
+  sub: string,
+) {
+  const member = await db
+    .collection("members")
+    .findOne({ _id: sub }, { projection: { janusId: 1 } });
+  return member?.janusId ?? null;
+}
+
+interface MembersCollection {
+  findOne(
+    filter: { _id: string },
+    options: { projection: { janusId: 1 } },
+  ): Promise<{ janusId?: string | null } | null>;
+}

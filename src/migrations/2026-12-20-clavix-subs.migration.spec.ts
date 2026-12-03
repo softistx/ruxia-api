@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { migrate } from "@softistx/mongo/migrations";
+import { defineMigration, migrate, rollback } from "@softistx/mongo/migrations";
 import type { Db } from "mongodb";
 import { insertLegacy } from "../../test/migrations";
 import { appMongo } from "../config/db";
@@ -53,6 +53,14 @@ describe("pairsOf", () => {
     expect(() => pairsOf(text)).toThrow();
   });
 
+  test("refuses a sub that is no UUID, at the first bad line", () => {
+    const text = [
+      JSON.stringify({ externalId: OLD, sub: "not-a-uuid" }),
+      "{not json",
+    ].join("\n");
+    expect(() => pairsOf(text)).toThrow("no UUID");
+  });
+
   test("refuses a line without externalId and sub", () => {
     expect(() => pairsOf(JSON.stringify({ sub: NEW }))).toThrow();
   });
@@ -62,8 +70,8 @@ describe(id, () => {
   test("rekeyUsers moves owners, actor stamps and the member _id", async () => {
     await insertLegacy(
       db.collection("members"),
-      { _id: OLD as never, name: "a", createdBy: OLD },
-      { _id: SAME as never, name: "b" },
+      { _id: OLD as never, name: "a", email: "a@x.test", createdBy: OLD },
+      { _id: SAME as never, name: "b", email: "b@x.test" },
     );
     await insertLegacy(db.collection("personas"), {
       _id: "p1" as never,
@@ -81,9 +89,10 @@ describe(id, () => {
       .findOne({ _id: NEW as never });
     expect(member?.["janusId"]).toBe(OLD);
     expect(member?.["createdBy"]).toBe(NEW);
+    // The old document stays, marked and with no address, for the rollback.
     expect(
       await db.collection("members").findOne({ _id: OLD as never }),
-    ).toBeNull();
+    ).toMatchObject({ movedTo: NEW, email: `moved:${OLD}` });
     expect(
       await db.collection("members").findOne({ _id: SAME as never }),
     ).not.toBeNull();
@@ -134,5 +143,62 @@ describe(id, () => {
         "janusId"
       ],
     ).toBe(OLD);
+  });
+
+  test("down then up: nothing is deleted, the rollback puts the old id back, janusId only on the forward pass", async () => {
+    mapping({ externalId: OLD, sub: NEW });
+    await insertLegacy(db.collection("members"), {
+      _id: OLD as never,
+      name: "a",
+      email: "a@x.test",
+    });
+    await insertLegacy(db.collection("memberBudgets"), {
+      _id: OLD as never,
+      monthlyUsd: 5,
+    });
+    const members = db.collection("members");
+    const budgets = db.collection("memberBudgets");
+    const before = defineMigration({
+      id: "2026-12-19-before",
+      async up() {},
+      async down() {},
+    });
+    const list = [before, clavixSubs];
+
+    await migrate(db, list);
+    expect(await members.findOne({ _id: NEW as never })).toMatchObject({
+      email: "a@x.test",
+      janusId: OLD,
+    });
+    expect(await budgets.findOne({ _id: OLD as never })).toMatchObject({
+      movedTo: NEW,
+    });
+    expect(await members.countDocuments()).toBe(2);
+
+    await rollback(db, list, { to: before.id });
+    const back = await members.findOne({ _id: OLD as never });
+    expect(back).toMatchObject({ email: "a@x.test", janusId: null });
+    expect(back?.["movedTo"]).toBeUndefined();
+    expect(await members.findOne({ _id: NEW as never })).toMatchObject({
+      movedTo: OLD,
+      email: `moved:${NEW}`,
+    });
+    expect(await members.countDocuments()).toBe(2);
+    expect(
+      (await budgets.findOne({ _id: OLD as never }))?.["movedTo"],
+    ).toBeUndefined();
+
+    await migrate(db, list);
+    expect(await members.findOne({ _id: NEW as never })).toMatchObject({
+      email: "a@x.test",
+      janusId: OLD,
+    });
+    expect(
+      (await members.findOne({ _id: NEW as never }))?.["movedTo"],
+    ).toBeUndefined();
+    expect(await members.findOne({ _id: OLD as never })).toMatchObject({
+      movedTo: NEW,
+    });
+    expect(await members.countDocuments()).toBe(2);
   });
 });

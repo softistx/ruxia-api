@@ -13,6 +13,9 @@ import { settingsPatch } from "./members.utils";
 // The members, for one request: the resolver ran the guard first (admin for
 // the management, member for the own settings). The role is janus's, read
 // from `auth.roles`, never stored on the document.
+// A member re-keyed to a Clavix sub leaves its old document behind, marked.
+const LIVE = { movedTo: { $exists: false } };
+
 export class MembersService {
   constructor(
     private readonly mongo: AppMongo,
@@ -43,8 +46,9 @@ export class MembersService {
           limit: args.first ?? 20,
           after: args.after,
           scope: "members",
+          filter: LIVE,
         }),
-        this.members.count(),
+        this.members.count(LIVE),
       ]);
       return toConnection(args.after, page, total);
     } catch (error) {
@@ -65,7 +69,7 @@ export class MembersService {
   // caller shows a name only of an owner it already let the viewer read.
   async namesOf(ids: readonly string[]) {
     const found = await this.members.findMany({
-      filter: { _id: { $in: [...ids] } },
+      filter: { _id: { $in: [...ids] }, ...LIVE },
     });
     const names = new Map(found.map((member) => [member._id, member.name]));
     return ids.map((id) => ({ id, name: names.get(id) ?? "" }));
@@ -74,7 +78,7 @@ export class MembersService {
   // Every member's id and name, for the team's usage figures (administrators
   // only: the resolver ran the guard).
   async roster() {
-    const found = await this.members.findMany({});
+    const found = await this.members.findMany({ filter: LIVE });
     return found.map((member) => ({ id: member._id, name: member.name }));
   }
 
@@ -154,7 +158,7 @@ export class MembersService {
     const admins = await this.auth.roles.holders("admin");
     if (!admins.includes(id)) return;
     const active = await this.members
-      .find({ _id: { $in: admins }, disabledAt: null })
+      .find({ _id: { $in: admins }, disabledAt: null, ...LIVE })
       .toArray();
     if (!active.some((admin) => admin._id === id)) return;
     if (active.every((admin) => admin._id === id)) throw lastAdmin();

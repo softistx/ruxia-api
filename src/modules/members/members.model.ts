@@ -36,6 +36,9 @@ export const members = defineCollection({
     // (2026-12-20-clavix-subs) until the cut-over is confirmed; null when the
     // id did not change.
     janusId: z.string().max(64).nullable().default(null),
+    // Set on the old document of a re-keyed member (its `_id` is the old id,
+    // this is the new one): kept for the rollback and left out of every read.
+    movedTo: accountId.optional(),
     settings: memberSettings.default(() => memberSettings.parse({})),
   }),
   timestamps: true,

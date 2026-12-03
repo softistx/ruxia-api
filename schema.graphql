@@ -1333,6 +1333,10 @@ type ModelUsage {
   webSearches: Int!
 }
 
+"""
+Write operations. There is no sign-up: an account exists only through an
+invitation (acceptInvitation).
+"""
 type Mutation {
   """
   Accepts an invitation for the signed-in viewer, who signed up or in at Clavix

@@ -20,7 +20,8 @@ ruxia-api is a Clavix resource server. ruxia-ui's BFF signs the user in at Clavi
 
 Environment: `CLAVIX_ISSUER`, `CLAVIX_AUDIENCE`, `CLAVIX_API_ORIGIN`, `CLAVIX_SCOPE`,
 and for `acceptInvitation` `CLAVIX_MACHINE_CLIENT_ID` and `CLAVIX_MACHINE_SECRET_FILE`
-(the file mounted at `/run/secrets/ruxia-machine-client-secret`; scope `clavix:users.read`). A janus bearer is refused.
+(the file mounted at `/run/secrets/ruxia-machine-client-secret`; scope `clavix:users.read`). A janus bearer is refused, and so is a token with no DPoP key (`cnf.jkt`): 401
+(Temporary: alxia-clavix has no require-bound option yet).
 
 ## Removed
 
@@ -39,15 +40,20 @@ acceptance reads the user from Clavix with the machine client (`src/config/clavi
 token is believed), checks the token and that the verified address is the invitation's
 (403 `invitations.errors.email-mismatch`), makes the janus account keyed on the `sub` (no
 usable password), grants the role, records the member and answers the viewer. An address
-that already has an account is 409 `already-member`. Clavix unreachable or the machine
+that already has an account is 409 `already-member`; an account of the `sub` left with no
+role and no member by an acceptance that stopped half-way is resumed, and a failure after
+the account was made removes it. Clavix unreachable or the machine
 client unset is 503 `auth.errors.unavailable`.
 
 ## Migration
 
 `2026-12-20-clavix-subs` re-keys the records from the janus id to `sub` using the
 import's `mapping.jsonl` (`CLAVIX_USER_MAPPING_FILE`). A mapping where `sub` is the old
-id (the import keeps UUIDv7 ids) changes nothing. The old id stays in `members.janusId`
-until the cut-over is confirmed; `down` reverses.
+id (the import keeps UUIDv7 ids) changes nothing. Nothing is deleted: the old `members`
+and `memberBudgets` documents stay, marked `movedTo` (a member's address becomes a
+placeholder) and left out of every read; the new member keeps the old id in
+`members.janusId` until the cut-over is confirmed. `down` writes back the other way
+(`janusId` null), and a new `up` reuses the documents.
 
 ## Gaps
 

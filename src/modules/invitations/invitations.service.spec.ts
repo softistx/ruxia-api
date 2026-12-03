@@ -9,7 +9,7 @@ import {
 import { sessionViewer } from "~/execute";
 import { noClavixUsers } from "../../config/clavix-users";
 import { appMongo } from "../../config/db";
-import { memberRenamer } from "../members";
+import { type MemberRenamer, memberRenamer } from "../members";
 import { InvitationsService } from "./invitations.service";
 
 const uuidv7 = () => Bun.randomUUIDv7();
@@ -49,7 +49,13 @@ const inviteeService = (
     sub,
     email,
     verified = true,
-  }: { sub: string; email: string; verified?: boolean },
+    rename = memberRenamer(appMongo),
+  }: {
+    sub: string;
+    email: string;
+    verified?: boolean;
+    rename?: MemberRenamer;
+  },
 ) =>
   new InvitationsService(
     appMongo,
@@ -70,7 +76,7 @@ const inviteeService = (
     // What Clavix says of the signed-in user.
     { user: async () => ({ email, emailVerified: verified, name: null }) },
     () => kit.clock.now(),
-    memberRenamer(appMongo),
+    rename,
   );
 
 describe("InvitationsService", () => {
@@ -220,5 +226,41 @@ describe("InvitationsService", () => {
     await expect(
       inviteeService(kit, { sub: uuidv7(), email }).accept(token, "   "),
     ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+  });
+
+  test("a failure after the account was made removes it, and a leftover account with no role is resumed", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("halfway");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const sub = uuidv7();
+    await expect(
+      inviteeService(kit, {
+        sub,
+        email,
+        rename: async () => {
+          throw new Error("the member write failed");
+        },
+      }).accept(token, "Nora"),
+    ).rejects.toThrow("the member write failed");
+    expect(await kit.auth.accounts.findUser(sub)).toBeNull();
+
+    // An account of the same `sub` with no role and no member: resumed.
+    const second = uniqueEmail("leftover");
+    await service.invite(second, "member");
+    await kit.auth.background.settled();
+    const again = tokenSent(kit.mailer, second, "/auth/accept-invitation");
+    const resumed = uuidv7();
+    await kit.auth.accounts.user.create(
+      { email: second, name: "Left" },
+      { id: resumed },
+    );
+    const viewer = await inviteeService(kit, {
+      sub: resumed,
+      email: second,
+    }).accept(again, "Nora");
+    expect(viewer).toMatchObject({ id: resumed, role: "member" });
   });
 });

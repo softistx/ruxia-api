@@ -1,5 +1,6 @@
 import { defineMigration } from "@softistx/mongo/migrations";
 import type { ClientSession, Db, Document } from "mongodb";
+import { z } from "zod";
 
 export const id = "2026-12-20-clavix-subs";
 
@@ -22,18 +23,22 @@ export interface Pair {
 
 // The pairs that move an id, from the lines of a `mapping.jsonl`.
 export function pairsOf(text: string): Pair[] {
-  const pairs = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as { externalId?: unknown; sub?: unknown })
-    .map(({ externalId, sub }) => {
-      if (typeof externalId !== "string" || typeof sub !== "string") {
-        throw new Error("a mapping line holds no externalId and sub");
-      }
-      return { from: externalId, to: sub };
-    })
-    .filter(({ from, to }) => from !== to);
+  const pairs: Pair[] = [];
+  // One line at a time: the first bad line stops the whole read.
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    const { externalId, sub } = JSON.parse(line) as {
+      externalId?: unknown;
+      sub?: unknown;
+    };
+    if (typeof externalId !== "string" || typeof sub !== "string") {
+      throw new Error("a mapping line holds no externalId and sub");
+    }
+    if (!z.uuid().safeParse(sub).success) {
+      throw new Error(`a mapping line holds a sub that is no UUID: ${sub}`);
+    }
+    if (externalId !== sub) pairs.push({ from: externalId, to: sub });
+  }
   // No new id may equal another user's old id, or two passes would chain.
   const olds = new Set(pairs.map(({ from }) => from));
   if (pairs.some(({ to }) => olds.has(to))) {
@@ -85,8 +90,11 @@ export const USER_KEYS: readonly (readonly [string, string])[] = [
   ),
 ];
 
-// Documents whose `_id` is the user id: a new document is written under the
-// new id, then the old one goes (an `_id` cannot be updated).
+// Documents whose `_id` is the user id (an `_id` cannot be updated): the
+// document is written under the new id and the old one stays, marked
+// `movedTo` (a member's email is replaced by a placeholder, so the unique
+// index holds) and left out of every read. Nothing is deleted: the rollback
+// writes back the other way, and a second forward pass reuses the document.
 const ID_KEYED = ["members", "memberBudgets"];
 
 const chunks = <T>(items: readonly T[], size: number) =>
@@ -100,6 +108,7 @@ export async function rekeyUsers(
   db: Db,
   pairs: readonly Pair[],
   session?: ClientSession,
+  forward = true,
 ) {
   if (pairs.length === 0) return 0;
   const options = session === undefined ? {} : { session };
@@ -159,16 +168,36 @@ export async function rekeyUsers(
     const col = db.collection(collection);
     for (const olds of chunks([...target.keys()], 500)) {
       const found = await col
-        .find({ _id: { $in: olds as never[] } }, options)
+        .find(
+          { _id: { $in: olds as never[] }, movedTo: { $exists: false } },
+          options,
+        )
         .toArray();
       for (const doc of found) {
-        const next = {
-          ...doc,
-          _id: target.get(doc["_id"] as unknown as string),
-          ...(collection === "members" && { janusId: doc["_id"] }),
-        };
-        await col.insertOne(next as never, write);
-        await col.deleteOne({ _id: doc["_id"] }, options);
+        const from = doc["_id"] as unknown as string;
+        const to = target.get(from) as string;
+        const { movedTo: _marked, ...rest } = doc;
+        await col.updateOne(
+          { _id: from as never },
+          {
+            $set: {
+              movedTo: to,
+              ...(collection === "members" && { email: `moved:${from}` }),
+            },
+          },
+          write,
+        );
+        await col.replaceOne(
+          { _id: to as never },
+          {
+            ...rest,
+            _id: to,
+            ...(collection === "members" && {
+              janusId: forward ? from : null,
+            }),
+          } as never,
+          { ...write, upsert: true },
+        );
         moved += 1;
       }
     }
@@ -191,6 +220,7 @@ async function run(
     db,
     forward ? pairs : pairs.map(({ from, to }) => ({ from: to, to: from })),
     session,
+    forward,
   );
 }
 

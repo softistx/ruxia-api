@@ -1,8 +1,8 @@
 import type { Role } from "./access";
 
-// Who sends the request: the signed-in janus account, or null. `id` is the
-// account's id, a UUIDv7, which is also the member's id and which every write
-// stamps as its actor.
+// Who sends the request: the account of a Clavix access token, or null. `id` is
+// the token's `sub`, which is also the member's id and which every write stamps
+// as its actor.
 export interface Viewer {
   id: string;
   email: string;

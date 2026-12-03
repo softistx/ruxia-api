@@ -61,8 +61,8 @@ export function createBase(options: BaseOptions = {}) {
 export interface BaseOptions {
   // API_PROXY_SECRET by default; a spec gives its own.
   proxySecret?: string | undefined;
-  // Who the request is from: src/app.ts wires janus's (janusViewer); without
-  // it, anonymous. A spec gives its own.
+  // Who the request is from, for a spec that gives its own; without it and
+  // without `clavix`, anonymous.
   resolveViewer?: ResolveViewer;
   // The Clavix resource that reads the viewer of every route
   // (src/config/clavix.ts); takes the place of `resolveViewer`.
