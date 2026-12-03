@@ -502,7 +502,7 @@ input CreatePersonaInput {
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
   """
-  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type.
+  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """
   replyLength: ReplyLength
   """
@@ -2350,9 +2350,7 @@ type Persona {
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
-  """
-  How long its replies are: what was chosen, else SHORT for a COMPANION and NORMAL for an ASSISTANT.
-  """
+  """How long its replies are: what was chosen, else NORMAL."""
   replyLength: ReplyLength!
   """
   Whether it plays by the roleplay convention: *actions and narration* between
@@ -2954,13 +2952,15 @@ type RecoveryCodes {
 
 """How long a persona's replies are."""
 enum ReplyLength {
+  """One short paragraph (two to five sentences)."""
+  CONCISE
+  """Full, developed paragraphs, focused and without padding."""
+  DETAILED
   """No length constraint."""
   LONG
-  """A few short paragraphs at most: the default of an ASSISTANT."""
+  """A few short paragraphs at most: the default."""
   NORMAL
-  """
-  One to three short sentences, like a text message: the default of a COMPANION.
-  """
+  """One to three short sentences, like a text message."""
   SHORT
 }
 
@@ -3263,7 +3263,7 @@ input UpdatePersonaInput {
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
   """
-  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type.
+  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """
   replyLength: ReplyLength
   """

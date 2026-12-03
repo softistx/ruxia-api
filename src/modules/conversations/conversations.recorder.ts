@@ -26,6 +26,8 @@ export function recorder(
     events: readonly AgentEvent[],
     abortReason: unknown,
     untrusted: boolean,
+    // What the iteration threw, when it did: logged by the end.
+    thrown?: unknown,
   ) => Promise<void>,
 ): RecordedRun {
   const events: AgentEvent[] = [];
@@ -42,7 +44,7 @@ export function recorder(
     settle = resolve;
   });
   // Once: the first caller decides what the end was.
-  const finish = (thrown: boolean) => {
+  const finish = (thrown: boolean, error?: unknown) => {
     finished ??= (async () => {
       try {
         await finalise(
@@ -50,6 +52,7 @@ export function recorder(
           events,
           abortReason,
           untrusted,
+          ...(thrown && error !== undefined ? [error] : []),
         );
       } finally {
         settle();
@@ -59,6 +62,7 @@ export function recorder(
   };
   async function* iterate() {
     let thrown = false;
+    let error: unknown;
     try {
       for await (const event of inner) {
         if (kept(event)) events.push(event);
@@ -66,12 +70,13 @@ export function recorder(
         if (event.type === "done") await finish(false);
         yield event;
       }
-    } catch (error) {
+    } catch (failure) {
       thrown = true;
+      error = failure;
       inner.abort();
-      throw error;
+      throw failure;
     } finally {
-      await finish(thrown);
+      await finish(thrown, error);
     }
   }
   const iterator = iterate();

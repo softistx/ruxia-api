@@ -9,7 +9,7 @@ import type {
 import { finishOf, screened } from "../conversations.rules";
 import { FINALISE_FAILED, INTERRUPTED } from "../conversations.run-codes";
 import { ShutdownError } from "../conversations.runtime";
-import { joinedText } from "../conversations.utils";
+import { joinedText, runErrorLine } from "../conversations.utils";
 import type { ConversationDocument, MessageDocument } from "../models";
 import type { Finish, RunMessagesService } from "./run-messages.service";
 import type { TitlesService } from "./titles.service";
@@ -45,7 +45,9 @@ export class RunEndService {
 
   // Writes the answer's end once: conditional on STREAMING, so a stop and the
   // end of the run cannot both win. A thrown `error` (a failed start) is a
-  // failure with its code. The actions the model proposed take an id of the
+  // failure with its code. A failure's cause (that error, what the run's
+  // iteration threw, or the result's error) is logged with `runErrorLine`,
+  // never shown to the member. The actions the model proposed take an id of the
   // store's own and are stored with the message's end, in one transaction. The
   // first DONE exchange names the conversation. If the write fails, the message
   // and the conversation are released by hand: a run that cannot end never
@@ -57,6 +59,8 @@ export class RunEndService {
     abortReason: unknown,
     error?: unknown,
     untrusted = false,
+    // What a run's iteration threw: logged only, its code stays `finishOf`'s.
+    thrown?: unknown,
   ) {
     const { runMessages, warn } = this.deps;
     const runId = String(exchange.assistant._id);
@@ -73,6 +77,12 @@ export class RunEndService {
       finish.untrusted = untrusted;
       if (error instanceof AiError) finish.errorCode = error.code;
       if (error instanceof ShutdownError) finish.errorCode = INTERRUPTED;
+      const cause = error ?? thrown ?? result?.error;
+      if (finish.status === "failed" && cause !== undefined) {
+        warn(
+          `run ${runId} (conversation ${String(exchange.conversation._id)}) failed ${finish.errorCode}: ${runErrorLine(cause)}`,
+        );
+      }
       const { parts, proposed } = proposalsIn(
         finish.parts,
         () => new ObjectId(),

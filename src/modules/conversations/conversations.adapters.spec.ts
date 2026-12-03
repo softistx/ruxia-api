@@ -253,10 +253,12 @@ describe("withReplyLength: the persona's reply length on a run", () => {
     ));
   };
 
-  test("short and normal add one system line and a ceiling", async () => {
+  test("every length but long adds one system line and a ceiling", async () => {
     for (const [length, ceiling, line] of [
       ["short", 400, "1 to 3 short sentences"],
+      ["concise", 700, "one short paragraph"],
       ["normal", 1200, "few short paragraphs"],
+      ["detailed", 2500, "developed paragraphs"],
     ] as const) {
       const { requests, adapter } = seen();
       await run(withReplyLength(adapter, length), {});
