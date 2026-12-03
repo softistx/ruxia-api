@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
+import type { Draft } from "../personas.draft.rules";
 import { expandMacros, taglineOf } from "../personas.prompt";
 import { replyLengthOf } from "../personas.reply-length.rules";
 import {
@@ -7,8 +8,23 @@ import {
   shownReplyLength,
   shownType,
   shownVisibility,
+  storedType,
 } from "../personas.utils";
 import { namesOf } from "./support";
+
+const creativityOf = (creativity: string | null | undefined) =>
+  creativity === "FAITHFUL"
+    ? "faithful"
+    : creativity === "CREATIVE"
+      ? "creative"
+      : "balanced";
+
+// A draft as the schema names its enums.
+const shownDraft = (draft: Draft) => ({
+  ...draft,
+  suggestedType: shownType(draft.suggestedType),
+  suggestedReplyLength: shownReplyLength(draft.suggestedReplyLength),
+});
 
 // Guards first: every operation is a member's, the featuring the admin's. The
 // service decides what the member may read (their own and the team's).
@@ -35,6 +51,29 @@ export const personas: Resolvers = {
     updatePersona: (_, { id, input }, ctx) => {
       requireMember(ctx);
       return ctx.services.personas.update(id, input);
+    },
+    generatePersonaDraft: async (_, { input }, ctx) => {
+      requireMember(ctx);
+      return shownDraft(
+        await ctx.services.drafts.generate({
+          prompt: input.prompt,
+          type: storedType(input.type),
+          mature: input.mature,
+          creativity: creativityOf(input.creativity),
+          previousDraft: input.previousDraft ?? null,
+          instruction: input.instruction ?? null,
+        }),
+      );
+    },
+    improvePersonaDraft: async (_, { input }, ctx) => {
+      requireMember(ctx);
+      return shownDraft(
+        await ctx.services.drafts.improve({
+          personaId: input.personaId,
+          instruction: input.instruction,
+          creativity: creativityOf(input.creativity),
+        }),
+      );
     },
     duplicatePersona: (_, { id }, ctx) => {
       requireMember(ctx);

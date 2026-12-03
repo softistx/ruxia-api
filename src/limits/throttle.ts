@@ -22,6 +22,7 @@ export type BoundLimits = {
   companionResets: Bound<ViewerParams>;
   voiceTranscriptions: Bound<ViewerParams>;
   voiceSpeeches: Bound<ViewerParams>;
+  personaDrafts: Bound<ViewerParams>;
 };
 
 const seconds = (ms: number) => Math.ceil(ms / 1000);
@@ -223,6 +224,29 @@ function voiceLimit(
   };
 }
 
+// The member's persona drafts: one limit by account, failing open.
+function draftLimit(
+  limits: BoundLimits,
+  call: ReturnType<typeof guards>["call"],
+): Pick<Throttle, "drafts"> {
+  return {
+    drafts: (viewerId) => async () => {
+      let verdict: Verdict;
+      try {
+        verdict = await call("personaDrafts", () =>
+          limits.personaDrafts.consume({ viewerId }, 1, deadline),
+        );
+      } catch (error) {
+        if (error instanceof LimitsUnavailable) return;
+        throw error;
+      }
+      if (!verdict.allowed) {
+        throw new Throttled("drafts", seconds(verdict.retryAfter));
+      }
+    },
+  };
+}
+
 // The real Throttle, over the limits `openRedis` wired (`redis.limits`).
 export function redisThrottle(
   redis: { limits: BoundLimits },
@@ -237,5 +261,6 @@ export function redisThrottle(
     ...exportLimit(limits, call),
     ...resetLimit(limits, call),
     ...voiceLimit(limits, call),
+    ...draftLimit(limits, call),
   };
 }

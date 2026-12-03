@@ -1,5 +1,6 @@
 import { defineCodes } from "../../i18n/define-codes";
-import { fail } from "../../shared/errors";
+import { Throttled } from "../../limits/ports";
+import { fail, retryParams } from "../../shared/errors";
 
 // The module's refusals (CONTEXT.md lists their codes). `not-found` covers a
 // persona that does not exist, is deleted, or is another member's PRIVATE one:
@@ -19,6 +20,9 @@ export const codes = defineCodes("personas", [
   "minor-content",
   "gallery-full",
   "gallery-item-not-found",
+  "too-many-drafts",
+  "draft-unavailable",
+  "draft-failed",
 ]);
 
 // An id that names no persona the viewer may read (or a malformed one).
@@ -85,3 +89,31 @@ export const maturePlayMode = () =>
 // persona's flags (the legal floor).
 export const minorContent = () =>
   fail("personas.errors.minor-content", { status: 422 });
+
+// Past the persona drafts' limit: when to try again, in seconds and minutes.
+export const tooManyDrafts = (retryAfter: number) => {
+  const params = retryParams(retryAfter);
+  return fail("personas.errors.too-many-drafts", {
+    status: 429,
+    params,
+    extensions: params,
+  });
+};
+
+// No enabled model can write a draft (none set, none unfiltered and local).
+export const draftUnavailable = () =>
+  fail("personas.errors.draft-unavailable", { status: 503 });
+
+// The model gave no usable draft, twice (or the provider failed).
+export const draftFailed = () =>
+  fail("personas.errors.draft-failed", { status: 502 });
+
+// Counts a draft against the account's limit; a refusal is 429.
+export async function limitedDraft(limit: () => Promise<void>) {
+  try {
+    await limit();
+  } catch (error) {
+    if (error instanceof Throttled) throw tooManyDrafts(error.retryAfter);
+    throw error;
+  }
+}

@@ -12,6 +12,7 @@ import { accountsSide } from "./sides/accounts.side";
 import { budgetsSide } from "./sides/budgets.side";
 import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
+import { draftsSide } from "./sides/drafts.side";
 import { personasSide } from "./sides/personas.side";
 import { projectLoaders, projectsSide } from "./sides/projects.side";
 import { teamSide } from "./sides/team.side";
@@ -53,6 +54,12 @@ export function services(deps: ServiceDeps) {
     mcpServers,
   });
   const budgets = budgetsSide(deps, members);
+  const drafts = draftsSide(deps, {
+    modelCatalogue,
+    teamDefaults,
+    budgets,
+    personas,
+  });
   const memory = new MemoryService(appMongo, personas, members, deps.viewer);
   const chat = chatSide(
     deps,
@@ -80,6 +87,7 @@ export function services(deps: ServiceDeps) {
     models: modelCatalogue,
     budgets,
     personas,
+    drafts,
     nicknames,
     memory,
     artifacts,

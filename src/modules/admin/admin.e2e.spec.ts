@@ -214,6 +214,8 @@ const MEMBER_MUTATIONS = [
   "deleteProjectDocument",
   "disableSecondFactor",
   "duplicatePersona",
+  "generatePersonaDraft",
+  "improvePersonaDraft",
   "editMessage",
   "enrollSecondFactor",
   "exportConversation",

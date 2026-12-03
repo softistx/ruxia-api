@@ -361,6 +361,17 @@ export class PersonasService {
     return this.featured.reorderFeatured(ids);
   }
 
+  // The legal floor for texts the viewer wrote or a model drafted: never
+  // sexual content with a minor (`personas.errors.minor-content`).
+  requireNoMinorContent(texts: readonly (string | null | undefined)[]) {
+    this.checks.requireNoMinorContent(texts);
+  }
+
+  // The persona the viewer may edit: what an AI improvement of it asks.
+  editable(id: string) {
+    return this.owned(id);
+  }
+
   // The persona the viewer owns; 403 for a team one of someone else.
   private async owned(id: string) {
     const persona = await this.read(id);

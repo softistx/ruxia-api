@@ -1,0 +1,5 @@
+{
+  "personas.errors.too-many-drafts": "Vous générez des personas trop souvent : réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+  "personas.errors.draft-unavailable": "La génération de persona n'est pas disponible pour le moment. Réessayez plus tard.",
+  "personas.errors.draft-failed": "Le brouillon n'a pas pu être écrit. Réessayez, ou reformulez votre demande."
+}
