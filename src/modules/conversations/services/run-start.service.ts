@@ -313,7 +313,7 @@ export class RunStartService {
     });
     const recorded = recorder(
       run,
-      async (result, events, reason, untrusted) => {
+      async (result, events, reason, untrusted, thrown) => {
         try {
           await this.ender.end(
             exchange,
@@ -322,6 +322,7 @@ export class RunStartService {
             reason,
             undefined,
             untrusted,
+            thrown,
           );
         } finally {
           await kit.close();

@@ -145,6 +145,55 @@ describe("RunEndService", () => {
     expect(down.finished[0]).toMatchObject({ errorCode: "INTERRUPTED" });
   });
 
+  test("a failure logs its cause, the provider's status and message; a DONE end logs nothing", async () => {
+    const start = endWith();
+    await start.service.end(
+      started(false),
+      undefined,
+      [],
+      undefined,
+      new AiError("MODEL_ERROR", "boom"),
+    );
+    expect(start.warnings[0]).toMatch(
+      /failed MODEL_ERROR: AiError code=MODEL_ERROR boom$/,
+    );
+    const thrown = endWith();
+    const provider = Object.assign(new Error("Anthropic API 400: bad block"), {
+      name: "AnthropicError",
+      code: "MODEL_ERROR",
+      status: 400,
+      kind: "bad-request",
+    });
+    await thrown.service.end(
+      started(false),
+      undefined,
+      [],
+      undefined,
+      undefined,
+      false,
+      provider,
+    );
+    expect(thrown.warnings[0]).toContain(
+      "AnthropicError code=MODEL_ERROR status=400 kind=bad-request Anthropic API 400: bad block",
+    );
+    expect(thrown.finished[0]).toMatchObject({ errorCode: "MODEL_ERROR" });
+    const result = endWith();
+    await result.service.end(
+      started(false),
+      {
+        ...done,
+        reason: "error",
+        error: { code: "MODEL_ERROR", message: "Anthropic API 400: no" },
+      } as AgentResult,
+      [],
+      undefined,
+    );
+    expect(result.warnings[0]).toContain("Anthropic API 400: no");
+    const fine = endWith();
+    await fine.service.end(started(false), done, [], undefined);
+    expect(fine.warnings).toEqual([]);
+  });
+
   test("an answer that cannot be written releases the run by hand", async () => {
     const failing = endWith({ finaliseFails: true });
     await failing.service.end(started(true), done, [], undefined);

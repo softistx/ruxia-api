@@ -7,7 +7,13 @@ export type PersonaVisibility = (typeof personaVisibilities)[number];
 
 export const personaTypes = ["assistant", "companion"] as const;
 export type PersonaType = (typeof personaTypes)[number];
-export const replyLengths = ["short", "normal", "long"] as const;
+export const replyLengths = [
+  "short",
+  "concise",
+  "normal",
+  "detailed",
+  "long",
+] as const;
 export type ReplyLength = (typeof replyLengths)[number];
 
 // The longest caption of a gallery picture.
@@ -60,8 +66,8 @@ export const personas = defineCollection({
     // The roleplay convention (actions, thoughts, other characters) in the
     // system prompt: always on for a companion, this switch for an assistant.
     roleplay: z.boolean().default(false),
-    // How long its replies are: null reads as the default of its type (short for
-    // a companion, normal for an assistant), see `replyLengthOf`.
+    // How long its replies are: null reads as the default (normal, for every
+    // type), see `replyLengthOf`.
     replyLength: z.enum(replyLengths).nullable().default(null),
     age: z.number().int().min(0).max(150).nullable().default(null),
     // One line; empty reads as the first sentence of the description.

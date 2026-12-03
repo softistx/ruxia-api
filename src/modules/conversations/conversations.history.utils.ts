@@ -20,24 +20,41 @@ const isToolPart = (part: StoredPart) =>
   part.type === "tool-result" ||
   part.type === "proposed-action";
 
+// A past answer's thinking is never sent back. A provider signs a thinking
+// block against the exact prompt before it (system prompt included): once
+// that prefix changes (the reply length, the persona, the member's name, the
+// memory, a fold's summary) Anthropic refuses the whole request (400, "the
+// block is bound to a different conversation"), and every later send of the
+// conversation fails. It is not needed either: a provider only reads the
+// thinking of the turn it is answering (a run's own tool loop, which keeps it
+// in memory). Stored, it stays shown to the member.
+const isThinking = (part: StoredPart) => part.type === "thinking";
+
 // The SDK messages a stored message stands for. A run's answer keeps its
 // `turns` (assistant, tool, assistant...), so a tool call stays next to its
 // result as a provider requires. A message with no turns, or whose turns do
 // not add up to its parts, is one message with its tool parts left out: they
-// were stored flat, which a provider's history refuses.
+// were stored flat, which a provider's history refuses. Thinking is left out
+// (`isThinking`), and a turn left with nothing is not sent.
 export function turnsOfDoc(
   doc: Pick<MessageDocument, "role" | "parts" | "turns">,
 ): Message[] {
   const total = doc.turns.reduce((sum, turn) => sum + turn.count, 0);
   if (doc.turns.length > 0 && total === doc.parts.length) {
     let at = 0;
-    return doc.turns.map((turn) => {
-      const parts = doc.parts.slice(at, at + turn.count);
+    return doc.turns.flatMap((turn) => {
+      const parts = doc.parts
+        .slice(at, at + turn.count)
+        .filter((part) => !isThinking(part));
       at += turn.count;
-      return { role: turn.role, parts: asParts(parts) };
+      return parts.length === 0
+        ? []
+        : [{ role: turn.role, parts: asParts(parts) }];
     });
   }
-  const parts = asParts(doc.parts.filter((part) => !isToolPart(part)));
+  const parts = asParts(
+    doc.parts.filter((part) => !isToolPart(part) && !isThinking(part)),
+  );
   return parts.length === 0 ? [] : [{ role: doc.role, parts }];
 }
 

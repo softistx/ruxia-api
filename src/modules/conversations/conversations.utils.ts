@@ -215,3 +215,19 @@ export const requireDeletable = async (
   const persona = await personaOf();
   if (persona?.type === "companion") throw companionThread();
 };
+
+// One line on why a run failed, for the server log: the error's class, code,
+// and what the provider said (HTTP status, kind, request id, message cut to
+// 300 characters). Only these fields are read, so no header or key is ever
+// written.
+export function runErrorLine(error: unknown): string {
+  if (!(error instanceof Object)) return String(error).slice(0, 300);
+  const e = error as Record<string, unknown>;
+  const name = error instanceof Error ? error.name : "error";
+  const fields = (["code", "status", "kind", "requestId"] as const)
+    .filter((key) => e[key] !== undefined)
+    .map((key) => `${key}=${String(e[key])}`);
+  const text = e["message"];
+  const message = typeof text === "string" ? text.slice(0, 300) : "";
+  return [name, ...fields, message].filter((part) => part !== "").join(" ");
+}

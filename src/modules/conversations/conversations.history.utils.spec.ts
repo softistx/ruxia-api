@@ -54,7 +54,7 @@ const roles = (messages: readonly Message[]) =>
   messages.map((m) => [m.role, m.parts.map((p) => p.type)]);
 
 describe("flat messages", () => {
-  test("a message with no turns loses its tool parts in the history", () => {
+  test("a message with no turns loses its tool parts (and its thinking) in the history", () => {
     const parts: StoredPart[] = [
       { type: "thinking", text: "hm", signature: "sig" },
       text("hi"),
@@ -62,7 +62,7 @@ describe("flat messages", () => {
       result("c1"),
     ];
     expect(toModelMessages([message("assistant", parts)])).toEqual([
-      { role: "assistant", parts: parts.slice(0, 2) as never },
+      { role: "assistant", parts: parts.slice(1, 2) as never },
     ]);
   });
 
@@ -352,5 +352,49 @@ describe("withoutMemberThoughts", () => {
       message("user", [text("((x))"), other]),
     ]);
     expect(seen?.parts).toEqual([other]);
+  });
+});
+
+describe("a past answer's thinking", () => {
+  const thinking = (value = ""): StoredPart => ({
+    type: "thinking",
+    text: value,
+    signature: "sig",
+  });
+  const redacted: StoredPart = { type: "thinking", text: "", redacted: "x" };
+
+  test("is never sent back: its signature is bound to the prompt it was made under", () => {
+    const doc = message("assistant", [thinking(), text("Hello.")], {
+      turns: [{ role: "assistant", count: 2 }],
+    });
+    expect(roles(toModelMessages([doc]))).toEqual([["assistant", ["text"]]]);
+  });
+
+  test("is left out of a run's turns, and a turn left empty is not sent", () => {
+    const doc = message(
+      "assistant",
+      [thinking("why"), call("c1"), result("c1"), redacted, text("Done.")],
+      {
+        turns: [
+          { role: "assistant", count: 2 },
+          { role: "tool", count: 1 },
+          { role: "assistant", count: 2 },
+        ],
+      },
+    );
+    expect(roles(toModelMessages([doc]))).toEqual([
+      ["assistant", ["tool-call"]],
+      ["tool", ["tool-result"]],
+      ["assistant", ["text"]],
+    ]);
+    const only = message("assistant", [thinking()], {
+      turns: [{ role: "assistant", count: 1 }],
+    });
+    expect(toModelMessages([only])).toEqual([]);
+  });
+
+  test("is left out of a message stored flat", () => {
+    const doc = message("assistant", [redacted, text("Hi.")]);
+    expect(roles(toModelMessages([doc]))).toEqual([["assistant", ["text"]]]);
   });
 });

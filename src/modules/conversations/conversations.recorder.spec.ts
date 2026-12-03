@@ -81,4 +81,29 @@ describe("recorder", () => {
     await run.settled;
     expect(ended).toEqual([{ result: undefined, events: [] }]);
   });
+
+  test("a thrown iteration is finalised with no result and what it threw", async () => {
+    const boom = new Error("stream broke");
+    const inner = {
+      result: new Promise<AgentResult>(() => {}),
+      abort: () => {},
+      async *[Symbol.asyncIterator](): AsyncGenerator<AgentEvent> {
+        yield { type: "text-delta", text: "Hel", start: true } as AgentEvent;
+        throw boom;
+      },
+    };
+    const seen: unknown[][] = [];
+    const run = recorder(inner as never, async (...args) => {
+      seen.push(args);
+    });
+    await expect(
+      (async () => {
+        for await (const _ of run) {
+        }
+      })(),
+    ).rejects.toBe(boom);
+    await run.settled;
+    expect(seen[0]?.[0]).toBeUndefined();
+    expect(seen[0]?.[4]).toBe(boom);
+  });
 });

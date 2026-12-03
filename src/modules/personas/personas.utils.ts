@@ -6,7 +6,7 @@ import type {
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
-import type { PersonaDocument } from "./models";
+import type { PersonaDocument, ReplyLength } from "./models";
 
 // A value the input gave: neither left out nor null (a null on a field that
 // cannot be cleared was refused before, see `personas.rules.ts`).
@@ -34,23 +34,23 @@ export const storedType = (
 ): PersonaDocument["type"] =>
   type === "COMPANION" ? "companion" : "assistant";
 
-export const storedReplyLength = (
-  length: "SHORT" | "NORMAL" | "LONG" | null | undefined,
-): PersonaDocument["replyLength"] =>
-  length === "SHORT"
-    ? "short"
-    : length === "LONG"
-      ? "long"
-      : length === "NORMAL"
-        ? "normal"
-        : null;
+const STORED_REPLY_LENGTHS = {
+  SHORT: "short",
+  CONCISE: "concise",
+  NORMAL: "normal",
+  DETAILED: "detailed",
+  LONG: "long",
+} as const satisfies Record<string, ReplyLength>;
 
-export const shownReplyLength = (length: "short" | "normal" | "long") =>
-  length === "short"
-    ? ("SHORT" as const)
-    : length === "long"
-      ? ("LONG" as const)
-      : ("NORMAL" as const);
+export type ShownReplyLength = keyof typeof STORED_REPLY_LENGTHS;
+
+export const storedReplyLength = (
+  length: ShownReplyLength | null | undefined,
+): PersonaDocument["replyLength"] =>
+  length == null ? null : STORED_REPLY_LENGTHS[length];
+
+export const shownReplyLength = (length: ReplyLength) =>
+  length.toUpperCase() as ShownReplyLength;
 
 export const shownType = (type: PersonaDocument["type"]) =>
   type === "companion" ? ("COMPANION" as const) : ("ASSISTANT" as const);
