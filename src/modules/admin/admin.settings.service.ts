@@ -6,6 +6,7 @@ import { PURGE_DAYS } from "./admin.rules";
 // What an administrator may change; a field left out stays.
 export type AdminSettingsPatch = {
   defaultModelId?: string | null | undefined;
+  personaGeneratorModelId?: string | null | undefined;
   allowMaturePersonas?: boolean | null | undefined;
   purgeDelayDays?: number | null | undefined;
 };
@@ -32,6 +33,7 @@ export class AdminSettingsService {
     return {
       defaultMonthlyUsd: await this.budgets.defaultBudget(),
       defaultModelId: saved?.defaultModelId ?? null,
+      personaGeneratorModelId: saved?.personaGeneratorModelId ?? null,
       allowMaturePersonas: saved?.allowMaturePersonas ?? true,
       purgeDelayDays: saved?.purgeDelayDays ?? PURGE_DAYS,
     };
@@ -41,12 +43,15 @@ export class AdminSettingsService {
   // catalogue (404 `models.errors.not-found`, 409 `models.errors.disabled`);
   // a null `defaultModelId` clears it.
   async update(patch: AdminSettingsPatch) {
-    if (typeof patch.defaultModelId === "string") {
-      await this.models.requireEnabled(patch.defaultModelId);
+    for (const id of [patch.defaultModelId, patch.personaGeneratorModelId]) {
+      if (typeof id === "string") await this.models.requireEnabled(id);
     }
     const changes = {
       ...(patch.defaultModelId !== undefined && {
         defaultModelId: patch.defaultModelId,
+      }),
+      ...(patch.personaGeneratorModelId !== undefined && {
+        personaGeneratorModelId: patch.personaGeneratorModelId,
       }),
       ...(patch.allowMaturePersonas !== undefined &&
         patch.allowMaturePersonas !== null && {

@@ -116,6 +116,16 @@ export class ModelsService {
     return model?.unfiltered === true;
   }
 
+  // The first enabled, unfiltered model that runs on the team's own server
+  // (Ollama), in catalogue order: the generator of persona drafts when no
+  // administrator chose one. Null when there is none.
+  async firstUnfiltered(): Promise<ModelDocument | null> {
+    const found = await this.mongo.db.models.findMany({
+      filter: { enabled: true, unfiltered: true, provider: "ollama" },
+    });
+    return found.sort(inCatalogueOrder)[0] ?? null;
+  }
+
   // The model, or `not-found` for an id the catalogue lacks and `disabled` for
   // one an administrator has not enabled: what the team's default model must
   // be. Availability is not asked.

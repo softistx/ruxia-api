@@ -80,6 +80,16 @@ export const companionResets = defineRateLimit({
   burst: 3,
 });
 
+// What a member may have written as persona drafts: per account, counted
+// before the model is called (20 an hour, a burst of 8).
+export const personaDrafts = defineRateLimit({
+  name: "persona-drafts",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 20,
+  per: hour,
+  burst: 8,
+});
+
 // What a member may have transcribed: per account, counted before the audio is
 // read (60 an hour, a burst of 20).
 export const voiceTranscriptions = defineRateLimit({

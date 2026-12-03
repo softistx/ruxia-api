@@ -9,7 +9,8 @@ export type LimitKind =
   | "exports"
   | "resets"
   | "transcriptions"
-  | "speeches";
+  | "speeches"
+  | "drafts";
 
 // A refusal. `retryAfter` is in seconds.
 export class Throttled extends Error {
@@ -52,6 +53,9 @@ export type TranscriptionLimit = () => Promise<void>;
 // What a spoken message costs, counted before the voice server is called.
 // Fails open when the store is down.
 export type SpeechLimit = () => Promise<void>;
+// What a persona draft costs, counted before the model is called. Fails open
+// when the store is down.
+export type DraftLimit = () => Promise<void>;
 // The factory the registry binds, per request.
 export type Throttle = {
   client: (ip: string | undefined) => ClientLimit;
@@ -61,6 +65,7 @@ export type Throttle = {
   resets: (viewerId: string) => ResetLimit;
   transcriptions: (viewerId: string) => TranscriptionLimit;
   speeches: (viewerId: string) => SpeechLimit;
+  drafts: (viewerId: string) => DraftLimit;
 };
 
 // For development and tests without Redis: nothing is ever refused.
@@ -72,4 +77,5 @@ export const unthrottled: Throttle = {
   resets: () => async () => {},
   transcriptions: () => async () => {},
   speeches: () => async () => {},
+  drafts: () => async () => {},
 };

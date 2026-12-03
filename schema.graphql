@@ -122,6 +122,10 @@ type AdminSettings {
   """
   defaultMonthlyUsd: Float!
   """
+  The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model.
+  """
+  personaGeneratorModelId: String
+  """
   How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge.
   """
   purgeDelayDays: Int!
@@ -133,6 +137,10 @@ input AdminSettingsInput {
   allowMaturePersonas: Boolean
   """An enabled model of the catalogue; null clears it."""
   defaultModelId: String @constraint(maxLength: 100)
+  """
+  An enabled model of the catalogue that writes persona drafts; null clears it.
+  """
+  personaGeneratorModelId: String @constraint(maxLength: 100)
   """The days a deleted conversation or project is kept, 7 to 365."""
   purgeDelayDays: Int @constraint(min: 7, max: 365)
 }
@@ -547,6 +555,18 @@ enum DocumentStatus {
   PENDING
 }
 
+"""How closely a generated persona draft sticks to what the member wrote."""
+enum DraftCreativity {
+  """
+  The default: what the member wrote is kept, the rest is invented with measure.
+  """
+  BALANCED
+  """Free invention around what the member wrote."""
+  CREATIVE
+  """Little invention: the draft stays close to the member's words."""
+  FAITHFUL
+}
+
 """An ISO 8601 duration, such as P1DT2H or PT0.5S."""
 scalar Duration @specifiedBy(url: "https://www.iso.org/iso-8601-date-and-time-format.html")
 
@@ -629,6 +649,28 @@ enum ExportFormat {
 """A GUID: 8-4-4-4-12 hexadecimal digits, with no version check."""
 scalar GUID
 
+"""What `generatePersonaDraft` writes a draft from."""
+input GeneratePersonaDraftInput {
+  """How closely the draft follows the prompt; BALANCED by default."""
+  creativity: DraftCreativity = BALANCED
+  """
+  What to change in `previousDraft` (required with it), or one more wish (at most 2000 characters).
+  """
+  instruction: String @constraint(maxLength: 2000)
+  """
+  Whether it is an adult persona: the draft is then written by an unfiltered model, and needs the same conditions as a mature persona.
+  """
+  mature: Boolean!
+  """The draft to refine: the model rewrites it following `instruction`."""
+  previousDraft: PersonaDraftInput
+  """
+  What the member asks for, in their own words (at most 4000 characters). Everything they say is kept.
+  """
+  prompt: String! @constraint(minLength: 1, maxLength: 4000)
+  """What the persona is for."""
+  type: PersonaType!
+}
+
 """A CSS hsl() color, such as hsl(120, 100%, 50%)."""
 scalar HSL @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#the-hsl-notation")
 
@@ -660,6 +702,18 @@ scalar IPv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
 
 """An ISBN-10 or ISBN-13, digits only, with its check digit verified."""
 scalar ISBN @specifiedBy(url: "https://www.isbn-international.org/content/isbn-users-manual/29")
+
+"""What `improvePersonaDraft` improves a persona with."""
+input ImprovePersonaDraftInput {
+  """
+  How closely the draft follows the persona as it is; BALANCED by default.
+  """
+  creativity: DraftCreativity = BALANCED
+  """What to improve or change (at most 2000 characters)."""
+  instruction: String! @constraint(minLength: 1, maxLength: 2000)
+  """The member's own persona."""
+  personaId: ID! @constraint(maxLength: 64)
+}
 
 """
 An invitation to join, sent by an administrator. There is no public sign-up.
@@ -1576,6 +1630,34 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): String!
   """
+  Writes a persona draft from the member's prompt (or refines `previousDraft`
+  with `instruction`). Nothing is saved: the member reviews the draft, then
+  calls `createPersona`. Counts as one message in the member's usage and
+  budget, and is limited per hour: 429 `personas.errors.too-many-drafts`. A
+  mature draft needs what a mature persona needs: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`,
+  403 `personas.errors.mature-play-mode`, 409 `personas.errors.mature-model-filtered`.
+  422 `personas.errors.minor-content` when a text pairs sexual content with a
+  minor. 503 `personas.errors.draft-unavailable` when no model can write it,
+  502 `personas.errors.draft-failed` when the model gave no usable draft twice.
+  """
+  generatePersonaDraft(
+    """What to write."""
+    input: GeneratePersonaDraftInput!
+  ): PersonaDraft!
+  """
+  Writes an improved draft of the member's own persona, from its current
+  fields and `instruction`. The persona is not changed: the member applies the
+  draft with `updatePersona`. The same refusals as `generatePersonaDraft`, and
+  those of `updatePersona` for a persona that is not theirs (404
+  `personas.errors.not-found`, 403 `personas.errors.not-owner`). A mature
+  persona is improved by an unfiltered model under the mature conditions.
+  """
+  improvePersonaDraft(
+    """What to improve."""
+    input: ImprovePersonaDraftInput!
+  ): PersonaDraft!
+  """
   Invites an address with a role and mails it the link. Administrators only.
   409 `invitations.errors.already-member` for an address that has an account,
   `invitations.errors.already-pending` for one already invited (revoke first),
@@ -2108,7 +2190,7 @@ type Mutation {
     mediaKey: String! @constraint(maxLength: 64)
   ): Transcription!
   """
-  Changes the team's default model, mature-persona switch and purge delay. The model must be enabled:
+  Changes the team's default model, persona generator model, mature-persona switch and purge delay. A model must be enabled:
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
   only; recorded in the audit log.
   """
@@ -2405,6 +2487,56 @@ type PersonaConnection {
   pageInfo: PageInfo!
   """How many personas there are in all."""
   totalCount: Int!
+}
+
+"""
+A persona the model wrote for the member to review: never saved, never a
+persona. It carries no avatar, model, visibility, tools or mature flag; the
+member chooses those when creating the persona from it.
+"""
+type PersonaDraft {
+  """
+  Age in years, 0 to 150; at least 18 for a draft asked mature. Null when the model gave none.
+  """
+  age: Int
+  """
+  Who it is, in short sections (appearance, personality, backstory, speech style), at most 30000 characters.
+  """
+  description: String!
+  """What it says to open a conversation, at most 500 characters."""
+  greeting: String!
+  """Display name, at most 80 characters."""
+  name: String!
+  """
+  The setting of the conversation, at most 2000 characters; empty for none.
+  """
+  scenario: String!
+  """The reply length that fits the draft."""
+  suggestedReplyLength: ReplyLength!
+  """
+  Whether the draft fits the roleplay convention (actions between asterisks).
+  """
+  suggestedRoleplay: Boolean!
+  """The type that fits the draft; the member may pick another."""
+  suggestedType: PersonaType!
+  """One line (no line break), at most 120 characters."""
+  tagline: String!
+}
+
+"""A draft as the member holds it, sent back to be refined."""
+input PersonaDraftInput {
+  """The age, in years."""
+  age: Int @constraint(min: 0, max: 150)
+  """The description."""
+  description: String @constraint(maxLength: 30000)
+  """What the persona says to open the conversation."""
+  greeting: String @constraint(maxLength: 500)
+  """The name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """The conversation's setting."""
+  scenario: String @constraint(maxLength: 2000)
+  """The one-line tagline."""
+  tagline: String @constraint(maxLength: 120)
 }
 
 """One persona of a page."""

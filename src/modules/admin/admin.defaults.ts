@@ -19,6 +19,11 @@ export class TeamDefaults {
     return (await this.saved())?.defaultModelId ?? null;
   }
 
+  // The model that writes persona drafts; null while none is set.
+  async personaGeneratorModelId(): Promise<string | null> {
+    return (await this.saved())?.personaGeneratorModelId ?? null;
+  }
+
   // Whether members may make and open mature personas; true until an
   // administrator forbids them (a stored false is the only way to forbid).
   async allowMaturePersonas(): Promise<boolean> {

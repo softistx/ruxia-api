@@ -1,3 +1,6 @@
+import type { Usage } from "@softistx/ai-core";
+import type { ModelDocument } from "../models";
+
 // What the personas module needs of the others, as ports the registry passes
 // (never defaulted). `ModelsService` implements `PersonaModels`.
 export interface PersonaModels {
@@ -50,4 +53,29 @@ export interface PersonaProjects {
 // enable. `McpServersService` implements it.
 export interface PersonaMcpServers {
   usable(ids: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
+// What the persona drafts need of the model catalogue: `ModelsService`
+// implements it.
+export interface DraftModels {
+  // The model, refused (not found, disabled, offline) when it cannot answer.
+  requireAvailable(id: string): Promise<ModelDocument>;
+  // The first enabled, unfiltered local model, or null.
+  firstUnfiltered(): Promise<ModelDocument | null>;
+}
+
+// The admin setting that names the drafts' model: `TeamDefaults` implements it.
+export interface DraftSettings {
+  personaGeneratorModelId(): Promise<string | null>;
+}
+
+// The member's budget stop: `BudgetsService` implements it.
+export interface DraftBudget {
+  requireWithin(provider: string): Promise<void>;
+}
+
+// Where a draft's usage is counted, as one message of the member's spend:
+// `SpendRecorder` (conversations) implements it.
+export interface DraftSpend {
+  record(model: ModelDocument, usage: Usage): Promise<void>;
 }

@@ -1,4 +1,6 @@
 export * from "./models";
+export * from "./personas.draft.prompt";
+export * from "./personas.draft.rules";
 export * from "./personas.errors";
 export * from "./personas.integrity";
 export * from "./personas.media";

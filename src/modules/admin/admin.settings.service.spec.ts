@@ -37,6 +37,7 @@ describe("AdminSettingsService", () => {
     expect(await zoe.adminSettings.get()).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: null,
+      personaGeneratorModelId: null,
       allowMaturePersonas: true,
       purgeDelayDays: 30,
     });

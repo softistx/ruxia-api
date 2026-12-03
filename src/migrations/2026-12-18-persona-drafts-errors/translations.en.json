@@ -1,0 +1,5 @@
+{
+  "personas.errors.too-many-drafts": "You are generating personas too often: try again in {minutes, plural, one {# minute} other {# minutes}}.",
+  "personas.errors.draft-unavailable": "Persona generation is not available right now. Try again later.",
+  "personas.errors.draft-failed": "The draft could not be written. Try again, or rephrase your request."
+}

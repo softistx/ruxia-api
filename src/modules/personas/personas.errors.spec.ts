@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   adultNotConfirmed,
   codes,
+  draftFailed,
+  draftUnavailable,
   galleryFull,
   galleryItemNotFound,
   invalidCursor,
@@ -13,6 +15,7 @@ import {
   modelUnavailable,
   notFound,
   notOwner,
+  tooManyDrafts,
   versionConflict,
 } from "./personas.errors";
 
@@ -32,6 +35,9 @@ describe("personas errors", () => {
       [minorContent(), "minor-content", 422],
       [galleryFull(), "gallery-full", 409],
       [galleryItemNotFound(), "gallery-item-not-found", 404],
+      [tooManyDrafts(61), "too-many-drafts", 429],
+      [draftUnavailable(), "draft-unavailable", 503],
+      [draftFailed(), "draft-failed", 502],
     ] as const;
     for (const [error, slug, status] of refusals) {
       expect(error.extensions["code"]).toBe(`personas.errors.${slug}`);
@@ -48,7 +54,7 @@ describe("personas errors", () => {
     expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all thirteen", () => {
-    expect(codes).toHaveLength(13);
+  test("the inventory names all sixteen", () => {
+    expect(codes).toHaveLength(16);
   });
 });
