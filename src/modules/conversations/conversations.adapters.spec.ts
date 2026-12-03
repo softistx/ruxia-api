@@ -313,21 +313,18 @@ describe("withRoleplay: the reminder and the sampling of a roleplay run", () => 
   };
   const said = { role: "user", parts: [{ type: "text", text: "Salut" }] };
 
-  test("the member's last message carries the reminder; a local model gets the penalties", async () => {
+  test("the member's last message carries the reminder, with no sampling options", async () => {
     const { requests, adapter } = seen("ollama");
     await run(withRoleplay(adapter, "[note]"), [said]);
     expect(requests[0]?.messages.at(-1)?.parts).toEqual([
       { type: "text", text: "Salut" },
       { type: "text", text: "[note]" },
     ]);
-    expect(requests[0]?.providerOptions?.["options"]).toMatchObject({
-      repeat_penalty: 1.08,
-      presence_penalty: 0.4,
-    });
+    expect(requests[0]?.providerOptions).toBeUndefined();
     expect(said.parts).toHaveLength(1);
   });
 
-  test("Claude gets the reminder but no sampling options", async () => {
+  test("Claude gets the reminder too", async () => {
     const { requests, adapter } = seen("anthropic");
     await run(withRoleplay(adapter, "[note]"), [said]);
     expect(requests[0]?.messages.at(-1)?.parts).toHaveLength(2);
