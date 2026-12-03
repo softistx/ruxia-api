@@ -8,7 +8,11 @@ const access = {
 };
 
 function recorder() {
-  const seen: { url: string; headers: Headers; init?: RequestInit }[] = [];
+  const seen: {
+    url: string;
+    headers: Headers;
+    init: RequestInit | undefined;
+  }[] = [];
   const base = (async (
     input: Parameters<typeof fetch>[0],
     init?: RequestInit,
