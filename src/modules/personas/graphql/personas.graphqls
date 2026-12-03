@@ -14,6 +14,16 @@ enum PersonaType {
   COMPANION
 }
 
+"How long a persona's replies are."
+enum ReplyLength {
+  "One to three short sentences, like a text message: the default of a COMPANION."
+  SHORT
+  "A few short paragraphs at most: the default of an ASSISTANT."
+  NORMAL
+  "No length constraint."
+  LONG
+}
+
 "One picture of a persona's gallery."
 type PersonaGalleryItem {
   "The picture's id: what the gallery operations name."
@@ -116,6 +126,8 @@ type Persona {
   speech.
   """
   roleplay: Boolean!
+  "How long its replies are: what was chosen, else SHORT for a COMPANION and NORMAL for an ASSISTANT."
+  replyLength: ReplyLength!
   "Its age in years; null when none is given or when the persona is sealed to the viewer. At least 18 when `mature`."
   age: Int
   """
@@ -232,6 +244,8 @@ input CreatePersonaInput {
   mature: Boolean
   "Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default."
   roleplay: Boolean
+  "How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type."
+  replyLength: ReplyLength
   "Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`)."
   age: Int @constraint(min: 0, max: 150)
   "The start of `Persona.description` (at most 30000 characters); the rest is set with `updatePersona`."
@@ -260,6 +274,8 @@ input UpdatePersonaInput {
   mature: Boolean
   "Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default."
   roleplay: Boolean
+  "How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type."
+  replyLength: ReplyLength
   "Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`)."
   age: Int @constraint(min: 0, max: 150)
   "What it says to open a conversation."

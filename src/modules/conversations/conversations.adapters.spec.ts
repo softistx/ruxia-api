@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
-import { cappedSearches, serverAdapters } from "./conversations.adapters";
+import {
+  cappedSearches,
+  serverAdapters,
+  withReplyLength,
+} from "./conversations.adapters";
 import { WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
 const adapters = serverAdapters({
@@ -225,5 +229,62 @@ describe("serverAdapters: ollamaFetch", () => {
 
   test("a Claude call never goes through ollamaFetch", async () => {
     expect([...(await run("anthropic"))]).toEqual(["shared"]);
+  });
+});
+
+describe("withReplyLength: the persona's reply length on a run", () => {
+  // The requests the wrapped adapter received.
+  function seen() {
+    const requests: Parameters<ModelAdapter["stream"]>[0][] = [];
+    const adapter: ModelAdapter = {
+      provider: "ollama",
+      model: "qwen3:14b",
+      async *stream(req): AsyncGenerator<ModelEvent> {
+        requests.push(req);
+        yield { type: "finish", reason: "end" };
+      },
+    };
+    return { requests, adapter };
+  }
+  const run = async (adapter: ModelAdapter, req: object) => {
+    for await (const _ of adapter.stream(
+      { messages: [], system: [{ text: "You are Lea." }], ...req } as never,
+      new AbortController().signal,
+    ));
+  };
+
+  test("short and normal add one system line and a ceiling", async () => {
+    for (const [length, ceiling, line] of [
+      ["short", 400, "1 to 3 short sentences"],
+      ["normal", 1200, "few short paragraphs"],
+    ] as const) {
+      const { requests, adapter } = seen();
+      await run(withReplyLength(adapter, length), {});
+      expect(requests[0]?.maxTokens).toBe(ceiling);
+      expect(requests[0]?.system).toHaveLength(2);
+      expect(requests[0]?.system?.[1]?.text).toContain(line);
+    }
+  });
+
+  test("long is the plain adapter", async () => {
+    const { requests, adapter } = seen();
+    expect(withReplyLength(adapter, "long")).toBe(adapter);
+    await run(adapter, {});
+    expect(requests[0]?.maxTokens).toBeUndefined();
+  });
+
+  test("a call that thinks keeps the instruction but gets no ceiling", async () => {
+    const { requests, adapter } = seen();
+    await run(withReplyLength(adapter, "short"), {
+      thinking: { budgetTokens: 2000 },
+    });
+    expect(requests[0]?.maxTokens).toBeUndefined();
+    expect(requests[0]?.system).toHaveLength(2);
+  });
+
+  test("a ceiling the call set is kept", async () => {
+    const { requests, adapter } = seen();
+    await run(withReplyLength(adapter, "short"), { maxTokens: 50 });
+    expect(requests[0]?.maxTokens).toBe(50);
   });
 });

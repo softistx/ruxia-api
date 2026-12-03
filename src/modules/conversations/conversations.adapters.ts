@@ -2,6 +2,7 @@ import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
 import type { ModelDocument } from "../models";
+import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
 import { RUN_WEB_SEARCH_MAX, WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
 // The provider adapter of a catalogue model, built per call (they hold no
@@ -100,5 +101,37 @@ export function cappedSearches(
         yield event;
       }
     },
+  };
+}
+
+// The adapter of a run that keeps the persona's reply length: one more system
+// line, and a token ceiling as a safety net. The ceiling is left off a call
+// that thinks (the thinking tokens count toward it and would starve the
+// answer; the instruction alone holds) and never replaces one the call sets.
+export function withReplyLength(
+  adapter: ModelAdapter,
+  length: ReplyLength,
+): ModelAdapter {
+  const { instruction, maxTokens } = REPLY_LENGTH_PLANS[length];
+  if (instruction === null && maxTokens === null) return adapter;
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) =>
+      adapter.stream(
+        {
+          ...req,
+          ...(instruction !== null && {
+            system: [...(req.system ?? []), { text: instruction }],
+          }),
+          ...(maxTokens !== null &&
+            req.maxTokens === undefined &&
+            req.thinking === undefined && { maxTokens }),
+        },
+        signal,
+      ),
   };
 }

@@ -4,6 +4,7 @@ export * from "./personas.integrity";
 export * from "./personas.media";
 export * from "./personas.prompt";
 export * from "./personas.purge";
+export * from "./personas.reply-length.rules";
 export * from "./personas.roleplay.rules";
 export * from "./personas.rules";
 export * from "./personas.utils";

@@ -34,6 +34,24 @@ export const storedType = (
 ): PersonaDocument["type"] =>
   type === "COMPANION" ? "companion" : "assistant";
 
+export const storedReplyLength = (
+  length: "SHORT" | "NORMAL" | "LONG" | null | undefined,
+): PersonaDocument["replyLength"] =>
+  length === "SHORT"
+    ? "short"
+    : length === "LONG"
+      ? "long"
+      : length === "NORMAL"
+        ? "normal"
+        : null;
+
+export const shownReplyLength = (length: "short" | "normal" | "long") =>
+  length === "short"
+    ? ("SHORT" as const)
+    : length === "long"
+      ? ("LONG" as const)
+      : ("NORMAL" as const);
+
 export const shownType = (type: PersonaDocument["type"]) =>
   type === "companion" ? ("COMPANION" as const) : ("ASSISTANT" as const);
 
@@ -49,6 +67,7 @@ export const profileOf = (input: CreatePersonaInput) => ({
   type: storedType(input.type ?? "ASSISTANT"),
   mature: input.mature ?? false,
   roleplay: input.roleplay ?? false,
+  replyLength: storedReplyLength(input.replyLength),
   age: input.age ?? null,
   description: input.description?.trim() ?? "",
 });
@@ -171,6 +190,9 @@ export function updatePatch(
     ...(given(input.type) && { type: storedType(input.type) }),
     ...(given(input.mature) && { mature: input.mature }),
     ...(given(input.roleplay) && { roleplay: input.roleplay }),
+    ...(input.replyLength !== undefined && {
+      replyLength: storedReplyLength(input.replyLength),
+    }),
     ...(input.age !== undefined && { age: input.age }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),
