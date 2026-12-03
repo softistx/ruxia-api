@@ -8,9 +8,11 @@ import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
 import {
+  expandMacros,
   isRoleplay,
   matureModelFiltered,
   promptOf,
+  ROLEPLAY_REMINDER,
   replyLengthOf,
 } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
@@ -24,6 +26,7 @@ import {
   cappedSearches,
   type ModelAdapters,
   withReplyLength,
+  withRoleplay,
 } from "../conversations.adapters";
 import {
   limitedSend,
@@ -277,12 +280,9 @@ export class RunStartService {
     if (runtime.stopped()) throw new ShutdownError();
     const { adapter, path, kit } = started;
     const { tools } = kit;
+    const userName = await this.deps.nicknames.userNameFor(String(persona._id));
     const base = {
-      systemPrompt: promptOf(
-        persona,
-        await this.deps.nicknames.userNameFor(String(persona._id)),
-        conversation.scenario,
-      ),
+      systemPrompt: promptOf(persona, userName, conversation.scenario),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,
@@ -303,7 +303,18 @@ export class RunStartService {
       preface: await this.deps.actions.outcomes(path),
     });
     const run = runAgent({
-      model: withReplyLength(adapter, replyLengthOf(persona)),
+      model: withReplyLength(
+        isRoleplay(persona)
+          ? withRoleplay(
+              adapter,
+              expandMacros(ROLEPLAY_REMINDER, {
+                char: persona.name,
+                user: userName,
+              }),
+            )
+          : adapter,
+        replyLengthOf(persona),
+      ),
       system: systemOf({ ...base, summary: context.summary }),
       messages: context.messages,
       tools,
