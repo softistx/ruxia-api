@@ -2,7 +2,11 @@ import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
 import type { ModelDocument } from "../models";
-import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
+import {
+  REPLY_LENGTH_PLANS,
+  type ReplyLength,
+  ROLEPLAY_SAMPLING,
+} from "../personas";
 import { RUN_WEB_SEARCH_MAX, WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
 // The provider adapter of a catalogue model, built per call (they hold no
@@ -133,5 +137,59 @@ export function withReplyLength(
         },
         signal,
       ),
+  };
+}
+
+// The adapter of a roleplay run: `reminder` (already expanded) is added as a
+// last text part of the member's last message, in the request only, and a
+// local model samples with `ROLEPLAY_SAMPLING`. A request that does not end on
+// the member's text (a tool loop's later calls) keeps its messages as they are.
+export function withRoleplay(
+  adapter: ModelAdapter,
+  reminder: string,
+): ModelAdapter {
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) => {
+      const last = req.messages.at(-1);
+      const endsOnText =
+        last?.role === "user" &&
+        last.parts.some((part) => part.type === "text");
+      const messages =
+        last && endsOnText
+          ? [
+              ...req.messages.slice(0, -1),
+              {
+                ...last,
+                parts: [
+                  ...last.parts,
+                  { type: "text" as const, text: reminder },
+                ],
+              },
+            ]
+          : req.messages;
+      const local = adapter.provider === "ollama";
+      const extra = req.providerOptions?.["options"];
+      return adapter.stream(
+        {
+          ...req,
+          messages,
+          ...(local && {
+            providerOptions: {
+              ...req.providerOptions,
+              options: {
+                ...ROLEPLAY_SAMPLING,
+                ...(typeof extra === "object" && extra !== null ? extra : {}),
+              },
+            },
+          }),
+        },
+        signal,
+      );
+    },
   };
 }

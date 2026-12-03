@@ -4,6 +4,7 @@ import {
   cappedSearches,
   serverAdapters,
   withReplyLength,
+  withRoleplay,
 } from "./conversations.adapters";
 import { WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
@@ -288,5 +289,58 @@ describe("withReplyLength: the persona's reply length on a run", () => {
     const { requests, adapter } = seen();
     await run(withReplyLength(adapter, "short"), { maxTokens: 50 });
     expect(requests[0]?.maxTokens).toBe(50);
+  });
+});
+
+describe("withRoleplay: the reminder and the sampling of a roleplay run", () => {
+  function seen(provider: "ollama" | "anthropic") {
+    const requests: Parameters<ModelAdapter["stream"]>[0][] = [];
+    const adapter: ModelAdapter = {
+      provider,
+      model: "m",
+      async *stream(req): AsyncGenerator<ModelEvent> {
+        requests.push(req);
+        yield { type: "finish", reason: "end" };
+      },
+    };
+    return { requests, adapter };
+  }
+  const run = async (adapter: ModelAdapter, messages: unknown[]) => {
+    for await (const _ of adapter.stream(
+      { messages } as never,
+      new AbortController().signal,
+    ));
+  };
+  const said = { role: "user", parts: [{ type: "text", text: "Salut" }] };
+
+  test("the member's last message carries the reminder; a local model gets the penalties", async () => {
+    const { requests, adapter } = seen("ollama");
+    await run(withRoleplay(adapter, "[note]"), [said]);
+    expect(requests[0]?.messages.at(-1)?.parts).toEqual([
+      { type: "text", text: "Salut" },
+      { type: "text", text: "[note]" },
+    ]);
+    expect(requests[0]?.providerOptions?.["options"]).toMatchObject({
+      repeat_penalty: 1.08,
+      presence_penalty: 0.4,
+    });
+    expect(said.parts).toHaveLength(1);
+  });
+
+  test("Claude gets the reminder but no sampling options", async () => {
+    const { requests, adapter } = seen("anthropic");
+    await run(withRoleplay(adapter, "[note]"), [said]);
+    expect(requests[0]?.messages.at(-1)?.parts).toHaveLength(2);
+    expect(requests[0]?.providerOptions).toBeUndefined();
+  });
+
+  test("a call that does not end on the member's text is left as it is", async () => {
+    const { requests, adapter } = seen("ollama");
+    const answer = {
+      role: "assistant",
+      parts: [{ type: "text", text: "Oui" }],
+    };
+    await run(withRoleplay(adapter, "[note]"), [said, answer]);
+    expect(requests[0]?.messages.at(-1)).toEqual(answer as never);
   });
 });
