@@ -1,14 +1,35 @@
 import { describe, expect, test } from "bun:test";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
+import { minorContent } from "../../personas/personas.errors";
 import { MAX_TEMPLATES } from "../models";
 import { TemplatesService } from "./templates.service";
 
 const viewerOf = (locale: "en" | "fr" = "en") =>
   ({ id: crypto.randomUUID(), locale }) as Viewer;
-const servicesOf = (viewer: Viewer) => new TemplatesService(appMongo, viewer);
+const noMinors = {
+  requireNoMinorContent: (texts: readonly (string | null | undefined)[]) => {
+    if (texts.some((text) => text?.includes("MINOR"))) throw minorContent();
+  },
+};
+const servicesOf = (viewer: Viewer) =>
+  new TemplatesService(appMongo, noMinors, viewer);
 
 describe("TemplatesService", () => {
+  test("a template with sexual minor content is refused at creation", async () => {
+    const service = servicesOf(viewerOf());
+    await expect(
+      service.create({ label: "ok", prompt: "a MINOR scene", kind: "text" }),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.minor-content" },
+    });
+    await expect(
+      service.create({ label: "MINOR", prompt: "ok", kind: "text" }),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.minor-content" },
+    });
+  });
+
   test("lists the provided templates first, in the member's language", async () => {
     const service = servicesOf(viewerOf("fr"));
     await service.create({ label: "Mine", prompt: "Write it", kind: "text" });

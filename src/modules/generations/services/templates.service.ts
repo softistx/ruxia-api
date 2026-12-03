@@ -4,6 +4,7 @@ import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { type FieldIssue, invalidInput } from "../../../shared/errors";
 import { templateNotFound, templatesFull } from "../generations.errors";
+import type { GenerationChecks } from "../generations.integrity";
 import { templateView } from "../generations.utils";
 import {
   type GenerationKind,
@@ -22,6 +23,7 @@ export type TemplateInput = {
 export class TemplatesService {
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
+    private readonly checks: Pick<GenerationChecks, "requireNoMinorContent">,
     private readonly viewer: Viewer | null,
   ) {}
 
@@ -67,6 +69,7 @@ export class TemplatesService {
     if (prompt === "")
       issues.push({ path: "prompt", code: "validation.errors.required" });
     if (issues.length > 0) throw invalidInput(issues);
+    this.checks.requireNoMinorContent([label, prompt]);
     const owned = await this.templates.count({ ownerId: this.actor.id });
     if (owned >= MAX_TEMPLATES) throw templatesFull();
     const created = await this.templates.create({

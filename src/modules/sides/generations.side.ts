@@ -64,7 +64,11 @@ export function generationsSide(
     deps.viewer,
     warn,
   );
-  const generationTemplates = new TemplatesService(appMongo, deps.viewer);
+  const generationTemplates = new TemplatesService(
+    appMongo,
+    shared.personas,
+    deps.viewer,
+  );
   const generations = new GenerationsService(
     appMongo,
     writer,

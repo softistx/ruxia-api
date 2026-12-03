@@ -57,7 +57,11 @@ function setup(
       return persona as PersonaDocument;
     },
   };
-  const templates = new TemplatesService(appMongo, viewer);
+  const templates = new TemplatesService(
+    appMongo,
+    { requireNoMinorContent: () => {} },
+    viewer,
+  );
   const service = new GenerationsService(
     appMongo,
     writer,
@@ -281,6 +285,25 @@ describe("GenerationsService", () => {
       extensions: { code: "generations.errors.not-found" },
     });
     expect((await run.service.list({})).totalCount).toBe(0);
+  });
+
+  test("a mature text is refused for a persona that is not mature", async () => {
+    const run = setup({ persona: { mature: false } });
+    const generation = await run.service.generate({
+      ...asked,
+      personaId: String(run.persona?._id),
+      mature: true,
+    });
+    await expect(
+      run.service.apply({
+        id: String(generation._id),
+        versionIndex: 0,
+        field: "greeting",
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: "generations.errors.mature-into-plain-persona" },
+    });
+    expect(run.applied).toHaveLength(0);
   });
 
   test("applies a version to the generation's persona or to another one", async () => {

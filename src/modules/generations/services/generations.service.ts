@@ -7,6 +7,7 @@ import { cursorScopeOf, toConnection } from "../../../shared/pagination";
 import type { DraftCreativity } from "../../personas";
 import {
   invalidCursor,
+  matureIntoPlainPersona,
   notFound,
   versionNotFound,
   versionsFull,
@@ -223,6 +224,8 @@ export class GenerationsService {
       });
     }
     if (issues.length > 0 || !target) throw invalidInput(issues);
+    if (found.mature && !(await this.personas.read(target)).mature)
+      throw matureIntoPlainPersona();
     return this.personas.apply(target, input.field, version.text);
   }
 

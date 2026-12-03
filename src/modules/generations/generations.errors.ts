@@ -13,6 +13,7 @@ export const codes = defineCodes("generations", [
   "versions-full",
   "template-not-found",
   "templates-full",
+  "mature-into-plain-persona",
 ]);
 
 // An id that names no generation of the viewer's (or a malformed one).
@@ -41,3 +42,11 @@ export const templateNotFound = () =>
 // A member keeps fifty templates of their own.
 export const templatesFull = () =>
   fail("generations.errors.templates-full", { status: 409 });
+
+// A mature text is never put into a persona that is not mature: the flag is
+// the member's to set on the persona, never set by an apply.
+export const matureIntoPlainPersona = () =>
+  fail("generations.errors.mature-into-plain-persona", {
+    status: 422,
+    field: "personaId",
+  });

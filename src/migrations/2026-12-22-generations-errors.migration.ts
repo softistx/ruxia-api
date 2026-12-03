@@ -5,7 +5,7 @@ import { translationSeeds, upsertTranslations } from "./kit";
 
 export const id = "2026-12-22-generations-errors";
 
-// The messages of the six `generations.errors.*` codes.
+// The messages of the seven `generations.errors.*` codes.
 // In French and English; the data is frozen JSON beside this file.
 const seeds = () => translationSeeds({ fr, en });
 

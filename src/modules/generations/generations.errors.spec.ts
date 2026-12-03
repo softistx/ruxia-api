@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   codes,
   invalidCursor,
+  matureIntoPlainPersona,
   notFound,
   templateNotFound,
   templatesFull,
@@ -18,6 +19,7 @@ describe("generations errors", () => {
       [versionsFull(), "versions-full", 409],
       [templateNotFound(), "template-not-found", 404],
       [templatesFull(), "templates-full", 409],
+      [matureIntoPlainPersona(), "mature-into-plain-persona", 422],
     ] as const;
     for (const [error, slug, status] of refusals) {
       expect(error.extensions["code"]).toBe(`generations.errors.${slug}`);
@@ -29,7 +31,7 @@ describe("generations errors", () => {
     expect(versionNotFound().extensions["field"]).toBe("versionIndex");
   });
 
-  test("the inventory names all six", () => {
-    expect(codes).toHaveLength(6);
+  test("the inventory names all seven", () => {
+    expect(codes).toHaveLength(7);
   });
 });
