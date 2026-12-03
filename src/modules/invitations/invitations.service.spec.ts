@@ -228,26 +228,71 @@ describe("InvitationsService", () => {
     ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
   });
 
-  test("a failure after the account was made removes it, and a leftover account with no role is resumed", async () => {
+  test("a refused acceptance removes the account it made; a failure after it keeps the account and the member", async () => {
     const kit = authApp();
     const { service } = await adminService(kit);
     const email = uniqueEmail("halfway");
     await service.invite(email, "member");
     await kit.auth.background.settled();
     const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+
+    // The acceptance itself refuses: the account made for it goes.
+    const refusing = new Proxy(kit.auth, {
+      get: (target, key) =>
+        key === "accounts"
+          ? new Proxy(target.accounts, {
+              get: (accounts, name) =>
+                name === "invitations"
+                  ? new Proxy(accounts.invitations, {
+                      get: (invites, method) =>
+                        method === "accept"
+                          ? async () => {
+                              throw new Error("accept refused");
+                            }
+                          : Reflect.get(invites, method),
+                    })
+                  : Reflect.get(accounts, name),
+            })
+          : Reflect.get(target, key),
+    });
     const sub = uuidv7();
     await expect(
-      inviteeService(kit, {
-        sub,
-        email,
-        rename: async () => {
-          throw new Error("the member write failed");
-        },
-      }).accept(token, "Nora"),
-    ).rejects.toThrow("the member write failed");
+      inviteeService({ ...kit, auth: refusing }, { sub, email }).accept(
+        token,
+        "Nora",
+      ),
+    ).rejects.toThrow("accept refused");
     expect(await kit.auth.accounts.findUser(sub)).toBeNull();
 
-    // An account of the same `sub` with no role and no member: resumed.
+    // The member write fails after the acceptance ran: nothing is removed, the
+    // viewer is answered, and a retry is a clean already-member.
+    const kept = uuidv7();
+    const viewer = await inviteeService(kit, {
+      sub: kept,
+      email,
+      rename: async () => {
+        throw new Error("the member write failed");
+      },
+    }).accept(token, "Nora");
+    expect(viewer).toMatchObject({ id: kept, role: "member" });
+    expect(await kit.auth.accounts.findUser(kept)).not.toBeNull();
+    expect(await appMongo.db.members.count({ _id: kept })).toBe(1);
+    await expect(
+      new InvitationsService(
+        appMongo,
+        kit.auth,
+        { ...viewer, role: "member" },
+        unlimited,
+        noClavixUsers,
+        () => kit.clock.now(),
+        memberRenamer(appMongo),
+      ).accept(token, "Nora"),
+    ).rejects.toMatchObject(refused("invitations.errors.already-member"));
+  });
+
+  test("an account left with no role and no member is resumed", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
     const second = uniqueEmail("leftover");
     await service.invite(second, "member");
     await kit.auth.background.settled();
@@ -262,5 +307,22 @@ describe("InvitationsService", () => {
       email: second,
     }).accept(again, "Nora");
     expect(viewer).toMatchObject({ id: resumed, role: "member" });
+  });
+
+  test("two acceptances with one token and one sub: one wins, the account stays", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("race");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const sub = uuidv7();
+    const results = await Promise.allSettled([
+      inviteeService(kit, { sub, email }).accept(token, "Nora"),
+      inviteeService(kit, { sub, email }).accept(token, "Nora"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await kit.auth.roles.roleOf(sub)).toBe("member");
+    expect(await appMongo.db.members.count({ _id: sub })).toBe(1);
   });
 });
