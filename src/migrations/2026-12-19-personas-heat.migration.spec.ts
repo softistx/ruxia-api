@@ -22,8 +22,8 @@ describe(id, () => {
     const old = await personas().findOne({ _id: "old" as never });
     expect(old && "heat" in old).toBe(true);
     expect(old?.["heat"]).toBeNull();
-    expect(
-      (await personas().findOne({ _id: "set" as never }))?.["heat"],
-    ).toBe("hot");
+    expect((await personas().findOne({ _id: "set" as never }))?.["heat"]).toBe(
+      "hot",
+    );
   });
 });

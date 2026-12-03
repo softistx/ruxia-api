@@ -26,6 +26,7 @@ function setup(
     picked?: ModelDocument;
     limit?: () => Promise<void>;
     openable?: () => Promise<void>;
+    play?: boolean;
   } = {},
 ) {
   const model = fakeModel(script);
@@ -48,6 +49,7 @@ function setup(
         if (texts.some((text) => text?.includes("MINOR"))) throw minorContent();
       },
     },
+    options.play ?? false,
     viewer,
     (message) => warnings.push(message),
   );
@@ -62,6 +64,43 @@ const asked: Write = {
   request: "A bio for a baker",
   persona: null,
 };
+
+describe("GenerationWriter in Mode Play", () => {
+  const filtered = {
+    ...local,
+    _id: "cloud",
+    unfiltered: false,
+  } as ModelDocument;
+
+  test("refuses a picked unfiltered model", async () => {
+    const run = setup([{ text: "x", usage }], { play: true });
+    await expect(
+      run.writer.write({ ...asked, modelId: "local" }),
+    ).rejects.toMatchObject({
+      extensions: { code: "conversations.errors.model-play-mode" },
+    });
+  });
+
+  test("never falls back to the unfiltered default", async () => {
+    const run = setup([{ text: "x", usage }], { play: true });
+    await expect(run.writer.write(asked)).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
+  });
+
+  test("writes with a picked filtered model, refuses mature", async () => {
+    const run = setup([{ text: "Ok.", usage }], {
+      play: true,
+      picked: filtered,
+    });
+    await run.writer.write({ ...asked, modelId: "cloud" });
+    await expect(
+      run.writer.write({ ...asked, modelId: "cloud", mature: true }),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.mature-play-mode" },
+    });
+  });
+});
 
 describe("GenerationWriter", () => {
   test("writes a text with the creativity's temperature and counts one message", async () => {

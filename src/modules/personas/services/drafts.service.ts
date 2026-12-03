@@ -83,6 +83,8 @@ export class DraftsService {
     >,
     // The persona the viewer owns (the update guard), for an improvement.
     private readonly editable: (id: string) => Promise<PersonaDocument>,
+    // Mode Play: no unfiltered model.
+    private readonly play: boolean,
     private readonly viewer: Viewer | null,
     private readonly warn: (message: string) => void,
   ) {}
@@ -163,6 +165,8 @@ export class DraftsService {
       { models: this.models, settings: this.settings },
       run.mature,
       this.warn,
+      null,
+      this.play,
     );
     await this.budget.requireWithin(model.provider);
     const draft = await this.ask(model, run);

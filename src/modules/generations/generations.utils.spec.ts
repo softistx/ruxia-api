@@ -4,7 +4,6 @@ import {
   applyFieldOf,
   creativityOf,
   listFilter,
-  noUsage,
   shownCreativity,
   shownKind,
   storedKind,
@@ -71,11 +70,5 @@ describe("templateView", () => {
       label: "Photo",
       provided: false,
     });
-  });
-});
-
-describe("noUsage", () => {
-  test("is all zeros", () => {
-    expect(Object.values(noUsage()).every((n) => n === 0)).toBe(true);
   });
 });

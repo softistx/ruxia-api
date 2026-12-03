@@ -1,5 +1,10 @@
+import { modelPlayMode } from "../conversations/conversations.errors";
 import type { ModelDocument } from "../models";
-import { draftUnavailable, matureModelFiltered } from "./personas.errors";
+import {
+  draftUnavailable,
+  matureModelFiltered,
+  maturePlayMode,
+} from "./personas.errors";
 import type { DraftModels, DraftSettings } from "./personas.integrity";
 
 // Which model writes for the member: what the persona drafts and the
@@ -11,11 +16,15 @@ export async function generatorFor(
   warn: (message: string) => void,
   // The model the member picked, tried before the administrators' choice.
   picked?: string | null,
+  // Mode Play: no unfiltered model, so no mature text and no unfiltered fallback.
+  play = false,
 ): Promise<ModelDocument> {
+  if (play && mature) throw maturePlayMode();
   let model: ModelDocument | null = null;
   if (typeof picked === "string") {
     // A model the member named is theirs to get or to be refused: no fallback.
     model = await deps.models.requireAvailable(picked);
+    if (play && model.unfiltered === true) throw modelPlayMode();
     if (mature && model.unfiltered !== true) throw matureModelFiltered();
     return model;
   }
@@ -23,11 +32,12 @@ export async function generatorFor(
   if (chosen !== null) {
     try {
       model = await deps.models.requireAvailable(chosen);
+      if (play && model.unfiltered === true) model = null;
     } catch {
       warn("draft generator: the chosen generator is not available");
     }
   }
-  model ??= await deps.models.firstUnfiltered();
+  if (!play) model ??= await deps.models.firstUnfiltered();
   if (model === null) throw draftUnavailable();
   if (mature && model.unfiltered !== true) {
     const unfiltered = await deps.models.firstUnfiltered();

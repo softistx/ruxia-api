@@ -6,11 +6,18 @@ import type { PersonaDocument } from "../../personas/models";
 import { notFound } from "../../personas/personas.errors";
 import type { GenerationPersonas } from "../generations.integrity";
 import type { ApplyField } from "../generations.rules";
-import { noUsage } from "../generations.utils";
 import { MAX_VERSIONS } from "../models";
 import type { GenerationWriter, Write } from "./generation-writer.service";
 import { GenerationsService } from "./generations.service";
 import { TemplatesService } from "./templates.service";
+
+const noUsage = () => ({
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  webSearches: 0,
+});
 
 const viewerOf = () => ({ id: crypto.randomUUID(), locale: "en" }) as Viewer;
 
@@ -19,6 +26,9 @@ function setup(
     viewer?: Viewer;
     persona?: Partial<PersonaDocument> | null;
     readable?: boolean;
+    play?: boolean;
+    // Runs while a model call is under way (a concurrent write).
+    during?: () => Promise<void>;
   } = {},
 ) {
   const viewer = options.viewer ?? viewerOf();
@@ -27,6 +37,7 @@ function setup(
   const writer = {
     write: async (input: Write) => {
       writes.push(input);
+      await options.during?.();
       count += 1;
       return {
         modelId: "local",
@@ -67,6 +78,7 @@ function setup(
     writer,
     personas,
     templates,
+    options.play ?? false,
     viewer,
     () => new Date(),
   );
@@ -176,6 +188,8 @@ describe("GenerationsService", () => {
   test("regenerating and refining add versions and keep the earlier ones", async () => {
     const run = setup();
     const first = await run.service.generate(asked);
+    const firstVersion = first.versions[0];
+    if (!firstVersion) throw new Error("the generation has no version");
     const id = String(first._id);
     const second = await run.service.regenerate(id, "creative");
     expect(second.versions.map((v) => v.text)).toEqual(["Text 1", "Text 2"]);
@@ -206,8 +220,10 @@ describe("GenerationsService", () => {
   test("a generation holds at most thirty versions", async () => {
     const run = setup();
     const first = await run.service.generate(asked);
+    const firstVersion = first.versions[0];
+    if (!firstVersion) throw new Error("the generation has no version");
     await appMongo.db.generations.update(String(first._id), {
-      versions: Array.from({ length: MAX_VERSIONS }, () => first.versions[0]!),
+      versions: Array.from({ length: MAX_VERSIONS }, () => firstVersion),
     });
     await expect(
       run.service.regenerate(String(first._id)),
@@ -348,8 +364,10 @@ describe("GenerationsService", () => {
     ).rejects.toMatchObject({
       extensions: { code: "generations.errors.version-not-found" },
     });
+    const original = generation.versions[0];
+    if (!original) throw new Error("the generation has no version");
     await appMongo.db.generations.update(id, {
-      versions: [{ ...generation.versions[0]!, text: "x".repeat(501) }],
+      versions: [{ ...original, text: "x".repeat(501) }],
     });
     await expect(
       run.service.apply({
@@ -376,5 +394,49 @@ describe("GenerationsService", () => {
       extensions: { code: "validation.errors.invalid-input" },
     });
     expect(run.applied).toHaveLength(0);
+  });
+
+  test("a push racing a full history is refused, not lost", async () => {
+    let fill: () => Promise<void> = async () => {};
+    const run = setup({ during: () => fill() });
+    const first = await run.service.generate(asked);
+    const firstVersion = first.versions[0];
+    if (!firstVersion) throw new Error("the generation has no version");
+    const id = String(first._id);
+    fill = async () => {
+      await appMongo.db.generations.update(id, {
+        versions: Array.from({ length: MAX_VERSIONS }, () => firstVersion),
+      });
+    };
+    await expect(run.service.regenerate(id)).rejects.toMatchObject({
+      extensions: { code: "generations.errors.versions-full" },
+    });
+    const after = await appMongo.db.generations.findById(id);
+    expect(after?.versions).toHaveLength(MAX_VERSIONS);
+  });
+
+  test("Mode Play hides the mature generations and closes them", async () => {
+    const viewer = viewerOf();
+    const open = setup({ viewer });
+    const plain = await open.service.generate({
+      ...asked,
+      request: "plain one",
+    });
+    const mature = await open.service.generate({
+      ...asked,
+      request: "mature one",
+      mature: true,
+    });
+    const play = setup({ viewer, play: true });
+    const listed = await play.service.list({});
+    const ids = listed.edges.map((edge) => String(edge.node._id));
+    expect(ids).toContain(String(plain._id));
+    expect(ids).not.toContain(String(mature._id));
+    await expect(play.service.find(String(mature._id))).rejects.toMatchObject({
+      extensions: { code: "personas.errors.mature-play-mode" },
+    });
+    expect((await open.service.find(String(mature._id)))._id).toEqual(
+      mature._id,
+    );
   });
 });

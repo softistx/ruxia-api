@@ -1,5 +1,4 @@
 import { escapeRegex } from "../../shared/text";
-import type { MessageUsage } from "../conversations/models";
 import type { DraftCreativity } from "../personas/personas.draft.rules";
 import type { ApplyField } from "./generations.rules";
 import type { GenerationKind, GenerationTemplateDocument } from "./models";
@@ -43,11 +42,17 @@ export const applyFieldOf = (field: string): ApplyField =>
 
 // The listing's filter: the member's own live generations whose title or
 // request contains the text, ignoring case.
-export function listFilter(ownerId: string, search: string | null | undefined) {
+export function listFilter(
+  ownerId: string,
+  search: string | null | undefined,
+  play = false,
+) {
   const text = search?.trim() ?? "";
   const pattern = { $regex: escapeRegex(text), $options: "i" };
   return {
     ownerId,
+    // Mode Play hides the mature ones.
+    ...(play && { mature: { $ne: true } }),
     ...(text !== "" && { $or: [{ title: pattern }, { request: pattern }] }),
   };
 }
@@ -67,11 +72,3 @@ export function templateView(
     createdAt: template.createdAt,
   };
 }
-
-export const noUsage = (): MessageUsage => ({
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-  webSearches: 0,
-});

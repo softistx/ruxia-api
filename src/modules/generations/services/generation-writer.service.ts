@@ -58,6 +58,7 @@ export class GenerationWriter {
     private readonly drafts: (viewerId: string) => DraftLimit,
     private readonly adapters: ModelAdapters,
     private readonly checks: GenerationChecks,
+    private readonly play: boolean,
     private readonly viewer: Viewer | null,
     private readonly warn: (message: string) => void,
   ) {}
@@ -98,13 +99,25 @@ export class GenerationWriter {
     const deps = { models: this.models, settings: this.settings };
     if (input.reuse && input.modelId !== null) {
       try {
-        return await generatorFor(deps, input.mature, this.warn, input.modelId);
+        return await generatorFor(
+          deps,
+          input.mature,
+          this.warn,
+          input.modelId,
+          this.play,
+        );
       } catch {
         this.warn("generation: the earlier model is not available");
-        return generatorFor(deps, input.mature, this.warn, null);
+        return generatorFor(deps, input.mature, this.warn, null, this.play);
       }
     }
-    return generatorFor(deps, input.mature, this.warn, input.modelId);
+    return generatorFor(
+      deps,
+      input.mature,
+      this.warn,
+      input.modelId,
+      this.play,
+    );
   }
 
   // Asks the model, twice at most, until its answer reads; the spend is

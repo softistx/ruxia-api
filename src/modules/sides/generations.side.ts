@@ -1,4 +1,5 @@
 import { appMongo } from "../../config/db";
+import { isPlayMode } from "../../shared/play";
 import type { TeamDefaults } from "../admin";
 import type { BudgetsService } from "../budgets";
 import { SpendRecorder } from "../conversations";
@@ -61,6 +62,7 @@ export function generationsSide(
     deps.throttle.drafts,
     deps.adapters,
     shared.personas,
+    isPlayMode(deps.request),
     deps.viewer,
     warn,
   );
@@ -74,6 +76,7 @@ export function generationsSide(
     writer,
     personasPort(shared.personas),
     generationTemplates,
+    isPlayMode(deps.request),
     deps.viewer,
     deps.now,
   );

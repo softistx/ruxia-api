@@ -71,6 +71,8 @@ export class TemplatesService {
     if (issues.length > 0) throw invalidInput(issues);
     this.checks.requireNoMinorContent([label, prompt]);
     const owned = await this.templates.count({ ownerId: this.actor.id });
+    // A soft cap: the count and the create are two steps, so two requests at
+    // once may leave a member one or two over it.
     if (owned >= MAX_TEMPLATES) throw templatesFull();
     const created = await this.templates.create({
       ownerId: this.actor.id,

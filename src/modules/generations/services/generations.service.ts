@@ -5,6 +5,7 @@ import type { AppMongo } from "../../../config/db";
 import { type FieldIssue, invalidInput } from "../../../shared/errors";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
 import type { DraftCreativity } from "../../personas";
+import { maturePlayMode } from "../../personas/personas.errors";
 import {
   invalidCursor,
   matureIntoPlainPersona,
@@ -57,6 +58,8 @@ export class GenerationsService {
     private readonly writer: GenerationWriter,
     private readonly personas: GenerationPersonas,
     private readonly templates: Pick<TemplatesService, "get">,
+    // Mode Play: mature generations are hidden and closed.
+    private readonly play: boolean,
     private readonly viewer: Viewer | null,
     private readonly now: () => Date,
   ) {}
@@ -74,7 +77,7 @@ export class GenerationsService {
   // The member's generations, most recently changed first, narrowed by a text
   // of the title or the request.
   async list(args: Page) {
-    const filter = listFilter(this.actor, args.search);
+    const filter = listFilter(this.actor, args.search, this.play);
     try {
       const [page, total] = await Promise.all([
         this.generations.paginateByCursor({
@@ -84,6 +87,7 @@ export class GenerationsService {
           scope: cursorScopeOf("generations", [
             this.actor,
             args.search?.trim().toLowerCase() ?? "",
+            this.play ? "play" : "",
           ]),
           limit: args.first ?? 20,
           after: args.after,
@@ -101,6 +105,7 @@ export class GenerationsService {
     if (!ObjectId.isValid(id)) throw notFound();
     const found = await this.generations.findById(id);
     if (!found || found.ownerId !== this.actor) throw notFound();
+    if (this.play && found.mature) throw maturePlayMode();
     return found;
   }
 
