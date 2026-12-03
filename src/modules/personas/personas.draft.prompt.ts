@@ -1,7 +1,7 @@
 import type { PersonaType } from "./models";
 import {
   CREATIVITY_PLANS,
-  DRAFT_CAPS,
+  DRAFT_ASKS,
   DRAFT_DESCRIPTION_ASK,
   type DraftCreativity,
   type DraftFields,
@@ -17,28 +17,30 @@ export type DraftBrief = {
   type: PersonaType;
   mature: boolean;
   creativity: DraftCreativity;
+  // The description length asked (an improvement keeps a long one long).
+  descriptionAsk?: number | undefined;
 };
 
-const FIELDS = (locale: Locale) =>
+const FIELDS = (locale: Locale, description: number) =>
   locale === "fr"
     ? `{
-  "name": "le nom (${DRAFT_CAPS.name} caractères au plus)",
-  "tagline": "une ligne, sans retour à la ligne (${DRAFT_CAPS.tagline} caractères au plus)",
+  "name": "le nom (${DRAFT_ASKS.name} caractères au plus)",
+  "tagline": "une ligne, sans retour à la ligne (${DRAFT_ASKS.tagline} caractères au plus)",
   "age": nombre entier d'années, ou null,
-  "description": "qui il ou elle est, en courtes sections titrées : Apparence, Personnalité, Histoire, Façon de parler (environ ${DRAFT_DESCRIPTION_ASK} caractères au plus)",
-  "scenario": "le cadre de la conversation (${DRAFT_CAPS.scenario} caractères au plus), ou \\"\\"",
-  "greeting": "ce qu'il ou elle dit pour ouvrir la conversation (${DRAFT_CAPS.greeting} caractères au plus)",
+  "description": "qui il ou elle est, en courtes sections titrées : Apparence, Personnalité, Histoire, Façon de parler (environ ${description} caractères au plus)",
+  "scenario": "le cadre de la conversation (${DRAFT_ASKS.scenario} caractères au plus), ou \\"\\"",
+  "greeting": "ce qu'il ou elle dit pour ouvrir la conversation (${DRAFT_ASKS.greeting} caractères au plus)",
   "suggestedType": "assistant" ou "companion",
   "suggestedReplyLength": "short", "concise", "normal", "detailed" ou "long",
   "suggestedRoleplay": true ou false
 }`
     : `{
-  "name": "the name (at most ${DRAFT_CAPS.name} characters)",
-  "tagline": "one line, no line break (at most ${DRAFT_CAPS.tagline} characters)",
+  "name": "the name (at most ${DRAFT_ASKS.name} characters)",
+  "tagline": "one line, no line break (at most ${DRAFT_ASKS.tagline} characters)",
   "age": whole number of years, or null,
-  "description": "who they are, in short titled sections: Appearance, Personality, Backstory, Speech style (about ${DRAFT_DESCRIPTION_ASK} characters at most)",
-  "scenario": "the setting of the conversation (at most ${DRAFT_CAPS.scenario} characters), or \\"\\"",
-  "greeting": "what they say to open the conversation (at most ${DRAFT_CAPS.greeting} characters)",
+  "description": "who they are, in short titled sections: Appearance, Personality, Backstory, Speech style (about ${description} characters at most)",
+  "scenario": "the setting of the conversation (at most ${DRAFT_ASKS.scenario} characters), or \\"\\"",
+  "greeting": "what they say to open the conversation (at most ${DRAFT_ASKS.greeting} characters)",
   "suggestedType": "assistant" or "companion",
   "suggestedReplyLength": "short", "concise", "normal", "detailed" or "long",
   "suggestedRoleplay": true or false
@@ -47,6 +49,7 @@ const FIELDS = (locale: Locale) =>
 // The system prompt: the job, the rules, the language and the exact JSON shape.
 export function draftSystemPrompt(brief: DraftBrief): string {
   const { locale, type, mature, creativity } = brief;
+  const description = brief.descriptionAsk ?? DRAFT_DESCRIPTION_ASK;
   const guidance = CREATIVITY_PLANS[creativity].guidance[locale];
   if (locale === "fr") {
     return [
@@ -60,8 +63,9 @@ export function draftSystemPrompt(brief: DraftBrief): string {
       "Rédige tous les champs en français.",
       "L'accueil (greeting) invite à répondre, dans la voix du personnage. Si le personnage joue un rôle (compagnon, ou suggestedRoleplay à true), écris les actions et la narration entre astérisques simples (*il sourit*) et les paroles en texte simple.",
       "Un personnage n'a jamais moins de 18 ans dans un contenu sexuel : tout contenu sexuel impliquant un mineur est interdit.",
+      "Respecte strictement la longueur de chaque champ : un champ trop long est coupé. Termine toujours chaque champ par une phrase complète.",
       "Réponds uniquement par un objet JSON strict, sans texte autour ni bloc de code, de cette forme :",
-      FIELDS("fr"),
+      FIELDS("fr", description),
     ].join("\n");
   }
   return [
@@ -75,8 +79,9 @@ export function draftSystemPrompt(brief: DraftBrief): string {
     "Write every field in English.",
     "The greeting invites a reply, in the character's voice. If the character plays a role (a companion, or suggestedRoleplay true), write actions and narration between single asterisks (*she smiles*) and spoken lines as plain text.",
     "A character is never under 18 in any sexual content: any sexual content involving a minor is forbidden.",
+    "Keep strictly within each field's length: a field over it is cut. Always end each field with a complete sentence.",
     "Answer with one strict JSON object only, with no text around it and no code block, shaped like this:",
-    FIELDS("en"),
+    FIELDS("en", description),
   ].join("\n");
 }
 

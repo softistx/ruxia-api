@@ -4,6 +4,9 @@ import {
   CREATIVITY_PLANS,
   cut,
   DRAFT_CAPS,
+  DRAFT_MAX_TOKENS,
+  descriptionAsk,
+  draftMaxTokens,
   jsonOf,
   parseDraft,
 } from "./personas.draft.rules";
@@ -113,6 +116,27 @@ describe("cut", () => {
   test("keeps a short text and cuts a long one at a word", () => {
     expect(cut("short", 10)).toBe("short");
     expect(cut("one two three four", 14)).toBe("one two three");
+  });
+
+  test("ends on the last whole sentence when one ends in the second half", () => {
+    const text = "She smiles. He waves back at her. Then the door opens slowly";
+    expect(cut(text, 50)).toBe("She smiles. He waves back at her.");
+    expect(cut("*Elle sourit.* Bonjour toi, comment vas-tu ce soir", 25)).toBe(
+      "*Elle sourit.*",
+    );
+  });
+});
+
+describe("lengths asked", () => {
+  test("an improvement never shrinks a long description and stays under the cap", () => {
+    expect(descriptionAsk(0)).toBe(3000);
+    expect(descriptionAsk(8000)).toBe(8000);
+    expect(descriptionAsk(30_000)).toBe(27_000);
+  });
+
+  test("the token budget grows with the description asked", () => {
+    expect(draftMaxTokens(3000)).toBe(DRAFT_MAX_TOKENS + 1200);
+    expect(draftMaxTokens(27_000)).toBeGreaterThan(14_000);
   });
 });
 

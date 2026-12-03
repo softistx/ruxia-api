@@ -14,11 +14,13 @@ import {
 import {
   answerText,
   CREATIVITY_PLANS,
-  DRAFT_MAX_TOKENS,
+  DRAFT_TOO_LONG,
   type Draft,
   type DraftCreativity,
   type DraftFields,
+  descriptionAsk,
   draftFields,
+  draftMaxTokens,
   draftTexts,
   type LooseDraft,
   parseDraft,
@@ -58,6 +60,8 @@ type Run = {
   type: PersonaType;
   mature: boolean;
   creativity: DraftCreativity;
+  // The description length asked of the model, which sizes its token budget.
+  descriptionAsk: number;
   user: string;
   // Everything the member wrote, for the legal floor.
   texts: string[];
@@ -112,6 +116,7 @@ export class DraftsService {
       type: input.type,
       mature: input.mature,
       creativity: input.creativity,
+      descriptionAsk: descriptionAsk(base?.description.length ?? 0),
       user: draftUserMessage({
         locale: this.actor.locale,
         prompt,
@@ -145,6 +150,7 @@ export class DraftsService {
       type: persona.type,
       mature: persona.mature,
       creativity: input.creativity,
+      descriptionAsk: descriptionAsk(fields.description.length),
       user: draftUserMessage({
         locale: this.actor.locale,
         instruction,
@@ -197,6 +203,7 @@ export class DraftsService {
       type: run.type,
       mature: run.mature,
       creativity: run.creativity,
+      descriptionAsk: run.descriptionAsk,
     });
     const messages = [textMessage("user", run.user)];
     let usage: Usage = emptyUsage();
@@ -208,7 +215,7 @@ export class DraftsService {
           system: [{ text: system }],
           messages,
           temperature: CREATIVITY_PLANS[run.creativity].temperature,
-          maxTokens: DRAFT_MAX_TOKENS,
+          maxTokens: draftMaxTokens(run.descriptionAsk),
         }).catch((error: unknown) => {
           const code = (error as { code?: unknown }).code;
           this.warn(
@@ -218,7 +225,12 @@ export class DraftsService {
         });
         called = true;
         usage = addUsage(usage, result.usage);
-        const parsed = parseDraft(answerText(result.message), run);
+        // An answer cut off by the token budget is never kept, even when its
+        // JSON happens to close: the retry asks for shorter fields.
+        const parsed =
+          result.finishReason === "max-tokens"
+            ? ({ ok: false, issue: DRAFT_TOO_LONG } as const)
+            : parseDraft(answerText(result.message), run);
         if (parsed.ok) {
           draft = parsed.draft;
         } else {

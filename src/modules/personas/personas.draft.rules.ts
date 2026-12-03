@@ -22,6 +22,25 @@ export const DRAFT_CAPS = {
 // field's cap, so a draft reads in one screen or two.
 export const DRAFT_DESCRIPTION_ASK = 3000;
 
+// The lengths the model is asked for: a margin under each cap, since a model
+// counts characters loosely and a text over its cap would be cut.
+export const DRAFT_ASKS = {
+  name: 60,
+  tagline: 100,
+  scenario: 1500,
+  greeting: 400,
+} as const;
+
+// The description length asked of an improvement or a refinement: never less
+// than the current text (an improvement does not shrink a long description),
+// and a margin under the cap.
+export function descriptionAsk(current: number): number {
+  return Math.min(
+    Math.max(DRAFT_DESCRIPTION_ASK, current),
+    Math.floor(DRAFT_CAPS.description * 0.9),
+  );
+}
+
 // How closely a draft follows the member's words, and the sampling it maps to.
 export const DRAFT_CREATIVITIES = ["faithful", "balanced", "creative"] as const;
 export type DraftCreativity = (typeof DRAFT_CREATIVITIES)[number];
@@ -53,8 +72,18 @@ export const CREATIVITY_PLANS: Record<
   },
 };
 
-// The most tokens a draft may take: its fields, not a novel.
-export const DRAFT_MAX_TOKENS = 3000;
+// The most tokens a draft may take: its fields, not a novel. The short fields
+// and the JSON take the base; the description adds about one token per three
+// characters, so a long description is never cut off mid-answer.
+export const DRAFT_MAX_TOKENS = 4000;
+
+export function draftMaxTokens(askedDescription: number): number {
+  return DRAFT_MAX_TOKENS + Math.ceil(askedDescription / 2.5);
+}
+
+// The issue fed back when the model ran out of tokens: the answer was cut off.
+export const DRAFT_TOO_LONG =
+  "the answer was cut off because it was too long: write shorter fields, within their limits";
 
 // The fields of a draft as the member holds them (what a refine sends back, and
 // what an improvement reads of a persona).
@@ -125,11 +154,17 @@ const answer = (type: PersonaType) =>
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-// A text cut to `max` characters at the last space (or hard when it has none
-// near the end), with no trailing blank.
+// A text over its cap, cut to `max` characters: at the end of its last whole
+// sentence (or paragraph) when one ends in the second half, else at the last
+// space (or hard when it has none near the end), with no trailing blank.
 export function cut(value: string, max: number): string {
   if (value.length <= max) return value;
   const head = value.slice(0, max);
+  let end = -1;
+  for (const match of head.matchAll(/[.!?…»"*)](?=\s)|\n/g)) {
+    end = match.index + (match[0] === "\n" ? 0 : 1);
+  }
+  if (end > max * 0.5) return head.slice(0, end).trimEnd();
   const space = head.lastIndexOf(" ");
   return (space > max * 0.8 ? head.slice(0, space) : head).trimEnd();
 }
