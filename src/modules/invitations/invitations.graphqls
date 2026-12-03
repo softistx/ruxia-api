@@ -105,9 +105,10 @@ extend type Mutation {
   first: makes their account with the invitation's role and answers the viewer,
   now a member. 401 `auth.errors.unauthenticated` when anonymous, 403
   `invitations.errors.email-mismatch` when the viewer's address is not verified
-  or is not the invitation's (read from Clavix, never from the token), 409 `invitations.errors.already-member`, 400
-  `invitations.errors.invalid` for an unknown, spent or expired token. Counted
-  by the caller's address.
+  or is not the invitation's (read from Clavix, never from the token), 409
+  `invitations.errors.already-member` for a viewer who is already a member,
+  whatever the token (checked first), 400 `invitations.errors.invalid` for an
+  unknown, spent or expired token. Counted by the caller's address.
   """
   acceptInvitation(
     "The token of the mailed link."
