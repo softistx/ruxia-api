@@ -20,7 +20,7 @@ export class TeamDefaults {
   }
 
   // Whether members may make and open mature personas; true until an
-  // administrator forbids them.
+  // administrator forbids them (a stored false is the only way to forbid).
   async allowMaturePersonas(): Promise<boolean> {
     return (await this.saved())?.allowMaturePersonas ?? true;
   }

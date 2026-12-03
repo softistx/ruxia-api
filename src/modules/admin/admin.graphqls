@@ -20,7 +20,7 @@ type AdminSettings {
 input AdminSettingsInput {
   "An enabled model of the catalogue; null clears it."
   defaultModelId: String @constraint(maxLength: 100)
-  "Whether members may make and open mature personas."
+  "Whether members may make and open mature personas (true by default)."
   allowMaturePersonas: Boolean
   "The days a deleted conversation or project is kept, 7 to 365."
   purgeDelayDays: Int @constraint(min: 7, max: 365)
