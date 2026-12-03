@@ -15,6 +15,9 @@ export const replyLengths = [
   "long",
 ] as const;
 export type ReplyLength = (typeof replyLengths)[number];
+// How intimate a mature persona may be on an unfiltered model.
+export const heats = ["tender", "warm", "hot"] as const;
+export type Heat = (typeof heats)[number];
 
 // The longest caption of a gallery picture.
 export const CAPTION_MAX = 200;
@@ -69,6 +72,9 @@ export const personas = defineCollection({
     // How long its replies are: null reads as the default (normal, for every
     // type), see `replyLengthOf`.
     replyLength: z.enum(replyLengths).nullable().default(null),
+    // How intimate it may be (mature, on an unfiltered model): null reads as
+    // the default (warm), see `heatOf`.
+    heat: z.enum(heats).nullable().default(null),
     age: z.number().int().min(0).max(150).nullable().default(null),
     // One line; empty reads as the first sentence of the description.
     tagline: z.string().trim().max(160).default(""),

@@ -1,4 +1,5 @@
 import type { PersonaDocument } from "./models";
+import { HEAT_BLOCKS, heatOf } from "./personas.heat.rules";
 import { isRoleplay, ROLEPLAY_BLOCK } from "./personas.roleplay.rules";
 
 // The longest tagline a listing shows.
@@ -54,15 +55,17 @@ export function expandMacros(text: string, names: MacroNames) {
 // `roleplay`, ends with the roleplay convention (`ROLEPLAY_BLOCK`). Macros are expanded in the three
 // texts with `user`, the member's name for the conversation. `scene` is the
 // conversation's own scenario: when given (not null) it replaces the
-// persona's for this conversation.
+// persona's for this conversation. A mature persona on an `unfiltered` model
+// ends with its heat block (`HEAT_BLOCKS`), never otherwise.
 export function promptOf(
   persona: Pick<
     PersonaDocument,
     "name" | "age" | "description" | "scenario" | "greeting"
   > &
-    Partial<Pick<PersonaDocument, "type" | "roleplay">>,
+    Partial<Pick<PersonaDocument, "type" | "roleplay" | "mature" | "heat">>,
   user = "User",
   scene: string | null = null,
+  unfiltered = false,
 ) {
   const names = { char: persona.name, user };
   const description = expandMacros(persona.description, names).trim();
@@ -76,6 +79,9 @@ export function promptOf(
       `You open a conversation with this greeting: ${greeting}`,
     scenario !== "" && `Scenario:\n${scenario}`,
     isRoleplay(persona) && expandMacros(ROLEPLAY_BLOCK, names),
+    persona.mature === true &&
+      unfiltered &&
+      expandMacros(HEAT_BLOCKS[heatOf(persona)], names),
   ]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join("\n");
