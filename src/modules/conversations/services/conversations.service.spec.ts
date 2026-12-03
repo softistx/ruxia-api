@@ -466,6 +466,18 @@ describe("ConversationsService: a companion's single thread", () => {
     ).rejects.toMatchObject(refused("conversations.errors.companion-thread"));
   });
 
+  test("the active thread of a persona that is no longer a companion can be deleted", async () => {
+    const ada = await memberOf(kit);
+    const liaPersona = await lia(ada);
+    const thread = await ada.conversations.open(String(liaPersona._id));
+    await appMongo.db.personas.raw.updateOne(
+      { _id: liaPersona._id },
+      { $set: { type: "assistant" } },
+    );
+    const gone = await ada.conversations.delete(String(thread._id));
+    expect(gone.deletedAt).not.toBeNull();
+  });
+
   test("a retired thread stays stored but is unlisted, and a new one opens", async () => {
     const ada = await memberOf(kit);
     const personaId = String((await lia(ada))._id);

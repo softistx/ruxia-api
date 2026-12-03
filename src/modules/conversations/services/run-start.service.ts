@@ -158,6 +158,7 @@ export class RunStartService {
         persona.description,
         persona.scenario,
         persona.greeting,
+        conversation.scenario,
       ])
     ) {
       throw minorContent();

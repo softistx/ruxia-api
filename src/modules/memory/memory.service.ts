@@ -4,7 +4,9 @@ import type { ObjectId } from "mongodb";
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import { invalidInput } from "../../shared/errors";
+import { anySexualMinorContent } from "../../shared/minors";
 import type { PersonaDocument } from "../personas/models";
+import { minorContent } from "../personas/personas.errors";
 import { itemNotFound, memoryFull } from "./memory.errors";
 import type { MemoryMembers, MemoryPersonas } from "./memory.integrity";
 import type {
@@ -93,6 +95,7 @@ export class MemoryService {
   ) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
+    if (anySexualMinorContent([text])) throw minorContent();
     const persona = await this.personas.find(personaId);
     const held = await this.items.count({
       ownerId: this.actor,
@@ -127,6 +130,7 @@ export class MemoryService {
   async update(id: string, text: string, kind?: MemoryKind) {
     const issues = textIssues(text);
     if (issues.length > 0) throw invalidInput(issues);
+    if (anySexualMinorContent([text])) throw minorContent();
     const item = await this.find(id);
     return this.items.update(item._id, {
       text: text.trim(),

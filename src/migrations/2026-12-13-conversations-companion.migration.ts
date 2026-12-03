@@ -6,7 +6,8 @@ export const id = "2026-12-13-conversations-companion";
 // (a thread of an assistant, or a deleted one), which the collection's
 // validator now requires. Then, for each companion persona, the member's most
 // recent live thread becomes the active one (`companion: "active"`) and the
-// older ones `"retired"`: stored, never deleted, but unlisted. A second run
+// older live ones `"retired"`: stored, never deleted, but unlisted. A
+// deleted thread keeps `companion: null`, so it stays in the trash. A second run
 // changes nothing.
 export const conversationsCompanion = defineMigration({
   id,
@@ -36,7 +37,7 @@ export const conversationsCompanion = defineMigration({
       const ids = latest.map((found) => found.id);
       const live = { personaId: persona._id, deletedAt: null };
       await conversations.updateMany(
-        { personaId: persona._id, _id: { $nin: ids as never[] } },
+        { ...live, _id: { $nin: ids as never[] } },
         { $set: { companion: "retired" } },
         { ...options, bypassDocumentValidation: true },
       );

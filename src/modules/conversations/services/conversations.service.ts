@@ -16,7 +16,6 @@ import type { RestoreWindow } from "../../../shared/retention";
 import { isDuplicateKey } from "../../../shared/retry";
 import type { PersonaDocument } from "../../personas";
 import {
-  companionThread,
   invalidCursor,
   modelUnavailable,
   notACompanion,
@@ -30,7 +29,8 @@ import type {
   ConversationProjectLookup,
 } from "../conversations.integrity";
 import { pinnedFirst, unreadFilter } from "../conversations.list.utils";
-import { isPersonaMissing, sceneOf } from "../conversations.utils";
+import { requireDeletable, screenedScene } from "../conversations.scene";
+import { isPersonaMissing } from "../conversations.utils";
 import {
   deleteConversationWrite,
   restoreConversationWrite,
@@ -138,7 +138,7 @@ export class ConversationsService {
       modelId,
       lastMessageAt: this.now(),
       lastReadAt: this.now(),
-      scenario: sceneOf(input.scenario),
+      scenario: screenedScene(input.scenario),
       companion,
     });
   }
@@ -243,7 +243,7 @@ export class ConversationsService {
   // (stop it first). Restorable for the team's purge delay (30 days by default).
   async delete(id: string) {
     const conversation = await this.find(id);
-    if (conversation.companion === "active") throw companionThread();
+    await requireDeletable(conversation, () => this.personaOf(conversation));
     await this.idle.require(conversation);
     const { filter, update } = deleteConversationWrite({
       conversationId: conversation._id,
@@ -317,7 +317,7 @@ export class ConversationsService {
     const conversation = await this.find(id);
     try {
       return await this.conversations.update(conversation._id, {
-        scenario: sceneOf(scenario),
+        scenario: screenedScene(scenario),
       });
     } catch (error) {
       if (error instanceof NotFoundError) throw notFound();
