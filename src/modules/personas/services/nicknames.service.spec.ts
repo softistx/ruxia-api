@@ -34,6 +34,11 @@ describe("NicknamesService", () => {
     expect(await ada.userNameFor(id)).toBe("Captain");
   });
 
+  test("without a nickname, the persona calls the member by first name", async () => {
+    const ada = await member("Ada Lovelace");
+    expect(await ada.userNameFor(persona())).toBe("Ada");
+  });
+
   test("clearing after a read drops the cached value", async () => {
     const ada = await member("Ada");
     const id = persona();

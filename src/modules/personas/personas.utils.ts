@@ -259,3 +259,8 @@ export const changed = (
   given: string | null | undefined,
   stored: string | null,
 ) => (given === stored ? undefined : given);
+
+// The first word of a display name: what a persona calls the member by.
+export function firstNameOf(name: string) {
+  return name.trim().split(/\s+/)[0] || name;
+}
