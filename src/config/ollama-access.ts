@@ -27,7 +27,8 @@ export function accessFetch(
     );
     headers.set("CF-Access-Client-Id", access.clientId);
     headers.set("CF-Access-Client-Secret", access.clientSecret);
-    return base(input, { ...init, headers });
+    // Manual: a redirect (a Cloudflare login) never carries the credentials.
+    return base(input, { ...init, headers, redirect: "manual" });
   };
   return wrapped as typeof fetch;
 }
@@ -43,6 +44,12 @@ export function ollamaAccessFetch(
   base: typeof fetch = fetch,
 ): typeof fetch | undefined {
   const { baseUrl, clientId, clientSecret } = values;
-  if (!baseUrl || !clientId || !clientSecret) return undefined;
+  if (
+    baseUrl === undefined ||
+    clientId === undefined ||
+    clientSecret === undefined
+  ) {
+    return undefined;
+  }
   return accessFetch({ baseUrl, clientId, clientSecret }, base);
 }

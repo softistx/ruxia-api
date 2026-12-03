@@ -145,17 +145,15 @@ export const env = defineEnv(
     // Required in production; unset elsewhere, nothing is throttled
     // (src/config/redis.ts).
     REDIS_URL: orUnset(redisUrl),
-    // OLLAMA_BASE_URL: the Ollama server (the owner's Mac, through a Cloudflare
-    // Tunnel behind Cloudflare Access), e.g. https://ollama.example.com. Unset, the health probe does not run and every
-    // Ollama model is unavailable (src/modules/models).
+    // OLLAMA_BASE_URL: the Ollama server (Cloudflare Tunnel + Access). Unset,
+    // the probe does not run and Ollama models are unavailable.
     OLLAMA_BASE_URL: z
       .string()
       .transform((value) => value || undefined)
       .pipe(z.url({ protocol: /^https?$/ }).optional())
       .optional(),
-    // OLLAMA_ACCESS_CLIENT_ID / _SECRET: the Cloudflare Access service token,
-    // sent as CF-Access-Client-Id and CF-Access-Client-Secret to the Ollama
-    // server only. Both or neither; empty is unset.
+    // OLLAMA_ACCESS_CLIENT_ID / _SECRET: the Access service token, sent to
+    // the Ollama origin only. Both or neither.
     OLLAMA_ACCESS_CLIENT_ID: unsetIfEmpty,
     OLLAMA_ACCESS_CLIENT_SECRET: unsetIfEmpty,
     // SEARXNG_URL: the SearXNG instance an Ollama model searches the web through

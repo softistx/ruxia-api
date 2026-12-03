@@ -29,10 +29,10 @@ side is `ruxia-ui/docs/spec.md`; the slices are the issues listed in the trackin
 
 ## 2. Models
 
-| Provider                  | Package                  | Notes                                                                                 |
-| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
-| Claude                    | `@softistx/ai-anthropic` | streaming, thinking, prompt caching, vision; web search via the Anthropic server tool |
-| Ollama on the owner's Mac | `@softistx/ai-ollama`    | reached through a Cloudflare Tunnel behind Cloudflare Access; free (no cost counted); **offline** when the Mac is off       |
+| Provider                  | Package                  | Notes                                                                                                                 |
+| ------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Claude                    | `@softistx/ai-anthropic` | streaming, thinking, prompt caching, vision; web search via the Anthropic server tool                                 |
+| Ollama on the owner's Mac | `@softistx/ai-ollama`    | reached through a Cloudflare Tunnel behind Cloudflare Access; free (no cost counted); **offline** when the Mac is off |
 
 - A **model catalogue** (`models` module) lists the enabled models: id, provider, label,
   capabilities (`tools`, `vision`, `thinking`, `webSearch`), context window, prices per
@@ -91,8 +91,8 @@ probe, the price table (from upstream; overridable by a migration).
 ### 4.3 `personas`
 
 - `Persona { id, ownerId, name, avatarKey, tagline, description, scenario, defaultModelId,
-  tools: { webSearch, artifacts, memory, mcpServerIds[] }, projectIds[], voiceId,
-  visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
+tools: { webSearch, artifacts, memory, mcpServerIds[] }, projectIds[], voiceId,
+visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
 - A member creates, edits, duplicates and deletes their own personas; `visibility: TEAM`
   shares one read-only with the team (others may start a conversation or duplicate it).
 - **Catalogue**: `catalogue(filter)` lists the team-visible personas; the admin curates
@@ -130,7 +130,7 @@ probe, the price table (from upstream; overridable by a migration).
 ### 4.4 `conversations`
 
 - `Conversation { id, ownerId, personaId, personaSnapshot, modelId, title, pinned,
-  archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId?, scenario? }`.
+archivedAt, deletedAt, lastMessageAt, activeLeafId, projectId?, scenario? }`.
 - **Own scenario**: a conversation may carry its own `scenario` (at most 2000 characters,
   macros allowed), set at `startConversation` or later by `setConversationScenario`; it replaces
   the persona's scenario in that conversation's prompt only. Null (or cleared with a blank value)
@@ -145,9 +145,9 @@ probe, the price table (from upstream; overridable by a migration).
 ### 4.5 `messages` and branches
 
 - Messages form a **tree**: `Message { id, conversationId, parentId?, role: USER | ASSISTANT,
-  parts (text, image, attachment refs, tool calls and results, proposed actions,
-  citations, artifact refs), modelId, usage, cost, status: STREAMING | DONE | FAILED | STOPPED,
-  reactions[], pinned, createdAt }`.
+parts (text, image, attachment refs, tool calls and results, proposed actions,
+citations, artifact refs), modelId, usage, cost, status: STREAMING | DONE | FAILED | STOPPED,
+reactions[], pinned, createdAt }`.
 - `sendMessage(conversationId, parentId?, text, attachmentIds[])` starts a run and returns
   its `runId`; the reply streams at `GET /runs/:runId/events` (SSE, through ai-alxia's
   detached runs, with a heartbeat). A run **continues when the client leaves** (a phone
@@ -164,7 +164,7 @@ probe, the price table (from upstream; overridable by a migration).
   (`pinMessage`, `pinnedMessages(conversationId)`).
 - **Typing indicator**: in a conversation it comes from the stream's own events
   (thinking, text, tool); for lists and push, `Conversation.runState: IDLE | THINKING |
-  TYPING | TOOL` is read from the live run's state in Redis.
+TYPING | TOOL` is read from the live run's state in Redis.
 
 ### 4.6 `attachments`
 
@@ -184,7 +184,7 @@ probe, the price table (from upstream; overridable by a migration).
   answered) through the upstream embeddings port, stored in `chunks` with a MongoDB 8
   vector index (768 dims, cosine), filtered by `ownerId` and `projectId`.
 - Indexing is a background job (Redis queue through `@softistx/redis`); `Document.status:
-  PENDING | INDEXED | FAILED`.
+PENDING | INDEXED | FAILED`.
 - Retrieval is an agent tool `search_project(query)` given to runs in a project (top 6
   chunks, citations returned as parts), plus the project's `instructions` in the system
   prompt.
@@ -204,7 +204,7 @@ probe, the price table (from upstream; overridable by a migration).
 ### 4.9 `mcp-servers`
 
 - Admin registers servers: `McpServer { id, name, slug, url (Streamable HTTP), authHeader
-  (sealed at rest, never returned), allowList[], enabled }`; stdio servers are not allowed
+(sealed at rest, never returned), allowList[], enabled }`; stdio servers are not allowed
   on the VPS. A member reads the enabled ones; `url` and the header's name are the admin's.
 - `testMcpServer(id)` lists its tools (never throws; a failure is the answer). Each persona
   enables the servers it uses (`tools.mcpServerIds`), for its owner's own conversations only.

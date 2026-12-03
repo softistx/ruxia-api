@@ -8,7 +8,7 @@ const access = {
 };
 
 function recorder() {
-  const seen: { url: string; headers: Headers }[] = [];
+  const seen: { url: string; headers: Headers; init?: RequestInit }[] = [];
   const base = (async (
     input: Parameters<typeof fetch>[0],
     init?: RequestInit,
@@ -20,6 +20,7 @@ function recorder() {
           ? input.href
           : input.url;
     seen.push({
+      init,
       url,
       headers: new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined),
@@ -35,6 +36,15 @@ test("adds both headers for the Ollama origin", async () => {
   await accessFetch(access, base)("https://ollama.example.test/api/tags");
   expect(seen[0]?.headers.get("cf-access-client-id")).toBe("id-1");
   expect(seen[0]?.headers.get("cf-access-client-secret")).toBe("secret-1");
+});
+
+test("does not follow redirects for the Ollama origin, and leaves other origins' init alone", async () => {
+  const { seen, base } = recorder();
+  const wrapped = accessFetch(access, base);
+  await wrapped("https://ollama.example.test/api/tags");
+  await wrapped("https://api.anthropic.com/v1/messages", { method: "POST" });
+  expect(seen[0]?.init?.redirect).toBe("manual");
+  expect(seen[1]?.init).toEqual({ method: "POST" });
 });
 
 test("adds no header for another origin", async () => {
