@@ -28,6 +28,9 @@ export const memberBudgets = defineCollection({
   schema: z.object({
     _id: accountId,
     monthlyUsd: z.number().min(0).max(MAX_BUDGET_USD).nullable().default(null),
+    // Set on the old document of a re-keyed member (2026-12-20-clavix-subs):
+    // kept for the rollback and left out of every read.
+    movedTo: accountId.optional(),
   }),
   timestamps: true,
   actors,

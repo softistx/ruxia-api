@@ -42,6 +42,8 @@ export async function openAppRedis(
   );
   return {
     ...redis,
+    // The raw client, for the DPoP replay store (src/config/clavix.ts).
+    client,
     close: async () => {
       await redis.close();
       client.close();

@@ -35,7 +35,6 @@ const config: CodegenConfig = {
         enumValues: { Role: { ADMIN: "admin", MEMBER: "member" } },
         mappers: {
           AuditEntry: "@/modules/admin#AuditEntryView",
-          Passkey: "@softistx/janus#Passkey as JanusPasskey",
           Viewer: "@/auth/viewer#ViewerModel",
           Member: "@/modules/members#MemberDocument",
           Persona: "@/modules/personas/models#PersonaDocument",

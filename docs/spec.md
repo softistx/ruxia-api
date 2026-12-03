@@ -73,8 +73,9 @@ Each module: model, collections, SDL, service with spec, resolver, error codes, 
 
 ### 4.1 `auth` and `members` (slice 1)
 
-- janus accounts: password and passkey sign-in, second factor optional, sessions; e-mail
-  verification through the invitation.
+- Identity is Clavix's (password and passkey sign-in, second factor, sessions): the API
+  verifies its DPoP-bound access tokens and reads the member from `sub`
+  ([docs/clavix.md](clavix.md)). janus keeps only the accounts, roles and invitations.
 - `Member { id, name, email, role: ADMIN | MEMBER, avatarKey, locale, createdAt, disabledAt }`.
 - Admin: `inviteMember(email, role)`, `revokeInvitation`, `setMemberRole`,
   `disableMember`, `enableMember`. The last admin cannot be demoted or disabled.

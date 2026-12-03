@@ -2,17 +2,12 @@ import { InvalidCursorError } from "@softistx/janus";
 import { isRole, type Role } from "../../auth/access";
 import { type Auth, INVITATION_SCOPE } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
+import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { ClientLimit } from "../../limits/ports";
-import { invalid } from "../../shared/errors";
-import {
-  authCall,
-  limited,
-  payloadOf,
-  type SignInPayload,
-  signedIn,
-} from "../accounts";
+import { authCall, limited } from "../accounts";
 import type { MemberRenamer } from "../members";
+import { acceptOnce } from "./invitations.acceptance";
 import {
   alreadyMember,
   invalidCursor,
@@ -24,10 +19,15 @@ import {
   type InvitationView,
   nameOfEmail,
   pageFilter,
+  serialBy,
   viewOf,
 } from "./invitations.utils";
 
 const ORGANIZATION = "ruxia";
+
+// One acceptance at a time per `sub`, so two calls with the same token cannot
+// make and remove each other's account.
+const serial = serialBy();
 
 // The invitations, for one request. The resolver ran the guard first (an
 // administrator for the management; none for the preview and the acceptance,
@@ -41,6 +41,8 @@ export class InvitationsService {
     >,
     private readonly viewer: Viewer | null,
     private readonly limit: ClientLimit,
+    // What Clavix says of the viewer: the address and its proof, never the token's.
+    private readonly clavixUsers: ClavixUsers,
     private readonly now: () => Date,
     // The members module's write of a name (`memberRenamer`), never defaulted.
     private readonly rename: MemberRenamer,
@@ -156,32 +158,28 @@ export class InvitationsService {
     });
   }
 
-  // Makes the account, with the invitee's own name and password, and signs it
-  // in. An address that already has an account is `already-member`.
-  async accept(
-    token: string,
-    rawName: string,
-    password: string,
-  ): Promise<SignInPayload> {
-    const name = rawName.trim();
-    if (name === "") {
-      throw invalid([{ path: "name", code: "validation.errors.required" }]);
-    }
-    return limited(this.limit, "tokens", async () => {
-      const accepted = await authCall(() =>
-        this.auth.accounts.invitations.accept({ code: token, password }),
-      );
-      if (accepted.status === "signIn") throw alreadyMember();
-      if (accepted.status === "secondFactor") {
-        return payloadOf(accepted, this.auth.roles);
-      }
-      const users = this.auth.accounts.user;
-      const user = await authCall(() => users.update(accepted.user, { name }));
-      await this.rename(user.id, name);
-      return signedIn(
-        { ...accepted, user },
-        await this.auth.roles.roleOf(user.id),
-      );
-    });
+  // Accepts the invitation for the signed-in Clavix viewer (who signed up or in
+  // at Clavix first): the token proves the invitation, and the viewer's
+  // verified address must be the invitation's. The account is made keyed on the
+  // viewer's `sub` (no usable password: sign-in is Clavix's), holding the
+  // invitation's role, and the member is recorded. Answers the viewer, now a
+  // member. An address that already has an account is `already-member`.
+  async accept(token: string, rawName?: string | null): Promise<Viewer> {
+    const viewer = this.actor;
+    return limited(this.limit, "tokens", () =>
+      serial(viewer.id, () =>
+        acceptOnce(
+          {
+            mongo: this.mongo,
+            auth: this.auth,
+            clavixUsers: this.clavixUsers,
+            rename: this.rename,
+          },
+          viewer,
+          token,
+          rawName,
+        ),
+      ),
+    );
   }
 }

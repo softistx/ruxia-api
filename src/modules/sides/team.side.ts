@@ -36,6 +36,7 @@ export function teamSide(
       deps.auth,
       deps.viewer,
       limit,
+      deps.clavixUsers,
       () => new Date(),
       memberRenamer(appMongo),
     ),

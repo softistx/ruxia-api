@@ -2,6 +2,7 @@ import type { AgentObserver } from "@softistx/ai-core";
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
+import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
 import { TeamDefaults } from "../admin";
@@ -46,6 +47,8 @@ export type ServiceDeps = {
   mcp: McpConnector;
   // The voice servers (Whisper and Piper).
   voice: VoicePorts;
+  // What Clavix says of a user (its address, proved or not, and its name).
+  clavixUsers: ClavixUsers;
   now: () => Date;
 };
 

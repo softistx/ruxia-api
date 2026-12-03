@@ -101,16 +101,19 @@ extend type Mutation {
   ): Invitation!
 
   """
-  Accepts an invitation: makes the account with its password and signs the
-  invitee in. Anonymous, counted by the caller's address. 400
-  `invitations.errors.invalid` for an unknown, spent or expired token.
+  Accepts an invitation for the signed-in viewer, who signed up or in at Clavix
+  first: makes their account with the invitation's role and answers the viewer,
+  now a member. 401 `auth.errors.unauthenticated` when anonymous, 403
+  `invitations.errors.email-mismatch` when the viewer's address is not verified
+  or is not the invitation's (read from Clavix, never from the token), 409
+  `invitations.errors.already-member` for a viewer who is already a member,
+  whatever the token (checked first), 400 `invitations.errors.invalid` for an
+  unknown, spent or expired token. Counted by the caller's address.
   """
   acceptInvitation(
     "The token of the mailed link."
     token: String! @constraint(maxLength: 200)
-    "The display name, the invitee's own."
-    name: String! @constraint(maxLength: 200)
-    "The password the account starts with."
-    password: String! @constraint(maxLength: 1024)
-  ): SignInPayload!
+    "The display name, the invitee's own; the one their Clavix account gives when left out."
+    name: String @constraint(maxLength: 200)
+  ): Viewer!
 }

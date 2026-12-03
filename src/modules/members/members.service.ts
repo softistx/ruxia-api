@@ -7,12 +7,17 @@ import type { MemberSettingsInput } from "../../generated/graphql/resolvers";
 import { toConnection } from "../../shared/pagination";
 import { authCall } from "../accounts";
 import { invalidCursor, lastAdmin, notFound } from "./members.errors";
+import { janusIdOf } from "./members.janus";
 import type { MemberDocument } from "./members.model";
 import { settingsPatch } from "./members.utils";
 
+// A member re-keyed to a Clavix sub leaves its old document behind, marked.
+const LIVE = { movedTo: { $exists: false } };
+
 // The members, for one request: the resolver ran the guard first (admin for
 // the management, member for the own settings). The role is janus's, read
-// from `auth.roles`, never stored on the document.
+// from `auth.roles`, never stored on the document. Janus keeps the id a
+// re-keyed member had (`janusIdOf`), so every call to it goes by that id.
 export class MembersService {
   constructor(
     private readonly mongo: AppMongo,
@@ -43,8 +48,9 @@ export class MembersService {
           limit: args.first ?? 20,
           after: args.after,
           scope: "members",
+          filter: LIVE,
         }),
-        this.members.count(),
+        this.members.count(LIVE),
       ]);
       return toConnection(args.after, page, total);
     } catch (error) {
@@ -55,7 +61,7 @@ export class MembersService {
 
   // One member: 404 for an id that names none.
   async find(id: string): Promise<MemberDocument> {
-    const found = await this.members.findById(id);
+    const found = await this.members.findFirst({ _id: id, ...LIVE });
     if (!found) throw notFound();
     return found;
   }
@@ -65,7 +71,7 @@ export class MembersService {
   // caller shows a name only of an owner it already let the viewer read.
   async namesOf(ids: readonly string[]) {
     const found = await this.members.findMany({
-      filter: { _id: { $in: [...ids] } },
+      filter: { _id: { $in: [...ids] }, ...LIVE },
     });
     const names = new Map(found.map((member) => [member._id, member.name]));
     return ids.map((id) => ({ id, name: names.get(id) ?? "" }));
@@ -74,13 +80,13 @@ export class MembersService {
   // Every member's id and name, for the team's usage figures (administrators
   // only: the resolver ran the guard).
   async roster() {
-    const found = await this.members.findMany({});
+    const found = await this.members.findMany({ filter: LIVE });
     return found.map((member) => ({ id: member._id, name: member.name }));
   }
 
   // The member's role: null for an account that holds none.
-  roleOf(id: string): Promise<Role | null> {
-    return this.auth.roles.roleOf(id);
+  roleOf(member: MemberDocument): Promise<Role | null> {
+    return this.auth.roles.roleOf(janusIdOf(member));
   }
 
   // Gives the member `role` as its only one. Demoting the last active
@@ -88,9 +94,10 @@ export class MembersService {
   // once cannot both pass.
   async setRole(id: string, role: Role): Promise<MemberDocument> {
     const member = await this.find(id);
-    await this.auth.roles.setRole(id, role, {
+    const janusId = janusIdOf(member);
+    await this.auth.roles.setRole(janusId, role, {
       before: async () => {
-        if (role !== "admin") await this.keepAnAdmin(id);
+        if (role !== "admin") await this.keepAnAdmin(janusId);
       },
     });
     return member;
@@ -102,8 +109,8 @@ export class MembersService {
     const member = await this.find(id);
     if (member.disabledAt !== null) return member;
     return this.auth.roles.underLock(async () => {
-      await this.keepAnAdmin(id);
-      await this.setActive(id, false);
+      await this.keepAnAdmin(janusIdOf(member));
+      await this.setActive(janusIdOf(member), false);
       return this.members.update(id, { disabledAt: new Date() });
     });
   }
@@ -111,7 +118,7 @@ export class MembersService {
   async enable(id: string): Promise<MemberDocument> {
     const member = await this.find(id);
     if (member.disabledAt === null) return member;
-    await this.setActive(id, true);
+    await this.setActive(janusIdOf(member), true);
     return this.members.update(id, { disabledAt: null });
   }
 
@@ -142,22 +149,31 @@ export class MembersService {
       const locale = patch.locale;
       await authCall(async () => {
         const users = this.auth.accounts.user;
-        await users.update(await users.get(this.actor), { locale });
+        await users.update(await users.get(janusIdOf(member)), { locale });
       });
     }
     return this.members.update(this.actor, patch);
   }
 
-  // Refuses when `id` is the only active administrator left. Reads the admins
-  // under the platform's lock (callers hold it).
-  private async keepAnAdmin(id: string) {
+  // Refuses when the janus account `janusId` is the only active administrator
+  // left. Reads the admins under the platform's lock (callers hold it); janus
+  // names them by the id they had before the move to Clavix.
+  private async keepAnAdmin(janusId: string) {
     const admins = await this.auth.roles.holders("admin");
-    if (!admins.includes(id)) return;
-    const active = await this.members
-      .find({ _id: { $in: admins }, disabledAt: null })
-      .toArray();
-    if (!active.some((admin) => admin._id === id)) return;
-    if (active.every((admin) => admin._id === id)) throw lastAdmin();
+    if (!admins.includes(janusId)) return;
+    const active = (
+      await this.members
+        .find({
+          $or: [{ _id: { $in: admins } }, { janusId: { $in: admins } }],
+          disabledAt: null,
+          ...LIVE,
+        })
+        .toArray()
+    )
+      .map(janusIdOf)
+      .filter((id) => admins.includes(id));
+    if (!active.includes(janusId)) return;
+    if (active.every((admin) => admin === janusId)) throw lastAdmin();
   }
 
   private setActive(id: string, active: boolean) {

@@ -6,3 +6,9 @@ type Query {
   "Answers `pong`: the cheapest round trip through /graphql, for a client or a smoke test."
   ping: String!
 }
+
+"""
+Write operations. There is no sign-up: an account exists only through an
+invitation (acceptInvitation).
+"""
+type Mutation

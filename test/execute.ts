@@ -1,6 +1,7 @@
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import { execute } from "graphql";
-import { janusViewer, type Viewer } from "../src/auth/viewer";
+import type { Viewer } from "../src/auth/viewer";
+import { noClavixUsers } from "../src/config/clavix-users";
 import { schema } from "../src/http/schema";
 import { unthrottled } from "../src/limits/throttle";
 import { conversationsRuntime } from "../src/modules/conversations";
@@ -9,6 +10,7 @@ import { services } from "../src/modules/services";
 import { noVoice } from "../src/modules/voice";
 import type { AuthApp } from "./auth";
 import { fakeAdapters } from "./conversations";
+import { janusViewer } from "./janus-viewer";
 import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { noWebSearch } from "./web-search";
@@ -46,6 +48,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         indexQueue: kit.projects.queue,
         mcp: noMcpConnector,
         voice: noVoice,
+        clavixUsers: noClavixUsers,
         now: () => new Date(),
       }),
     },

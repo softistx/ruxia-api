@@ -14,6 +14,7 @@ export const codes = defineCodes("invitations", [
   "limit",
   "refused",
   "invalid-cursor",
+  "email-mismatch",
 ]);
 
 export const notFound = () =>
@@ -29,3 +30,7 @@ export const alreadyMember = () =>
 
 export const invalidCursor = () =>
   fail("invitations.errors.invalid-cursor", { status: 400 });
+
+// The signed-in Clavix viewer's verified address is not the invitation's.
+export const emailMismatch = () =>
+  fail("invitations.errors.email-mismatch", { status: 403 });

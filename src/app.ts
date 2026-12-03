@@ -6,8 +6,10 @@ import {
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
 import type { Auth } from "./auth/auth";
-import { janusViewer, type Viewer } from "./auth/viewer";
+import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
+import { withClavix } from "./config/clavix";
+import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -98,14 +100,11 @@ export type AppOptions = BaseOptions &
     adapters?: ModelAdapters;
     // The web search an Ollama model is given: `SEARXNG_URL`'s by default.
     webSearch?: WebSearchTools;
-    // The one clock of the services: the real now by default.
-    now?: () => Date;
+    now?: () => Date; // the one clock of the services
     // The cheap model that titles conversations: `TITLE_MODEL_ID` by default.
     titleModelId?: string;
-    // The private bucket of the media routes: `S3_*`'s by default.
-    media?: MediaBucket;
-    // The projects' ports: `EMBED_BASE_URL`'s embeddings, the MongoDB vector
-    // index and the indexing queue, by default.
+    media?: MediaBucket; // the private bucket: `S3_*`'s by default
+    // The projects' ports: `EMBED_BASE_URL`'s embeddings, the vector index, the queue.
     embedder?: ProjectEmbedder;
     vectors?: VectorIndex;
     indexQueue?: IndexQueue;
@@ -113,6 +112,8 @@ export type AppOptions = BaseOptions &
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
     voice?: VoicePorts;
+    // What Clavix says of a user: its machine client by default.
+    clavixUsers?: ClavixUsers;
     catalogues?: () => boolean;
   };
 
@@ -124,10 +125,10 @@ export type AppOptions = BaseOptions &
 // MongoDB does not (src/config/db.ts), and until the error catalogue is loaded
 // (src/modules/translations); a spec gives its own `catalogues`.
 //
-// Who sends a request is janus's account (`janusViewer`, src/auth/viewer.ts),
-// and the anonymous operations count the client's address in `throttle`
-// (`serverThrottle`, src/config/redis.ts); a spec gives its own `auth` (a
-// memory mailer, a fixed clock) and `throttle`.
+// Who sends a request is the account of its Clavix access token (`withClavix`,
+// src/config/clavix.ts; docs/clavix.md), and the anonymous operations count the
+// client's address in `throttle` (`serverThrottle`, src/config/redis.ts); a spec
+// gives its own `auth` (a memory mailer, a fixed clock) and `throttle`.
 export function createApp(options: AppOptions = {}) {
   const auth = options.auth ?? serverAuth();
   const throttle = options.throttle ?? serverThrottle;
@@ -159,13 +160,11 @@ export function createApp(options: AppOptions = {}) {
     indexQueue,
     mcp,
     voice,
+    clavixUsers: options.clavixUsers ?? serverClavixUsers(),
     now,
   });
   return (
-    createBase({
-      ...options,
-      resolveViewer: options.resolveViewer ?? janusViewer(auth),
-    })
+    createBase(withClavix(options, auth))
       .plugin(probes(cataloguesReady))
       // The answers being written, beside /graphql: the same viewer and client
       // header, the events of a run a client follows and resumes.

@@ -1,31 +1,32 @@
 import { expect, test } from "bun:test";
 import { graphqlPost } from "~/app";
-import {
-  authApp,
-  signedInAccount,
-  specPassword,
-  tokenSent,
-  uniqueEmail,
-} from "~/auth";
+import { authApp, signedInAccount, tokenSent, uniqueEmail } from "~/auth";
 
 // The whole onboarding over /graphql, as the UI does it: an administrator
-// invites, the invitee accepts from the mailed link, signs in, and a member
+// invites, the invitee accepts from the mailed link as a signed-in Clavix viewer, and a member
 // is then refused an administrator's mutation.
-test("invite, accept, sign in, then the role guard refuses the member", async () => {
-  const kit = authApp();
+test("invite, accept as a Clavix viewer, then the role guard refuses the member", async () => {
+  const clavixUsers = new Map<
+    string,
+    { email: string; emailVerified: boolean; name: string | null }
+  >();
+  const kit = authApp(undefined, {
+    clavixUsers: { user: async (sub) => clavixUsers.get(sub) ?? null },
+  });
   const admin = await signedInAccount(kit, { role: "admin", name: "Root" });
-  const post = async (query: string, variables: object, token?: string) =>
+  const post = async (
+    query: string,
+    variables: object,
+    token?: string,
+    clavix?: string,
+  ) =>
     (
-      await graphqlPost(
-        kit.app,
-        JSON.stringify({ query, variables }),
-        token ? { authorization: `Bearer ${token}` } : {},
-      )
+      await graphqlPost(kit.app, JSON.stringify({ query, variables }), {
+        ...(token && { authorization: `Bearer ${token}` }),
+        ...(clavix && { "x-spec-clavix-sub": clavix }),
+      })
     ).json() as Promise<{
-      data?: Record<
-        string,
-        { status?: string; token?: string; viewer?: { role: string } }
-      >;
+      data?: Record<string, { status?: string; id?: string; role?: string }>;
       errors?: { extensions?: { code?: string } }[];
     }>;
 
@@ -39,25 +40,37 @@ test("invite, accept, sign in, then the role guard refuses the member", async ()
   await kit.auth.background.settled();
   const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
 
-  const accepted = await post(
-    'mutation($token: String!, $password: String!) { acceptInvitation(token: $token, name: "Mia", password: $password) { status } }',
-    { token, password: specPassword },
+  // The invitee signed up at Clavix: a viewer with no account yet.
+  const sub = Bun.randomUUIDv7();
+  const clavix = sub;
+  clavixUsers.set(sub, { email, emailVerified: true, name: null });
+  const acceptMutation =
+    "mutation($token: String!) { acceptInvitation(token: $token) { id role } }";
+  const anonymousAccept = await post(acceptMutation, { token });
+  expect(anonymousAccept.errors?.[0]?.extensions?.code).toBe(
+    "auth.errors.unauthenticated",
   );
-  expect(accepted.data?.["acceptInvitation"]?.status).toBe("SIGNED_IN");
-
-  const signedIn = await post(
-    "mutation($input: SignInInput!) { signIn(input: $input) { status token viewer { role } } }",
-    { input: { email, password: specPassword } },
+  const other = Bun.randomUUIDv7();
+  clavixUsers.set(other, {
+    email: uniqueEmail("wrong"),
+    emailVerified: true,
+    name: null,
+  });
+  const wrong = await post(acceptMutation, { token }, undefined, other);
+  expect(wrong.errors?.[0]?.extensions?.code).toBe(
+    "invitations.errors.email-mismatch",
   );
-  const session = signedIn.data?.["signIn"];
-  if (!session) throw new Error("no sign-in");
-  expect(session.status).toBe("SIGNED_IN");
-  expect(session.viewer?.role).toBe("MEMBER");
+  const accepted = await post(acceptMutation, { token }, undefined, clavix);
+  expect(accepted.data?.["acceptInvitation"]).toMatchObject({
+    id: sub,
+    role: "MEMBER",
+  });
 
   const refused = await post(
     "mutation($email: EmailAddress!) { inviteMember(email: $email, role: MEMBER) { id } }",
     { email: uniqueEmail("other") },
-    session.token as string,
+    undefined,
+    clavix,
   );
   expect(refused.errors?.[0]?.extensions?.code).toBe("auth.errors.forbidden");
 

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { type AuthApp, authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
-import { appMongo } from "../../config/db";
+import { appMongo, databaseOf } from "../../config/db";
+import { rekeyUsers } from "../../migrations/2026-12-20-clavix-subs.migration";
 import { MembersService } from "./members.service";
 
 // janus's accounts live in the run's one database and specs do not clear
@@ -74,9 +75,13 @@ describe("MembersService", () => {
     const member = await signedInAccount(kit);
     const service = await serviceOf(kit, admin.token);
     await service.setRole(member.userId, "admin");
-    expect(await service.roleOf(member.userId)).toBe("admin");
+    expect(await service.roleOf(await service.find(member.userId))).toBe(
+      "admin",
+    );
     await service.setRole(member.userId, "member");
-    expect(await service.roleOf(member.userId)).toBe("member");
+    expect(await service.roleOf(await service.find(member.userId))).toBe(
+      "member",
+    );
   });
 
   test("the last administrator cannot be demoted or disabled", async () => {
@@ -90,7 +95,9 @@ describe("MembersService", () => {
     await expect(service.disable(admin.userId)).rejects.toMatchObject(
       refused("members.errors.last-admin"),
     );
-    expect(await service.roleOf(admin.userId)).toBe("admin");
+    expect(await service.roleOf(await service.find(admin.userId))).toBe(
+      "admin",
+    );
   });
 
   test("with a second administrator, one can be demoted", async () => {
@@ -99,7 +106,9 @@ describe("MembersService", () => {
     const second = await signedInAccount(kit, { role: "admin" });
     const service = await serviceOf(kit, first.token);
     await service.setRole(second.userId, "member");
-    expect(await service.roleOf(second.userId)).toBe("member");
+    expect(await service.roleOf(await service.find(second.userId))).toBe(
+      "member",
+    );
   });
 
   test("disabling marks the account inactive and enabling restores it", async () => {
@@ -164,5 +173,55 @@ describe("MembersService", () => {
       false,
     );
     expect((await adaService.mine())._id).toBe(ada.userId);
+  });
+
+  // janus keeps the id a member had before the move to Clavix: the role, the
+  // sign-in switch and the last-administrator check go by it.
+  test("a re-keyed member: the old id is not found, and the role, enable and the last admin go through the janus id", async () => {
+    const kit = authApp();
+    const admin = await signedInAccount(kit, { role: "admin" });
+    const moved = await signedInAccount(kit, { role: "admin" });
+    await onlyAdmin(kit, moved.userId);
+    await kit.auth.roles.setRole(admin.userId, "admin");
+    const sub = Bun.randomUUIDv7();
+    await rekeyUsers(databaseOf(appMongo), [{ from: moved.userId, to: sub }]);
+    const service = await serviceOf(kit, admin.token);
+
+    await expect(service.find(moved.userId)).rejects.toMatchObject(
+      refused("members.errors.not-found"),
+    );
+    for (const act of [
+      () => service.setRole(moved.userId, "member"),
+      () => service.disable(moved.userId),
+      () => service.enable(moved.userId),
+    ]) {
+      await expect(act()).rejects.toMatchObject(
+        refused("members.errors.not-found"),
+      );
+    }
+
+    const member = await service.find(sub);
+    expect(await service.roleOf(member)).toBe("admin");
+    await service.setRole(sub, "member");
+    expect(await service.roleOf(member)).toBe("member");
+    expect(await kit.auth.roles.roleOf(moved.userId)).toBe("member");
+
+    await service.disable(sub);
+    expect((await kit.auth.accounts.findUser(moved.userId))?.active).toBe(
+      false,
+    );
+    await service.enable(sub);
+    expect((await kit.auth.accounts.findUser(moved.userId))?.active).toBe(true);
+
+    // The one administrator left, re-keyed, cannot be demoted.
+    const last = await signedInAccount(kit, { role: "admin" });
+    await onlyAdmin(kit, last.userId);
+    const lastSub = Bun.randomUUIDv7();
+    await rekeyUsers(databaseOf(appMongo), [
+      { from: last.userId, to: lastSub },
+    ]);
+    await expect(service.setRole(lastSub, "member")).rejects.toMatchObject(
+      refused("members.errors.last-admin"),
+    );
   });
 });

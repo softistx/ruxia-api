@@ -149,7 +149,9 @@ export class BudgetsService {
     const [rows, roster, own, defaultBudgetUsd] = await Promise.all([
       this.deps.spend.ofTeam(asked),
       this.deps.members.roster(),
-      this.deps.mongo.db.memberBudgets.findMany({}),
+      this.deps.mongo.db.memberBudgets.findMany({
+        filter: { movedTo: { $exists: false } },
+      }),
       this.defaultBudget(),
     ]);
     const spent = perMember(rows);

@@ -1,4 +1,5 @@
 import { alxia, defineMiddleware } from "@softistx/alxia";
+import type { ClavixResource } from "@softistx/alxia-clavix";
 import type { GraphQLContext } from "@softistx/alxia-graphql";
 import { StoreFailure } from "@softistx/janus";
 import { anonymous, type ResolveViewer, type Viewer } from "../auth/viewer";
@@ -16,8 +17,8 @@ export type { Viewer } from "../auth/viewer";
 export function createBase(options: BaseOptions = {}) {
   const { proxySecret = env.API_PROXY_SECRET, resolveViewer = anonymous } =
     options;
-  // `viewer` is the account the request names (`Authorization: Bearer <janus
-  // token>`), or null. A query may be anonymous, so this refuses nothing; a
+  // `viewer` is the account the request names (a DPoP-bound Clavix access
+  // token, see `clavix` below), or null. A query may be anonymous, so this refuses nothing; a
   // resolver that needs a viewer refuses (the guards (slice A3)). A session store
   // that cannot answer is a 503 (`auth.errors.unavailable`), never an
   // anonymous request: that would sign everybody out during the outage.
@@ -42,6 +43,9 @@ export function createBase(options: BaseOptions = {}) {
     set.headers.set("x-request-id", requestId);
     return next({ requestId });
   });
+  // With a Clavix resource, the viewer is its verified token's account (and the
+  // API accepts no other token); `resolveViewer` is a spec's own.
+  const viewerStep = options.clavix ? options.clavix.viewer : viewerOf;
   return alxia({
     // ctx.ip: the client's address. With the proxy secret configured, a request
     // that carries it is believed about X-Forwarded-For; any other is keyed by
@@ -51,15 +55,18 @@ export function createBase(options: BaseOptions = {}) {
     .decorate({ env })
     .use(i18n)
     .use(requestIdOf)
-    .use(viewerOf);
+    .use(viewerStep);
 }
 
 export interface BaseOptions {
   // API_PROXY_SECRET by default; a spec gives its own.
   proxySecret?: string | undefined;
-  // Who the request is from: src/app.ts wires janus's (janusViewer); without
-  // it, anonymous. A spec gives its own.
+  // Who the request is from, for a spec that gives its own; without it and
+  // without `clavix`, anonymous.
   resolveViewer?: ResolveViewer;
+  // The Clavix resource that reads the viewer of every route
+  // (src/config/clavix.ts); takes the place of `resolveViewer`.
+  clavix?: ClavixResource<Viewer>;
 }
 
 export type Base = ReturnType<typeof createBase>;
