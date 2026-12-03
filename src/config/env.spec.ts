@@ -269,3 +269,24 @@ test("MCP_ALLOWED_HOSTS is a lowercase comma list, empty by default", async () =
   ).toEqual(["mcp.internal", "10.0.0.5"]);
   await expect(load({ MCP_ALLOWED_HOSTS: "bad host" })).rejects.toThrow();
 });
+
+test("OLLAMA_ACCESS_CLIENT_ID and _SECRET are set together or not at all", async () => {
+  await expect(
+    load({ ...production, OLLAMA_ACCESS_CLIENT_ID: "id" }),
+  ).rejects.toThrow("OLLAMA_ACCESS_CLIENT");
+  await expect(
+    load({ ...production, OLLAMA_ACCESS_CLIENT_SECRET: "secret" }),
+  ).rejects.toThrow("OLLAMA_ACCESS_CLIENT");
+  const { env } = await load({
+    ...production,
+    OLLAMA_ACCESS_CLIENT_ID: "id",
+    OLLAMA_ACCESS_CLIENT_SECRET: "secret",
+  });
+  expect(env.OLLAMA_ACCESS_CLIENT_ID).toBe("id");
+  const empty = await load({
+    ...production,
+    OLLAMA_ACCESS_CLIENT_ID: "",
+    OLLAMA_ACCESS_CLIENT_SECRET: "",
+  });
+  expect(empty.env.OLLAMA_ACCESS_CLIENT_ID).toBeUndefined();
+});

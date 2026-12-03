@@ -178,3 +178,52 @@ describe("cappedSearches: the run-level cap of billed searches", () => {
     expect(calls).toEqual([{ webSearch: false }]);
   });
 });
+
+describe("serverAdapters: ollamaFetch", () => {
+  const refuse = () =>
+    Response.json(
+      { type: "error", error: { type: "invalid_request_error", message: "x" } },
+      { status: 400 },
+    );
+  async function run(provider: "anthropic" | "ollama") {
+    const seen: string[] = [];
+    const ollamaFetch = (async () => {
+      seen.push("ollama");
+      return refuse();
+    }) as unknown as typeof fetch;
+    const shared = (async () => {
+      seen.push("shared");
+      return refuse();
+    }) as unknown as typeof fetch;
+    const adapter = serverAdapters({
+      anthropicKey: "key",
+      ollamaBaseUrl: "http://ollama.test:11434",
+      fetch: shared,
+      ollamaFetch,
+    }).adapterFor({
+      provider,
+      providerModel:
+        provider === "anthropic" ? "claude-sonnet-5-5" : "qwen3:14b",
+      contextWindow: 32_768,
+    });
+    try {
+      for await (const _ of adapter.stream(
+        { messages: [{ role: "user", parts: [{ type: "text", text: "hi" }] }] },
+        new AbortController().signal,
+      )) {
+        // The provider's refusal ends the stream.
+      }
+    } catch {
+      // Only the fetch used matters here.
+    }
+    return new Set(seen);
+  }
+
+  test("an Ollama call goes through ollamaFetch, never the shared one", async () => {
+    expect([...(await run("ollama"))]).toEqual(["ollama"]);
+  });
+
+  test("a Claude call never goes through ollamaFetch", async () => {
+    expect([...(await run("anthropic"))]).toEqual(["shared"]);
+  });
+});

@@ -32,6 +32,9 @@ export function serverAdapters(options: {
   ollamaBaseUrl: string | undefined;
   // For specs: replaces the global `fetch` of both providers.
   fetch?: typeof fetch;
+  // The Ollama adapter's own fetch (the Cloudflare Access headers): never
+  // given to the Anthropic one. Wins over `fetch` for Ollama.
+  ollamaFetch?: typeof fetch;
 }): ModelAdapters {
   return {
     adapterFor: (model, call = {}) =>
@@ -51,7 +54,9 @@ export function serverAdapters(options: {
         : ollama({
             model: model.providerModel,
             numCtx: model.contextWindow,
-            ...(options.fetch && { fetch: options.fetch }),
+            ...((options.ollamaFetch ?? options.fetch) && {
+              fetch: options.ollamaFetch ?? options.fetch,
+            }),
             ...(options.ollamaBaseUrl !== undefined && {
               baseUrl: options.ollamaBaseUrl,
             }),
