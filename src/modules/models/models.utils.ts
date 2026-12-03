@@ -67,13 +67,30 @@ export function shortLabel(tag: string): string {
   return (space > 0 ? cut.slice(0, space) : cut.slice(0, LABEL_MAX)).trim();
 }
 
+// The house names members see instead of the technical ones, by what the
+// provider's tag says. The first match wins; `huihui` before `qwen`.
+const HOUSE_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/opus/i, "Ruxia Pro"],
+  [/sonnet/i, "Ruxia"],
+  [/haiku/i, "Ruxia Rapide"],
+  [/huihui|abliterated/i, "Ruxia Libre+"],
+  [/qwen/i, "Ruxia Libre"],
+];
+
+// The label a model gets by default: its house name when the tag names a
+// known family, else the short label of its tag.
+export function defaultLabel(providerModel: string): string {
+  const found = HOUSE_NAMES.find(([pattern]) => pattern.test(providerModel));
+  return found ? found[1] : shortLabel(providerModel);
+}
+
 // The catalogue document of an installed model nobody listed yet: disabled,
-// named by its short label, free.
+// named by its default label, free.
 export const discoveredModel = (info: OllamaModelInfo) => ({
   _id: ollamaId(info.name),
   provider: "ollama" as const,
   providerModel: info.name,
-  label: shortLabel(info.name),
+  label: defaultLabel(info.name),
   capabilities: capabilitiesOf(info.capabilities),
   contextWindow: OLLAMA_CONTEXT_WINDOW,
   enabled: false,

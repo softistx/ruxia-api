@@ -63,9 +63,9 @@ describe("ModelsService", () => {
     const list = await serviceOf().list({ includeDisabled: false });
     const claude = list.filter((model) => model.provider === "ANTHROPIC");
     expect(claude.map((model) => model.id)).toEqual([
-      "claude-haiku-5-5",
-      "claude-opus-5-5",
       "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-haiku-5-5",
     ]);
     expect(claude.every((model) => model.available && model.enabled)).toBe(
       true,

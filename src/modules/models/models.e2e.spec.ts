@@ -66,7 +66,7 @@ describe("models over /graphql", () => {
     expect(models.find((m) => m.id === "claude-sonnet-5-5")).toEqual({
       id: "claude-sonnet-5-5",
       provider: "ANTHROPIC",
-      label: "Claude Sonnet 5.5",
+      label: "Ruxia",
       capabilities: ["TOOLS", "VISION", "THINKING", "WEB_SEARCH"],
       contextWindow: 200000,
       available: true,

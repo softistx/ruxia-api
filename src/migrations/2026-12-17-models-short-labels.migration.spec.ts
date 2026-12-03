@@ -18,7 +18,7 @@ const labelOf = async (_id: string) =>
   (await models().findOne({ _id: _id as never }))?.["label"];
 
 describe(id, () => {
-  test("up shortens a raw tag label, keeps a renamed one, and runs twice", async () => {
+  test("up gives a generated label its house name, keeps a renamed one, and runs twice", async () => {
     const raw =
       "hf.co/o/Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-GGUF:Q4_K_M";
     await models().insertMany([
@@ -40,13 +40,25 @@ describe(id, () => {
         providerModel: "claude-x",
         label: "claude-x",
       },
+      {
+        _id: "seed" as never,
+        provider: "anthropic",
+        providerModel: "claude-sonnet-5-5",
+        label: "Claude Sonnet 5.5",
+      },
+      {
+        _id: "seedRenamed" as never,
+        provider: "anthropic",
+        providerModel: "claude-sonnet-5-5",
+        label: "Mon Sonnet",
+      },
     ]);
     await migrate(db, [modelsShortLabels]);
-    expect(await labelOf("raw")).toBe(
-      "Huihui Mistral Small 3.2 24B abliterated",
-    );
+    expect(await labelOf("raw")).toBe("Ruxia Libre+");
     expect(await labelOf("renamed")).toBe("My name");
-    expect(await labelOf("claude")).toBe("claude-x");
+    expect(await labelOf("claude")).toBe("claude x");
+    expect(await labelOf("seed")).toBe("Ruxia");
+    expect(await labelOf("seedRenamed")).toBe("Mon Sonnet");
     await models().updateOne(
       { _id: "raw" as never },
       { $set: { label: "Mine" } },
