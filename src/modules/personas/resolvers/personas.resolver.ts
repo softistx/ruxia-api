@@ -1,7 +1,13 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
 import { expandMacros, taglineOf } from "../personas.prompt";
-import { mediaRolesOf, shownType, shownVisibility } from "../personas.utils";
+import { replyLengthOf } from "../personas.reply-length.rules";
+import {
+  mediaRolesOf,
+  shownReplyLength,
+  shownType,
+  shownVisibility,
+} from "../personas.utils";
 import { namesOf } from "./support";
 
 // Guards first: every operation is a member's, the featuring the admin's. The
@@ -116,6 +122,7 @@ export const personas: Resolvers = {
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),
+    replyLength: (persona) => shownReplyLength(replyLengthOf(persona)),
     // Its own tagline, else the first sentence of its description.
     tagline: async (persona, _, ctx) => {
       if (await ctx.services.personas.sealed(persona)) return "";

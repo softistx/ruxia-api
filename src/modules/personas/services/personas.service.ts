@@ -307,6 +307,7 @@ export class PersonasService {
       type: source.type,
       mature: source.mature,
       roleplay: source.roleplay,
+      replyLength: source.replyLength,
       age: source.age,
       greeting: source.greeting,
       coverKey: source.coverKey,

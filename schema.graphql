@@ -502,6 +502,10 @@ input CreatePersonaInput {
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
   """
+  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type.
+  """
+  replyLength: ReplyLength
+  """
   Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
   """
   roleplay: Boolean
@@ -2347,6 +2351,10 @@ type Persona {
   """
   projectIds: [String!]!
   """
+  How long its replies are: what was chosen, else SHORT for a COMPANION and NORMAL for an ASSISTANT.
+  """
+  replyLength: ReplyLength!
+  """
   Whether it plays by the roleplay convention: *actions and narration* between
   asterisks, ((thoughts)) between double parentheses, another character's line
   starting with its name in bold (`**Marc :**`). A COMPANION always does, whatever
@@ -2944,6 +2952,18 @@ type RecoveryCodes {
   recoveryCodes: [String!]!
 }
 
+"""How long a persona's replies are."""
+enum ReplyLength {
+  """No length constraint."""
+  LONG
+  """A few short paragraphs at most: the default of an ASSISTANT."""
+  NORMAL
+  """
+  One to three short sentences, like a text message: the default of a COMPANION.
+  """
+  SHORT
+}
+
 """
 A member's role (CONTEXT.md "Role"): an administrator manages the members and
 the invitations; a member uses the app. One role per account.
@@ -3242,6 +3262,10 @@ input UpdatePersonaInput {
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """
+  How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default of its type.
+  """
+  replyLength: ReplyLength
   """
   Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
   """

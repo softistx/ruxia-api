@@ -7,7 +7,12 @@ import {
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
 import { type AttachmentPart, readerOf } from "@/modules/attachments";
-import { isRoleplay, matureModelFiltered, promptOf } from "@/modules/personas";
+import {
+  isRoleplay,
+  matureModelFiltered,
+  promptOf,
+  replyLengthOf,
+} from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
@@ -15,7 +20,11 @@ import type { Background } from "../../../shared/background";
 import { unavailable } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
-import { cappedSearches, type ModelAdapters } from "../conversations.adapters";
+import {
+  cappedSearches,
+  type ModelAdapters,
+  withReplyLength,
+} from "../conversations.adapters";
 import {
   limitedSend,
   minorContent,
@@ -294,7 +303,7 @@ export class RunStartService {
       preface: await this.deps.actions.outcomes(path),
     });
     const run = runAgent({
-      model: adapter,
+      model: withReplyLength(adapter, replyLengthOf(persona)),
       system: systemOf({ ...base, summary: context.summary }),
       messages: context.messages,
       tools,
