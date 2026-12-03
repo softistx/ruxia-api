@@ -188,7 +188,9 @@ export async function rekeyUsers(
           write,
         );
         await col.replaceOne(
-          { _id: to as never },
+          // Only a document this migration marked may be replaced: a live one
+          // under the new id stops the run with a duplicate key.
+          { _id: to as never, movedTo: { $exists: true } },
           {
             ...rest,
             _id: to,

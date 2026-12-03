@@ -41,7 +41,7 @@ export const members: Resolvers = {
   Member: {
     id: (member) => member._id,
     role: async (member, _, ctx) => {
-      const role = await ctx.services.members.roleOf(member._id);
+      const role = await ctx.services.members.roleOf(member);
       if (role === null) throw fail("auth.errors.forbidden", { status: 403 });
       return role;
     },

@@ -103,6 +103,17 @@ describe(id, () => {
     expect(p2?.["ownerId"]).toBe(SAME);
   });
 
+  test("a live document already under the new id stops the run", async () => {
+    await insertLegacy(
+      db.collection("members"),
+      { _id: OLD as never, name: "a", email: "a@x.test" },
+      { _id: NEW as never, name: "b", email: "b@x.test" },
+    );
+    await expect(rekeyUsers(db, [{ from: OLD, to: NEW }])).rejects.toThrow(
+      /duplicate key|E11000/,
+    );
+  });
+
   test("a second run changes nothing", async () => {
     await insertLegacy(db.collection("personas"), {
       _id: "p1" as never,
