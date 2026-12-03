@@ -152,6 +152,21 @@ const answer = (type: PersonaType) =>
     suggestedRoleplay: z.boolean().catch(type === "companion"),
   });
 
+// A roleplay greeting's speech without quotation marks: the chat convention
+// writes speech as plain text, and a model imitates its first message, so a
+// quoted line there turns every reply into quotes. Actions (*...*) and
+// thoughts keep theirs.
+export function unquoteSpeech(value: string): string {
+  return value
+    .split(/(\*[^*\n]+\*)/)
+    .map((segment) =>
+      segment.startsWith("*")
+        ? segment
+        : segment.replace(/[«“"]\s*([^«»“”"*\n]+?)\s*[»”"]/g, "$1"),
+    )
+    .join("");
+}
+
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
 // A text over its cap, cut to `max` characters: at the end of its last whole
@@ -214,10 +229,13 @@ export function parseDraft(
     };
   }
   const draft = parsed.data;
+  const roleplay =
+    draft.suggestedType === "companion" || draft.suggestedRoleplay;
   return {
     ok: true,
     draft: {
       ...draft,
+      greeting: roleplay ? unquoteSpeech(draft.greeting) : draft.greeting,
       age: asked.mature ? Math.max(draft.age ?? 18, 18) : draft.age,
     },
   };

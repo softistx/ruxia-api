@@ -9,6 +9,7 @@ import {
   draftMaxTokens,
   jsonOf,
   parseDraft,
+  unquoteSpeech,
 } from "./personas.draft.rules";
 
 const good = {
@@ -190,6 +191,19 @@ describe("prompts", () => {
     );
     expect(CREATIVITY_PLANS.balanced.temperature).toBeLessThan(
       CREATIVITY_PLANS.creative.temperature,
+    );
+  });
+});
+
+describe("unquoteSpeech", () => {
+  test("drops the quotation marks around speech, never inside an action", () => {
+    expect(
+      unquoteSpeech(
+        "*Elle pose le couteau.* « Tu es rentré. » *Elle dit « bon ».*",
+      ),
+    ).toBe("*Elle pose le couteau.* Tu es rentré. *Elle dit « bon ».*");
+    expect(unquoteSpeech('*She waves.* "Hi there."')).toBe(
+      "*She waves.* Hi there.",
     );
   });
 });
