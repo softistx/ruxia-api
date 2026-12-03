@@ -32,7 +32,7 @@ side is `ruxia-ui/docs/spec.md`; the slices are the issues listed in the trackin
 | Provider                  | Package                  | Notes                                                                                 |
 | ------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
 | Claude                    | `@softistx/ai-anthropic` | streaming, thinking, prompt caching, vision; web search via the Anthropic server tool |
-| Ollama on the owner's Mac | `@softistx/ai-ollama`    | reached over Tailscale; free (no cost counted); **offline** when the Mac is off       |
+| Ollama on the owner's Mac | `@softistx/ai-ollama`    | reached through a Cloudflare Tunnel behind Cloudflare Access; free (no cost counted); **offline** when the Mac is off       |
 
 - A **model catalogue** (`models` module) lists the enabled models: id, provider, label,
   capabilities (`tools`, `vision`, `thinking`, `webSearch`), context window, prices per
