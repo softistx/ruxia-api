@@ -29,8 +29,11 @@ import type {
   ConversationProjectLookup,
 } from "../conversations.integrity";
 import { pinnedFirst, unreadFilter } from "../conversations.list.utils";
-import { requireDeletable, screenedScene } from "../conversations.scene";
-import { isPersonaMissing } from "../conversations.utils";
+import {
+  isPersonaMissing,
+  requireDeletable,
+  screenedScene,
+} from "../conversations.utils";
 import {
   deleteConversationWrite,
   restoreConversationWrite,

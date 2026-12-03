@@ -6,8 +6,7 @@ import type { AppMongo } from "../../config/db";
 import { invalidInput } from "../../shared/errors";
 import { anySexualMinorContent } from "../../shared/minors";
 import type { PersonaDocument } from "../personas/models";
-import { minorContent } from "../personas/personas.errors";
-import { itemNotFound, memoryFull } from "./memory.errors";
+import { itemNotFound, memoryFull, minorContent } from "./memory.errors";
 import type { MemoryMembers, MemoryPersonas } from "./memory.integrity";
 import type {
   MemoryItemDocument,

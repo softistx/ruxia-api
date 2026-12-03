@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { codes, itemNotFound, memoryFull } from "./memory.errors";
+import { codes, itemNotFound, memoryFull, minorContent } from "./memory.errors";
 
 describe("memory errors", () => {
   test("not-found is a 404", () => {
@@ -15,10 +15,17 @@ describe("memory errors", () => {
     expect(error.extensions["params"]).toEqual({ max: 200 });
   });
 
-  test("declares its two codes", () => {
+  test("minor-content is a 422", () => {
+    const error = minorContent();
+    expect(error.extensions["code"]).toBe("memory.errors.minor-content");
+    expect(error.extensions["http"]).toEqual({ status: 422 });
+  });
+
+  test("declares its codes", () => {
     expect([...codes]).toEqual([
       "memory.errors.not-found",
       "memory.errors.full",
+      "memory.errors.minor-content",
     ]);
   });
 });

@@ -27,6 +27,7 @@ import { conversationsCompanion } from "./2026-12-13-conversations-companion.mig
 import { matureGateErrors } from "./2026-12-14-mature-gate-errors.migration";
 import { memoryFullMessage } from "./2026-12-15-memory-full-message.migration";
 import { memoryKind } from "./2026-12-15-memory-kind.migration";
+import { memoryMinorContent } from "./2026-12-16-memory-minor-content.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -59,4 +60,5 @@ export const migrations: Migration[] = [
   matureGateErrors,
   memoryKind,
   memoryFullMessage,
+  memoryMinorContent,
 ];

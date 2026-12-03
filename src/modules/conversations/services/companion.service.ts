@@ -14,7 +14,7 @@ import type {
   ConversationModels,
   ConversationPersonas,
 } from "../conversations.integrity";
-import { screenedScene } from "../conversations.scene";
+import { screenedScene } from "../conversations.utils";
 import type { ConversationsService } from "./conversations.service";
 import type { IdleService } from "./idle.service";
 

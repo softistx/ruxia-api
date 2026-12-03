@@ -151,9 +151,8 @@ export class RunStartService {
     // The legal floor: a message that pairs sexual content with a minor never
     // reaches a model, whatever the persona.
     if (
-      "text" in write &&
       anySexualMinorContent([
-        write.text,
+        ..."text" in write ? [write.text] : [],
         persona.tagline,
         persona.description,
         persona.scenario,
