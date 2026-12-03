@@ -60,13 +60,16 @@ describe("AdminSettingsService", () => {
     });
   });
 
-  test("the mature-persona switch is on until an administrator forbids them, and TeamDefaults reads it", async () => {
+  test("the mature-persona switch is on until an administrator forbids it, and TeamDefaults reads it", async () => {
     const zoe = await memberOf(authApp(), { role: "admin" });
     expect((await zoe.adminSettings.get()).allowMaturePersonas).toBe(true);
     expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
+    // A first save of another setting keeps them allowed.
+    await zoe.adminSettings.update({ purgeDelayDays: 90 });
+    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
     expect(
       await zoe.adminSettings.update({ allowMaturePersonas: false }),
-    ).toMatchObject({ allowMaturePersonas: false, purgeDelayDays: 30 });
+    ).toMatchObject({ allowMaturePersonas: false, purgeDelayDays: 90 });
     expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(false);
     await zoe.adminSettings.update({ allowMaturePersonas: true });
     expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
