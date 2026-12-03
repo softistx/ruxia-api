@@ -24,6 +24,8 @@ export interface ProbePorts {
   statuses: StatusStore;
   ticker: Ticker;
   baseUrl: string;
+  // Given to `status` (the Cloudflare Access headers); the global fetch when absent.
+  fetch?: typeof fetch;
   intervalMs: number;
   timeoutMs: number;
   log: (message: string) => void;
@@ -88,6 +90,7 @@ export class ModelsProbe {
         baseUrl: this.ports.baseUrl,
         timeoutMs: this.ports.timeoutMs,
         capabilities: true,
+        ...(this.ports.fetch && { fetch: this.ports.fetch }),
       });
     } catch {
       return { reachable: false, models: [] };

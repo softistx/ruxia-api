@@ -6,6 +6,7 @@ import { appMongo, databaseOf } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
 import { serverMedia } from "./config/media";
+import { ollamaFetch } from "./config/models";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
 import { MigrationsOutOfSyncError } from "./migrations/status";
@@ -106,6 +107,7 @@ if (env.OLLAMA_BASE_URL === undefined) {
     statuses: serverStatuses,
     ticker: intervalTicker,
     baseUrl: env.OLLAMA_BASE_URL,
+    ...(ollamaFetch && { fetch: ollamaFetch }),
     intervalMs: PROBE_INTERVAL_MS,
     timeoutMs: PROBE_TIMEOUT_MS,
     log: (message) => console.warn(message),
