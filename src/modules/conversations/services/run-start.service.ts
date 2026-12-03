@@ -282,7 +282,12 @@ export class RunStartService {
     const { tools } = kit;
     const userName = await this.deps.nicknames.userNameFor(String(persona._id));
     const base = {
-      systemPrompt: promptOf(persona, userName, conversation.scenario),
+      systemPrompt: promptOf(
+        persona,
+        userName,
+        conversation.scenario,
+        await this.deps.models.unfiltered(model.id),
+      ),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,

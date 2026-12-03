@@ -1,10 +1,12 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
 import type { Draft } from "../personas.draft.rules";
+import { heatOf } from "../personas.heat.rules";
 import { expandMacros, taglineOf } from "../personas.prompt";
 import { replyLengthOf } from "../personas.reply-length.rules";
 import {
   mediaRolesOf,
+  shownHeat,
   shownReplyLength,
   shownType,
   shownVisibility,
@@ -162,6 +164,7 @@ export const personas: Resolvers = {
     visibility: (persona) => shownVisibility(persona.visibility),
     type: (persona) => shownType(persona.type),
     replyLength: (persona) => shownReplyLength(replyLengthOf(persona)),
+    heat: (persona) => shownHeat(heatOf(persona)),
     // Its own tagline, else the first sentence of its description.
     tagline: async (persona, _, ctx) => {
       if (await ctx.services.personas.sealed(persona)) return "";

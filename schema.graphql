@@ -504,6 +504,10 @@ input CreatePersonaInput {
   """
   description: String @constraint(maxLength: 30000)
   """
+  How intimate it may be (see `Persona.heat`); left out, or null on an update, it follows the default (WARM).
+  """
+  heat: PersonaHeat
+  """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """
   mature: Boolean
@@ -2400,6 +2404,10 @@ type Persona {
   name); null without a greeting. Show this, never `greeting`, in a chat.
   """
   greetingShown: String
+  """
+  How intimate it may be when it is `mature` and runs on an unfiltered model: what was chosen, else WARM.
+  """
+  heat: PersonaHeat!
   """The persona's id."""
   id: ID!
   """
@@ -2587,6 +2595,20 @@ input PersonaGalleryNewItemInput {
   Whether the UI hides it until the member chooses to see it; false by default.
   """
   sensitive: Boolean
+}
+
+"""How intimate a mature persona may be, on an unfiltered model."""
+enum PersonaHeat {
+  """
+  Passionate and bold; intimate scenes are explicit when the moment calls for it.
+  """
+  HOT
+  """Affectionate and romantic; intimacy stays suggested, never graphic."""
+  TENDER
+  """
+  Flirtatious and sensual; intimate scenes may be explicit when the member leads. The default.
+  """
+  WARM
 }
 
 """A place a picture of the gallery can take."""
@@ -3384,6 +3406,10 @@ input UpdatePersonaInput {
   description: String @constraint(maxLength: 30000)
   """What it says to open a conversation."""
   greeting: String @constraint(maxLength: 500)
+  """
+  How intimate it may be (see `Persona.heat`); left out, or null on an update, it follows the default (WARM).
+  """
+  heat: PersonaHeat
   """
   Whether it is an adult persona; false by default. See `Persona.mature`.
   """

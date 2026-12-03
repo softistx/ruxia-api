@@ -6,7 +6,7 @@ import type {
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
-import type { PersonaDocument, ReplyLength } from "./models";
+import type { Heat, PersonaDocument, ReplyLength } from "./models";
 
 // A value the input gave: neither left out nor null (a null on a field that
 // cannot be cleared was refused before, see `personas.rules.ts`).
@@ -52,6 +52,20 @@ export const storedReplyLength = (
 export const shownReplyLength = (length: ReplyLength) =>
   length.toUpperCase() as ShownReplyLength;
 
+const STORED_HEATS = {
+  TENDER: "tender",
+  WARM: "warm",
+  HOT: "hot",
+} as const satisfies Record<string, Heat>;
+
+export type ShownHeat = keyof typeof STORED_HEATS;
+
+export const storedHeat = (
+  heat: ShownHeat | null | undefined,
+): PersonaDocument["heat"] => (heat == null ? null : STORED_HEATS[heat]);
+
+export const shownHeat = (heat: Heat) => heat.toUpperCase() as ShownHeat;
+
 export const shownType = (type: PersonaDocument["type"]) =>
   type === "companion" ? ("COMPANION" as const) : ("ASSISTANT" as const);
 
@@ -68,6 +82,7 @@ export const profileOf = (input: CreatePersonaInput) => ({
   mature: input.mature ?? false,
   roleplay: input.roleplay ?? false,
   replyLength: storedReplyLength(input.replyLength),
+  heat: storedHeat(input.heat),
   age: input.age ?? null,
   description: input.description?.trim() ?? "",
 });
@@ -193,6 +208,7 @@ export function updatePatch(
     ...(input.replyLength !== undefined && {
       replyLength: storedReplyLength(input.replyLength),
     }),
+    ...(input.heat !== undefined && { heat: storedHeat(input.heat) }),
     ...(input.age !== undefined && { age: input.age }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),
