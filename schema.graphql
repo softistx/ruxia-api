@@ -1333,37 +1333,24 @@ type ModelUsage {
   webSearches: Int!
 }
 
-"""
-Write operations. There is no sign-up: an account exists only through an
-invitation (acceptInvitation).
-"""
 type Mutation {
   """
-  Accepts an invitation: makes the account with its password and signs the
-  invitee in. Anonymous, counted by the caller's address. 400
-  `invitations.errors.invalid` for an unknown, spent or expired token.
+  Accepts an invitation for the signed-in viewer, who signed up or in at Clavix
+  first: makes their account with the invitation's role and answers the viewer,
+  now a member. 401 `auth.errors.unauthenticated` when anonymous, 403
+  `invitations.errors.email-mismatch` when the viewer's address is not verified
+  or is not the invitation's (read from Clavix, never from the token), 409 `invitations.errors.already-member`, 400
+  `invitations.errors.invalid` for an unknown, spent or expired token. Counted
+  by the caller's address.
   """
   acceptInvitation(
-    """The display name, the invitee's own."""
-    name: String! @constraint(maxLength: 200)
-    """The password the account starts with."""
-    password: String! @constraint(maxLength: 1024)
+    """
+    The display name, the invitee's own; the one their Clavix account gives when left out.
+    """
+    name: String @constraint(maxLength: 200)
     """The token of the mailed link."""
     token: String! @constraint(maxLength: 200)
-  ): SignInPayload!
-  """
-  The first code of the app: the factor is active from now on, and its ten
-  recovery codes are answered, once. Needs a session confirmed within 10
-  minutes (403 `auth.errors.step-up-required`); the tries are counted by the
-  client address (429 `auth.errors.too-many-attempts`). 400
-  `auth.errors.invalid-code`; 409 `auth.errors.second-factor-state` without a
-  started or with an active factor. The account is mailed a notice. Every other
-  session of the account is signed out; the one that activates keeps working.
-  """
-  activateSecondFactor(
-    """The app's first code, at most 20 characters."""
-    code: String! @constraint(maxLength: 20)
-  ): RecoveryCodes!
+  ): Viewer!
   """
   Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
@@ -1416,37 +1403,6 @@ type Mutation {
   settings.
   """
   confirmAdult: MemberSettings!
-  """
-  The code of the authenticator app, for the challenge signIn (or
-  confirmMagicLink) answered. 400 `auth.errors.invalid-code` (with
-  `attemptsLeft`) for a wrong code, a code already used included;
-  `auth.errors.invalid-token` for a challenge unknown, spent or expired; 429
-  `auth.errors.too-many-attempts` past the per-IP limit on passwords and codes.
-  """
-  confirmSecondFactor(
-    """The `challenge` of the SECOND_FACTOR answer."""
-    challenge: String! @constraint(maxLength: 200)
-    """The current code of the authenticator app, at most 20 characters."""
-    code: String! @constraint(maxLength: 20)
-  ): SignInPayload!
-  """
-  Confirms the step-up: the request's session counts as freshly confirmed for
-  10 minutes, and the new `sessionConfirmedUntil` is answered. 400
-  `auth.errors.invalid-code` (with `attemptsLeft`) for a wrong code, and with
-  `reason` `throttled` and `retryAfter` (seconds) once the account's app-code
-  window (five per 15 minutes) is spent;
-  `auth.errors.invalid-token` for a challenge unknown, spent, expired, of
-  another account's session or stale; 409 `auth.errors.second-factor-state`
-  when the second factor changed since requestStepUp (ask again).
-  """
-  confirmStepUp(
-    """The `challenge` of `requestStepUp`."""
-    challenge: String! @constraint(maxLength: 200)
-    """
-    The code of the authenticator app or the mailed one, at most 20 characters.
-    """
-    code: String! @constraint(maxLength: 20)
-  ): DateTime!
   """
   Registers a server, disabled unless `enabled`. Administrators only. 409
   `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
@@ -1565,16 +1521,6 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Member!
   """
-  Turns the second factor off, on a current code of the app. Needs a session
-  confirmed within 10 minutes (403 `auth.errors.step-up-required`). A wrong code
-  or no active factor is refused as regenerateRecoveryCodes does. The account is
-  mailed a notice. The factor is optional, for an admin too.
-  """
-  disableSecondFactor(
-    """A current code of the authenticator app, at most 20 characters."""
-    code: String! @constraint(maxLength: 20)
-  ): Boolean!
-  """
   Copies a persona into a new PRIVATE one owned by the signed-in member: the
   member's own, or a TEAM one. The copy of someone else's keeps neither their
   MCP servers nor their projects. 404 `personas.errors.not-found` for a PRIVATE
@@ -1609,13 +1555,6 @@ type Mutation {
     """The member's id."""
     id: ID! @constraint(maxLength: 64)
   ): Member!
-  """
-  Starts a TOTP second factor: show `uri` as a QR code. Needs a session
-  confirmed within 10 minutes (403 `auth.errors.step-up-required`:
-  requestStepUp, confirmStepUp, then send it again); 409
-  `auth.errors.second-factor-state` when a factor is already active.
-  """
-  enrollSecondFactor: SecondFactorEnrolment!
   """
   Stores the conversation as a file and returns its media key: the branch shown
   for MARKDOWN, the whole tree for JSON. Download it at
@@ -1694,13 +1633,6 @@ type Mutation {
     """The companion persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Conversation!
-  """Starts the registration of a passkey for the viewer."""
-  passkeyRegistrationOptions: PasskeyChallenge!
-  """
-  Starts a passkey sign-in: anonymous, counted by the request's address (429
-  `auth.errors.too-many-attempts`). Finish it with `signInWithPasskey`.
-  """
-  passkeySignInOptions: PasskeyChallenge!
   """
   Pins or unpins a message (idempotent). 404
   `conversations.errors.message-not-found`.
@@ -1726,16 +1658,6 @@ type Mutation {
     messageId: ID! @constraint(maxLength: 64)
   ): Message!
   """
-  A recovery code instead of the app's, for a lost phone; each works once. The
-  account is mailed a notice. Refused as confirmSecondFactor.
-  """
-  recoverSecondFactor(
-    """The `challenge` of the SECOND_FACTOR answer."""
-    challenge: String! @constraint(maxLength: 200)
-    """One unused recovery code, at most 40 characters."""
-    recoveryCode: String! @constraint(maxLength: 40)
-  ): SignInPayload!
-  """
   Writes a new reply to the same member's message, as a new run and a new
   branch. `modelId` becomes the conversation's model. 404
   `conversations.errors.message-not-found`; 409
@@ -1749,36 +1671,6 @@ type Mutation {
     """The model to answer with; the conversation's when left out."""
     modelId: String @constraint(minLength: 1, maxLength: 200)
   ): SendMessagePayload!
-  """
-  Replaces all the recovery codes with ten new ones, on a current code of the
-  app: the old ones stop working. Needs a session confirmed within 10 minutes
-  (403 `auth.errors.step-up-required`). A wrong code is `auth.errors.invalid-code`
-  (with `attemptsLeft`; past five tries per account in a 15-minute window,
-  every call is refused, the right code included, with `extensions.reason`
-  `throttled` and `extensions.retryAfter` in seconds; janus counts these tries
-  together with the app codes given to confirmStepUp, which disableSecondFactor
-  also goes through); no active factor is
-  `auth.errors.second-factor-state`.
-  """
-  regenerateRecoveryCodes(
-    """A current code of the authenticator app."""
-    code: String! @constraint(maxLength: 20)
-  ): RecoveryCodes!
-  """
-  Finishes it. Needs a session confirmed within 10 minutes (403
-  `auth.errors.step-up-required`). 400 `auth.errors.passkey-invalid` (a response
-  that does not verify, a bad name); 409 `auth.errors.passkey-taken` for a
-  credential already registered and `auth.errors.passkey-limit` past the most an
-  account may hold.
-  """
-  registerPasskey(
-    """The `challenge` of `passkeyRegistrationOptions`."""
-    challenge: String! @constraint(maxLength: 200)
-    """The name to give it, 1 to 100 characters."""
-    name: String! @constraint(minLength: 1, maxLength: 100)
-    """What `navigator.credentials.create` produced."""
-    response: JSONObject!
-  ): Passkey!
   """
   Indexes a FAILED (or never started) document again and answers it PENDING. A
   PDF cannot be retried: 409 `projects.errors.document-not-retryable`, also for
@@ -1798,14 +1690,6 @@ type Mutation {
     id: ID!
   ): ProposedAction!
   """
-  Removes one of the viewer's passkeys; false for one that is not theirs. Needs
-  a session confirmed within 10 minutes (403 `auth.errors.step-up-required`).
-  """
-  removePasskey(
-    """The passkey's credential id."""
-    id: ID! @constraint(maxLength: 200)
-  ): Boolean!
-  """
   Removes a picture from the gallery. A role (avatar, cover, chat background)
   that used it is cleared, never kept: set it again from another picture or a
   separate upload. The file is kept, as everywhere. 404
@@ -1818,15 +1702,6 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
-  """
-  Renames one of the viewer's passkeys; false for one that is not theirs.
-  """
-  renamePasskey(
-    """The passkey's credential id."""
-    id: ID! @constraint(maxLength: 200)
-    """The new name, 1 to 100 characters."""
-    name: String! @constraint(minLength: 1, maxLength: 100)
-  ): Boolean!
   """
   Puts the featured personas in this order: `ids` first, then the featured ones
   it leaves out, in their order. Administrators only: 403
@@ -1853,21 +1728,6 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
-  Sends a password-reset link (`/auth/reset-password`). True once accepted,
-  whether or not the e-mail holds an account; throttled as `requestMagicLink`.
-  """
-  requestPasswordReset(
-    """The address to mail the link to, at most 320 characters."""
-    email: String! @constraint(maxLength: 320)
-  ): Boolean!
-  """
-  Starts a step-up of the request's session: a code of the authenticator app
-  when the account has an active second factor, else a code mailed to the
-  account's current address. 401 without a viewer; 429
-  `auth.errors.too-many-attempts` past five mailed codes in 10 minutes.
-  """
-  requestStepUp: StepUpChallenge!
-  """
   Starts the companion's thread afresh, for good (there is no undo): erases its
   messages (every branch), attachments, artifacts and exports with their files,
   clears the member's memory of the persona, and puts the thread back to a new
@@ -1887,18 +1747,6 @@ type Mutation {
     """
     scenario: String @constraint(maxLength: 2000)
   ): Conversation!
-  """
-  Sets a new password from a reset link's token, and signs the account out
-  everywhere: sign in again after it. 400 `auth.errors.invalid-token`, 400
-  `validation.errors.invalid-input` (a `too-short` issue on `password`); 429
-  past the per-IP limit on tokens.
-  """
-  resetPassword(
-    """The new password; at least 8, at most 1024 characters."""
-    password: String! @constraint(maxLength: 1024)
-    """The token of the reset link, at most 200 characters."""
-    token: String! @constraint(maxLength: 200)
-  ): Boolean!
   """
   Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
@@ -2126,30 +1974,6 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
-  Signs in with an e-mail and a password. 401 `auth.errors.invalid-credentials`
-  for an unknown address, a disabled account and a wrong password alike; 429
-  `auth.errors.too-many-attempts` (with `retryAfter`) past the per-address
-  limits.
-  """
-  signIn(
-    """The credentials."""
-    input: SignInInput!
-  ): SignInPayload!
-  """
-  Finishes a passkey sign-in with what `navigator.credentials.get` produced. No
-  password and no code: the device's verification is the whole proof. 401
-  `auth.errors.invalid-credentials` for any refusal; 400
-  `auth.errors.invalid-token` for a challenge unknown, spent or lapsed.
-  """
-  signInWithPasskey(
-    """The `challenge` of `passkeySignInOptions`."""
-    challenge: String! @constraint(maxLength: 200)
-    """The browser's JSON, as received."""
-    response: JSONObject!
-  ): SignInPayload!
-  """Revokes the request's session. False when it presented none."""
-  signOut: Boolean!
-  """
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
@@ -2318,39 +2142,6 @@ type PageInfo {
   The `after` this page was asked with; null on the first page or an empty one.
   """
   startCursor: String
-}
-
-"""
-A passkey of the viewer: a credential held by a device or a password manager.
-"""
-type Passkey {
-  """Whether the credential is synced across the viewer's devices."""
-  backedUp: Boolean!
-  """When it was registered."""
-  createdAt: DateTime!
-  """
-  The authenticator's credential id (base64url): what `renamePasskey` and `removePasskey` name.
-  """
-  id: ID!
-  """When it last signed in, or null when it never has."""
-  lastUsedAt: DateTime
-  """The name the viewer gave it, 1 to 100 characters."""
-  name: String!
-}
-
-"""
-What the browser needs to make or use a passkey: `options` goes to
-`navigator.credentials.create` (registration) or `.get` (sign-in), and
-`challenge` is kept for the call that finishes the flow. One challenge is one
-attempt.
-"""
-type PasskeyChallenge {
-  """Keep it for the next call only (never in a URL)."""
-  challenge: String!
-  """When the challenge stops working."""
-  expiresAt: DateTime!
-  """The JSON for the WebAuthn call of the browser."""
-  options: JSONObject!
 }
 
 """
@@ -3074,7 +2865,7 @@ type Query {
     month: String @constraint(pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$")
   ): Usage!
   """
-  The signed-in account, or null for an anonymous request. Refuses nothing.
+  The signed-in account, or null for an anonymous request or a Clavix user with no account yet (an invitee before acceptInvitation). Refuses nothing.
   """
   viewer: Viewer
   """
@@ -3094,15 +2885,6 @@ scalar RGB @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 
 """A CSS rgba() color, such as rgba(255, 0, 0, 0.5)."""
 scalar RGBA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
-
-"""
-The recovery codes of a second factor, from activateSecondFactor or
-regenerateRecoveryCodes.
-"""
-type RecoveryCodes {
-  """Ten single-use codes, shown once: no call answers them again."""
-  recoveryCodes: [String!]!
-}
 
 """How long a persona's replies are."""
 enum ReplyLength {
@@ -3137,28 +2919,6 @@ scalar SHA512 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/fina
 
 """An integer from -9007199254740991 to 9007199254740991."""
 scalar SafeInt
-
-"""
-A second factor started but not yet active: the secret to load into the
-authenticator app, as text and as an otpauth:// URI. Active only after
-activateSecondFactor accepts the app's first code.
-"""
-type SecondFactorEnrolment {
-  """Base32, for a user who types it in."""
-  secret: String!
-  """otpauth://, to show as a QR code."""
-  uri: String!
-}
-
-"""The state of the viewer's TOTP second factor (an authenticator app)."""
-type SecondFactorStatus {
-  """Active: sign-in asks for a code of the app."""
-  enabled: Boolean!
-  """
-  The recovery codes not yet used; null without an active factor, 0 when all are spent (regenerate them).
-  """
-  recoveryCodesLeft: Int
-}
 
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")
@@ -3214,50 +2974,6 @@ type Siblings {
   index: Int!
 }
 
-"""The credentials of a password sign-in."""
-input SignInInput {
-  """The account's address, at most 320 characters."""
-  email: String! @constraint(maxLength: 320)
-  """The password, at most 1024 characters."""
-  password: String! @constraint(maxLength: 1024)
-}
-
-"""
-What a sign-in or an accepted invitation answers. The token is for a backend
-(the BFF), which keeps it in its own httpOnly cookie and calls the API with
-`Authorization: Bearer <token>`; never readable by the page's scripts, never in
-a URL or in page data.
-"""
-type SignInPayload {
-  """SECOND_FACTOR: keep it for the next call only."""
-  challenge: String
-  """
-  SIGNED_IN: when the session ends. SECOND_FACTOR: when the challenge does.
-  """
-  expiresAt: DateTime
-  """Which of the outcomes happened; the other fields depend on it."""
-  status: SignInStatus!
-  """The session token, set only with SIGNED_IN."""
-  token: String
-  """The signed-in account, set only with SIGNED_IN."""
-  viewer: Viewer
-}
-
-"""What a sign-in step answered and what the client does next."""
-enum SignInStatus {
-  """
-  The password was right and the account has a second factor: send a code with
-  `challenge` to confirmSecondFactor (or a recovery code to recoverSecondFactor)
-  before `expiresAt`, five minutes. The challenge is single-use and takes five
-  wrong codes; then sign in again.
-  """
-  SECOND_FACTOR
-  """
-  Signed in: `token` is the session's, to send as `Authorization: Bearer`.
-  """
-  SIGNED_IN
-}
-
 """
 The direction of a sort. ASC is the order the sorted field documents as its
 own; DESC is its exact reverse, ties included.
@@ -3281,28 +2997,6 @@ input StartConversationInput {
   persona's scenario applies.
   """
   scenario: String @constraint(maxLength: 2000)
-}
-
-"""
-A step-up under way: keep `challenge` (never in a URL) and post it to confirmStepUp with the code.
-"""
-type StepUpChallenge {
-  """Opaque, single-use value to post to `confirmStepUp` with the code."""
-  challenge: String!
-  """When the challenge and its code stop working (10 minutes)."""
-  expiresAt: DateTime!
-  """How the code is delivered and confirmed."""
-  method: StepUpMethod!
-}
-
-"""How a step-up is confirmed."""
-enum StepUpMethod {
-  """
-  A code of the authenticator app: the account has an active second factor. Nothing is mailed.
-  """
-  AUTHENTICATOR
-  """A six-digit code mailed to the account's current address."""
-  EMAIL
 }
 
 """The team's usage for a month: figures only, never content or titles."""
@@ -3496,13 +3190,18 @@ type Usage {
 """A UTC offset from -12:00 to +14:00, such as +05:30."""
 scalar UtcOffset
 
-"""The signed-in account."""
+"""
+The signed-in account: the one a Clavix access token names (`sub` is the account's
+id). Sign-in, sign-out, passwords, passkeys and the second factor are Clavix's.
+"""
 type Viewer {
   """Where the member stands against its budget this month."""
   budgetStatus: BudgetStatus!
   """The sign-in address."""
   email: EmailAddress!
-  """Identifier of the account (the user id), also the member's id."""
+  """
+  Identifier of the account (the user id, Clavix's `sub`), also the member's id.
+  """
   id: ID!
   """
   The account's preferred language: the one of its mails and security notices. French until the viewer chooses (updateMemberSettings).
@@ -3510,25 +3209,18 @@ type Viewer {
   locale: Language!
   """Display name."""
   name: String!
-  """The viewer's passkeys, oldest first."""
-  passkeys: [Passkey!]!
   """
   The account's one role. An account with none is refused: 403 `auth.errors.forbidden`.
   """
   role: Role!
   """
-  The account's TOTP second factor: whether it is active, and the recovery codes left.
-  """
-  secondFactor: SecondFactorStatus!
-  """
-  Until when the request's session counts as freshly confirmed: its sign-in or
-  its last step-up, plus 10 minutes. In the past when it no longer does; null
-  when no session was read. A second factor or a passkey changes only on a
-  session within it (403 `auth.errors.step-up-required`).
+  Until when the sign-in at Clavix counts as fresh (its `auth_time` plus 10
+  minutes). In the past when it no longer does; null when the token carries no
+  `auth_time`.
   """
   sessionConfirmedUntil: DateTime
   """
-  When the request's session ends: the BFF sets its cookie's expiry to it. Sessions last 7 days and slide.
+  Always null: the session is the BFF's, Clavix's token carries its own expiry.
   """
   sessionExpiresAt: DateTime
   """The member's own settings."""
