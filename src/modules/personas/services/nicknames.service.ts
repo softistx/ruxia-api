@@ -4,6 +4,7 @@ import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { invalidInput } from "../../../shared/errors";
 import { nicknameIssues, nicknameOf } from "../personas.rules";
+import { firstNameOf } from "../personas.utils";
 
 // What each member calls themselves for a persona (`{{user}}`), for one
 // request. The caller decided the persona may be read; a row belongs to one
@@ -62,8 +63,9 @@ export class NicknamesService {
   }
 
   // What `{{user}}` reads in this persona's texts for the member: their
-  // nickname for it, else their display name.
+  // nickname for it, else the first name of their display name.
   async userNameFor(personaId: string) {
-    return (await this.of(personaId)) ?? this.viewer?.name ?? "User";
+    const name = this.viewer?.name;
+    return (await this.of(personaId)) ?? (name ? firstNameOf(name) : "User");
   }
 }
