@@ -465,6 +465,15 @@ input ConversationFilter {
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
+"""What `createGenerationTemplate` keeps."""
+input CreateGenerationTemplateInput {
+  kind: GenerationKind = TEXT
+  """Its name."""
+  label: String! @constraint(minLength: 1, maxLength: 80)
+  """The text it prefills a request with."""
+  prompt: String! @constraint(minLength: 1, maxLength: 2000)
+}
+
 """A server to register."""
 input CreateMcpServerInput {
   """
@@ -673,6 +682,138 @@ input GeneratePersonaDraftInput {
   prompt: String! @constraint(minLength: 1, maxLength: 4000)
   """What the persona is for."""
   type: PersonaType!
+}
+
+"""What `generateText` writes."""
+input GenerateTextInput {
+  """How closely the text follows the request; BALANCED by default."""
+  creativity: DraftCreativity = BALANCED
+  """What to write; told from the template, else from the request's words."""
+  kind: GenerationKind
+  """
+  Whether it is adult content: needs what a mature persona needs. The persona's own flag when absent, else false.
+  """
+  mature: Boolean
+  """The model to write with; the administrators' generator when absent."""
+  modelId: String @constraint(maxLength: 200)
+  """A persona the member may read: its profile feeds the writing."""
+  personaId: ID @constraint(maxLength: 64)
+  """What the member asks for, in their own words."""
+  request: String! @constraint(minLength: 1, maxLength: 4000)
+  """A template the request starts from: its kind is used."""
+  templateId: ID @constraint(maxLength: 64)
+}
+
+"""
+A request the member made to the studio, with every text written for it.
+Owned by one member: another member's is 404 `generations.errors.not-found`.
+"""
+type Generation {
+  createdAt: DateTime!
+  creativity: DraftCreativity!
+  id: ID!
+  kind: GenerationKind!
+  """Whether it was written as adult content."""
+  mature: Boolean!
+  """The model that wrote it, as the catalogue names it."""
+  modelId: String!
+  """
+  The persona whose profile the text was written with, when there was one.
+  """
+  personaId: ID
+  """What the member asked for."""
+  request: String!
+  """The template the request started from, when there was one."""
+  templateId: ID
+  """A short name, the request's first line until the member renames it."""
+  title: String!
+  """When it last changed: a version added, or a rename."""
+  updatedAt: DateTime!
+  """Every text written, oldest first; the last one is the current."""
+  versions: [GenerationVersion!]!
+}
+
+"""A persona field a generated text can be applied to."""
+enum GenerationApplyField {
+  DESCRIPTION
+  GREETING
+  SCENARIO
+  TAGLINE
+}
+
+"""A page of generations."""
+type GenerationConnection {
+  """The generations of the page."""
+  edges: [GenerationEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many generations match, in all."""
+  totalCount: Int!
+}
+
+"""One generation of a page."""
+type GenerationEdge {
+  """The generation."""
+  node: Generation!
+}
+
+"""What a generation is."""
+enum GenerationKind {
+  """
+  A prompt for an image generator, written in English; the version's `translation` reads it in the member's language. Copy only: it is never applied to a persona.
+  """
+  IMAGE_PROMPT
+  """A free text (a bio, a scenario, a story)."""
+  TEXT
+}
+
+"""A starting point for a request: a label and the text that prefills it."""
+type GenerationTemplate {
+  createdAt: DateTime!
+  id: ID!
+  """What the template is for."""
+  kind: GenerationKind!
+  """
+  Its name, in the member's language (a provided template is translated).
+  """
+  label: String!
+  """The starting text, in the member's language."""
+  prompt: String!
+  """
+  True for a template the studio provides; false for the member's own, which only they may delete.
+  """
+  provided: Boolean!
+}
+
+"""What writing one version consumed."""
+type GenerationUsage {
+  """Input tokens read from the cache."""
+  cacheReadTokens: Int!
+  """Input tokens written to the cache."""
+  cacheWriteTokens: Int!
+  """All input tokens, the cached ones included."""
+  inputTokens: Int!
+  outputTokens: Int!
+  """Web searches the model made."""
+  webSearches: Int!
+}
+
+"""One text the studio wrote for a generation."""
+type GenerationVersion {
+  """When it was written."""
+  createdAt: DateTime!
+  """Its place in `Generation.versions`, from 0 (the first one written)."""
+  index: Int!
+  """
+  What the member asked a refinement to change; null for the first text and a regeneration.
+  """
+  instruction: String
+  """The text."""
+  text: String!
+  """An image prompt's reading in the member's language; null for a text."""
+  translation: String
+  """What writing it consumed: it counted as one message."""
+  usage: GenerationUsage!
 }
 
 """A CSS hsl() color, such as hsl(120, 100%, 50%)."""
@@ -1386,6 +1527,15 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
+  Sets a persona field to the text of one version: the persona is the
+  generation's, or `personaId`. The persona's own rules hold: 404
+  `personas.errors.not-found`, 403 `personas.errors.not-owner` for a team
+  persona, 422 `personas.errors.minor-content`. A text too long for the field
+  is `validation.errors.too-long` on `field`; an image prompt is refused. 404
+  `generations.errors.version-not-found` on `versionIndex`. Answers the persona.
+  """
+  applyGenerationToPersona(field: GenerationApplyField!, generationId: ID! @constraint(maxLength: 64), personaId: ID @constraint(maxLength: 64), versionIndex: Int! @constraint(min: 0, max: 29)): Persona!
+  """
   Deletes every entry, facts and moments, the member has for a persona and answers how many.
   """
   clearMemory(
@@ -1408,6 +1558,10 @@ type Mutation {
   settings.
   """
   confirmAdult: MemberSettings!
+  """
+  Keeps a template of the member's own (at most fifty): 409 `generations.errors.templates-full`.
+  """
+  createGenerationTemplate(input: CreateGenerationTemplateInput!): GenerationTemplate!
   """
   Registers a server, disabled unless `enabled`. Administrators only. 409
   `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
@@ -1465,6 +1619,12 @@ type Mutation {
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """Deletes a generation from the history (softly). Answers its id."""
+  deleteGeneration(id: ID! @constraint(maxLength: 64)): ID!
+  """
+  Deletes a template of the member's own; a provided one is 404 `generations.errors.template-not-found`. Answers its id.
+  """
+  deleteGenerationTemplate(id: ID! @constraint(maxLength: 64)): ID!
   """
   Deletes a server (soft) and answers its id. Administrators only. Personas keep
   the id, and the runs ignore it.
@@ -1594,6 +1754,20 @@ type Mutation {
     input: GeneratePersonaDraftInput!
   ): PersonaDraft!
   """
+  Writes a text from a request and saves it as a generation. One model call,
+  counted as one message in the member's usage, cost and budget, and limited
+  per hour with the persona drafts: 429 `personas.errors.too-many-drafts`. An
+  adult text needs what a mature persona needs: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`,
+  403 `personas.errors.mature-play-mode`, 409 `personas.errors.mature-model-filtered`.
+  422 `personas.errors.minor-content` when a text pairs sexual content with a
+  minor. 404 `personas.errors.not-found` for a persona the member may not
+  read, 404 `generations.errors.template-not-found`. 503
+  `personas.errors.draft-unavailable` when no model can write it, 502
+  `personas.errors.draft-failed` when the model gave nothing usable.
+  """
+  generateText(input: GenerateTextInput!): Generation!
+  """
   Writes an improved draft of the member's own persona, from its current
   fields and `instruction`. The persona is not changed: the member applies the
   draft with `updatePersona`. The same refusals as `generatePersonaDraft`, and
@@ -1663,6 +1837,16 @@ type Mutation {
     messageId: ID! @constraint(maxLength: 64)
   ): Message!
   """
+  Rewrites the latest version following an instruction and adds the result as a
+  new version. Counts as one message, with the same refusals as `regenerateText`.
+  """
+  refineText(
+    creativity: DraftCreativity
+    id: ID! @constraint(maxLength: 64)
+    """What to change."""
+    instruction: String! @constraint(minLength: 1, maxLength: 2000)
+  ): Generation!
+  """
   Writes a new reply to the same member's message, as a new run and a new
   branch. `modelId` becomes the conversation's model. 404
   `conversations.errors.message-not-found`; 409
@@ -1676,6 +1860,16 @@ type Mutation {
     """The model to answer with; the conversation's when left out."""
     modelId: String @constraint(minLength: 1, maxLength: 200)
   ): SendMessagePayload!
+  """
+  Writes the same request again and adds the text as a new version. Counts as
+  one message, with the same refusals as `generateText`, and 409
+  `generations.errors.versions-full` past thirty versions.
+  """
+  regenerateText(
+    """Another closeness for this version and the next ones."""
+    creativity: DraftCreativity
+    id: ID! @constraint(maxLength: 64)
+  ): Generation!
   """
   Indexes a FAILED (or never started) document again and answers it PENDING. A
   PDF cannot be retried: 409 `projects.errors.document-not-retryable`, also for
@@ -1707,6 +1901,8 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
+  """Renames a generation (at most 120 characters)."""
+  renameGeneration(id: ID! @constraint(maxLength: 64), title: String! @constraint(minLength: 1, maxLength: 120)): Generation!
   """
   Puts the featured personas in this order: `ids` first, then the featured ones
   it leaves out, in their order. Administrators only: 403
@@ -2734,6 +2930,22 @@ type Query {
     """The catalogue's language; the request's language when omitted."""
     language: Language
   ): String!
+  """
+  One of the member's generations: 404 `generations.errors.not-found` for anything else.
+  """
+  generation(id: ID! @constraint(maxLength: 64)): Generation!
+  """The provided templates, then the member's own, in their language."""
+  generationTemplates: [GenerationTemplate!]!
+  """
+  The member's generations, most recently changed first; `search` keeps those whose title or request contains the text, ignoring case.
+  """
+  generations(
+    """The `endCursor` of the page before."""
+    after: String @constraint(maxLength: 500)
+    """Page size, 1 to 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    search: String @constraint(maxLength: 80)
+  ): GenerationConnection!
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or

@@ -48,3 +48,7 @@ export async function boundedUtf8(
   const bounded = boundedText(text, limit);
   return { text: bounded.text, truncated: bounded.truncated || more };
 }
+
+// The text as a regular expression source that matches it literally.
+export const escapeRegex = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

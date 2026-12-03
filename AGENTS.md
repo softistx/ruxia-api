@@ -32,7 +32,7 @@ The **budget alert** is a background notice, not a ticker job: it runs after a r
 without a request viewer, writes only `budgetAlerts`, and mails the member through
 `auth.mailer` in the background (a failed send is logged, never retried).
 
-- **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
+- **Single-item deletes**: `deleteGeneration(id)` and `deleteGenerationTemplate(id)` answer the id of the one generation or template a member soft-deletes from their own history or list (a per-item action; no restore). `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack
   skills: soft delete with a 30-day restore, one item at a time, the UI needs the
   entity for its undo). `deleteAttachment(id)` is single-item too: it is the UI's

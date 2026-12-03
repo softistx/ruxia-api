@@ -6,6 +6,7 @@ import type {
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
+import { escapeRegex } from "../../shared/text";
 import type { Heat, PersonaDocument, ReplyLength } from "./models";
 
 // A value the input gave: neither left out nor null (a null on a field that
@@ -136,10 +137,6 @@ export function mergedTools(
 
 // A list of ids as stored: each once, in the order given.
 export const uniqueIds = (ids: readonly string[]) => [...new Set(ids)];
-
-// The text as a regular expression source that matches it literally.
-export const escapeRegex = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // What the catalogue reads: the TEAM personas (the mature ones only when
 // `matureOpen`: the team allows them and the viewer confirmed), narrowed by the filter, in the
