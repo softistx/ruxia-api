@@ -1,5 +1,6 @@
 import { ConflictError, NotFoundError } from "@softistx/mongo";
 import type { AppMongo } from "../../config/db";
+import { invalid } from "../../shared/errors";
 import { disabled, notFound, offline } from "./models.errors";
 import type { ModelDocument } from "./models.model";
 import type { StatusStore } from "./models.status";
@@ -9,6 +10,9 @@ import {
   isAvailable,
   viewOf,
 } from "./models.utils";
+
+const LABEL_LIMIT = 60;
+type Patch = { enabled: boolean } | { unfiltered: boolean } | { label: string };
 
 // The model catalogue, for one request: the resolver ran the guard first
 // (member to list, admin to list the disabled and to enable). Availability is
@@ -53,10 +57,24 @@ export class ModelsService {
     return this.change(id, { unfiltered });
   }
 
-  private async change(
-    id: string,
-    patch: { enabled: boolean } | { unfiltered: boolean },
-  ) {
+  // Renames a model: the label is trimmed and must keep 1 to 60 characters.
+  async setLabel(id: string, label: string) {
+    const text = label.trim();
+    if (text === "" || text.length > LABEL_LIMIT) {
+      throw invalid([
+        {
+          path: "label",
+          code:
+            text === ""
+              ? "validation.errors.required"
+              : "validation.errors.invalid",
+        },
+      ]);
+    }
+    return await this.change(id, { label: text });
+  }
+
+  private async change(id: string, patch: Patch) {
     try {
       return await this.apply(id, patch);
     } catch (error) {
@@ -65,10 +83,7 @@ export class ModelsService {
     }
   }
 
-  private async apply(
-    id: string,
-    patch: { enabled: boolean } | { unfiltered: boolean },
-  ) {
+  private async apply(id: string, patch: Patch) {
     const models = this.mongo.db.models;
     const model = await models.findById(id);
     if (!model) throw notFound();

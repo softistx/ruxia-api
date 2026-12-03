@@ -87,4 +87,17 @@ extend type Mutation {
     "Whether it answers adult content."
     unfiltered: Boolean!
   ): Model!
+
+  """
+  Renames a model (a no-op when the label is the same). The label is trimmed
+  and keeps 1 to 60 characters: 400 `validation.errors.invalid-input`
+  otherwise. Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model.
+  """
+  setModelLabel(
+    "The model's public id."
+    id: ID! @constraint(maxLength: 200)
+    "The name shown to people."
+    label: String! @constraint(maxLength: 200)
+  ): Model!
 }

@@ -36,13 +36,61 @@ export function capabilitiesOf(
   return ollamaCapabilities.filter((name) => reported?.includes(name));
 }
 
+export const LABEL_MAX = 40;
+
+// Words of a Hugging Face tag that say how a file was built, not what it is.
+const LABEL_NOISE = /^(gguf|llamacppfixed|instruct|\d{4})$/i;
+// A quantisation tag after the colon (`Q4_K_M`, `q8_0`, `IQ3_XS`, `fp16`).
+const QUANT_TAG = /^(i?q\d\w*|b?f(p)?(16|32))$/i;
+
+// The label an installed Ollama tag gets by default: a leading
+// `hf.co/<owner>/` and the build noise (`-GGUF`, `-llamacppfixed`, `Instruct`,
+// a four-digit build such as `2506`) are dropped, a quantisation tag after
+// the colon too (a size such as `:27b` stays), dashes and underscores become
+// spaces, and the result is cut at 40 characters on a word boundary.
+// `hf.co/o/Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-GGUF:Q4_K_M`
+// is `Huihui Mistral Small 3.2 24B abliterated`; `qwen3.8:27b` is `qwen3.8 27b`.
+export function shortLabel(tag: string): string {
+  const bare = tag.replace(/^hf\.co\/[^/]+\//i, "");
+  const colon = bare.lastIndexOf(":");
+  const name = colon < 0 ? bare : bare.slice(0, colon);
+  const size = colon < 0 ? "" : bare.slice(colon + 1);
+  const words = [
+    ...name.split(/[-_]+/).filter((word) => !LABEL_NOISE.test(word)),
+    ...(size === "" || QUANT_TAG.test(size) ? [] : [size]),
+  ];
+  const text = words.join(" ").trim();
+  if (text === "") return tag.slice(0, LABEL_MAX);
+  if (text.length <= LABEL_MAX) return text;
+  const cut = text.slice(0, LABEL_MAX + 1);
+  const space = cut.lastIndexOf(" ");
+  return (space > 0 ? cut.slice(0, space) : cut.slice(0, LABEL_MAX)).trim();
+}
+
+// The house names members see instead of the technical ones, by what the
+// provider's tag says. The first match wins; `huihui` before `qwen`.
+const HOUSE_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/opus/i, "Ruxia Pro"],
+  [/sonnet/i, "Ruxia"],
+  [/haiku/i, "Ruxia Rapide"],
+  [/huihui|abliterated/i, "Ruxia Libre+"],
+  [/qwen/i, "Ruxia Libre"],
+];
+
+// The label a model gets by default: its house name when the tag names a
+// known family, else the short label of its tag.
+export function defaultLabel(providerModel: string): string {
+  const found = HOUSE_NAMES.find(([pattern]) => pattern.test(providerModel));
+  return found ? found[1] : shortLabel(providerModel);
+}
+
 // The catalogue document of an installed model nobody listed yet: disabled,
-// named as installed, free.
+// named by its default label, free.
 export const discoveredModel = (info: OllamaModelInfo) => ({
   _id: ollamaId(info.name),
   provider: "ollama" as const,
   providerModel: info.name,
-  label: info.name,
+  label: defaultLabel(info.name),
   capabilities: capabilitiesOf(info.capabilities),
   contextWindow: OLLAMA_CONTEXT_WINDOW,
   enabled: false,

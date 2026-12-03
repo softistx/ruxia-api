@@ -83,7 +83,7 @@ describe("ModelsProbe", () => {
     expect(await collection.getById(`${prefix}a:1`)).toMatchObject({
       provider: "ollama",
       providerModel: "spec-probe-a:1",
-      label: "spec-probe-a:1",
+      label: "spec probe a 1",
       capabilities: ["tools", "thinking"],
       contextWindow: 32_768,
       enabled: false,

@@ -63,9 +63,9 @@ describe("ModelsService", () => {
     const list = await serviceOf().list({ includeDisabled: false });
     const claude = list.filter((model) => model.provider === "ANTHROPIC");
     expect(claude.map((model) => model.id)).toEqual([
-      "claude-haiku-5-5",
-      "claude-opus-5-5",
       "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-haiku-5-5",
     ]);
     expect(claude.every((model) => model.available && model.enabled)).toBe(
       true,
@@ -244,5 +244,23 @@ describe("ModelsService", () => {
     const reply = await send(serviceOf(), "spec-svc:on");
     expect(adapter.requests).toHaveLength(1);
     expect(reply.finishReason).toBe("end");
+  });
+});
+
+describe("ModelsService: label", () => {
+  test("renames a model with the trimmed label and refuses a blank, a long or an unknown one", async () => {
+    const service = serviceOf();
+    expect(
+      await service.setLabel("spec-svc:on", "  Qwen rapide "),
+    ).toMatchObject({ label: "Qwen rapide", enabled: true });
+    await expect(service.setLabel("spec-svc:on", "   ")).rejects.toMatchObject(
+      refused("validation.errors.invalid-input"),
+    );
+    await expect(
+      service.setLabel("spec-svc:on", "x".repeat(61)),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    await expect(service.setLabel("nope", "Name")).rejects.toMatchObject(
+      refused("models.errors.not-found"),
+    );
   });
 });
