@@ -240,7 +240,7 @@ export const isRoleplay = (persona: {
 export const ROLEPLAY_BLOCK = [
   "Roleplay convention. Follow it in every reply:",
   "- Write speech as plain text. Put {{char}}'s actions and the narration between single asterisks: *{{char}} smiles and sits down.*",
-  "- Put {{char}}'s inner thoughts between double parentheses: ((I hope {{user}} stays.))",
+  "- Put {{char}}'s inner thoughts, in the first person, between double parentheses: ((I hope {{user}} stays.))",
   "- When another character speaks, start that line with their name in bold, a colon and a space: **Marc :** Hello there.",
   "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *actions*; {{user}}'s ((thoughts)) are hidden from you, so never answer them or act as if you knew them.",
   "- Never speak or act for {{user}}.",
@@ -252,13 +252,4 @@ export const ROLEPLAY_BLOCK = [
 // replies (short, identical thoughts) and the system prompt is far behind; a
 // reminder at the end keeps the convention close. Same macros as the block.
 export const ROLEPLAY_REMINDER =
-  "[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention. Write this reply as richly as the first ones, and give {{char}}'s ((thoughts)) a fresh, specific feeling or idea about this exact moment. Never reuse a thought, a phrase or a sentence shape from earlier replies.]";
-
-// The sampling of a roleplay run on a local model: a repeat penalty over a
-// window long enough to span the last replies, and a presence penalty, so the
-// model stops looping on the same lines (its defaults have none).
-export const ROLEPLAY_SAMPLING = {
-  repeat_penalty: 1.08,
-  repeat_last_n: 1024,
-  presence_penalty: 0.4,
-} as const;
+  "[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: every action and every line of narration between single asterisks (*...*), {{char}}'s inner thoughts in the first person between double parentheses ((...)), speech as plain text with no markers. Write this reply as richly as the first ones, and give the thoughts a fresh, specific feeling or idea about this exact moment, never one already used.]";
