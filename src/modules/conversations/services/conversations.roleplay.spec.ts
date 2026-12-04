@@ -51,6 +51,7 @@ describe("a run with the roleplay convention", () => {
     );
     expect(system).toContain("Roleplay convention.");
     expect(system).toContain("*Lea smiles and sits down. I hope");
+    expect(system).toContain("presents several characters");
     expect(messages).toContain("Salut *sourit*");
     expect(messages).not.toContain("il va rater");
   });
