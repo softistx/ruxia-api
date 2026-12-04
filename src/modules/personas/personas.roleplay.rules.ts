@@ -245,8 +245,8 @@ export const isRoleplay = (persona: {
 // the persona's limits. The floor on minors is never lifted.
 const registerOf = (adult: boolean) =>
   adult
-    ? "- {{char}} is an adult persona: the narration may use the same explicit adult language as the speech, within the intimacy level set for {{char}}. Never any sexual content involving a minor."
-    : "- The narration's register and wording follow {{char}}'s settings and limits, as the speech does. Never any sexual content involving a minor.";
+    ? "- {{char}} is an adult persona: the narration and {{char}}'s inner thoughts may use the same explicit adult language as the speech, as bold and unfiltered as {{char}}'s settings allow, within the intimacy level set for {{char}}. Never any sexual content involving a minor."
+    : "- The narration's and the thoughts' register and wording follow {{char}}'s settings and limits, as the speech does. Never any sexual content involving a minor.";
 
 export const roleplayBlock = (adult: boolean) =>
   [
@@ -259,7 +259,7 @@ export const roleplayBlock = (adult: boolean) =>
     "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *narration*, thoughts included, and {{char}} may react to them.",
     "- Never speak or act for {{user}}.",
     "- Keep every reply as vivid and detailed as the first ones. Each narration brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
-    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis.",
+    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis. Regularly, not in every narration, the narration voices one of {{char}}'s thoughts (what {{char}} thinks, wants or feels about {{user}} and this moment), in the first person.",
     registerOf(adult),
   ].join("\n");
 
@@ -270,10 +270,10 @@ export const ROLEPLAY_BLOCK = roleplayBlock(false);
 // replies and the system prompt is far behind; a reminder at the end keeps the
 // convention close. Same macros as the block.
 export const roleplayReminder = (adult: boolean) =>
-  `[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. A line without asterisks is only words said aloud: never leave a gesture, a description, a feeling or a thought outside asterisks, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
+  `[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. A line without asterisks is only words said aloud: never leave a gesture, a description, a feeling or a thought outside asterisks, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical; now and then the narration voices one of them, in the first person. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
     adult
-      ? "The narration may be as explicit as the speech, within {{char}}'s intimacy level."
-      : "The narration stays within {{char}}'s settings and limits."
+      ? "The narration and the thoughts may be as explicit and unfiltered as the speech, within {{char}}'s intimacy level."
+      : "The narration and the thoughts stay within {{char}}'s settings and limits."
   } Never any sexual content involving a minor.]`;
 
 export const ROLEPLAY_REMINDER = roleplayReminder(false);
