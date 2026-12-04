@@ -78,7 +78,7 @@ export function draftSystemPrompt(brief: DraftBrief): string {
     guidance,
     "Respect everything the member wrote (names, traits, age, tone, constraints) without contradicting it. Invent the rest with vivid, concrete detail; avoid clichés and stock phrases.",
     "Write every field in English.",
-    "The greeting invites a reply, in the character's voice. If the character plays a role (a companion, or suggestedRoleplay true), write the actions, narration and inner thoughts between single asterisks (*she smiles, hoping you stay*) and spoken lines as plain text, never between quotation marks.",
+    "The greeting invites a reply, in the character's voice. If the character plays a role (a companion, or suggestedRoleplay true), write the actions and narration between single asterisks (*she smiles*), inner thoughts in the first person between double parentheses ((I hope you stay)), and spoken lines as plain text, never between quotation marks.",
     'If the request speaks of several characters (a duo, a trio…), write one persona that joins them: a joint name ("Léa & Mia"), a description that presents each character and how they differ, and a greeting in several voices where each speech line starts with the character\'s name in bold, a colon and a space (**Léa :** Hi.), at the start and at each change of voice; the name may be left out when the narration just before already names the speaker.',
     "A character is never under 18 in any sexual content: any sexual content involving a minor is forbidden.",
     "Keep strictly within each field's length: a field over it is cut. Always end each field with a complete sentence.",

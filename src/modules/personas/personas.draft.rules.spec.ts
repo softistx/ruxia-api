@@ -156,7 +156,7 @@ describe("prompts", () => {
       creativity: "creative",
     });
     expect(en).toContain("Write every field in English");
-    expect(en).toContain("*she smiles, hoping you stay*");
+    expect(en).toContain("((I hope you stay))");
     expect(en).toContain('"suggestedReplyLength"');
     expect(en).toContain("joint name");
     expect(en).toContain("**Léa :** Hi.");

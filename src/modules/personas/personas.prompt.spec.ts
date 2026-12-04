@@ -154,7 +154,7 @@ describe("promptOf, the roleplay convention", () => {
     expect(prompt.endsWith(block("Sam"))).toBe(true);
     expect(prompt).not.toContain("{{");
     expect(prompt).toContain("*Lea smiles and sits down.");
-    expect(prompt).toContain("I hope Sam stays.*");
+    expect(prompt).toContain("((I hope Sam stays.))");
     expect(prompt).toContain("presents several characters");
   });
 

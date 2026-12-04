@@ -294,7 +294,7 @@ export class RunStartService {
       project: kit.instructions,
     };
     const blocks = systemOf({ ...base, summary: null });
-    // A roleplay character does not see the member's legacy ((thoughts)).
+    // A roleplay character does not see the member's ((thoughts)).
     const seen = isRoleplay(persona) ? withoutMemberThoughts(path) : path;
     const context = await messages.context(seen, {
       window: model.contextWindow,
