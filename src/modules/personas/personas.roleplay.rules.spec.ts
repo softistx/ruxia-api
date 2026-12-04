@@ -299,12 +299,10 @@ describe("isRoleplay and the block", () => {
   test("the block is worded with the macros and one example per rule", () => {
     expect(ROLEPLAY_BLOCK).toContain("{{char}}");
     expect(ROLEPLAY_BLOCK).toContain("{{user}}");
-    expect(ROLEPLAY_BLOCK).toContain(
-      "*{{char}} smiles and sits down. I hope {{user}} stays.*",
-    );
+    expect(ROLEPLAY_BLOCK).toContain("*{{char}} smiles and sits down.*");
+    expect(ROLEPLAY_BLOCK).toContain("((I hope {{user}} stays.))");
     expect(ROLEPLAY_BLOCK).toContain("**Marc :**");
-    expect(ROLEPLAY_BLOCK).not.toContain("((");
-    expect(ROLEPLAY_REMINDER).not.toContain("((");
+    expect(ROLEPLAY_REMINDER).toContain("double parentheses ((...))");
   });
 
   test("the block and the reminder carry the several-characters rule", () => {
@@ -338,9 +336,7 @@ describe("isRoleplay and the block", () => {
     expect(roleplayBlock(true)).toContain(
       "inner thoughts may use the same explicit adult language",
     );
-    expect(roleplayBlock(false)).toContain(
-      "the narration voices one of {{char}}'s thoughts",
-    );
+    expect(roleplayBlock(false)).toContain("add one ((thought))");
     expect(roleplayBlock(false)).toContain(
       "follows logically from the previous messages",
     );

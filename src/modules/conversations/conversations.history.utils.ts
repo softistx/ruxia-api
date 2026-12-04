@@ -146,7 +146,7 @@ export function startOnMember(messages: readonly Message[]): Message[] {
   ];
 }
 
-// The path as a roleplay character reads it: the member's legacy ((thoughts)) are
+// The path as a roleplay character reads it: the member's ((thoughts)) are
 // taken out of their text parts (their *actions* stay), and a member message
 // left with nothing says "..." so its turn is not lost. The stored messages
 // are untouched; only the copies the model reads change.

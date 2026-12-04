@@ -1,9 +1,8 @@
 // The roleplay convention of a conversation (docs/spec.md, companions): one
-// pure parser the API and the UI share. Speech is plain text; *actions and
-// narration*, inner thoughts included, go between single asterisks; another
-// character's line starts with its name in bold (`**Marc :** ...`). Two styles
-// only: plain speech, and the narration. The legacy `((thoughts))` of old
-// messages is still parsed (kind `thought`). The UI mirrors this file exactly.
+// pure parser the API and the UI share. Three styles: speech is plain text;
+// *actions and narration* go between single asterisks; ((thoughts)) between
+// double parentheses; another character's line starts with its name in bold
+// (`**Marc :** ...`). The UI mirrors this file exactly.
 //
 // The rules, in short:
 // - A segment is one of four kinds: `speech`, `action`, `thought` or `name`
@@ -204,9 +203,8 @@ const tidy = (text: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-// What the character sees of a member's message: every legacy ((thought))
-// removed (thoughts now live inside the *narration*, which is kept), the
-// speech kept as written.
+// What the character sees of a member's message: every ((thought)) removed,
+// the *actions* and the speech kept as written.
 export function withoutThoughts(text: string) {
   if (!text.includes("((")) return text;
   return tidy(
@@ -238,11 +236,12 @@ export const isRoleplay = (persona: {
 
 // The block of the system prompt that teaches the convention to the model,
 // worded with the `{{char}}` and `{{user}}` macros (the persona's name and the
-// member's name), which `promptOf` expands. Two styles only: speech as plain
-// text, and the narration between single asterisks, which carries the actions
-// AND the inner thoughts. `adult` is a mature persona on an unfiltered model:
-// its narration may be as explicit as its speech; otherwise it stays within
-// the persona's limits. The floor on minors is never lifted.
+// member's name), which `promptOf` expands. Three styles: speech as plain
+// text, the actions and narration between single asterisks, the inner
+// thoughts between double parentheses. `adult` is a mature persona on an
+// unfiltered model: its narration and thoughts may be as explicit as its
+// speech; otherwise they stay within the persona's limits. The floor on minors
+// is never lifted.
 const registerOf = (adult: boolean) =>
   adult
     ? "- {{char}} is an adult persona: the narration and {{char}}'s inner thoughts may use the same explicit adult language as the speech, as bold and unfiltered as {{char}}'s settings allow, within the intimacy level set for {{char}}. Never any sexual content involving a minor."
@@ -252,15 +251,16 @@ export const roleplayBlock = (adult: boolean) =>
   [
     "Roleplay convention. Follow it in every reply:",
     '- Write speech as plain text, never between quotation marks (no « », no " ").',
-    "- Put {{char}}'s actions, the narration and {{char}}'s inner thoughts between single asterisks, as one narration that may speak in the first person: *{{char}} smiles and sits down. I hope {{user}} stays.* No other marker for thoughts.",
-    "- A line without asterisks holds ONLY words said aloud. Every gesture, description, feeling or thought, even a single short sentence, goes between asterisks; never leave narration bare. Example of a correct reply:\n*{{char}} sets her cup down and glances up. He looks tired.*\nDid you sleep at all?\n*She tucks a strand of hair behind her ear. I hope he stays a little longer.*",
+    "- Put {{char}}'s actions and the narration between single asterisks, in the third person: *{{char}} smiles and sits down.*",
+    "- Put {{char}}'s inner thoughts, in the first person, between double parentheses: ((I hope {{user}} stays.)) Never put a thought between asterisks, and never an action between parentheses.",
+    "- A line without markers holds ONLY words said aloud. Every gesture or description goes between asterisks, every thought between double parentheses, even a single short sentence; never leave them bare. Example of a correct reply:\n*{{char}} sets her cup down and glances up.*\nDid you sleep at all?\n((He looks tired. I hope he stays a little longer.))\n*She tucks a strand of hair behind her ear.*",
     "- When another character speaks, start that line with their name in bold, a colon and a space: **Marc :** Hello there.",
-    "- When the persona's name, description or scenario presents several characters (a duo, a trio…), {{char}} is all of them: write one reply per turn in which any of them may act and speak, and decide who intervenes. Start each speech line with that character's name in bold, a colon and a space (**Léa :** Hi.) at the start of the reply and at each change of voice; the marker may be left out when the narration just before already names the speaker (*Léa leans in.* Hi.). Each character keeps its own personality, temper, vocabulary and tone, inner thoughts included (short, spontaneous, never deep). A single-character persona uses no name marker for itself.",
-    "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *narration*, thoughts included, and {{char}} may react to them.",
+    "- When the persona's name, description or scenario presents several characters (a duo, a trio…), {{char}} is all of them: write one reply per turn in which any of them may act and speak, and decide who intervenes. Start each speech line with that character's name in bold, a colon and a space (**Léa :** Hi.) at the start of the reply and at each change of voice; the marker may be left out when the narration just before already names the speaker (*Léa leans in.* Hi.). Each character keeps its own personality, temper, vocabulary and tone, ((inner thoughts)) included (short, spontaneous, never deep). A single-character persona uses no name marker for itself.",
+    "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *actions*; {{user}}'s ((thoughts)) are hidden from you, so never answer them or act as if you knew them.",
     "- Never speak, act or think for {{user}}: never write {{user}}'s words, never repeat or quote {{user}}'s message, never start a line with {{user}}'s name (no **{{user}} :**). {{user}} writes their own lines; the name marker is only for the persona's own characters. Begin the reply directly with {{char}}'s reaction.",
     "- Every reply follows logically from the previous messages: it answers what {{user}} just said or did, stays concrete (this place, these objects, what just happened) and consistent with everything already established (facts, places, clothes, time of day, what each one knows, said or did). Never contradict an earlier message, never jump to an unrelated scene, never stay vague or generic.",
-    "- Keep every reply as vivid and detailed as the first ones. Each narration brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
-    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis. Regularly, not in every narration, the narration voices one of {{char}}'s thoughts (what {{char}} thinks, wants or feels about {{user}} and this moment), in the first person.",
+    "- Keep every reply as vivid and detailed as the first ones. Each narration and each ((thought)) brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
+    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis. Regularly, not in every reply, add one ((thought)): what {{char}} thinks, wants or feels about {{user}} and this moment, in the first person.",
     registerOf(adult),
   ].join("\n");
 
@@ -271,7 +271,7 @@ export const ROLEPLAY_BLOCK = roleplayBlock(false);
 // replies and the system prompt is far behind; a reminder at the end keeps the
 // convention close. Same macros as the block.
 export const roleplayReminder = (adult: boolean) =>
-  `[Note for {{char}}, unseen by {{user}}: stay in character and never write {{user}}'s words, actions or thoughts, never repeat {{user}}'s message, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. A line without asterisks is only words said aloud: never leave a gesture, a description, a feeling or a thought outside asterisks, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical; now and then the narration voices one of them, in the first person. This reply follows logically and concretely from the previous messages: answer what {{user}} just said or did, stay consistent with everything already established, never contradict it or drift to something unrelated. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
+  `[Note for {{char}}, unseen by {{user}}: stay in character and never write {{user}}'s words, actions or thoughts, never repeat {{user}}'s message, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action and every line of narration between single asterisks (*...*), in the third person; {{char}}'s inner thoughts in the first person between double parentheses ((...)). A line without markers is only words said aloud: never leave a gesture, a description or a thought bare, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical; now and then add one ((thought)), in the first person. This reply follows logically and concretely from the previous messages: answer what {{user}} just said or did, stay consistent with everything already established, never contradict it or drift to something unrelated. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
     adult
       ? "The narration and the thoughts may be as explicit and unfiltered as the speech, within {{char}}'s intimacy level."
       : "The narration and the thoughts stay within {{char}}'s settings and limits."
