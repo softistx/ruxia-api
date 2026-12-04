@@ -320,7 +320,7 @@ export class RunStartService {
                   user: userName,
                 },
               ),
-              userName,
+              { user: userName, char: persona.name },
             )
           : adapter,
         replyLengthOf(persona),
