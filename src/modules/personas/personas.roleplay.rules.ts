@@ -257,6 +257,7 @@ export const roleplayBlock = (adult: boolean) =>
     "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *narration*, thoughts included, and {{char}} may react to them.",
     "- Never speak or act for {{user}}.",
     "- Keep every reply as vivid and detailed as the first ones. Each narration brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
+    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis.",
     registerOf(adult),
   ].join("\n");
 
@@ -267,7 +268,7 @@ export const ROLEPLAY_BLOCK = roleplayBlock(false);
 // replies and the system prompt is far behind; a reminder at the end keeps the
 // convention close. Same macros as the block.
 export const roleplayReminder = (adult: boolean) =>
-  `[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
+  `[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
     adult
       ? "The narration may be as explicit as the speech, within {{char}}'s intimacy level."
       : "The narration stays within {{char}}'s settings and limits."

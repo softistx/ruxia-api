@@ -110,6 +110,7 @@ describe("RunsService: a send", () => {
     expect(model.requests[0]?.system?.map((block) => block.text)).toEqual([
       "You are Sage.\nBe kind.",
       "Reply in French.",
+      "Keep replies to a few short paragraphs at most.",
     ]);
   });
 
