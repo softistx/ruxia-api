@@ -335,6 +335,8 @@ describe("isRoleplay and the block", () => {
     expect(roleplayReminder(true)).toContain("the thoughts may be as explicit and unfiltered as the speech");
     expect(roleplayBlock(true)).toContain("inner thoughts may use the same explicit adult language");
     expect(roleplayBlock(false)).toContain("the narration voices one of {{char}}'s thoughts");
+    expect(roleplayBlock(false)).toContain("follows logically from the previous messages");
+    expect(roleplayReminder(false)).toContain("follows logically and concretely from the previous messages");
     expect(roleplayReminder(false)).toContain("settings and limits");
     for (const adult of [false, true]) {
       expect(roleplayBlock(adult)).toContain("involving a minor");
