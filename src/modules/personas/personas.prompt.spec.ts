@@ -153,8 +153,8 @@ describe("promptOf, the roleplay convention", () => {
     );
     expect(prompt.endsWith(block("Sam"))).toBe(true);
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("*Lea smiles and sits down.*");
-    expect(prompt).toContain("((I hope Sam stays.))");
+    expect(prompt).toContain("*Lea smiles and sits down.");
+    expect(prompt).toContain("I hope Sam stays.*");
   });
 
   test("an assistant has it only with the switch", () => {
@@ -177,6 +177,22 @@ describe("promptOf, the roleplay convention", () => {
     expect(prompt.indexOf("Scenario:")).toBeLessThan(
       prompt.indexOf("Roleplay convention."),
     );
+  });
+});
+
+describe("promptOf, the narration's register", () => {
+  const companion = { ...profile, type: "companion" as const, mature: true };
+
+  test("explicit narration only for a mature persona on an unfiltered model", () => {
+    expect(promptOf(companion, "Ada", null, true)).toContain(
+      "explicit adult language",
+    );
+    expect(promptOf(companion, "Ada", null, false)).not.toContain(
+      "explicit adult language",
+    );
+    expect(
+      promptOf({ ...companion, mature: false }, "Ada", null, true),
+    ).not.toContain("explicit adult language");
   });
 });
 

@@ -49,6 +49,13 @@ export interface PersonaProjects {
   owned(ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
+// What deleting a persona does to the conversations held with it: they are
+// soft-deleted too, every owner's. `PersonaConversationsService`
+// (conversations) implements it.
+export interface PersonaConversations {
+  deleteOf(personaId: string): Promise<void>;
+}
+
 // Which of the ids are live, enabled MCP servers: what a persona may newly
 // enable. `McpServersService` implements it.
 export interface PersonaMcpServers {

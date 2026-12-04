@@ -93,16 +93,18 @@ describe("ConversationsService: starting", () => {
     expect(started.modelId).toBe(offline);
   });
 
-  test("the snapshot survives the persona's delete, and the persona is still read", async () => {
+  test("deleting the persona deletes its conversation, snapshot kept", async () => {
     const ada = await memberOf(kit);
     const sage = await persona(ada);
     const started = await ada.conversations.start({
       personaId: String(sage._id),
     });
     await ada.personas.remove(String(sage._id));
-    const read = await ada.conversations.find(String(started._id));
-    expect(read.personaSnapshot.name).toBe("Sage");
-    expect((await ada.conversations.personaOf(read))?.name).toBe("Sage");
+    const stored = await appMongo.db.conversations.raw.findOne({
+      _id: started._id,
+    });
+    expect(stored?.deletedAt).not.toBeNull();
+    expect(stored?.personaSnapshot.name).toBe("Sage");
   });
 
   test("the persona is null once someone else made it PRIVATE", async () => {
@@ -466,13 +468,15 @@ describe("ConversationsService: a companion's single thread", () => {
     ).rejects.toMatchObject(refused("conversations.errors.companion-thread"));
   });
 
-  test("the thread of a deleted companion can be deleted", async () => {
+  test("the thread of a deleted companion is deleted with it", async () => {
     const ada = await memberOf(kit);
     const personaId = String((await lia(ada))._id);
     const thread = await ada.conversations.open(personaId);
     await ada.personas.remove(personaId);
-    const gone = await ada.conversations.delete(String(thread._id));
-    expect(gone.deletedAt).not.toBeNull();
+    const stored = await appMongo.db.conversations.raw.findOne({
+      _id: thread._id,
+    });
+    expect(stored?.deletedAt).not.toBeNull();
   });
 
   test("the active thread of a persona that is no longer a companion can be deleted", async () => {

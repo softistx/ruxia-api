@@ -2,6 +2,7 @@ import type DataLoader from "dataloader";
 import { appMongo } from "../../config/db";
 import { isPlayMode } from "../../shared/play";
 import type { TeamDefaults } from "../admin";
+import { PersonaConversationsService } from "../conversations";
 import type { McpServersService } from "../mcp-servers";
 import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
@@ -39,6 +40,7 @@ export function personasSide(deps: ServiceDeps, shared: PersonasShared) {
       play: isPlayMode(deps.request),
     },
     nicknames,
+    new PersonaConversationsService(appMongo, deps.viewer, deps.now),
   );
   return { personas, nicknames };
 }

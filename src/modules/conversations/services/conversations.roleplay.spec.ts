@@ -50,7 +50,7 @@ describe("a run with the roleplay convention", () => {
       "Salut ((il va rater)) *sourit*",
     );
     expect(system).toContain("Roleplay convention.");
-    expect(system).toContain("*Lea smiles and sits down.*");
+    expect(system).toContain("*Lea smiles and sits down. I hope");
     expect(messages).toContain("Salut *sourit*");
     expect(messages).not.toContain("il va rater");
   });

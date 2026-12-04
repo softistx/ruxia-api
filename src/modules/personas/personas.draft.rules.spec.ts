@@ -156,7 +156,7 @@ describe("prompts", () => {
       creativity: "creative",
     });
     expect(en).toContain("Write every field in English");
-    expect(en).toContain("*she smiles*");
+    expect(en).toContain("*she smiles, hoping you stay*");
     expect(en).toContain('"suggestedReplyLength"');
     expect(fr).toContain("en français");
     expect(fr).toContain("au moins 18 ans");

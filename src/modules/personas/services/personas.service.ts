@@ -21,6 +21,7 @@ import {
 } from "../personas.errors";
 import type {
   AvatarClaims,
+  PersonaConversations,
   PersonaMaturity,
   PersonaMcpServers,
   PersonaModels,
@@ -80,6 +81,8 @@ export class PersonasService {
     maturity: PersonaMaturity,
     // The member's nickname for a persona they may read.
     private readonly nicknames: Pick<NicknamesService, "set">,
+    // The conversations held with a persona, deleted with it.
+    private readonly conversations: PersonaConversations,
   ) {
     this.checks = new PersonaChecksService(
       models,
@@ -332,8 +335,9 @@ export class PersonasService {
     });
   }
 
-  // Soft delete: the document and its avatar file are kept, so the
-  // conversations held with it stay readable (`findIncludingDeleted`).
+  // Soft delete: the document and its avatar file are kept (a restored
+  // conversation still reads its snapshot), and the conversations held with
+  // the persona are soft-deleted with it, every owner's.
   async remove(id: string): Promise<string> {
     const persona = await this.owned(id);
     try {
@@ -349,6 +353,7 @@ export class PersonasService {
       if (error instanceof NotFoundError) throw notFound();
       throw error;
     }
+    await this.conversations.deleteOf(id);
     return id;
   }
 

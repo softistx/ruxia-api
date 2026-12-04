@@ -7,6 +7,7 @@ import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
+import { PersonaConversationsService } from "../../conversations";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
@@ -90,6 +91,7 @@ async function member(
       async () => options.defaultModelId ?? null,
       maturityOf(options),
       new NicknamesService(appMongo, viewer),
+      new PersonaConversationsService(appMongo, viewer, () => new Date()),
     ),
   };
 }
@@ -649,6 +651,7 @@ describe("PersonasService: mature personas", () => {
       async () => null,
       maturityOf({ play: true }),
       new NicknamesService(appMongo, ada.viewer),
+      new PersonaConversationsService(appMongo, ada.viewer, () => new Date()),
     );
     expect((await ada.service.list({})).edges.length).toBe(2);
     const listed = await inPlay.list({});

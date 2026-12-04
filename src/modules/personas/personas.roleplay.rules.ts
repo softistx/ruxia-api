@@ -1,8 +1,9 @@
 // The roleplay convention of a conversation (docs/spec.md, companions): one
 // pure parser the API and the UI share. Speech is plain text; *actions and
-// narration* go between single asterisks; ((thoughts)) between double
-// parentheses; another character's line starts with its name in bold
-// (`**Marc :** ...`). The UI mirrors this file exactly.
+// narration*, inner thoughts included, go between single asterisks; another
+// character's line starts with its name in bold (`**Marc :** ...`). Two styles
+// only: plain speech, and the narration. The legacy `((thoughts))` of old
+// messages is still parsed (kind `thought`). The UI mirrors this file exactly.
 //
 // The rules, in short:
 // - A segment is one of four kinds: `speech`, `action`, `thought` or `name`
@@ -203,8 +204,9 @@ const tidy = (text: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-// What the character sees of a member's message: every ((thought)) removed,
-// the *actions* and the speech kept as written.
+// What the character sees of a member's message: every legacy ((thought))
+// removed (thoughts now live inside the *narration*, which is kept), the
+// speech kept as written.
 export function withoutThoughts(text: string) {
   if (!text.includes("((")) return text;
   return tidy(
@@ -236,20 +238,40 @@ export const isRoleplay = (persona: {
 
 // The block of the system prompt that teaches the convention to the model,
 // worded with the `{{char}}` and `{{user}}` macros (the persona's name and the
-// member's name), which `promptOf` expands.
-export const ROLEPLAY_BLOCK = [
-  "Roleplay convention. Follow it in every reply:",
-  '- Write speech as plain text, never between quotation marks (no « », no " "). Put {{char}}\'s actions and the narration between single asterisks: *{{char}} smiles and sits down.*',
-  "- Put {{char}}'s inner thoughts, in the first person, between double parentheses: ((I hope {{user}} stays.))",
-  "- When another character speaks, start that line with their name in bold, a colon and a space: **Marc :** Hello there.",
-  "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *actions*; {{user}}'s ((thoughts)) are hidden from you, so never answer them or act as if you knew them.",
-  "- Never speak or act for {{user}}.",
-  "- Keep every reply as vivid and detailed as the first ones. Each ((thought)) brings something new and specific to this moment (a feeling, a memory, a doubt, a wish), never a thought or a phrase already used.",
-].join("\n");
+// member's name), which `promptOf` expands. Two styles only: speech as plain
+// text, and the narration between single asterisks, which carries the actions
+// AND the inner thoughts. `adult` is a mature persona on an unfiltered model:
+// its narration may be as explicit as its speech; otherwise it stays within
+// the persona's limits. The floor on minors is never lifted.
+const registerOf = (adult: boolean) =>
+  adult
+    ? "- {{char}} is an adult persona: the narration may use the same explicit adult language as the speech, within the intimacy level set for {{char}}. Never any sexual content involving a minor."
+    : "- The narration's register and wording follow {{char}}'s settings and limits, as the speech does. Never any sexual content involving a minor.";
+
+export const roleplayBlock = (adult: boolean) =>
+  [
+    "Roleplay convention. Follow it in every reply:",
+    '- Write speech as plain text, never between quotation marks (no « », no " ").',
+    "- Put {{char}}'s actions, the narration and {{char}}'s inner thoughts between single asterisks, as one narration that may speak in the first person: *{{char}} smiles and sits down. I hope {{user}} stays.* No other marker for thoughts.",
+    "- When another character speaks, start that line with their name in bold, a colon and a space: **Marc :** Hello there.",
+    "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *narration*, thoughts included, and {{char}} may react to them.",
+    "- Never speak or act for {{user}}.",
+    "- Keep every reply as vivid and detailed as the first ones. Each narration brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
+    "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis.",
+    registerOf(adult),
+  ].join("\n");
+
+export const ROLEPLAY_BLOCK = roleplayBlock(false);
 
 // The note added after the member's last message in each roleplay run (never
 // stored): on a long thread, a local model drifts toward copying its own last
-// replies (short, identical thoughts) and the system prompt is far behind; a
-// reminder at the end keeps the convention close. Same macros as the block.
-export const ROLEPLAY_REMINDER =
-  "[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: every action and every line of narration between single asterisks (*...*), {{char}}'s inner thoughts in the first person between double parentheses ((...)), speech as plain text with no markers and no quotation marks. Write this reply as richly as the first ones, and give the thoughts a fresh, specific feeling or idea about this exact moment, never one already used.]";
+// replies and the system prompt is far behind; a reminder at the end keeps the
+// convention close. Same macros as the block.
+export const roleplayReminder = (adult: boolean) =>
+  `[Note for {{char}}, unseen by {{user}}: stay in character and keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action, every line of narration and {{char}}'s inner thoughts between single asterisks (*...*), no other marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
+    adult
+      ? "The narration may be as explicit as the speech, within {{char}}'s intimacy level."
+      : "The narration stays within {{char}}'s settings and limits."
+  } Never any sexual content involving a minor.]`;
+
+export const ROLEPLAY_REMINDER = roleplayReminder(false);
