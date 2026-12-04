@@ -2,8 +2,9 @@ import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
 import {
-  streamWithoutMemberLines,
-  withoutMemberLines,
+  type RoleplayNames,
+  roleplayLinesOf,
+  streamRoleplayLines,
 } from "./conversations.member-lines";
 import type { ModelDocument } from "../models";
 import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
@@ -145,13 +146,14 @@ export function withReplyLength(
 // sampling penalty: it punished the convention's own markers, which every
 // reply repeats, and the model dropped them.) A request that does not end on
 // the member's text (a tool loop's later calls) keeps its messages as they are.
-// The character never speaks for the member: lines written as the member
-// (`**<userName> :** …`) are dropped from the reply as it streams, and from the
-// past replies the request carries, so the model stops copying them.
+// The reply's lines are set right as it streams, and so are the past replies
+// the request carries, so the model stops copying its slips: a line written as
+// the member is dropped, the character's own name marker removed, and a bare
+// narration line put between asterisks (conversations.member-lines.ts).
 export function withRoleplay(
   adapter: ModelAdapter,
   reminder: string,
-  userName: string,
+  names: RoleplayNames,
 ): ModelAdapter {
   return {
     provider: adapter.provider,
@@ -170,7 +172,7 @@ export function withRoleplay(
               ...message,
               parts: message.parts.map((part) =>
                 part.type === "text"
-                  ? { ...part, text: withoutMemberLines(part.text, userName) }
+                  ? { ...part, text: roleplayLinesOf(part.text, names) }
                   : part,
               ),
             }
@@ -189,9 +191,9 @@ export function withRoleplay(
               },
             ]
           : past;
-      return streamWithoutMemberLines(
+      return streamRoleplayLines(
         adapter.stream({ ...req, messages }, signal),
-        userName,
+        names,
       );
     },
   };
