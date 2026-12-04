@@ -35,6 +35,7 @@ import { clavixSubs } from "./2026-12-20-clavix-subs.migration";
 import { invitationsEmailMismatch } from "./2026-12-21-invitations-email-mismatch.migration";
 import { generationTemplates } from "./2026-12-22-generation-templates.migration";
 import { generationsErrors } from "./2026-12-22-generations-errors.migration";
+import { conversationsDeletedPersonas } from "./2026-12-23-conversations-deleted-personas.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -75,4 +76,5 @@ export const migrations: Migration[] = [
   invitationsEmailMismatch,
   generationsErrors,
   generationTemplates,
+  conversationsDeletedPersonas,
 ];

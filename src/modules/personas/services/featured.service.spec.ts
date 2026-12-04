@@ -7,6 +7,7 @@ import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
 import { appMongo } from "../../../config/db";
+import { PersonaConversationsService } from "../../conversations";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
@@ -55,6 +56,7 @@ async function member(
       async () => options.defaultModelId ?? null,
       maturityOf(),
       new NicknamesService(appMongo, viewer),
+      new PersonaConversationsService(appMongo, viewer, () => new Date()),
     ),
   };
 }
@@ -193,6 +195,7 @@ describe("PersonasService: the featured catalogue", () => {
       async () => null,
       maturityOf(),
       new NicknamesService(appMongo, viewer),
+      new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
       refused("personas.errors.not-found"),
@@ -229,6 +232,7 @@ describe("PersonasService: the featured catalogue", () => {
       async () => null,
       maturityOf(),
       new NicknamesService(appMongo, viewer),
+      new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );
     const out = await racy.reorderFeatured([b, a]);
     expect(out.map((p) => p.name)).toEqual(["Keep"]);

@@ -132,12 +132,11 @@ type Persona {
   """
   mature: Boolean!
   """
-  Whether it plays by the roleplay convention: *actions and narration* between
-  asterisks, ((thoughts)) between double parentheses, another character's line
+  Whether it plays by the roleplay convention: plain speech, and the narration
+  (actions and inner thoughts) between single asterisks, another character's line
   starting with its name in bold (`**Marc :**`). A COMPANION always does, whatever
-  this says; for an ASSISTANT it is the "Jeu de role" switch of Comportement. The
-  member's ((thoughts)) are then hidden from the model, and read-aloud keeps only
-  speech.
+  this says; for an ASSISTANT it is the "Jeu de role" switch of Comportement. Read-aloud
+  keeps only speech.
   """
   roleplay: Boolean!
   "How long its replies are: what was chosen, else NORMAL."

@@ -77,7 +77,7 @@ export function draftSystemPrompt(brief: DraftBrief): string {
     guidance,
     "Respect everything the member wrote (names, traits, age, tone, constraints) without contradicting it. Invent the rest with vivid, concrete detail; avoid clichés and stock phrases.",
     "Write every field in English.",
-    "The greeting invites a reply, in the character's voice. If the character plays a role (a companion, or suggestedRoleplay true), write actions and narration between single asterisks (*she smiles*) and spoken lines as plain text, never between quotation marks.",
+    "The greeting invites a reply, in the character's voice. If the character plays a role (a companion, or suggestedRoleplay true), write the actions, narration and inner thoughts between single asterisks (*she smiles, hoping you stay*) and spoken lines as plain text, never between quotation marks.",
     "A character is never under 18 in any sexual content: any sexual content involving a minor is forbidden.",
     "Keep strictly within each field's length: a field over it is cut. Always end each field with a complete sentence.",
     "Answer with one strict JSON object only, with no text around it and no code block, shaped like this:",

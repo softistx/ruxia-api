@@ -12,8 +12,8 @@ import {
   isRoleplay,
   matureModelFiltered,
   promptOf,
-  ROLEPLAY_REMINDER,
   replyLengthOf,
+  roleplayReminder,
 } from "@/modules/personas";
 import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
@@ -281,19 +281,20 @@ export class RunStartService {
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const userName = await this.deps.nicknames.userNameFor(String(persona._id));
+    const unfiltered = await this.deps.models.unfiltered(model.id);
     const base = {
       systemPrompt: promptOf(
         persona,
         userName,
         conversation.scenario,
-        await this.deps.models.unfiltered(model.id),
+        unfiltered,
       ),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,
     };
     const blocks = systemOf({ ...base, summary: null });
-    // A roleplay character does not see the member's ((thoughts)).
+    // A roleplay character does not see the member's legacy ((thoughts)).
     const seen = isRoleplay(persona) ? withoutMemberThoughts(path) : path;
     const context = await messages.context(seen, {
       window: model.contextWindow,
@@ -312,10 +313,13 @@ export class RunStartService {
         isRoleplay(persona)
           ? withRoleplay(
               adapter,
-              expandMacros(ROLEPLAY_REMINDER, {
-                char: persona.name,
-                user: userName,
-              }),
+              expandMacros(
+                roleplayReminder(persona.mature === true && unfiltered),
+                {
+                  char: persona.name,
+                  user: userName,
+                },
+              ),
             )
           : adapter,
         replyLengthOf(persona),

@@ -51,6 +51,7 @@ import {
   MessageDeletionService,
   MessagesService,
   type ModelAdapters,
+  PersonaConversationsService,
   ReactionsService,
   RunMessagesService,
   RunsService,
@@ -153,6 +154,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     () => teamDefaults.defaultModelId(),
     maturityOf(options.maturity),
     new NicknamesService(appMongo, viewer),
+    new PersonaConversationsService(appMongo, viewer, now),
   );
   const nicknames = new NicknamesService(appMongo, viewer);
   const messages = new MessagesService(appMongo, viewer, now);

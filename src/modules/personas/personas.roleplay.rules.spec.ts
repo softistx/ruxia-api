@@ -3,6 +3,9 @@ import {
   isRoleplay,
   parseRoleplay,
   ROLEPLAY_BLOCK,
+  ROLEPLAY_REMINDER,
+  roleplayBlock,
+  roleplayReminder,
   spokenText,
   withoutThoughts,
 } from "./personas.roleplay.rules";
@@ -296,8 +299,23 @@ describe("isRoleplay and the block", () => {
   test("the block is worded with the macros and one example per rule", () => {
     expect(ROLEPLAY_BLOCK).toContain("{{char}}");
     expect(ROLEPLAY_BLOCK).toContain("{{user}}");
-    expect(ROLEPLAY_BLOCK).toContain("*{{char}} smiles and sits down.*");
-    expect(ROLEPLAY_BLOCK).toContain("((I hope {{user}} stays.))");
+    expect(ROLEPLAY_BLOCK).toContain(
+      "*{{char}} smiles and sits down. I hope {{user}} stays.*",
+    );
     expect(ROLEPLAY_BLOCK).toContain("**Marc :**");
+    expect(ROLEPLAY_BLOCK).not.toContain("((");
+    expect(ROLEPLAY_REMINDER).not.toContain("((");
+  });
+
+  test("the narration may be explicit only for an adult persona; minors never", () => {
+    expect(roleplayBlock(false)).toContain("settings and limits");
+    expect(roleplayBlock(false)).not.toContain("explicit adult language");
+    expect(roleplayBlock(true)).toContain("explicit adult language");
+    expect(roleplayReminder(true)).toContain("as explicit as the speech");
+    expect(roleplayReminder(false)).toContain("settings and limits");
+    for (const adult of [false, true]) {
+      expect(roleplayBlock(adult)).toContain("involving a minor");
+      expect(roleplayReminder(adult)).toContain("involving a minor");
+    }
   });
 });

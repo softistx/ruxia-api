@@ -98,8 +98,11 @@ visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
   shares one read-only with the team (others may start a conversation or duplicate it).
 - **Catalogue**: `catalogue(filter)` lists the team-visible personas; the admin curates
   `featured` personas and their order (`setPersonaFeatured`, `reorderFeatured`).
-- A deleted persona keeps its past conversations readable (snapshot of name and avatar on
-  the conversation).
+- Deleting a persona deletes its conversations too (soft delete, every owner's, with the
+  purge delay to restore): none stays listed without its persona. The conversation keeps its
+  snapshot of the persona's name and avatar, so a restored one still reads. Migration
+  `2026-12-23-conversations-deleted-personas` applies it to the conversations of personas
+  deleted before.
 - **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, one free
   `description` (role, traits, interests, story, style, pronouns and instructions in one text;
   `{{char}}`/`{{persona}}` and `{{user}}` are macros replaced when the prompt is built, the text stored as written), an optional `scenario` (at most 2000 characters, its own
@@ -119,7 +122,7 @@ visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
   `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
   stay raw for editing).
 - **One conversation per companion** (owner, 2026-12-02): a member has one thread with each COMPANION persona (`openCompanionConversation`, or `startConversation`, returns it); assistants keep several. `resetCompanionConversation(personaId, scenario?)` erases it for good (messages, attachments, memory of that persona, scene, pins) and starts it afresh; older companion threads stay stored but unlisted. See CONTEXT.md.
-- **Roleplay convention**: a COMPANION always, an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`ROLEPLAY_BLOCK`, worded with `{{char}}`/`{{user}}`). Speech is plain text; `*actions and narration*` go between single asterisks; `((thoughts))` between double parentheses; another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). The member's `((thoughts))` are cut from the member messages sent to the model (their `*actions*` stay; stored messages are untouched); read-aloud keeps only speech (actions, narration and thoughts dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
+- **Roleplay convention**: a COMPANION always, an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`roleplayBlock(adult)`, worded with `{{char}}`/`{{user}}`). Two styles only: speech is plain text (no quotation marks), and the narration goes between single asterisks (`*...*`): it tells the actions AND the inner thoughts (first person is fine inside it), with no other marker. Its register follows the persona's settings: for a mature persona on an unfiltered model (`roleplayBlock(true)`) the narration may be as explicit as the speech, within the persona's intimacy level; otherwise it stays within the persona's limits; never any sexual content involving a minor. Another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). The member's `*...*` are seen by the model; only the legacy `((thoughts))` of older messages are still parsed and cut from the member messages sent to the model (stored messages are untouched); read-aloud keeps only speech (narration, thoughts and legacy `((...))` dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
 - **Creation is minimal**: name, type, optional avatar, a short description (the start of
   `description`), the mature flag and age, and the model (prefilled server-side). Everything else
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old

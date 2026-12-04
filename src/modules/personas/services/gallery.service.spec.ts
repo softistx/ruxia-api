@@ -5,6 +5,7 @@ import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
+import { PersonaConversationsService } from "../../conversations";
 import { ProjectsService } from "../../projects";
 import { AvatarsService } from "./avatars.service";
 import { NicknamesService } from "./nicknames.service";
@@ -38,6 +39,7 @@ async function member(confirmed = true) {
     async () => null,
     maturityOf({ confirmed }),
     new NicknamesService(appMongo, viewer),
+    new PersonaConversationsService(appMongo, viewer, () => new Date()),
   );
   return { id: account.userId, service };
 }
