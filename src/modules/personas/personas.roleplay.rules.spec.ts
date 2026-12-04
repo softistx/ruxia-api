@@ -307,6 +307,27 @@ describe("isRoleplay and the block", () => {
     expect(ROLEPLAY_REMINDER).not.toContain("((");
   });
 
+  test("the block and the reminder carry the several-characters rule", () => {
+    expect(ROLEPLAY_BLOCK).toContain("presents several characters");
+    expect(ROLEPLAY_BLOCK).toContain("**Léa :** Hi.");
+    expect(ROLEPLAY_BLOCK).toContain("*Léa leans in.* Hi.");
+    expect(ROLEPLAY_BLOCK).toContain("own personality, temper, vocabulary");
+    expect(ROLEPLAY_BLOCK).toContain("no name marker for itself");
+    expect(ROLEPLAY_REMINDER).toContain("several characters");
+    expect(ROLEPLAY_REMINDER).toContain("**Léa :**");
+  });
+
+  test("a two-speaker text parses into name and speech segments for both", () => {
+    expect(shape("**Léa :** Salut *sourit*\n**Mia :** Coucou")).toEqual([
+      ["name", "Léa", "Léa"],
+      ["speech", "Salut ", "Léa"],
+      ["action", "sourit", "Léa"],
+      ["speech", "\n", null],
+      ["name", "Mia", "Mia"],
+      ["speech", "Coucou", "Mia"],
+    ]);
+  });
+
   test("the narration may be explicit only for an adult persona; minors never", () => {
     expect(roleplayBlock(false)).toContain("settings and limits");
     expect(roleplayBlock(false)).not.toContain("explicit adult language");

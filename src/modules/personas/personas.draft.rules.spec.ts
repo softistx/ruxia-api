@@ -158,6 +158,10 @@ describe("prompts", () => {
     expect(en).toContain("Write every field in English");
     expect(en).toContain("*she smiles, hoping you stay*");
     expect(en).toContain('"suggestedReplyLength"');
+    expect(en).toContain("joint name");
+    expect(en).toContain("**Léa :** Hi.");
+    expect(fr).toContain("un nom commun");
+    expect(fr).toContain("**Léa :** Salut.");
     expect(fr).toContain("en français");
     expect(fr).toContain("au moins 18 ans");
     expect(fr).toContain(CREATIVITY_PLANS.creative.guidance.fr);
