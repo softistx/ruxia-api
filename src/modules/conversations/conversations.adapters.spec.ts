@@ -315,7 +315,7 @@ describe("withRoleplay: the reminder and the sampling of a roleplay run", () => 
 
   test("the member's last message carries the reminder, with no sampling options", async () => {
     const { requests, adapter } = seen("ollama");
-    await run(withRoleplay(adapter, "[note]"), [said]);
+    await run(withRoleplay(adapter, "[note]", "Steve"), [said]);
     expect(requests[0]?.messages.at(-1)?.parts).toEqual([
       { type: "text", text: "Salut" },
       { type: "text", text: "[note]" },
@@ -326,7 +326,7 @@ describe("withRoleplay: the reminder and the sampling of a roleplay run", () => 
 
   test("Claude gets the reminder too", async () => {
     const { requests, adapter } = seen("anthropic");
-    await run(withRoleplay(adapter, "[note]"), [said]);
+    await run(withRoleplay(adapter, "[note]", "Steve"), [said]);
     expect(requests[0]?.messages.at(-1)?.parts).toHaveLength(2);
     expect(requests[0]?.providerOptions).toBeUndefined();
   });
@@ -337,7 +337,7 @@ describe("withRoleplay: the reminder and the sampling of a roleplay run", () => 
       role: "assistant",
       parts: [{ type: "text", text: "Oui" }],
     };
-    await run(withRoleplay(adapter, "[note]"), [said, answer]);
+    await run(withRoleplay(adapter, "[note]", "Steve"), [said, answer]);
     expect(requests[0]?.messages.at(-1)).toEqual(answer as never);
   });
 });

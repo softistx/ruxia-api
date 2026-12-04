@@ -1,6 +1,10 @@
 import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
+import {
+  streamWithoutMemberLines,
+  withoutMemberLines,
+} from "./conversations.member-lines";
 import type { ModelDocument } from "../models";
 import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
 import { RUN_WEB_SEARCH_MAX, WEB_SEARCH_MAX_USES } from "./conversations.utils";
@@ -141,9 +145,13 @@ export function withReplyLength(
 // sampling penalty: it punished the convention's own markers, which every
 // reply repeats, and the model dropped them.) A request that does not end on
 // the member's text (a tool loop's later calls) keeps its messages as they are.
+// The character never speaks for the member: lines written as the member
+// (`**<userName> :** …`) are dropped from the reply as it streams, and from the
+// past replies the request carries, so the model stops copying them.
 export function withRoleplay(
   adapter: ModelAdapter,
   reminder: string,
+  userName: string,
 ): ModelAdapter {
   return {
     provider: adapter.provider,
@@ -156,10 +164,22 @@ export function withRoleplay(
       const endsOnText =
         last?.role === "user" &&
         last.parts.some((part) => part.type === "text");
+      const past = req.messages.map((message) =>
+        message.role === "assistant"
+          ? {
+              ...message,
+              parts: message.parts.map((part) =>
+                part.type === "text"
+                  ? { ...part, text: withoutMemberLines(part.text, userName) }
+                  : part,
+              ),
+            }
+          : message,
+      );
       const messages =
         last && endsOnText
           ? [
-              ...req.messages.slice(0, -1),
+              ...past.slice(0, -1),
               {
                 ...last,
                 parts: [
@@ -168,13 +188,10 @@ export function withRoleplay(
                 ],
               },
             ]
-          : req.messages;
-      return adapter.stream(
-        {
-          ...req,
-          messages,
-        },
-        signal,
+          : past;
+      return streamWithoutMemberLines(
+        adapter.stream({ ...req, messages }, signal),
+        userName,
       );
     },
   };
