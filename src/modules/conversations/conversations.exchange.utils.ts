@@ -60,7 +60,10 @@ export const userMessageDoc = (input: {
   conversationId: input.conversationId,
   parentId: input.parentId,
   role: "user" as const,
-  parts: [{ type: "text" as const, text: input.text }, ...input.files],
+  parts: [
+    ...(input.text === "" ? [] : [{ type: "text" as const, text: input.text }]),
+    ...input.files,
+  ],
   searchText: input.text,
   status: "done" as const,
   createdAt: input.at,

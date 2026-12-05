@@ -53,6 +53,23 @@ export const voiceIssues = (
         isVoice(part) ? [notAttachable(index)] : [],
       );
 
+// The issue of a send with no words: a text left out or empty is taken only
+// when a voice message carries them (otherwise the text needs a character).
+export const wordsIssues = (
+  path: string,
+  text: string | null | undefined,
+  parts: readonly { type: string }[],
+) =>
+  (text ?? "") !== "" || parts.some(isVoice)
+    ? []
+    : [
+        {
+          path,
+          code: "validation.errors.too-short" as const,
+          params: { min: 1 },
+        },
+      ];
+
 // What a model call can take of attachments: Claude reads images and PDFs;
 // an Ollama model reads images only when it has the `vision` capability.
 export type Reader = { provider: "anthropic" | "ollama"; sees: boolean };

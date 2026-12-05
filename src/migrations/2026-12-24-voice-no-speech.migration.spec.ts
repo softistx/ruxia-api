@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { migrate, rollback } from "@softistx/mongo/migrations";
 import type { Db } from "mongodb";
 import { appMongo } from "../config/db";
+import { conversationsDeletedPersonas } from "./2026-12-23-conversations-deleted-personas.migration";
 import en from "./2026-12-24-voice-no-speech/translations.en.json";
 import fr from "./2026-12-24-voice-no-speech/translations.fr.json";
-import { conversationsDeletedPersonas } from "./2026-12-23-conversations-deleted-personas.migration";
 import { id } from "./2026-12-24-voice-no-speech.migration";
 import { migrations } from "./index";
 

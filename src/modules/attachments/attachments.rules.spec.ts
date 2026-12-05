@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { DOCUMENT_TOKENS, IMAGE_TOKENS } from "@softistx/ai-core";
 import { gifOfSize } from "~/media";
 import {
-  estimateAttachment,
   AUDIO_MAX_BYTES,
+  estimateAttachment,
   FILE_MAX_BYTES,
   GIF_MAX_BYTES,
   GIF_MAX_SIDE,

@@ -646,4 +646,48 @@ describe("a send with a voice message", () => {
     });
     expect(heard).toEqual([]);
   });
+
+  test("the text may be empty or left out with a voice message, never without one", async () => {
+    const { bucket, ada, heard } = await voiceMember();
+    const lia = await ada.personas.create({
+      name: "Lia",
+      type: "COMPANION",
+      defaultModelId: sonnet,
+    });
+    const conversation = await ada.conversations.start({
+      personaId: String(lia._id),
+      modelId: sonnet,
+    });
+    const id = String(conversation._id);
+    const file = await uploaded(ada, bucket, voice);
+    const sent = await ada.runs.send({
+      conversationId: id,
+      attachmentIds: [String(file._id)],
+    });
+    await ada.runtime.settled(sent.runId);
+    expect(heard).toEqual(["heard"]);
+    expect(sent.userMessage.parts.map((part) => part.type)).toEqual([
+      "attachment",
+    ]);
+    const note = await uploaded(ada, bucket, notes);
+    for (const text of [undefined, null, ""]) {
+      await expect(
+        ada.runs.send({
+          conversationId: id,
+          ...(text !== undefined && { text }),
+          attachmentIds: [String(note._id)],
+        }),
+      ).rejects.toMatchObject({
+        extensions: {
+          code: "validation.errors.invalid-input",
+          fields: [{ path: "input.text", code: "validation.errors.too-short" }],
+        },
+      });
+    }
+    await expect(
+      ada.runs.send({ conversationId: id, text: "", attachmentIds: [] }),
+    ).rejects.toMatchObject({
+      extensions: { code: "validation.errors.invalid-input" },
+    });
+  });
 });

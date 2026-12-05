@@ -8,8 +8,12 @@ input SendMessageInput {
   starts a new branch there.
   """
   parentId: ID @constraint(maxLength: 64)
-  "What the member says."
-  text: String! @constraint(minLength: 1, maxLength: 20000)
+  """
+  What the member says. May be left out or empty only when a voice message
+  (an AUDIO attachment) is sent: its words are then the message; otherwise
+  at least one character is required.
+  """
+  text: String @constraint(maxLength: 20000)
   """
   Attachments to send with the text (at most 10): each is the member's own
   unlinked upload or one already in this conversation. All or nothing: any that
@@ -72,8 +76,8 @@ extend type Mutation {
   editMessage(
     "The message to edit."
     messageId: ID! @constraint(maxLength: 64)
-    "What the member says now."
-    text: String! @constraint(minLength: 1, maxLength: 20000)
+    "What the member says now, as `SendMessageInput.text`: empty only with a voice message."
+    text: String @constraint(maxLength: 20000)
     "The attachments of the new message (at most 10), as `SendMessageInput.attachmentIds`; none are inherited from the edited message."
     attachmentIds: [ID!] @constraint(maxItems: 10, maxLength: 64)
   ): SendMessagePayload!
