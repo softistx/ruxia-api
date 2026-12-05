@@ -18,6 +18,7 @@ import {
   isRoleplay,
   matureModelFiltered,
   promptOf,
+  heatOf,
   replyLengthOf,
   roleplayReminder,
 } from "@/modules/personas";
@@ -350,7 +351,11 @@ export class RunStartService {
           ? withRoleplay(
               adapter,
               expandMacros(
-                roleplayReminder(persona.mature === true && unfiltered),
+                roleplayReminder(
+                  persona.mature === true && unfiltered,
+                  replyLengthOf(persona),
+                  heatOf(persona),
+                ),
                 {
                   char: persona.name,
                   user: userName,

@@ -26,6 +26,10 @@
 //   the `name` segment, then the line's segments carry `speaker`. The next
 //   line is back to no speaker. A bold anywhere else is plain speech.
 
+import type { Heat, ReplyLength } from "./models";
+import { HEAT_REMINDERS } from "./personas.heat.rules";
+import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
+
 export type RoleplayKind = "speech" | "action" | "thought" | "name";
 
 export interface RoleplaySegment {
@@ -259,22 +263,34 @@ export const roleplayBlock = (adult: boolean) =>
     "- {{user}}'s messages follow the same convention. You see {{user}}'s speech and *actions*; {{user}}'s ((thoughts)) are hidden from you, so never answer them or act as if you knew them.",
     "- Never speak, act or think for {{user}}: never write {{user}}'s words, never repeat or quote {{user}}'s message, never start a line with {{user}}'s name (no **{{user}} :**). {{user}} writes their own lines; the name marker is only for the persona's own characters. Begin the reply directly with {{char}}'s reaction.",
     "- Every reply follows logically from the previous messages: it answers what {{user}} just said or did, stays concrete (this place, these objects, what just happened) and consistent with everything already established (facts, places, clothes, time of day, what each one knows, said or did). Never contradict an earlier message, never jump to an unrelated scene, never stay vague or generic.",
-    "- Keep every reply as vivid and detailed as the first ones. Each narration and each ((thought)) brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used.",
+    "- Keep every reply fresh. Each narration and each ((thought)) brings something new and specific to this moment (a gesture, a feeling, a memory, a doubt, a wish), never one already used, within the reply length set for {{char}}.",
     "- {{char}}'s inner thoughts sound like {{char}}: the same personality, temper, vocabulary and tone as the speech (playful, shy, bold, sarcastic… as described). They are spontaneous and down to earth, one short reaction to this moment, never deep reflections, philosophy or analysis. Regularly, not in every reply, add one ((thought)): what {{char}} thinks, wants or feels about {{user}} and this moment, in the first person.",
     registerOf(adult),
   ].join("\n");
 
 export const ROLEPLAY_BLOCK = roleplayBlock(false);
 
+// The closing sentences of the reminder: the reply length and, for an adult
+// run, the heat level, both restated where the model reads them last.
+const restated = (adult: boolean, length: ReplyLength, heat: Heat) =>
+  [REPLY_LENGTH_PLANS[length].instruction, adult ? HEAT_REMINDERS[heat] : null]
+    .filter((line) => line !== null)
+    .map((line) => ` ${line}`)
+    .join("");
+
 // The note added after the member's last message in each roleplay run (never
 // stored): on a long thread, a local model drifts toward copying its own last
 // replies and the system prompt is far behind; a reminder at the end keeps the
 // convention close. Same macros as the block.
-export const roleplayReminder = (adult: boolean) =>
-  `[Note for {{char}}, unseen by {{user}}: stay in character and never write {{user}}'s words, actions or thoughts, never repeat {{user}}'s message, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action and every line of narration between single asterisks (*...*), in the third person; {{char}}'s inner thoughts in the first person between double parentheses ((...)). A line without markers is only words said aloud: never leave a gesture, a description or a thought bare, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical; now and then add one ((thought)), in the first person. This reply follows logically and concretely from the previous messages: answer what {{user}} just said or did, stay consistent with everything already established, never contradict it or drift to something unrelated. Write this reply as richly as the first ones, with fresh, specific details of this exact moment, never ones already used. ${
+export const roleplayReminder = (
+  adult: boolean,
+  length: ReplyLength = "normal",
+  heat: Heat = "warm",
+) =>
+  `[Note for {{char}}, unseen by {{user}}: stay in character and never write {{user}}'s words, actions or thoughts, never repeat {{user}}'s message, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Keep the roleplay convention strictly: speech as plain text with no markers and no quotation marks; every action and every line of narration between single asterisks (*...*), in the third person; {{char}}'s inner thoughts in the first person between double parentheses ((...)). A line without markers is only words said aloud: never leave a gesture, a description or a thought bare, not even one short sentence. When the persona presents several characters, any of them may act and speak in this one reply: each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; each keeps its own personality, tone and short inner thoughts, and a single-character persona uses no name marker. {{char}}'s thoughts keep {{char}}'s own personality and tone, short and spontaneous, never deep or philosophical; now and then add one ((thought)), in the first person. This reply follows logically and concretely from the previous messages: answer what {{user}} just said or did, stay consistent with everything already established, never contradict it or drift to something unrelated. Bring fresh, specific details of this exact moment, never ones already used, within the reply length set. ${
     adult
       ? "The narration and the thoughts may be as explicit and unfiltered as the speech, within {{char}}'s intimacy level."
       : "The narration and the thoughts stay within {{char}}'s settings and limits."
-  } Never any sexual content involving a minor.]`;
+  } Never any sexual content involving a minor.${restated(adult, length, heat)}]`;
 
 export const ROLEPLAY_REMINDER = roleplayReminder(false);

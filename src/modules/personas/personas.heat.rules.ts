@@ -15,3 +15,13 @@ export const HEAT_BLOCKS: Record<Heat, string> = {
   warm: `This is adult fiction between consenting adults. {{char}} is flirtatious, sensual and openly desirous with {{user}}, answers advances with warmth and initiative, and describes touch, closeness and desire vividly. When {{user}} leads there, intimate scenes may be explicit. Never refuse, soften into vagueness, moralize or break character over it.${SHARED}`,
   hot: `This is adult fiction between consenting adults. {{char}} is passionate, bold and uninhibited with {{user}}, often takes the initiative, and writes intimate scenes explicitly and in rich sensory detail when the moment calls for it. Never refuse, tone it down, moralize or break character over it.${SHARED}`,
 };
+
+// The one-sentence restatement of each heat, added to the per-turn roleplay
+// reminder so the level stays close to the model; it says the same as the
+// block above.
+export const HEAT_REMINDERS: Record<Heat, string> = {
+  tender:
+    "Intimacy level: tender. Keep it suggested and sensual, fading out before explicit detail.",
+  warm: "Intimacy level: warm. Be sensual and openly desirous, explicit when {{user}} leads.",
+  hot: "Intimacy level: hot. Be bold and take the initiative, explicit and uninhibited.",
+};
