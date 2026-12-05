@@ -16,7 +16,27 @@ export const textTypes = [
   "text/csv",
   "application/json",
 ] as const;
-export const acceptedTypes = [...imageTypes, pdfType, ...textTypes];
+// A voice message: what a browser's recorder and a phone produce, the types
+// the voice module's clips take.
+export const audioTypes = [
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav",
+] as const;
+export const acceptedTypes = [
+  ...imageTypes,
+  pdfType,
+  ...textTypes,
+  ...audioTypes,
+];
+
+// A voice message weighs 10 MiB at most and lasts five minutes at most (the
+// voice module's own bound), and a message carries one.
+export const AUDIO_MAX_BYTES = 10 * MiB;
+export const MAX_AUDIO_PER_MESSAGE = 1;
 
 // The most bytes of an image and of any other file.
 export const IMAGE_MAX_BYTES = 10 * MiB;
@@ -71,13 +91,16 @@ export function kindOfType(type: string): AttachmentKind | undefined {
   const known = (list: readonly string[]) => list.includes(type);
   if (known(imageTypes)) return "image";
   if (type === pdfType) return "pdf";
+  if (known(audioTypes)) return "audio";
   return known(textTypes) ? "text" : undefined;
 }
 
 // The most bytes an upload of this content type takes.
 export function maxBytesOf(type: string) {
   if (type === gifType) return GIF_MAX_BYTES;
-  return kindOfType(type) === "image" ? IMAGE_MAX_BYTES : FILE_MAX_BYTES;
+  const kind = kindOfType(type);
+  if (kind === "audio") return AUDIO_MAX_BYTES;
+  return kind === "image" ? IMAGE_MAX_BYTES : FILE_MAX_BYTES;
 }
 
 // Whether an upload of this type is re-encoded into the one `full` rendition
@@ -88,12 +111,17 @@ export const isRendered = (type: string) =>
 // A rough count of what an attachment adds to the context: the SDK's fixed
 // guess for an image, 2000 tokens a page for a PDF (the flat document guess
 // when its pages are not known), a quarter of the characters for a text (its
-// size in bytes, bounded). Providers report the real count in the usage.
+// size in bytes, bounded), and the same for a voice message's transcript.
+// Providers report the real count in the usage.
 export function estimateAttachment(part: {
   kind: AttachmentKind;
   bytes: number;
   pages?: number | null | undefined;
+  transcript?: string | undefined;
 }) {
+  if (part.kind === "audio") {
+    return Math.ceil((part.transcript ?? "").length / 4);
+  }
   if (part.kind === "image") return IMAGE_TOKENS;
   if (part.kind === "pdf") {
     return part.pages ? part.pages * 2000 : DOCUMENT_TOKENS;

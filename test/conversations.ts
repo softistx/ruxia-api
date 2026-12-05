@@ -33,6 +33,7 @@ import {
 import {
   AttachmentsPurge,
   AttachmentsService,
+  type AudioTranscriber,
 } from "../src/modules/attachments";
 import { type AlertHook, BudgetsService, noPush } from "../src/modules/budgets";
 import {
@@ -102,6 +103,8 @@ type MemberOptions = {
   // The runs' host (the kit's by default: `kit.runtime`).
   runtime?: ConversationsRuntime;
   sends?: Throttle["sends"];
+  // What hears a voice message (nothing heard by default).
+  transcriber?: AudioTranscriber;
   play?: boolean;
   // The cheap model that titles, a catalogue id.
   titleModelId?: string;
@@ -163,6 +166,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     { ...memoryBucket().bucket, ...options.media },
     viewer,
     options.warn ?? (() => {}),
+    options.transcriber ?? (async () => ({ text: "", durationSeconds: 0 })),
   );
   const runMessages = new RunMessagesService(
     appMongo,

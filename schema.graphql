@@ -232,6 +232,12 @@ type Attachment {
 
 """What kind of file an attachment is."""
 enum AttachmentKind {
+  """
+  A voice message: WebM, Ogg, MP4/M4A, MP3 or WAV audio (10 MB and 5 minutes at
+  most), heard at send. Only a companion's conversation takes one, and a message
+  carries one.
+  """
+  AUDIO
   """A JPEG, PNG, WebP or GIF picture (10 MB at most)."""
   IMAGE
   """A PDF (20 MB at most)."""
@@ -1258,6 +1264,12 @@ type Message {
   runId: ID
   """Where it stands among the messages that follow the same parent."""
   siblings: Siblings!
+  """
+  Whether the client plays it aloud: true on a companion's reply to a message
+  that carried a voice message (voice answers voice), read at
+  `GET /speech/<message id>`. False on every other message.
+  """
+  spoken: Boolean!
   """Where it stands."""
   status: MessageStatus!
   """Its text parts, joined."""
@@ -1286,6 +1298,8 @@ type MessageArtifactPart {
 type MessageAttachmentPart {
   """Its size in bytes."""
   bytes: Int!
+  """How long a voice message lasts, in seconds; null for any other kind."""
+  durationSeconds: Float
   """The media key of the file."""
   key: String!
   """What kind of file it is."""
@@ -1294,6 +1308,10 @@ type MessageAttachmentPart {
   mime: String!
   """The name of the file."""
   name: String!
+  """
+  What was said in a voice message, as heard at send; null for any other kind.
+  """
+  transcript: String
 }
 
 """

@@ -177,6 +177,9 @@ TYPING | TOOL` is read from the live run's state in Redis.
 - Images go to the model as `image` parts (Claude; Ollama vision once upstream). PDF:
   sent whole to Claude; for a model without document input its text is extracted (bounded,
   cached on the attachment) and a PDF with no readable text is refused.
+- Voice messages (companions only): audio (webm, ogg, mp4, mp3, wav; ≤ 10 MB, ≤ 5 min) is
+  transcribed at send; the model reads the transcript as the member's words, the part keeps
+  `transcript` and `durationSeconds`, and a companion's reply to one is `Message.spoken`.
 - Per-user upload throttle; keys only in the schema.
 
 ### 4.7 `projects` and RAG
@@ -256,7 +259,7 @@ PENDING | INDEXED | FAILED`.
   (faster-whisper HTTP, compose with limits).
 - **Text to speech**: `GET /speech/:messageId` streams audio from Piper on the VPS with
   the persona's `voiceId` (a list of installed Piper voices per language).
-- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments.
+- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments. A voice message sent in a conversation is an attachment instead (4.6), kept with the message.
 
 ### 4.14 Push
 

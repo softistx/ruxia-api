@@ -14,6 +14,7 @@ import { type MemoryService, memoryActionTools } from "../memory";
 import type { ModelsService } from "../models";
 import type { NicknamesService, PersonasService } from "../personas";
 import { ProjectSearchService, type ProjectsService } from "../projects";
+import { audioTranscriber, clipsOf } from "../voice";
 import { type ServiceDeps, statusWarning } from "./deps";
 
 // The attachments and the conversations, which share them: the runs read the
@@ -33,6 +34,17 @@ export function chatSide(
     deps.media,
     deps.viewer,
     (message) => statusWarning("attachments", message),
+    audioTranscriber({
+      clips: clipsOf(
+        deps.media,
+        (message) => statusWarning("voice", message),
+        deps.now,
+      ),
+      voice: deps.voice,
+      throttle: deps.throttle,
+      viewer: deps.viewer,
+      signal: deps.request.signal,
+    }),
   );
   const chat = conversationsServices({
     mongo: appMongo,

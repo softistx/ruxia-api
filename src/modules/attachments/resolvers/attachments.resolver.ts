@@ -18,7 +18,8 @@ export const attachments: Resolvers = {
   },
   Attachment: {
     id: (file) => String(file._id),
-    kind: (file) => file.kind.toUpperCase() as "IMAGE" | "PDF" | "TEXT",
+    kind: (file) =>
+      file.kind.toUpperCase() as "IMAGE" | "PDF" | "TEXT" | "AUDIO",
     conversationId: (file) =>
       file.conversationId === null ? null : String(file.conversationId),
     messageId: (file) =>

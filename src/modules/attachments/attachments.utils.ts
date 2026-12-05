@@ -4,6 +4,7 @@ import type {
   Part,
   TextPart,
 } from "@softistx/ai-core";
+import { notAttachable } from "./attachments.errors";
 import type { AttachmentDocument, AttachmentPart } from "./attachments.model";
 import { IMAGE_MAX_BASE64, PAGE_MARK, TEXT_LIMIT } from "./attachments.rules";
 
@@ -19,15 +20,38 @@ export const partOf = (file: AttachmentDocument): AttachmentPart => ({
 });
 
 // An attachment as text, for what reads text alone (the summary of an older
-// part of a conversation): its name.
+// part of a conversation): its name, or a voice message's words.
 export const standIn = (part: AttachmentPart): TextPart => ({
   type: "text",
-  text: `[Attachment: ${part.name}]`,
+  text:
+    part.transcript === undefined
+      ? `[Attachment: ${part.name}]`
+      : `[Voice message] ${part.transcript}`,
 });
 
 // Whether a part is an attachment reference.
 export const isAttachment = (part: { type: string }): part is AttachmentPart =>
   part.type === "attachment";
+
+// Whether a part is a voice message.
+export const isVoice = (part: { type: string }) =>
+  isAttachment(part) && part.kind === "audio";
+
+// The words of the voice messages among `parts`.
+export const transcriptsOf = (parts: readonly { type: string }[]) =>
+  parts.filter(isAttachment).flatMap((part) => part.transcript ?? []);
+
+// The issues of a send that carries voice messages where they are not taken
+// (an assistant's conversation): one per voice message, on its id.
+export const voiceIssues = (
+  parts: readonly { type: string }[],
+  taken: boolean,
+) =>
+  taken
+    ? []
+    : parts.flatMap((part, index) =>
+        isVoice(part) ? [notAttachable(index)] : [],
+      );
 
 // What a model call can take of attachments: Claude reads images and PDFs;
 // an Ollama model reads images only when it has the `vision` capability.
@@ -67,6 +91,15 @@ function textParts(part: AttachmentPart, file: AttachmentDocument): Part[] {
   return [block(`${head}\n${file.extractedText}${tail}`)];
 }
 
+// What the model reads of a voice message: the words Whisper heard, as the
+// member's own. Without them (a message from before the transcription), a note.
+function voiceParts(part: AttachmentPart): Part[] {
+  if (part.transcript === undefined) {
+    return [block(`[Voice message "${part.name}" has no transcript.]`)];
+  }
+  return [block(`[Voice message, transcribed]\n${part.transcript}`)];
+}
+
 // What a model request needs of one attachment's bytes: whether this reader
 // takes the file itself (an image it can see, a PDF Claude reads).
 export const needsBytes = (part: AttachmentPart, reader: Reader) =>
@@ -87,6 +120,8 @@ export function modelParts(
   reader: Reader,
   loaded: Loaded,
 ): Part[] {
+  // The words are in the message: the file itself is never sent.
+  if (part.kind === "audio") return voiceParts(part);
   if (file === undefined) {
     return [block(`[Attachment "${part.name}" is no longer available.]`)];
   }

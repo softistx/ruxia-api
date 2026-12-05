@@ -6,6 +6,7 @@ import {
   clipNotFound,
   clipTooLong,
   limitedTranscription,
+  noSpeech,
   tooManyTranscriptions,
   voiceUnavailable,
 } from "./voice.errors";
@@ -105,28 +106,64 @@ export class VoiceService {
       await forget();
       throw checked.reason === "long" ? clipTooLong() : clipNotFound();
     }
-    const deadline = AbortSignal.timeout(TRANSCRIBE_DEADLINE_MS);
-    let heard: Awaited<ReturnType<Transcriber["transcribe"]>>;
-    try {
-      heard = await this.ports.transcriber.transcribe(
-        { bytes: clip.bytes, type: clip.type },
-        // Only the deadline: a member who leaves does not stop Whisper, so the
-        // gate's place stays held until the call settles.
-        deadline,
-      );
-    } catch (error) {
-      if (deadline.aborted || error instanceof VoiceTimeout) {
-        await forget();
-        throw clipTooLong();
-      }
-      if (error instanceof VoiceUnavailable) throw voiceUnavailable();
-      throw error;
-    }
+    const heard = await this.hear(clip, forget);
     // Removed once the answer can be delivered, kept when the member left.
     if (this.signal.aborted) return heard;
     await forget();
     if (heard.durationSeconds > CLIP_MAX_SECONDS) throw clipTooLong();
     return heard;
+  }
+
+  // The words Whisper hears in `clip`. Only the deadline stops the call (a
+  // member who leaves does not stop Whisper, so the gate's place stays held
+  // until it settles); past it, `onTooLong` runs (the clip is removed) and the
+  // recording is `clip-too-long`; Whisper down is `unavailable`.
+  private async hear(
+    clip: { bytes: Uint8Array; type: string },
+    onTooLong: () => Promise<void>,
+  ): Promise<Transcription> {
+    const deadline = AbortSignal.timeout(TRANSCRIBE_DEADLINE_MS);
+    try {
+      return await this.ports.transcriber.transcribe(
+        { bytes: clip.bytes, type: clip.type },
+        deadline,
+      );
+    } catch (error) {
+      if (deadline.aborted || error instanceof VoiceTimeout) {
+        await onTooLong();
+        throw clipTooLong();
+      }
+      if (error instanceof VoiceUnavailable) throw voiceUnavailable();
+      throw error;
+    }
+  }
+
+  // The words of a voice message a send carries: the same limit, gate, checks
+  // and deadline as `transcribe`, on bytes the caller holds (nothing is claimed
+  // or removed: the file stays the message's). Refusals: 429 as `transcribe`;
+  // 413 `clip-too-long` (over five minutes, or the deadline); 404
+  // `clip-not-found` (audio that is not what it declares); 503 `unavailable`;
+  // 422 `no-speech` (a recording with no words).
+  async transcribeAudio(clip: {
+    bytes: Uint8Array;
+    type: string;
+  }): Promise<Transcription> {
+    const actor = this.actor;
+    await limitedTranscription(this.ports.throttle.transcriptions(actor));
+    const leave = this.ports.gate.enter(actor);
+    if (leave === undefined) throw tooManyTranscriptions(BUSY_RETRY_SECONDS);
+    try {
+      const checked = inspectClip(clip.bytes, clip.type);
+      if (!checked.ok) {
+        throw checked.reason === "long" ? clipTooLong() : clipNotFound();
+      }
+      const heard = await this.hear(clip, async () => undefined);
+      if (heard.durationSeconds > CLIP_MAX_SECONDS) throw clipTooLong();
+      if (heard.text.trim() === "") throw noSpeech();
+      return heard;
+    } finally {
+      leave();
+    }
   }
 
   // The installed voices, those of one language when `language` is given

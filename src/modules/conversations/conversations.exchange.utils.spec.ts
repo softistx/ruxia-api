@@ -78,6 +78,7 @@ describe("the documents an exchange writes", () => {
       role: "assistant",
       modelId: "m",
       status: "streaming",
+      spoken: false,
       createdAt: at,
     });
   });

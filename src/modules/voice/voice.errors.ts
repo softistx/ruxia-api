@@ -7,13 +7,15 @@ import { CLIP_MAX_SECONDS, SPEECH_MAX_CHARS } from "./voice.rules";
 // server is not configured (`WHISPER_URL`, `PIPER_URL`), down, or answered
 // nonsense (503). `clip-not-found` covers a clip that does not exist, is
 // another member's, or was already transcribed (the admin's included).
-// `clip-too-long`: the audio lasts more than five minutes. `nothing-to-say`:
+// `clip-too-long`: the audio lasts more than five minutes. `no-speech`: the
+// voice message holds no words (silence, noise). `nothing-to-say`:
 // the message holds no text; `message-not-ready`: it is still being written;
 // `message-too-long`: it is past the longest text read aloud.
 export const codes = defineCodes("voice", [
   "unavailable",
   "clip-not-found",
   "clip-too-long",
+  "no-speech",
   "nothing-to-say",
   "message-not-ready",
   "message-too-long",
@@ -32,6 +34,8 @@ export const clipTooLong = () =>
     status: 413,
     params: { max: Math.round(CLIP_MAX_SECONDS / 60) },
   });
+
+export const noSpeech = () => fail("voice.errors.no-speech", { status: 422 });
 
 export const nothingToSay = () =>
   fail("voice.errors.nothing-to-say", { status: 422 });

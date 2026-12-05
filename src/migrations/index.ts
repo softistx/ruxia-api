@@ -36,6 +36,7 @@ import { invitationsEmailMismatch } from "./2026-12-21-invitations-email-mismatc
 import { generationTemplates } from "./2026-12-22-generation-templates.migration";
 import { generationsErrors } from "./2026-12-22-generations-errors.migration";
 import { conversationsDeletedPersonas } from "./2026-12-23-conversations-deleted-personas.migration";
+import { voiceNoSpeech } from "./2026-12-24-voice-no-speech.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -77,4 +78,5 @@ export const migrations: Migration[] = [
   generationsErrors,
   generationTemplates,
   conversationsDeletedPersonas,
+  voiceNoSpeech,
 ];
