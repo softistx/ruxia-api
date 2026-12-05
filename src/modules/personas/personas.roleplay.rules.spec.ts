@@ -1,3 +1,5 @@
+import { HEAT_REMINDERS } from "./personas.heat.rules";
+import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
 import { describe, expect, test } from "bun:test";
 import {
   isRoleplay,
@@ -348,5 +350,37 @@ describe("isRoleplay and the block", () => {
       expect(roleplayBlock(adult)).toContain("involving a minor");
       expect(roleplayReminder(adult)).toContain("involving a minor");
     }
+  });
+
+  test("the reminder restates the reply length, none for long", () => {
+    expect(roleplayReminder(false, "concise")).toContain(
+      REPLY_LENGTH_PLANS.concise.instruction as string,
+    );
+    expect(roleplayReminder(false, "long")).not.toContain("Reply in");
+    expect(roleplayReminder(false, "long")).not.toContain("paragraphs at most");
+    expect(ROLEPLAY_REMINDER).toContain(
+      REPLY_LENGTH_PLANS.normal.instruction as string,
+    );
+  });
+
+  test("the reminder restates the heat only for an adult run", () => {
+    expect(roleplayReminder(true, "normal", "hot")).toContain(
+      HEAT_REMINDERS.hot,
+    );
+    expect(roleplayReminder(true, "normal", "tender")).toContain(
+      HEAT_REMINDERS.tender,
+    );
+    expect(roleplayReminder(false, "normal", "hot")).not.toContain(
+      "Intimacy level",
+    );
+    expect(ROLEPLAY_REMINDER).not.toContain("Intimacy level");
+  });
+
+  test("nothing asks for as rich or as detailed as the first replies", () => {
+    expect(roleplayReminder(true, "short", "hot")).not.toContain(
+      "as richly as the first ones",
+    );
+    expect(roleplayBlock(true)).not.toContain("as vivid and detailed");
+    expect(roleplayBlock(true)).toContain("within the reply length");
   });
 });
