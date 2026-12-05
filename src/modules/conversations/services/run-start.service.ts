@@ -6,7 +6,13 @@ import {
 } from "@softistx/ai-core";
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
-import { type AttachmentPart, readerOf } from "@/modules/attachments";
+import {
+  type AttachmentPart,
+  isVoice,
+  readerOf,
+  transcriptsOf,
+  voiceIssues,
+} from "@/modules/attachments";
 import {
   expandMacros,
   isRoleplay,
@@ -19,7 +25,7 @@ import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
-import { unavailable } from "../../../shared/errors";
+import { invalidInput, unavailable } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import {
@@ -80,7 +86,10 @@ export interface RunStartDeps {
   nicknames: ConversationNicknames;
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
-  attachments: Pick<ConversationAttachments, "expand" | "prepare">;
+  attachments: Pick<
+    ConversationAttachments,
+    "expand" | "prepare" | "transcribe"
+  >;
   memory: ConversationMemory;
   artifacts: ConversationArtifacts;
   projects: ConversationProjects;
@@ -160,11 +169,15 @@ export class RunStartService {
     if (this.deps.play && (await models.unfiltered(modelId))) {
       throw modelPlayMode();
     }
+    // A voice message is heard before anything is claimed or written; its
+    // words are the member's text for the checks below.
+    const sent = await this.heard(persona, write);
     // The legal floor: a message that pairs sexual content with a minor never
     // reaches a model, whatever the persona.
     if (
       anySexualMinorContent([
-        ...("text" in write ? [write.text] : []),
+        ...("text" in sent ? [sent.text] : []),
+        ...("text" in sent ? transcriptsOf(sent.attachments ?? []) : []),
         persona.tagline,
         persona.description,
         persona.scenario,
@@ -177,7 +190,7 @@ export class RunStartService {
     // A PDF for a model that cannot read documents becomes text, or the send
     // is refused, before anything is claimed or written.
     await this.deps.attachments.prepare(
-      "user" in write ? write.user.parts : (write.attachments ?? []),
+      "user" in sent ? sent.user.parts : (sent.attachments ?? []),
       readerOf(model),
     );
     // The run is claimed before the exchange is written: from the insert on
@@ -190,7 +203,8 @@ export class RunStartService {
         conversation,
         modelId,
         assistantId,
-        ...write,
+        spoken: this.spoken(persona, sent),
+        ...sent,
       });
       const exchange = {
         conversation,
@@ -213,6 +227,28 @@ export class RunStartService {
     } finally {
       this.deps.runtime.unclaim(runId);
     }
+  }
+
+  // A voice message is for a companion's conversation: an assistant's refuses
+  // it (422 `attachments.errors.not-attachable`, on its id). Each one is given
+  // its words by the speech-to-text port; its refusals stop the send.
+  private async heard(persona: PersonaDocument, write: Write): Promise<Write> {
+    if ("user" in write) return write;
+    const files = write.attachments ?? [];
+    const issues = voiceIssues(files, persona.type === "companion");
+    if (issues.length > 0) throw invalidInput(issues);
+    return {
+      ...write,
+      attachments: await this.deps.attachments.transcribe(files),
+    };
+  }
+
+  // Whether the reply is read aloud: a companion's answer to a message that
+  // carried a voice message (voice answers voice).
+  private spoken(persona: PersonaDocument, write: Write) {
+    const parts =
+      "user" in write ? write.user.parts : (write.attachments ?? []);
+    return persona.type === "companion" && parts.some(isVoice);
   }
 
   // Launches the run; when that throws nothing is running, so the reply ends

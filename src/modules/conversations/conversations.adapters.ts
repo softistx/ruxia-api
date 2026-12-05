@@ -1,13 +1,13 @@
 import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
+import type { ModelDocument } from "../models";
+import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
 import {
   type RoleplayNames,
   roleplayLinesOf,
   streamRoleplayLines,
 } from "./conversations.member-lines";
-import type { ModelDocument } from "../models";
-import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
 import { RUN_WEB_SEARCH_MAX, WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
 // The provider adapter of a catalogue model, built per call (they hold no

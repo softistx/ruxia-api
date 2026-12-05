@@ -17,6 +17,35 @@ export const clipsOf = (
   now: () => Date,
 ) => new VoiceClips(appMongo, media, warn, now);
 
+// The speech to text of one request, over the clips, the voice servers and the
+// member's limits.
+export function speechToText(deps: {
+  clips: VoiceClips;
+  voice: VoicePorts;
+  throttle: Throttle;
+  viewer: Viewer | null;
+  signal: AbortSignal;
+}) {
+  return new VoiceService(
+    {
+      clips: deps.clips,
+      transcriber: deps.voice.transcriber,
+      speaker: deps.voice.speaker,
+      throttle: deps.throttle,
+      gate: deps.voice.gate,
+    },
+    deps.viewer,
+    deps.signal,
+  );
+}
+
+// What a send hears a voice message with (the attachments' `AudioTranscriber`).
+export function audioTranscriber(deps: Parameters<typeof speechToText>[0]) {
+  const voice = speechToText(deps);
+  return (clip: { bytes: Uint8Array; type: string }) =>
+    voice.transcribeAudio(clip);
+}
+
 // The voice services of one request: speech to text and text to speech. The
 // message is read through the conversations' own `find`.
 export function voiceServices(deps: {
@@ -29,17 +58,7 @@ export function voiceServices(deps: {
   signal: AbortSignal;
 }) {
   return {
-    voice: new VoiceService(
-      {
-        clips: deps.clips,
-        transcriber: deps.voice.transcriber,
-        speaker: deps.voice.speaker,
-        throttle: deps.throttle,
-        gate: deps.voice.gate,
-      },
-      deps.viewer,
-      deps.signal,
-    ),
+    voice: speechToText(deps),
     speech: new SpeechService(
       {
         conversations: deps.conversations,

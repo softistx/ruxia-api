@@ -44,7 +44,7 @@ export type ConversationPersonas = Pick<
 // read for the model (`expand`, after `prepare` gave a PDF its text). `AttachmentsService` implements it.
 export type ConversationAttachments = Pick<
   AttachmentsService,
-  "require" | "link" | "expand" | "prepare"
+  "require" | "link" | "expand" | "prepare" | "transcribe"
 >;
 
 // What a run takes of the memory: the facts for the system prompt and the

@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 import { accountId, actors } from "../../shared/actors";
 
-export const attachmentKinds = ["image", "pdf", "text"] as const;
+export const attachmentKinds = ["image", "pdf", "text", "audio"] as const;
 export type AttachmentKind = (typeof attachmentKinds)[number];
 
 // What a message's `parts` hold of an attachment: a reference (never the
@@ -21,6 +21,10 @@ export const attachmentPart = z.object({
   bytes: z.number().int().min(0),
   // A PDF's page count (a heuristic, see `PAGE_MARK`).
   pages: z.number().int().min(1).optional(),
+  // A voice message's words (what Whisper heard at send) and how long it
+  // lasts: the model reads the transcript as the member's own text.
+  transcript: z.string().max(60_000).optional(),
+  durationSeconds: z.number().min(0).optional(),
 });
 export type AttachmentPart = z.infer<typeof attachmentPart>;
 

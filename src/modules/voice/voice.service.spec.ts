@@ -289,3 +289,59 @@ describe("VoiceService.voices", () => {
     );
   });
 });
+
+describe("VoiceService.transcribeAudio", () => {
+  test("hears the clip it is given and returns the words", async () => {
+    const { service, log } = kit();
+    expect(await service.transcribeAudio(clip)).toEqual({
+      text: "hi",
+      language: "en",
+      durationSeconds: 2,
+    });
+    expect(log.sent).toEqual(["sent"]);
+  });
+
+  test("counts the call first: a throttled member gets 429", async () => {
+    const { service, log } = kit({ throttled: true });
+    await expect(service.transcribeAudio(clip)).rejects.toMatchObject(
+      refused("voice.errors.too-many-transcriptions"),
+    );
+    expect(log.sent).toEqual([]);
+  });
+
+  test("a recording with no words is 422 no-speech", async () => {
+    const { service } = kit({
+      heard: { text: "  ", language: "en", durationSeconds: 2 },
+    });
+    await expect(service.transcribeAudio(clip)).rejects.toMatchObject(
+      refused("voice.errors.no-speech"),
+    );
+  });
+
+  test("a clip longer than five minutes is 413 clip-too-long", async () => {
+    const { service } = kit({
+      heard: { text: "long", language: "en", durationSeconds: 301 },
+    });
+    await expect(service.transcribeAudio(clip)).rejects.toMatchObject(
+      refused("voice.errors.clip-too-long"),
+    );
+  });
+
+  test("an unavailable server is 503", async () => {
+    const { service } = kit({ heard: new VoiceUnavailable("down") });
+    await expect(service.transcribeAudio(clip)).rejects.toMatchObject(
+      refused("voice.errors.unavailable"),
+    );
+  });
+
+  test("bytes that are not the declared audio are refused", async () => {
+    const { service, log } = kit();
+    await expect(
+      service.transcribeAudio({
+        bytes: new Uint8Array([1, 2, 3]),
+        type: "audio/webm",
+      }),
+    ).rejects.toMatchObject(refused("voice.errors.clip-not-found"));
+    expect(log.sent).toEqual([]);
+  });
+});

@@ -1,6 +1,8 @@
 import type { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { SendMessageInput } from "../../../generated/graphql/resolvers";
+import { invalidInput } from "../../../shared/errors";
+import { wordsIssues } from "../../attachments/attachments.utils";
 import {
   modelUnavailable,
   notEditable,
@@ -15,7 +17,10 @@ import { type RunStartDeps, RunStartService } from "./run-start.service";
 // What the runs need: the start path's, and the reads a send makes first.
 export type RunsDeps = RunStartDeps & {
   messages: Pick<MessagesService, "requireParent" | "find">;
-  attachments: Pick<ConversationAttachments, "require" | "expand" | "prepare">;
+  attachments: Pick<
+    ConversationAttachments,
+    "require" | "expand" | "prepare" | "transcribe"
+  >;
 };
 
 // The sends and stops of a member's runs, for one request: the resolver ran
@@ -56,22 +61,32 @@ export class RunsService {
       input.attachmentIds ?? [],
       conversation._id,
     );
+    const issues = wordsIssues(
+      parent === undefined ? "input.text" : "text",
+      input.text,
+      attachments,
+    );
+    if (issues.length > 0) throw invalidInput(issues);
     return this.start.exchange(conversation, {
       parentId,
-      text: input.text,
+      text: input.text ?? "",
       attachments,
     });
   }
 
   // Edits a message of the member's: a sibling message under the same parent
   // and a new reply, through the send (so its limit, its checks and its claim).
-  async edit(messageId: string, text: string, attachmentIds?: string[] | null) {
+  async edit(
+    messageId: string,
+    text?: string | null,
+    attachmentIds?: string[] | null,
+  ) {
     const message = await this.deps.messages.find(messageId);
     if (message.role !== "user") throw notEditable();
     return this.send(
       {
         conversationId: String(message.conversationId),
-        text,
+        text: text ?? null,
         attachmentIds: attachmentIds ?? [],
       },
       { id: message.parentId },

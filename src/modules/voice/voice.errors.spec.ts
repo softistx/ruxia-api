@@ -8,6 +8,7 @@ import {
   limitedTranscription,
   messageNotReady,
   messageTooLong,
+  noSpeech,
   nothingToSay,
   voiceUnavailable,
 } from "./voice.errors";
@@ -33,11 +34,12 @@ describe("voice errors", () => {
     expect(messageTooLong().extensions["params"]).toEqual({ max: 5000 });
   });
 
-  test("declares its eight codes", () => {
+  test("declares its nine codes", () => {
     expect([...codes]).toEqual([
       "voice.errors.unavailable",
       "voice.errors.clip-not-found",
       "voice.errors.clip-too-long",
+      "voice.errors.no-speech",
       "voice.errors.nothing-to-say",
       "voice.errors.message-not-ready",
       "voice.errors.message-too-long",
@@ -66,5 +68,13 @@ describe("limitedTranscription and limitedSpeech", () => {
   test("let any other failure through", async () => {
     const boom = new Error("boom");
     expect(limitedSpeech(() => Promise.reject(boom))).rejects.toBe(boom);
+  });
+});
+
+describe("noSpeech", () => {
+  test("is 422 voice.errors.no-speech", () => {
+    const error = noSpeech();
+    expect(code(error)).toBe("voice.errors.no-speech");
+    expect(status(error)).toEqual({ status: 422 });
   });
 });

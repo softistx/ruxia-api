@@ -4,12 +4,15 @@ import type { AttachmentDocument, AttachmentPart } from "./attachments.model";
 import {
   countPages,
   isAttachment,
+  isVoice,
   mapLimit,
   modelParts,
   needsBytes,
   partOf,
   readerOf,
   standIn,
+  transcriptsOf,
+  voiceIssues,
 } from "./attachments.utils";
 
 const file = (extra: Partial<AttachmentDocument> = {}) =>
@@ -224,5 +227,36 @@ describe("an image too large to send", () => {
     expect(out[0]).toMatchObject({
       text: expect.stringContaining("too large to send"),
     });
+  });
+});
+
+describe("voice messages", () => {
+  const voice = { ...part("audio", "audio/webm"), transcript: "hello there" };
+
+  test("the model reads the transcript as the member's words, never the file", () => {
+    expect(modelParts(voice, undefined, claude, unread)).toEqual([
+      { type: "text", text: "[Voice message, transcribed]\nhello there" },
+    ]);
+    expect(
+      modelParts(part("audio", "audio/webm"), undefined, claude, data)[0],
+    ).toMatchObject({
+      type: "text",
+    });
+  });
+
+  test("a summary reads the words in place of the name", () => {
+    expect(standIn(voice).text).toBe("[Voice message] hello there");
+  });
+
+  test("finds the voice parts and their words", () => {
+    expect(isVoice(voice)).toBe(true);
+    expect(isVoice(part("pdf", "application/pdf"))).toBe(false);
+    expect(transcriptsOf([{ type: "text" }, voice])).toEqual(["hello there"]);
+  });
+
+  test("a voice message is refused where it is not taken, one issue each", () => {
+    expect(voiceIssues([{ type: "text" }, voice], true)).toEqual([]);
+    expect(voiceIssues([{ type: "text" }, voice], false)).toHaveLength(1);
+    expect(voiceIssues([{ type: "text" }], false)).toEqual([]);
   });
 });

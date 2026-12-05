@@ -30,6 +30,8 @@ export type Exchange = {
   modelId: string;
   // The run's id, made by the send before it claims the run.
   assistantId: ObjectId;
+  // The reply is read aloud: a companion's answer to a voice message.
+  spoken?: boolean;
 } & (
   | {
       parentId: ObjectId | null;
@@ -58,7 +60,10 @@ export const userMessageDoc = (input: {
   conversationId: input.conversationId,
   parentId: input.parentId,
   role: "user" as const,
-  parts: [{ type: "text" as const, text: input.text }, ...input.files],
+  parts: [
+    ...(input.text === "" ? [] : [{ type: "text" as const, text: input.text }]),
+    ...input.files,
+  ],
   searchText: input.text,
   status: "done" as const,
   createdAt: input.at,
@@ -71,6 +76,7 @@ export const assistantMessageDoc = (input: {
   assistantId: ObjectId;
   parentId: ObjectId;
   modelId: string;
+  spoken?: boolean;
   at: Date;
 }) => ({
   _id: input.assistantId,
@@ -79,6 +85,7 @@ export const assistantMessageDoc = (input: {
   parentId: input.parentId,
   role: "assistant" as const,
   modelId: input.modelId,
+  spoken: input.spoken ?? false,
   status: "streaming" as const,
   createdAt: input.at,
 });
