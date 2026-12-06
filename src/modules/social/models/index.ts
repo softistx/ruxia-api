@@ -1,3 +1,4 @@
+export * from "./ai-settings.model";
 export * from "./blocks.model";
 export * from "./cercle-channels.model";
 export * from "./cercles.model";
@@ -7,6 +8,7 @@ export * from "./friend-links.model";
 export * from "./friendships.model";
 export * from "./group-memories.model";
 export * from "./groups.model";
+export * from "./message-translations.model";
 export * from "./presence-settings.model";
 export * from "./profiles.model";
 export * from "./reports.model";

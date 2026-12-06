@@ -33,6 +33,7 @@ export {
 } from "./personas/models";
 export { chunks, projectDocuments, projects } from "./projects/models";
 export {
+  aiSettings,
   blocks,
   cercleChannels,
   cercles,
@@ -42,6 +43,7 @@ export {
   friendships,
   groupMemories,
   groups,
+  messageTranslations,
   presenceSettings,
   profiles,
   reports,

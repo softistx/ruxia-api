@@ -321,6 +321,12 @@ const MEMBER_MUTATIONS = [
   "setCercleMemberRole",
   "updateCercle",
   "updateCercleChannel",
+  "updateAiSettings",
+  "setAutoTranslate",
+  "catchUp",
+  "translateMessages",
+  "suggestReplies",
+  "rewriteDraft",
 ];
 
 describe("the audit covers every administrator mutation", () => {

@@ -8,6 +8,9 @@ import type { ModelsService } from "../models";
 import type { NoticePort } from "../notifications";
 import {
   type AfterGroupSend,
+  AiAssistService,
+  AiRunner,
+  AiSettingsService,
   BlocksService,
   CerclesService,
   DirectService,
@@ -164,6 +167,35 @@ export function socialSide(
     deps.viewer,
   );
   after.run = (group, message) => groupPersonas.react(group, message);
+  const aiSettings = new AiSettingsService(appMongo, deps.viewer);
+  const aiRunner = new AiRunner({
+    models: {
+      candidates: () => shared.modelCatalogue.assistCandidates(),
+      requireAvailable: (id) => shared.modelCatalogue.requireAvailable(id),
+    },
+    adapters: deps.adapters,
+    spend: (ownerId, model, usage) => recorder.record(ownerId, model, usage),
+    withinBudget: (memberId, provider) =>
+      shared.budgets.withinBudget(memberId, provider),
+    warn: (message) => statusWarning("ai-assist", message),
+  });
+  const aiAssist = new AiAssistService(
+    appMongo,
+    groups,
+    graph,
+    aiSettings,
+    aiRunner,
+    {
+      seal: directSealer.seal,
+      unseal: directSealer.unseal,
+      names: ports.names,
+      now: deps.now,
+      // Temporary: ephemeral messages are kept out of the AI helpers here once
+      // they exist.
+      excluded: () => false,
+    },
+    deps.viewer,
+  );
   return {
     direct,
     groups,
@@ -171,6 +203,8 @@ export function socialSide(
     reports,
     groupMessages,
     groupPersonas,
+    aiSettings,
+    aiAssist,
     presence,
     directEvents: deps.directEvents,
     profiles: new ProfilesService(appMongo, graph, ports, deps.viewer),

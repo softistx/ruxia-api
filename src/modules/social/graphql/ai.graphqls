@@ -1,0 +1,118 @@
+"What a catch-up item is."
+enum CatchUpKind {
+  "Something was decided."
+  DECISION
+  "A question addressed to the reader."
+  QUESTION
+  "A message that names the reader."
+  MENTION
+}
+
+"How a draft is rewritten."
+enum RewriteTone {
+  "Warmer and kinder."
+  WARMER
+  "Shorter."
+  SHORTER
+  "Funnier."
+  FUNNIER
+}
+
+"What came of translating a message."
+enum TranslationStatus {
+  "Translated."
+  TRANSLATED
+  "Already in the language: the text is the original."
+  SAME
+  "Its sender refused the processing (or it is kept out): not translated."
+  SKIPPED
+  "No text to translate, or no answer from the model."
+  UNAVAILABLE
+}
+
+"A member's choices for the AI helpers of the messaging."
+type AiSettings {
+  "Whether the member's own messages may be summarised and translated for the others (on until changed)."
+  allowProcessing: Boolean!
+  "The language messages are translated into; null: the interface's language."
+  language: String
+  "The conversations translated automatically."
+  autoTranslate: [ID!]!
+}
+
+"A point of a catch-up, with the message it comes from."
+type AiCatchUpItem {
+  kind: CatchUpKind!
+  "What it says, in the reader's language."
+  text: String!
+  "The message to jump to."
+  messageId: ID!
+}
+
+"A short summary of what the reader missed in a conversation."
+type AiCatchUp {
+  "At most three sentences; empty when there is nothing to summarise."
+  summary: String!
+  items: [AiCatchUpItem!]!
+  "The unread messages of the main list that were looked at (at most 150)."
+  unreadCount: Int!
+  "How many of them were left out (a sender refused the processing)."
+  skipped: Int!
+}
+
+"A message in a language."
+type AiTranslation {
+  messageId: ID!
+  language: String!
+  "The translation; null unless TRANSLATED or SAME."
+  text: String
+  status: TranslationStatus!
+}
+
+extend type Query {
+  "The viewer's choices for the AI helpers."
+  aiSettings: AiSettings!
+}
+
+extend type Mutation {
+  "Changes the AI helper choices; a missing one is left as is, a blank language goes back to the interface's."
+  updateAiSettings(
+    "Whether the viewer's messages may be processed."
+    allowProcessing: Boolean
+    "A language tag such as fr or pt-BR."
+    language: String @constraint(maxLength: 12)
+  ): AiSettings!
+
+  "Turns the automatic translation of a conversation on or off."
+  setAutoTranslate(
+    conversationId: ID! @constraint(maxLength: 80)
+    on: Boolean!
+  ): AiSettings!
+
+  "Summarises what the viewer missed in a conversation (spends from their budget)."
+  catchUp(
+    conversationId: ID! @constraint(maxLength: 80)
+    "The summary's language; the viewer's setting by default."
+    language: String @constraint(maxLength: 12)
+  ): AiCatchUp!
+
+  "Translates up to 40 messages of a conversation; a cached translation is free."
+  translateMessages(
+    conversationId: ID! @constraint(maxLength: 80)
+    messageIds: [ID!]! @constraint(maxItems: 40, maxLength: 40)
+    language: String @constraint(maxLength: 12)
+  ): [AiTranslation!]!
+
+  "Two or three replies the viewer could send. Nothing is sent."
+  suggestReplies(
+    conversationId: ID! @constraint(maxLength: 80)
+    language: String @constraint(maxLength: 12)
+  ): [String!]!
+
+  "The viewer's draft in another tone. Nothing is sent."
+  rewriteDraft(
+    conversationId: ID! @constraint(maxLength: 80)
+    draft: String! @constraint(maxLength: 2000)
+    tone: RewriteTone!
+  ): String!
+}

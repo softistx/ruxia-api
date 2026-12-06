@@ -41,6 +41,9 @@ export const codes = defineCodes("social", [
   "last-channel",
   "invalid-decision",
   "already-reported",
+  "ai-unavailable",
+  "ai-budget",
+  "invalid-language",
 ]);
 
 export const notFound = () => fail("social.errors.not-found", { status: 404 });
@@ -185,3 +188,13 @@ export const invalidDecision = () =>
 // The viewer already has an open report on the same target.
 export const alreadyReported = () =>
   fail("social.errors.already-reported", { status: 409 });
+
+// An AI helper with no model to run it: none enabled and online, or only
+// Claude and the space is 18+.
+export const aiUnavailable = () =>
+  fail("social.errors.ai-unavailable", { status: 503 });
+// An AI helper past the requester's monthly budget.
+export const aiBudget = () => fail("social.errors.ai-budget", { status: 402 });
+// A language that is not a language tag.
+export const invalidLanguage = () =>
+  fail("social.errors.invalid-language", { status: 422, field: "language" });
