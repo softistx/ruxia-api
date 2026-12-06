@@ -150,6 +150,7 @@ describe("models utils", () => {
       unfiltered: false,
       inputPrice: 2,
       outputPrice: 10,
+      promptNote: null,
       samplers: null,
     });
     expect(viewOf(qwen, undefined)).toMatchObject({
