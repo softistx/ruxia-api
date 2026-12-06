@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type AuthApp, authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { setProfile, specProfiles } from "~/profiles";
 import { appMongo, databaseOf } from "../../config/db";
 import { rekeyUsers } from "../../migrations/2026-12-20-clavix-subs.migration";
 import { MembersService } from "./members.service";
@@ -16,7 +17,7 @@ async function onlyAdmin(kit: AuthApp, keep: string) {
 
 async function serviceOf(kit: AuthApp, token: string) {
   const viewer = await sessionViewer(kit, token);
-  return new MembersService(appMongo, kit.auth, viewer);
+  return new MembersService(appMongo, kit.auth, viewer, specProfiles);
 }
 
 const refused = (code: string) => ({ extensions: { code } });
@@ -41,6 +42,44 @@ describe("MembersService", () => {
       { id: admin.userId, name: "Nora" },
       { id: "ghost", name: "" },
     ]);
+  });
+
+  test("names and photos are Clavix's, read live: a change there shows at once, and none is stored", async () => {
+    const kit = authApp();
+    const admin = await signedInAccount(kit, { role: "admin", name: "Nora" });
+    const service = await serviceOf(kit, admin.token);
+    setProfile(admin.userId, {
+      name: "Nora Renamed",
+      picture: "https://id.example.test/p/9.png",
+    });
+    // A fresh service (one request): the name and the photo are the new ones.
+    const again = await serviceOf(kit, admin.token);
+    expect(await again.namesOf([admin.userId])).toEqual([
+      { id: admin.userId, name: "Nora Renamed" },
+    ]);
+    expect(await again.picturesOf([admin.userId])).toEqual([
+      { id: admin.userId, url: "https://id.example.test/p/9.png" },
+    ]);
+    expect(await service.nameOfViewer()).toBeString();
+    const stored = await appMongo.db.members.findOne({ _id: admin.userId });
+    expect(stored).not.toHaveProperty("name");
+    expect(stored).not.toHaveProperty("picture");
+  });
+
+  test("a member Clavix cannot answer for is named by their address", async () => {
+    const kit = authApp();
+    const admin = await signedInAccount(kit, { role: "admin", name: "Nora" });
+    const service = await serviceOf(kit, admin.token);
+    setProfile(admin.userId, { name: null });
+    const [named] = await (await serviceOf(kit, admin.token)).namesOf([
+      admin.userId,
+    ]);
+    expect(named?.name).toBe(
+      (await appMongo.db.members.findOne({ _id: admin.userId }))?.email.split(
+        "@",
+      )[0],
+    );
+    expect(service).toBeDefined();
   });
 
   test("roster lists every member's id and name, and nothing else", async () => {

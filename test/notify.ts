@@ -11,13 +11,9 @@ import {
   createRender,
   type NoticeType,
 } from "../src/modules/notifications";
+import { specNames } from "./profiles";
 
-const memberNamesOf = async (ids: readonly string[]) => {
-  const found = await appMongo.db.members.findMany({
-    filter: { _id: { $in: [...ids] } },
-  });
-  return found.map((m) => ({ id: m._id, name: m.name }));
-};
+const memberNamesOf = specNames;
 
 export const SPEC_ISS = "http://localhost:3100";
 

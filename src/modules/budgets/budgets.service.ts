@@ -3,6 +3,7 @@ import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import type { Background } from "../../shared/background";
 import { monthOf, windowOf } from "../../shared/months";
+import { fallbackName } from "../members";
 import { exhausted } from "./budgets.errors";
 import type {
   AlertHook,
@@ -236,7 +237,13 @@ export class BudgetsService {
       .db.budgetAlerts.findFirst({ memberId, month });
     if (existing !== undefined) return;
     const member = await this.deps.members.find(memberId);
-    const message = alertMail(member, alert, this.deps.mail.from);
+    // The name is Clavix's, read live.
+    const [named] = await this.deps.members.namesOf([memberId]);
+    const message = alertMail(
+      { ...member, name: named?.name || fallbackName(member.email) },
+      alert,
+      this.deps.mail.from,
+    );
     if (!(await this.record(alert, this.deps.now()))) return;
     const { background, mail, onAlert } = this.deps;
     background.run("budget alert mail", () => mail.mailer.send(message));

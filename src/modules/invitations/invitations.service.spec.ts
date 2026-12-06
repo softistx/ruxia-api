@@ -9,7 +9,6 @@ import {
 import { sessionViewer } from "~/execute";
 import { noClavixUsers } from "../../config/clavix-users";
 import { appMongo } from "../../config/db";
-import { type MemberRenamer, memberRenamer } from "../members";
 import type { InvitationPorts } from "./invitations.integrity";
 import { InvitationsService } from "./invitations.service";
 
@@ -33,7 +32,6 @@ async function adminService(kit: AuthApp) {
     unlimited,
     noClavixUsers,
     () => kit.clock.now(),
-    memberRenamer(appMongo),
     ports,
   );
   return { admin, service };
@@ -47,7 +45,6 @@ const anonymousService = (kit: AuthApp) =>
     unlimited,
     noClavixUsers,
     () => kit.clock.now(),
-    memberRenamer(appMongo),
     ports,
   );
 
@@ -58,12 +55,10 @@ const inviteeService = (
     sub,
     email,
     verified = true,
-    rename = memberRenamer(appMongo),
   }: {
     sub: string;
     email: string;
     verified?: boolean;
-    rename?: MemberRenamer;
   },
 ) =>
   new InvitationsService(
@@ -95,7 +90,6 @@ const inviteeService = (
       }),
     },
     () => kit.clock.now(),
-    rename,
     ports,
   );
 
@@ -183,12 +177,14 @@ describe("InvitationsService", () => {
     });
     const sub = uuidv7();
     const invitee = inviteeService(kit, { sub, email });
-    const viewer = await invitee.accept(token, "  Nora  ");
-    expect(viewer).toMatchObject({ id: sub, name: "Nora", role: "admin" });
+    const viewer = await invitee.accept(token);
+    expect(viewer).toMatchObject({ id: sub, role: "admin" });
     const member = await appMongo.db.members.find({ email }).toArray();
-    expect(member[0]).toMatchObject({ _id: sub, name: "Nora" });
+    expect(member[0]).toMatchObject({ _id: sub, email });
+    // The name is Clavix's: no copy of it is stored.
+    expect(member[0]).not.toHaveProperty("name");
     expect((await kit.auth.accounts.findUser(sub))?.email).toBe(email);
-    await expect(invitee.accept(token, "Nora")).rejects.toMatchObject(
+    await expect(invitee.accept(token)).rejects.toMatchObject(
       refused("invitations.errors.already-member"),
     );
   });
@@ -204,14 +200,13 @@ describe("InvitationsService", () => {
     await expect(
       inviteeService(kit, { sub: uuidv7(), email, verified: false }).accept(
         token,
-        "Nora",
       ),
     ).rejects.toMatchObject(mismatch);
     await expect(
       inviteeService(kit, {
         sub: uuidv7(),
         email: uniqueEmail("other"),
-      }).accept(token, "Nora"),
+      }).accept(token),
     ).rejects.toMatchObject(mismatch);
     expect(await anonymousService(kit).preview(token)).toMatchObject({ email });
   });
@@ -231,21 +226,7 @@ describe("InvitationsService", () => {
 
   test("accepting needs a signed-in viewer", async () => {
     const kit = authApp();
-    await expect(
-      anonymousService(kit).accept("token", "Nora"),
-    ).rejects.toThrow();
-  });
-
-  test("a blank name is a validation issue", async () => {
-    const kit = authApp();
-    const { service } = await adminService(kit);
-    const email = uniqueEmail("blank");
-    await service.invite(email, "member");
-    await kit.auth.background.settled();
-    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
-    await expect(
-      inviteeService(kit, { sub: uuidv7(), email }).accept(token, "   "),
-    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    await expect(anonymousService(kit).accept("token")).rejects.toThrow();
   });
 
   test("a refused acceptance removes the account it made; a failure after it keeps the account and the member", async () => {
@@ -277,10 +258,7 @@ describe("InvitationsService", () => {
     });
     const sub = uuidv7();
     await expect(
-      inviteeService({ ...kit, auth: refusing }, { sub, email }).accept(
-        token,
-        "Nora",
-      ),
+      inviteeService({ ...kit, auth: refusing }, { sub, email }).accept(token),
     ).rejects.toThrow("accept refused");
     expect(await kit.auth.accounts.findUser(sub)).toBeNull();
 
@@ -290,10 +268,7 @@ describe("InvitationsService", () => {
     const viewer = await inviteeService(kit, {
       sub: kept,
       email,
-      rename: async () => {
-        throw new Error("the member write failed");
-      },
-    }).accept(token, "Nora");
+    }).accept(token);
     expect(viewer).toMatchObject({ id: kept, role: "member" });
     expect(await kit.auth.accounts.findUser(kept)).not.toBeNull();
     expect(await appMongo.db.members.count({ _id: kept })).toBe(1);
@@ -305,9 +280,8 @@ describe("InvitationsService", () => {
         unlimited,
         noClavixUsers,
         () => kit.clock.now(),
-        memberRenamer(appMongo),
         ports,
-      ).accept(token, "Nora"),
+      ).accept(token),
     ).rejects.toMatchObject(refused("invitations.errors.already-member"));
   });
 
@@ -326,7 +300,7 @@ describe("InvitationsService", () => {
     const viewer = await inviteeService(kit, {
       sub: resumed,
       email: second,
-    }).accept(again, "Nora");
+    }).accept(again);
     expect(viewer).toMatchObject({ id: resumed, role: "member" });
   });
 
@@ -339,8 +313,8 @@ describe("InvitationsService", () => {
     const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
     const sub = uuidv7();
     const results = await Promise.allSettled([
-      inviteeService(kit, { sub, email }).accept(token, "Nora"),
-      inviteeService(kit, { sub, email }).accept(token, "Nora"),
+      inviteeService(kit, { sub, email }).accept(token),
+      inviteeService(kit, { sub, email }).accept(token),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await kit.auth.roles.roleOf(sub)).toBe("member");
@@ -384,12 +358,10 @@ describe("InvitationsService", () => {
           : Reflect.get(target, key),
     });
     const invitee = inviteeService({ ...kit, auth: flaky }, { sub, email });
-    await expect(invitee.accept(token, "Nora")).rejects.toThrow(
-      "onJoined failed",
-    );
+    await expect(invitee.accept(token)).rejects.toThrow("onJoined failed");
     expect(await kit.auth.accounts.findUser(sub)).toBeNull();
     expect(await kit.auth.roles.roleOf(sub)).toBeNull();
-    const viewer = await invitee.accept(token, "Nora");
+    const viewer = await invitee.accept(token);
     expect(viewer).toMatchObject({ id: sub, role: "member" });
     expect(await appMongo.db.members.count({ _id: sub })).toBe(1);
   });

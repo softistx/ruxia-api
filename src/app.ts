@@ -14,6 +14,10 @@ import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
 import { withClavix } from "./config/clavix";
+import {
+  type ClavixProfiles,
+  serverClavixProfiles,
+} from "./config/clavix-profiles";
 import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
 import { serverClavixWebhooks } from "./config/clavix-webhooks";
 import { appMongo, closeDatabases } from "./config/db";
@@ -48,7 +52,6 @@ import {
 } from "./modules/conversations";
 import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
-import { memberProfiler } from "./modules/members";
 import type { StatusStore } from "./modules/models";
 import type { NoticeType } from "./modules/notifications";
 import { AvatarsService } from "./modules/personas";
@@ -133,6 +136,9 @@ export type AppOptions = BaseOptions &
     voice?: VoicePorts;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
+    // Members' names and photos, read live from Clavix: over `clavixUsers`
+    // with a five-minute cache by default.
+    clavixProfiles?: ClavixProfiles;
     // The direct messages' live events: `serverDirectEvents` by default.
     directEvents?: DirectEvents;
     // The notices' delivery: `serverNotify` by default.
@@ -172,6 +178,8 @@ export function createApp(options: AppOptions = {}) {
   const { runtime, observers, heartbeatMs } = runTransport(options);
   const cataloguesReady = options.catalogues ?? cataloguesLoaded;
   const clavixUsers = options.clavixUsers ?? serverClavixUsers();
+  const clavixProfiles =
+    options.clavixProfiles ?? serverClavixProfiles(clavixUsers);
   const directEvents = options.directEvents ?? serverDirectEvents;
   const servicesOf = servicesFactory({
     auth,
@@ -189,6 +197,7 @@ export function createApp(options: AppOptions = {}) {
     mcp,
     voice,
     clavixUsers,
+    clavixProfiles,
     directEvents,
     notify: options.notify ?? serverNotify,
     noticeIss: issuer,
@@ -197,8 +206,7 @@ export function createApp(options: AppOptions = {}) {
   const webhooks =
     options.clavixWebhooks ??
     serverClavixWebhooks({
-      users: clavixUsers,
-      profile: memberProfiler(appMongo),
+      profiles: clavixProfiles,
       isMember: async (sub) =>
         (await appMongo.db.members.count({
           _id: sub,

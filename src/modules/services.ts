@@ -28,7 +28,12 @@ export { avatarMaturity, type ServiceDeps };
 // address). Modules join with their slices.
 export function services(deps: ServiceDeps) {
   const limit = deps.throttle.client(deps.clientIp);
-  const members = new MembersService(appMongo, deps.auth, deps.viewer);
+  const members = new MembersService(
+    appMongo,
+    deps.auth,
+    deps.viewer,
+    deps.clavixProfiles,
+  );
   // The team's settings the other modules read: the purge delay and the
   // default model.
   const teamDefaults = new TeamDefaults(appMongo);

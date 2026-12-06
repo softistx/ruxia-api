@@ -37,31 +37,17 @@ export function settingsView(member: MemberDocument) {
   };
 }
 
-// What Clavix says of a user's profile.
-export interface ClavixProfile {
-  name: string | null;
-  givenName: string | null;
-  familyName: string | null;
-  picture: string | null;
+// What a member is called when Clavix gives no name (it is unreachable, or the
+// account has none): the part of the address before the `@`.
+export function fallbackName(email: string) {
+  const local = email.split("@")[0]?.trim();
+  return local ? local : email;
 }
 
-// The update that makes a member's copy of the profile Clavix's. The name
-// follows Clavix when it has one (never blanked); the given and family names
-// and the picture follow it exactly, a removed picture included. The picture
-// is kept only when it is an http(s) URL. The language stays the member's own
-// setting (updateMemberSettings), never overwritten from Clavix's locale.
-export function profilePatch(profile: ClavixProfile) {
-  const name = profile.name?.trim();
-  return {
-    ...(name ? { name: name.slice(0, 200) } : {}),
-    givenName: profile.givenName?.trim().slice(0, 200) || null,
-    familyName: profile.familyName?.trim().slice(0, 200) || null,
-    picture: httpUrlOf(profile.picture),
-  };
-}
-
-function httpUrlOf(value: string | null) {
-  if (!value || value.length > 2000 || !URL.canParse(value)) return null;
-  const { protocol } = new URL(value);
-  return protocol === "https:" || protocol === "http:" ? value : null;
+// The name to show: Clavix's live one, else the fallback.
+export function displayName(
+  profile: { name: string | null } | null | undefined,
+  email: string,
+) {
+  return profile?.name?.trim() || fallbackName(email);
 }

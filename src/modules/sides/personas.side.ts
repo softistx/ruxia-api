@@ -24,7 +24,9 @@ export type PersonasShared = {
 
 // The personas and their nicknames, for a request.
 export function personasSide(deps: ServiceDeps, shared: PersonasShared) {
-  const nicknames = new NicknamesService(appMongo, deps.viewer);
+  const nicknames = new NicknamesService(appMongo, deps.viewer, () =>
+    shared.members.nameOfViewer(),
+  );
   const personas = new PersonasService(
     appMongo,
     shared.modelCatalogue,

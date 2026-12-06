@@ -26,24 +26,11 @@ import type { SocialPorts } from "../src/modules/social/social.integrity";
 import { type AuthApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
 import { recordedNotices } from "./notify";
+import { specNames, specPictures } from "./profiles";
 
-// The members' names read straight from the collection, as the real port does.
-export const memberNames: SocialPorts["names"] = async (ids) => {
-  const found = await appMongo.db.members.findMany({
-    filter: { _id: { $in: [...ids] } },
-  });
-  const names = new Map(found.map((m) => [m._id, m.name]));
-  return ids.map((id) => ({ id, name: names.get(id) ?? "" }));
-};
-
-// The picture URLs read straight from the collection, as the real port does.
-export const memberPictures: SocialPorts["pictures"] = async (ids) => {
-  const found = await appMongo.db.members.findMany({
-    filter: { _id: { $in: [...ids] } },
-  });
-  const urls = new Map(found.map((m) => [m._id, m.picture]));
-  return ids.map((id) => ({ id, url: urls.get(id) ?? null }));
-};
+// The members' names and pictures, as the spec registry has them.
+export const memberNames: SocialPorts["names"] = specNames;
+export const memberPictures: SocialPorts["pictures"] = specPictures;
 
 // The social services of one signed-in member, over a real account. `limit`
 // stands for the member's social bucket (unlimited by default).

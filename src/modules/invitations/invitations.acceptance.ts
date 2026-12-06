@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
-import type { ClavixUser, ClavixUsers } from "../../config/clavix-users";
+import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
-import { fail, invalid } from "../../shared/errors";
+import { fail } from "../../shared/errors";
 import { authCall } from "../accounts";
-import type { MemberProfiler, MemberRenamer } from "../members";
 import { alreadyMember, emailMismatch } from "./invitations.errors";
 import { sameEmail } from "./invitations.utils";
 
@@ -14,14 +13,9 @@ export interface Acceptance {
   mongo: AppMongo;
   auth: Pick<Auth, "accounts" | "roles">;
   clavixUsers: ClavixUsers;
-  rename: MemberRenamer;
   // Makes the inviter and the invitee friends.
   befriend: (inviterId: string, memberId: string) => Promise<void>;
-  // The profile Clavix keeps, stored once the member exists (optional).
-  profile?: MemberProfiler | undefined;
 }
-
-type Account = Parameters<Auth["accounts"]["user"]["update"]>[0];
 
 // One acceptance (the service serialises them by `sub`). Only a refusal of the
 // acceptance itself removes the account, and only one this call made (its role
@@ -31,7 +25,6 @@ export async function acceptOnce(
   deps: Acceptance,
   viewer: Viewer,
   token: string,
-  rawName?: string | null,
 ): Promise<Viewer> {
   // A member who sends the token again (a retry after the answer was lost) is
   // told so, not that the used token is invalid.
@@ -40,12 +33,7 @@ export async function acceptOnce(
     movedTo: { $exists: false },
   });
   if (member > 0) throw alreadyMember();
-  const { email, name, preview, known } = await verified(
-    deps,
-    viewer,
-    token,
-    rawName,
-  );
+  const { email, name, preview } = await verified(deps, viewer, token);
   const { account, resuming } = await eligible(deps, viewer, email, preview);
   let inviter: string | null = null;
   try {
@@ -61,13 +49,11 @@ export async function acceptOnce(
     if (!resuming) await discard(deps, account.id);
     throw error;
   }
-  const saved = await saveName(deps, account, name, preview);
-  await saveProfile(deps, viewer.id, known, saved);
   await befriendInviter(deps, inviter, account.id);
   return {
     ...viewer,
     email,
-    name: saved,
+    name,
     emailVerified: true,
     role: await deps.auth.roles.roleOf(account.id),
   };
@@ -75,12 +61,7 @@ export async function acceptOnce(
 
 // The invitation of the token and the name to keep, once Clavix says the
 // viewer's verified address is the invitation's.
-async function verified(
-  deps: Acceptance,
-  viewer: Viewer,
-  token: string,
-  rawName?: string | null,
-) {
+async function verified(deps: Acceptance, viewer: Viewer, token: string) {
   const preview = await authCall(() =>
     deps.auth.accounts.invitations.preview(token),
   );
@@ -91,11 +72,10 @@ async function verified(
   if (!known.emailVerified || !sameEmail(known.email, preview.email)) {
     throw emailMismatch();
   }
-  const name = (rawName ?? known.name ?? preview.name).trim();
-  if (name === "") {
-    throw invalid([{ path: "name", code: "validation.errors.required" }]);
-  }
-  return { email: preview.email, name, preview: preview.name, known };
+  // The name is Clavix's, read now and kept nowhere: the account holds the
+  // invitation's own name, and every screen reads the live one.
+  const name = (known.name ?? "").trim() || preview.name.trim();
+  return { email: preview.email, name, preview: preview.name };
 }
 
 // The account of this `sub` (a password nobody knows: the janus acceptance
@@ -123,26 +103,6 @@ async function eligible(
   return { account, resuming: false };
 }
 
-// The name is best-effort and idempotent: a failure is logged and the member
-// keeps the invitation's name until it is changed.
-async function saveName(
-  deps: Acceptance,
-  account: Account,
-  name: string,
-  fallback: string,
-) {
-  try {
-    const user = await authCall(() =>
-      deps.auth.accounts.user.update(account, { name }),
-    );
-    await deps.rename(user.id, name);
-    return name;
-  } catch (error) {
-    console.error("invitation accepted, name not saved", error);
-    return fallback;
-  }
-}
-
 // Removes an account this call made: janus deletes its role tuples with it.
 async function discard(deps: Acceptance, id: string) {
   try {
@@ -165,20 +125,5 @@ async function befriendInviter(
     await deps.befriend(inviter, memberId);
   } catch (error) {
     console.error("invitation accepted, friendship not made", error);
-  }
-}
-
-// The profile Clavix keeps beside the name the member chose: best-effort, a
-// failure is logged and the webhook brings it later.
-async function saveProfile(
-  deps: Acceptance,
-  sub: string,
-  known: ClavixUser,
-  name: string,
-) {
-  try {
-    await deps.profile?.(sub, { ...known, name });
-  } catch (error) {
-    console.error("invitation accepted, profile not saved", error);
   }
 }

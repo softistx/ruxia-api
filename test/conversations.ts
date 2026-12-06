@@ -89,6 +89,7 @@ import { sessionViewer } from "./execute";
 import { avatarMaturityOf, maturityOf } from "./maturity";
 import { mcpServiceOf, noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
+import { specProfiles } from "./profiles";
 import { noWebSearch } from "./web-search";
 
 export const sonnet = "claude-sonnet-5-5";
@@ -226,7 +227,7 @@ function servicesOfMember(
   );
   // The budgets, over the real spend, as the registry wires them: a member
   // with the default budget (20 USD) and the kit's memory mailer.
-  const members = new MembersService(appMongo, kit.auth, viewer);
+  const members = new MembersService(appMongo, kit.auth, viewer, specProfiles);
   const memory = new MemoryService(appMongo, core.personas, members, viewer);
   const actions = new ActionsService(
     appMongo,

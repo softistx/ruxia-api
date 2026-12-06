@@ -26,3 +26,19 @@ export const models = defineCache({
     ),
   }) satisfies z.ZodType<OllamaStatus>,
 });
+
+// What Clavix says of a member's profile, under `ruxia:profiles:<sub>`
+// (src/config/clavix-profiles.ts): read live, kept at most five minutes, and
+// cleared by Clavix's webhooks. `found: false` is a user Clavix no longer has.
+export const profiles = defineCache({
+  name: "profiles",
+  key: (sub: string) => sub,
+  ttl: 300,
+  schema: z.object({
+    found: z.boolean(),
+    name: z.string().nullable(),
+    givenName: z.string().nullable(),
+    familyName: z.string().nullable(),
+    picture: z.string().nullable(),
+  }),
+});
