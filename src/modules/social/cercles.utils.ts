@@ -5,6 +5,7 @@ import type {
   ReportReason,
   ReportStatus,
 } from "./cercles.rules";
+import type { EphemeralTimer } from "./ephemeral.rules";
 import type { GroupColor } from "./groups.rules";
 import type { ProfileView } from "./social.utils";
 
@@ -55,6 +56,7 @@ export type CercleChannelView = {
   lastMessageAt: Date | null;
   unreadCount: number;
   muted: boolean;
+  ephemeral: EphemeralTimer;
 };
 
 export type CercleInviteView = { token: string; expiresAt: Date };

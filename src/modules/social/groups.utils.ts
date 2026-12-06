@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { EphemeralTimer } from "./ephemeral.rules";
 import type { GroupColor, GroupRole } from "./groups.rules";
 import type { GroupDocument } from "./models";
 import type { ProfileView } from "./social.utils";
@@ -16,6 +17,7 @@ export type GroupView = {
   lastMessageAt: Date | null;
   unreadCount: number;
   muted: boolean;
+  ephemeral: EphemeralTimer;
 };
 
 export type GroupMemberView = {

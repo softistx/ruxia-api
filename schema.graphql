@@ -470,6 +470,8 @@ A text channel of a Cercle. Its messages are read and written like a group's (`g
 type CercleChannel {
   """Its Cercle."""
   cercleId: ID!
+  """The disappearing-message timer applied to the new messages."""
+  ephemeral: EphemeralTimer!
   """The channel's id, which is also the id of its thread."""
   id: ID!
   """The last message; null for a new channel."""
@@ -791,6 +793,8 @@ A one-to-one conversation with a friend, in the member's inbox beside the person
 type DirectConversation {
   """Whether the member may send (the two are still friends)."""
   canSend: Boolean!
+  """The disappearing-message timer applied to the new messages."""
+  ephemeral: EphemeralTimer!
   """The conversation's id."""
   id: ID!
   """The last message; null for a new conversation."""
@@ -823,6 +827,10 @@ type DirectMessage {
   deleted: Boolean!
   """When it was last edited; null when never."""
   editedAt: DateTime
+  """
+  When the message disappears (its conversation's timer, or a view-once message's longest life); null when it stays.
+  """
+  expiresAt: DateTime
   """The message's id."""
   id: ID!
   """Text or voice."""
@@ -839,6 +847,8 @@ type DirectMessage {
   personaId: ID
   """Whether it is pinned in the conversation."""
   pinned: Boolean!
+  """The poll of a `POLL` message; null for any other."""
+  poll: Poll
   """The reactions."""
   reactions: [DirectReaction!]!
   """
@@ -860,6 +870,14 @@ type DirectMessage {
   """A voice message's transcript; null when none."""
   transcript: String
   """
+  Whether it is a view-once message: shown once to each recipient, then gone for them.
+  """
+  viewOnce: Boolean!
+  """
+  On a view-once message the viewer did not write: whether they already opened it. Its text and clip stay hidden until `openViewOnce`.
+  """
+  viewOnceOpened: Boolean!
+  """
   A voice message's media key in `voice-clips` (read through `/media/voice-clips/<key>`); null otherwise.
   """
   voiceKey: String
@@ -869,6 +887,8 @@ type DirectMessage {
 
 """What a direct message holds."""
 enum DirectMessageKind {
+  """A poll: its question and options are in the message's `poll`."""
+  POLL
   """Text."""
   TEXT
   """A voice message, with its transcript when there is one."""
@@ -939,6 +959,16 @@ scalar EmailAddress
 
 """One emoji, such as 👍."""
 scalar Emoji @specifiedBy(url: "https://www.unicode.org/reports/tr51/")
+
+"""How long the messages of a conversation last before they disappear."""
+enum EphemeralTimer {
+  """Messages disappear 24 hours after they are sent."""
+  DAY
+  """Messages stay."""
+  OFF
+  """Messages disappear 7 days after they are sent."""
+  WEEK
+}
 
 """
 The API's error messages in one language, for a client that words refusals itself.
@@ -1241,6 +1271,8 @@ type Group {
   adultsOnly: Boolean!
   """Its colour (the group has no photo)."""
   color: GroupColor!
+  """The disappearing-message timer applied to the new messages."""
+  ephemeral: EphemeralTimer!
   """The group's id."""
   id: ID!
   """The last message; null for a new group."""
@@ -2238,6 +2270,13 @@ type Mutation {
     id: ID! @constraint(maxLength: 100)
   ): ID!
   """
+  Cancels a scheduled message that was not sent. Answers its id. 404 `social.errors.not-found`.
+  """
+  cancelScheduledMessage(
+    """The scheduled message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): ID!
+  """
   Summarises what the viewer missed in a conversation (spends from their budget).
   """
   catchUp(
@@ -2260,6 +2299,11 @@ type Mutation {
     """The Cercle's id."""
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
+  """Closes a poll now (its maker, or a group admin)."""
+  closePoll(
+    """The poll message's id."""
+    messageId: ID! @constraint(maxLength: 40)
+  ): Poll!
   """
   Confirms a pending action and applies it now; answers it with its outcome. A
   second confirm answers the stored outcome and runs nothing. 404
@@ -2367,6 +2411,25 @@ type Mutation {
     """The persona."""
     input: CreatePersonaInput!
   ): Persona!
+  """
+  Makes a poll in a direct conversation, a group or a channel and sends it as a message. 422 `social.errors.invalid-poll`.
+  """
+  createPoll(
+    """Whether who voted what is hidden."""
+    anonymous: Boolean = false
+    """When it closes by itself, between 1 minute and 30 days from now."""
+    closesAt: DateTime
+    """Whether a member may choose several options."""
+    multiple: Boolean = false
+    """The options, 2 to 10, each up to 80 characters."""
+    options: [String!]! @constraint(maxItems: 10, maxLength: 80)
+    """The question, up to 200 characters."""
+    question: String! @constraint(maxLength: 200)
+    """Where it goes."""
+    target: SocialTarget!
+    """The conversation's, group's or channel's id."""
+    targetId: ID! @constraint(maxLength: 80)
+  ): DirectMessage!
   """
   Creates a project. 409 `projects.errors.too-many` past 50 projects; `name` is
   refused when blank and `instructions` past 4000 characters.
@@ -2752,6 +2815,20 @@ type Mutation {
     memberId: ID! @constraint(maxLength: 64)
   ): DirectConversation!
   """
+  Opens a view-once message of a direct conversation that the viewer did not write: answers its content once, then it is gone for them. 410 `social.errors.view-once-gone`.
+  """
+  openDirectViewOnce(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
+  """
+  Opens a view-once message of a group or channel that the viewer did not write: answers its content once, then it is gone for them. 410 `social.errors.view-once-gone`.
+  """
+  openGroupViewOnce(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
+  """
   Pins or unpins a message for both members, 20 at most. 409 `social.errors.pins-full`.
   """
   pinDirectMessage(
@@ -3078,6 +3155,21 @@ type Mutation {
     tone: RewriteTone!
   ): String!
   """
+  Schedules a text message, between 1 minute and 30 days ahead, 50 waiting at most. 422 `social.errors.invalid-schedule`, 409 `social.errors.schedule-full`.
+  """
+  scheduleMessage(
+    """The text, up to 4000 characters."""
+    body: String! @constraint(maxLength: 4000)
+    """The message answered."""
+    replyToId: ID @constraint(maxLength: 40)
+    """When to send it."""
+    sendAt: DateTime!
+    """Where it goes."""
+    target: SocialTarget!
+    """The conversation's, group's or channel's id."""
+    targetId: ID! @constraint(maxLength: 80)
+  ): ScheduledMessage!
+  """
   Sends a text message, optionally an answer to another. 403 `social.errors.not-friends`, 404 `social.errors.not-found` or `social.errors.message-not-found`, 422 `social.errors.empty-message`.
   """
   sendDirectMessage(
@@ -3087,6 +3179,10 @@ type Mutation {
     conversationId: ID! @constraint(maxLength: 80)
     """The message answered."""
     replyToId: ID @constraint(maxLength: 40)
+    """
+    Send it as a view-once message: shown once to each recipient, then gone for them.
+    """
+    viewOnce: Boolean
   ): DirectMessage!
   """
   Sends a voice message from a `voice-clips` upload of the member (webm, ogg, mp4, mpeg or wav). The clip is given to the conversation so both read it. 422 `social.errors.voice-unavailable`.
@@ -3100,6 +3196,10 @@ type Mutation {
     replyToId: ID @constraint(maxLength: 40)
     """Its length in seconds, up to 300."""
     seconds: Int! @constraint(min: 0, max: 300)
+    """
+    Send it as a view-once message: shown once to each recipient, then gone for them.
+    """
+    viewOnce: Boolean
   ): DirectMessage!
   """
   Sends a text message to the group, optionally an answer, optionally in a thread. `@handle` names a member or a persona.
@@ -3113,6 +3213,10 @@ type Mutation {
     replyToId: ID @constraint(maxLength: 40)
     """The root message of the thread this answers in."""
     threadRootId: ID @constraint(maxLength: 40)
+    """
+    Send it as a view-once message: shown once to each recipient, then gone for them.
+    """
+    viewOnce: Boolean
   ): DirectMessage!
   """Sends a voice message from a `voice-clips` upload of the member."""
   sendGroupVoice(
@@ -3126,6 +3230,10 @@ type Mutation {
     seconds: Int! @constraint(min: 0, max: 300)
     """The root message of the thread this answers in."""
     threadRootId: ID @constraint(maxLength: 40)
+    """
+    Send it as a view-once message: shown once to each recipient, then gone for them.
+    """
+    viewOnce: Boolean
   ): DirectMessage!
   """
   Sends a message and starts the run that answers it. 404
@@ -3227,6 +3335,15 @@ type Mutation {
     monthlyUsd: Float! @constraint(min: 0, max: 100000)
   ): BudgetSettings!
   """
+  Sets the disappearing-message timer of a direct conversation (either member). It applies to the new messages.
+  """
+  setDirectEphemeral(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The timer."""
+    timer: EphemeralTimer!
+  ): DirectConversation!
+  """
   Tells the other member the viewer is typing or stopped; nothing is stored. Answers true.
   """
   setDirectTyping(
@@ -3240,6 +3357,15 @@ type Mutation {
     """The duration."""
     mode: GhostMode!
   ): PresenceSettings!
+  """
+  Sets the timer of a group or a Cercle channel (an admin or moderator). It applies to the new messages. Answers the timer now set. 403 `social.errors.not-admin`.
+  """
+  setGroupEphemeral(
+    """The group's or channel's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The timer."""
+    timer: EphemeralTimer!
+  ): EphemeralTimer!
   """
   Promotes or demotes a member (an admin). 409 `social.errors.last-admin` when it would leave no admin.
   """
@@ -3634,6 +3760,15 @@ type Mutation {
     """What to change."""
     input: UpdateProjectInput!
   ): Project!
+  """
+  Sets the viewer's vote (an empty list withdraws it). 409 `social.errors.poll-closed`, 422 `social.errors.invalid-poll`.
+  """
+  votePoll(
+    """The poll message's id."""
+    messageId: ID! @constraint(maxLength: 40)
+    """The chosen option ids; one unless the poll allows several."""
+    optionIds: [ID!]! @constraint(maxItems: 10, maxLength: 40)
+  ): Poll!
 }
 
 """A member's own invitations and what is left of their quota."""
@@ -4148,6 +4283,46 @@ enum PersonaVisibility {
 
 """A phone number in E.164 form, such as +33612345678."""
 scalar PhoneNumber @specifiedBy(url: "https://www.itu.int/rec/T-REC-E.164")
+
+"""A poll in a conversation, group or channel; its results are live."""
+type Poll {
+  """Whether who voted what is hidden."""
+  anonymous: Boolean!
+  """Whether it is closed (by hand or by its time): votes are refused."""
+  closed: Boolean!
+  """
+  When it closes by itself; null when it stays open until closed by hand.
+  """
+  closesAt: DateTime
+  """The conversation, group or channel it is in."""
+  conversationId: ID!
+  """Who made it."""
+  creatorId: ID!
+  """The id of the poll's message."""
+  messageId: ID!
+  """Whether a member may choose several options."""
+  multiple: Boolean!
+  """The options, in order."""
+  options: [PollOption!]!
+  """The question."""
+  question: String!
+  """How many members voted."""
+  voters: Int!
+}
+
+"""One option of a poll, with its live result."""
+type PollOption {
+  """The option's id."""
+  id: ID!
+  """Whether the viewer chose it."""
+  mine: Boolean!
+  """Its text."""
+  text: String!
+  """Who chose it; null in an anonymous poll."""
+  voterIds: [ID!]
+  """How many members chose it."""
+  votes: Int!
+}
 
 """A TCP or UDP port number, from 0 to 65535."""
 scalar Port
@@ -4777,6 +4952,23 @@ type Query {
   ): Project!
   """The member's live projects, most recently changed first, at most 50."""
   projects: [Project!]!
+  """The viewer's scheduled messages that wait or failed, the next first."""
+  scheduledMessages: [ScheduledMessage!]!
+  """
+  Searches people, conversations, Cercles and messages. A query under 2 characters finds nothing. Message words are matched whole, accents and case ignored.
+  """
+  search(
+    """Only the messages sent after this time."""
+    after: DateTime
+    """Only the messages sent before this time."""
+    before: DateTime
+    """Only the messages of this conversation, group or channel."""
+    conversationId: ID @constraint(maxLength: 80)
+    """Only the messages this member wrote."""
+    fromMemberId: ID @constraint(maxLength: 64)
+    """What to look for, up to 100 characters."""
+    query: String! @constraint(maxLength: 100)
+  ): SearchResult!
   """A free pseudo made from the member's name."""
   suggestedHandle: String!
   """
@@ -4990,6 +5182,102 @@ type SamplerSetting {
   value: Float!
 }
 
+"""A text message the viewer scheduled."""
+type ScheduledMessage {
+  """The text."""
+  body: String!
+  """
+  The error code of the refusal that stopped it (`social.errors.…`); null otherwise.
+  """
+  failure: String
+  """Its id."""
+  id: ID!
+  """When it will be sent."""
+  sendAt: DateTime!
+  """Where it stands."""
+  status: ScheduledStatus!
+  """Where it goes."""
+  target: SocialTarget!
+  """The conversation, group or channel it goes to."""
+  targetId: ID!
+}
+
+"""What became of a scheduled message."""
+enum ScheduledStatus {
+  """Cancelled by its sender."""
+  CANCELLED
+  """
+  Refused when its time came (the code says why); it stays listed until cancelled.
+  """
+  FAILED
+  """Waiting for its time."""
+  PENDING
+  """Sent."""
+  SENT
+}
+
+"""A message found by a search."""
+type SearchMessage {
+  """Its conversation, group or channel."""
+  conversationId: ID!
+  """When it was sent."""
+  createdAt: DateTime!
+  """What the conversation is."""
+  kind: SearchSpaceKind!
+  """The message's id."""
+  messageId: ID!
+  """Text or voice (its transcript is searched)."""
+  messageKind: DirectMessageKind!
+  """Who wrote it."""
+  senderId: ID!
+  """Their name."""
+  senderName: String!
+  """The words found, with a little around them."""
+  snippet: String!
+  """The conversation's name."""
+  spaceName: String!
+}
+
+"""
+What a search found: only what the viewer may see. Ephemeral messages and 18+ spaces (for a member not confirmed adult) are never searched.
+"""
+type SearchResult {
+  """Public Cercles, and the viewer's own."""
+  cercles: [CercleCard!]!
+  """Messages containing every word of the query, newest first."""
+  messages: [SearchMessage!]!
+  """Friends, and the member with an exact @handle."""
+  people: [Profile!]!
+  """The viewer's conversations, groups and channels by name."""
+  spaces: [SearchSpace!]!
+}
+
+"""A conversation, group or channel found by a search."""
+type SearchSpace {
+  """The Cercle of a channel; null otherwise."""
+  cercleId: ID
+  """Its id."""
+  id: ID!
+  """What it is."""
+  kind: SearchSpaceKind!
+  """The other member of a direct conversation; null otherwise."""
+  memberId: ID
+  """
+  Its name (the other member's name for a direct conversation, `Cercle · channel` for a channel).
+  """
+  name: String!
+}
+
+"""What a search space is."""
+enum SearchSpaceKind {
+  """A channel of a Cercle."""
+  CHANNEL
+  """A one-to-one conversation."""
+  DIRECT
+  """A group."""
+  GROUP
+}
+
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")
 
@@ -5046,6 +5334,14 @@ type Siblings {
   ids: [ID!]!
   """This message's place in `ids`, from 0."""
   index: Int!
+}
+
+"""Where a poll or a scheduled message goes."""
+enum SocialTarget {
+  """A one-to-one conversation (the target is its id)."""
+  DIRECT
+  """A group or a Cercle channel (the target is its id)."""
+  GROUP
 }
 
 """

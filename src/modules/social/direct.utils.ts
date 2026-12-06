@@ -1,3 +1,5 @@
+import type { EphemeralTimer } from "./ephemeral.rules";
+import { concealed, hasOpened } from "./ephemeral.rules";
 import type { DirectMessageDocument } from "./models";
 import type { ProfileView } from "./social.utils";
 
@@ -36,6 +38,12 @@ export type DirectMessageView = {
   mentions: string[];
   // The invited persona that wrote it (the message is marked AI), else null.
   personaId: string | null;
+  // When it disappears (null: it stays), whether it is view-once, and whether
+  // the viewer already opened it (a view-once message the viewer did not write
+  // shows no content in a list: only `openViewOnce` returns it, once).
+  expiresAt: Date | null;
+  viewOnce: boolean;
+  viewOnceOpened: boolean;
 };
 
 export type DirectConversationView = {
@@ -48,6 +56,7 @@ export type DirectConversationView = {
   lastSeenAt: Date | null;
   canSend: boolean;
   muted: boolean;
+  ephemeral: EphemeralTimer;
 };
 
 export type DirectMessagePage = {
@@ -74,6 +83,22 @@ export function reactionsOf(
   return [...groups.values()];
 }
 
+// The preview of the message a reply answers: a view-once message shows no
+// content to anyone but its sender.
+export function replyPreviewOf(
+  reply: DirectMessageDocument,
+  text: string,
+  viewerId: string,
+): ReplyView {
+  return {
+    id: String(reply._id),
+    senderId: reply.senderId,
+    kind: reply.kind,
+    text: concealed(reply, viewerId) ? "" : text,
+    deleted: reply.deletedAt !== null,
+  };
+}
+
 // What a message shows of itself to `viewerId`, from the texts the caller
 // opened (a deleted message has none). `readByOther` is the caller's to
 // decide (a group has no receipts).
@@ -85,20 +110,24 @@ export function messageViewOf(
     transcript: string | null;
     replyTo: ReplyView | null;
     readByOther: boolean;
+    // The one open of a view-once message returns its content.
+    reveal?: boolean;
   },
 ): DirectMessageView {
-  const live = message.deletedAt === null;
+  const hidden = concealed(message, parts.viewerId) && parts.reveal !== true;
+  const alive = message.deletedAt === null;
+  const live = alive && !hidden;
   return {
     id: String(message._id),
     conversationId: message.conversationId,
     senderId: message.senderId,
     mine: message.senderId === parts.viewerId && message.personaId === null,
     kind: message.kind,
-    text: parts.text,
+    text: hidden ? "" : parts.text,
     replyTo: parts.replyTo,
     reactions: reactionsOf(message.reactions, parts.viewerId),
     editedAt: message.editedAt,
-    deleted: !live,
+    deleted: !alive,
     pinned: message.pinned,
     createdAt: message.createdAt,
     voiceKey: live ? message.voiceKey : null,
@@ -109,5 +138,8 @@ export function messageViewOf(
     threadReplies: message.threadReplies,
     mentions: live ? message.mentions : [],
     personaId: message.personaId,
+    expiresAt: message.expiresAt,
+    viewOnce: message.viewOnce,
+    viewOnceOpened: hasOpened(message, parts.viewerId),
   };
 }

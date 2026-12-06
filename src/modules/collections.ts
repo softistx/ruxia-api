@@ -43,10 +43,14 @@ export {
   friendships,
   groupMemories,
   groups,
+  messageSearch,
   messageTranslations,
+  polls,
+  pollVotes,
   presenceSettings,
   profiles,
   reports,
+  scheduledMessages,
 } from "./social/models";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";

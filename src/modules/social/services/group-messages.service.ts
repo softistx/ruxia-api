@@ -6,7 +6,15 @@ import {
   type DirectMessagePage,
   type DirectMessageView,
   messageViewOf,
+  replyPreviewOf,
 } from "../direct.utils";
+import {
+  type EphemeralTimer,
+  expiryOf,
+  hasOpened,
+  isLive,
+  liveFilter,
+} from "../ephemeral.rules";
 import type { GroupPorts } from "../groups.integrity";
 import { mentionedHandles, personaHandle } from "../groups.rules";
 import { roleIn } from "../groups.utils";
@@ -17,6 +25,7 @@ import {
   messageNotFound,
   notEditable,
   pinsFull,
+  viewOnceGone,
   voiceUnavailable,
 } from "../social.errors";
 import type { GroupsService } from "./groups.service";
@@ -73,6 +82,7 @@ export class GroupMessagesService {
   private view(
     message: DirectMessageDocument,
     replies: Map<string, DirectMessageDocument>,
+    reveal = false,
   ): DirectMessageView {
     const reply = message.replyToId
       ? replies.get(message.replyToId)
@@ -82,15 +92,14 @@ export class GroupMessagesService {
       text: this.text(message),
       transcript: this.transcript(message),
       replyTo: reply
-        ? {
-            id: String(reply._id),
-            senderId: reply.senderId,
-            kind: reply.kind,
-            text: this.text(reply) || (this.transcript(reply) ?? ""),
-            deleted: reply.deletedAt !== null,
-          }
+        ? replyPreviewOf(
+            reply,
+            this.text(reply) || (this.transcript(reply) ?? ""),
+            this.actor,
+          )
         : null,
       readByOther: false,
+      reveal,
     });
   }
 
@@ -115,6 +124,7 @@ export class GroupMessagesService {
       filter: {
         conversationId: groupId,
         threadRootId: null,
+        ...liveFilter(this.ports.now()),
         ...(cursor ? { _id: { $lt: cursor } } : {}),
       },
       sort: { _id: -1 },
@@ -131,7 +141,11 @@ export class GroupMessagesService {
     const root = await this.requireMessage(rootId);
     if (root.threadRootId !== null) throw messageNotFound();
     const replies = await this.mongo.db.directMessages.findMany({
-      filter: { conversationId: root.conversationId, threadRootId: rootId },
+      filter: {
+        conversationId: root.conversationId,
+        threadRootId: rootId,
+        ...liveFilter(this.ports.now()),
+      },
       sort: { _id: 1 },
       limit: 500,
     });
@@ -141,7 +155,12 @@ export class GroupMessagesService {
   async pinned(groupId: string) {
     await this.groups.require(groupId);
     const found = await this.mongo.db.directMessages.findMany({
-      filter: { conversationId: groupId, pinned: true, deletedAt: null },
+      filter: {
+        conversationId: groupId,
+        pinned: true,
+        deletedAt: null,
+        ...liveFilter(this.ports.now()),
+      },
       sort: { _id: -1 },
       limit: PINS_MAX,
     });
@@ -152,7 +171,11 @@ export class GroupMessagesService {
   // one read.
   async lastOf(ids: readonly string[]) {
     const found = await this.byIds(ids);
-    const docs = ids.flatMap((id) => found.get(id) ?? []);
+    const now = this.ports.now();
+    const docs = ids.flatMap((id) => {
+      const doc = found.get(id);
+      return doc && isLive(doc, now) ? [doc] : [];
+    });
     const views = await this.views(docs);
     return new Map(views.map((v) => [v.id, v]));
   }
@@ -160,7 +183,13 @@ export class GroupMessagesService {
   private async replyTarget(groupId: string, replyToId?: string | null) {
     if (!replyToId) return null;
     const target = (await this.byIds([replyToId])).get(replyToId);
-    if (!target || target.conversationId !== groupId) throw messageNotFound();
+    if (
+      !target ||
+      target.conversationId !== groupId ||
+      !isLive(target, this.ports.now())
+    ) {
+      throw messageNotFound();
+    }
     return replyToId;
   }
 
@@ -215,6 +244,7 @@ export class GroupMessagesService {
     body: string;
     replyToId?: string | null;
     threadRootId?: string | null;
+    viewOnce?: boolean | null;
   }) {
     const body = input.body.trim();
     if (body === "" || body.length > BODY_MAX) throw emptyMessage();
@@ -228,7 +258,22 @@ export class GroupMessagesService {
       body: this.ports.seal(String(_id), body),
       replyToId,
       threadRootId,
+      viewOnce: input.viewOnce === true,
+      indexed: body,
       mentions: await this.mentionsOf(group, body),
+    });
+  }
+
+  // A poll's message: the question is its text; the poll itself is the polls
+  // service's, stored under this id first.
+  async sendPoll(input: { groupId: string; id: ObjectId; question: string }) {
+    const group = await this.groups.require(input.groupId);
+    return this.store(group, {
+      _id: input.id,
+      kind: "POLL",
+      body: this.ports.seal(String(input.id), input.question),
+      replyToId: null,
+      indexed: input.question,
     });
   }
 
@@ -238,6 +283,7 @@ export class GroupMessagesService {
     seconds: number;
     replyToId?: string | null;
     threadRootId?: string | null;
+    viewOnce?: boolean | null;
   }) {
     const me = this.actor;
     const group = await this.groups.require(input.groupId);
@@ -257,6 +303,8 @@ export class GroupMessagesService {
         threadRootId,
         voiceKey: input.clipKey,
         voiceSeconds: input.seconds,
+        viewOnce: input.viewOnce === true,
+        indexed: heard ?? "",
         transcript:
           heard === null ? null : this.ports.seal(`${String(_id)}:t`, heard),
         mentions: heard === null ? [] : await this.mentionsOf(group, heard),
@@ -284,16 +332,20 @@ export class GroupMessagesService {
           | "threadRootId"
           | "mentions"
           | "personaId"
+          | "viewOnce"
         >
-      >,
+      > & { indexed?: string },
     senderId: string = this.actor,
   ) {
+    const now = this.ports.now();
+    const { indexed, ...fields } = values;
     const message = await this.mongo.as(senderId).db.directMessages.create({
       conversationId: group._id,
       senderId,
-      ...values,
+      expiresAt: expiryOf(group.ephemeral, fields.viewOnce === true, now),
+      ...fields,
     });
-    const now = this.ports.now();
+    if (indexed) await this.ports.search.index(message, indexed);
     if (message.threadRootId !== null) {
       const root = objectId(message.threadRootId);
       if (root) {
@@ -364,7 +416,7 @@ export class GroupMessagesService {
 
   private async changed(
     message: DirectMessageDocument,
-    change: "edited" | "deleted" | "reaction" | "pinned",
+    change: "edited" | "deleted" | "reaction" | "pinned" | "viewed",
   ) {
     const group = await this.groups.require(message.conversationId);
     for (const member of group.members) {
@@ -405,6 +457,7 @@ export class GroupMessagesService {
         editedAt: this.ports.now(),
         mentions: await this.mentionsOf(group, body),
       });
+    await this.ports.search.index(updated, body);
     await this.changed(updated, "edited");
     return this.viewOf(updated);
   }
@@ -431,8 +484,56 @@ export class GroupMessagesService {
         mentions: [],
         deletedAt: this.ports.now(),
       });
+    await this.ports.search.drop(String(message._id));
     await this.changed(updated, "deleted");
     return this.viewOf(updated);
+  }
+
+  // Opens a view-once message the viewer did not write: its content comes back
+  // once.
+  async openViewOnce(id: string) {
+    const message = await this.requireMessage(id);
+    const me = this.actor;
+    const now = this.ports.now();
+    if (
+      !message.viewOnce ||
+      message.senderId === me ||
+      message.deletedAt !== null ||
+      !isLive(message, now) ||
+      hasOpened(message, me)
+    ) {
+      throw viewOnceGone();
+    }
+    const claimed = await this.mongo.db.directMessages.raw.updateOne(
+      { _id: message._id, "views.memberId": { $ne: me } },
+      { $push: { views: { memberId: me, at: now } } } as never,
+    );
+    if (claimed.modifiedCount === 0) throw viewOnceGone();
+    const opened = {
+      ...message,
+      views: [...message.views, { memberId: me, at: now }],
+    };
+    await this.changed(opened, "viewed");
+    return this.view(
+      opened,
+      await this.byIds(message.replyToId ? [message.replyToId] : []),
+      true,
+    );
+  }
+
+  // Sets the timer of a group (its admins) or of a Cercle's channel (its
+  // moderators), for new messages only.
+  async setEphemeral(groupId: string, timer: EphemeralTimer) {
+    const group = await this.groups.requireAdmin(groupId);
+    await this.groups.patch(group._id, { $set: { ephemeral: timer } });
+    for (const member of group.members) {
+      await this.ports.events.publish(member.memberId, {
+        type: "group",
+        conversationId: group._id,
+        what: "ephemeral",
+      });
+    }
+    return (await this.groups.require(groupId)).ephemeral;
   }
 
   async react(id: string, emoji: string | null) {

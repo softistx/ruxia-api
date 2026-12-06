@@ -8,6 +8,7 @@ import {
   promptOf,
   withoutThoughts,
 } from "../../personas";
+import { liveFilter } from "../ephemeral.rules";
 import type { GroupPersonaPorts, GroupPorts } from "../groups.integrity";
 import {
   GROUP_MEMORY_MAX,
@@ -215,7 +216,14 @@ export class GroupPersonasService {
   // After a member's message: the personas that answer it write in the
   // background, one at a time per persona and group.
   react(group: GroupDocument, message: DirectMessageDocument) {
-    if (group.personas.length === 0 || message.deletedAt !== null) return;
+    // A view-once message never reaches a persona.
+    if (
+      group.personas.length === 0 ||
+      message.deletedAt !== null ||
+      message.viewOnce
+    ) {
+      return;
+    }
     const humans = group.members.length;
     for (const entry of group.personas) {
       const answers = personaAnswers({
@@ -421,15 +429,20 @@ export class GroupPersonasService {
       filter: {
         conversationId: group._id,
         deletedAt: null,
-        ...(trigger.threadRootId === null
-          ? { threadRootId: null }
-          : {
-              $or: [
-                { threadRootId: trigger.threadRootId },
-                { _id: new ObjectId(trigger.threadRootId) },
-              ],
-            }),
-      },
+        // A view-once message never reaches a persona; an expired one is gone.
+        viewOnce: false,
+        $and: [
+          liveFilter(this.ports.now()),
+          trigger.threadRootId === null
+            ? { threadRootId: null }
+            : {
+                $or: [
+                  { threadRootId: trigger.threadRootId },
+                  { _id: new ObjectId(trigger.threadRootId) },
+                ],
+              },
+        ],
+      } as never,
       sort: { _id: -1 },
       limit: PERSONA_HISTORY,
     });

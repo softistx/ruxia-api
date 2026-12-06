@@ -108,6 +108,8 @@ type Group {
   members: [GroupMember!]!
   "The personas invited into it."
   personas: [GroupPersona!]!
+  "The disappearing-message timer applied to the new messages."
+  ephemeral: EphemeralTimer!
 }
 
 extend type Query {
@@ -236,6 +238,8 @@ extend type Mutation {
     replyToId: ID @constraint(maxLength: 40)
     "The root message of the thread this answers in."
     threadRootId: ID @constraint(maxLength: 40)
+    "Send it as a view-once message: shown once to each recipient, then gone for them."
+    viewOnce: Boolean
   ): DirectMessage!
 
   "Sends a voice message from a `voice-clips` upload of the member."
@@ -250,6 +254,8 @@ extend type Mutation {
     replyToId: ID @constraint(maxLength: 40)
     "The root message of the thread this answers in."
     threadRootId: ID @constraint(maxLength: 40)
+    "Send it as a view-once message: shown once to each recipient, then gone for them."
+    viewOnce: Boolean
   ): DirectMessage!
 
   "Edits the member's own text message."

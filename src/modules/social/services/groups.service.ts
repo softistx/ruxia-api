@@ -3,6 +3,7 @@ import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { groupRoleOf } from "../cercles.rules";
 import type { DirectEventInput } from "../direct.events";
+import { liveFilter } from "../ephemeral.rules";
 import type { GroupPorts } from "../groups.integrity";
 import {
   cleanName,
@@ -84,6 +85,7 @@ export class GroupsService {
       lastMessageId: channel.lastMessageId,
       reads: channel.reads,
       mutedBy: channel.mutedBy,
+      ephemeral: channel.ephemeral,
       createdAt: channel.createdAt,
       updatedAt: channel.updatedAt,
       cercleId: cercle._id,
@@ -251,6 +253,7 @@ export class GroupsService {
           conversationId: g._id,
           senderId: { $ne: me },
           deletedAt: null,
+          ...liveFilter(this.ports.now()),
           ...(g.reads[me] ? { createdAt: { $gt: g.reads[me] } } : {}),
         }),
       ),
@@ -266,6 +269,7 @@ export class GroupsService {
       lastMessageAt: g.lastMessageAt,
       unreadCount: unread[i] ?? 0,
       muted: g.mutedBy.includes(me),
+      ephemeral: g.ephemeral,
     }));
   }
 

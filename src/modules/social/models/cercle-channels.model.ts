@@ -2,6 +2,7 @@ import { defineCollection, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../../shared/actors";
 import { CHANNEL_NAME_MAX } from "../cercles.rules";
+import { ephemeralTimers } from "../ephemeral.rules";
 import { GROUP_PERSONAS_MAX } from "../groups.rules";
 
 // A text channel of a Cercle. Its messages are `directMessages` rows whose
@@ -30,6 +31,8 @@ export const cercleChannels = defineCollection({
     lastMessageId: z.string().nullable().default(null),
     reads: z.record(z.string(), z.date()).default({}),
     mutedBy: z.array(accountId).default([]),
+    // The timer the next messages are given (see `ephemeral.rules.ts`).
+    ephemeral: z.enum(ephemeralTimers).default("OFF"),
   }),
   timestamps: true,
   actors,

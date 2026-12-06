@@ -1,6 +1,7 @@
 import { defineCollection, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../../shared/actors";
+import { ephemeralTimers } from "../ephemeral.rules";
 import {
   GROUP_COLORS,
   GROUP_INVITES_MAX,
@@ -61,6 +62,8 @@ export const groups = defineCollection({
     reads: z.record(z.string(), z.date()).default({}),
     // The members who muted the group: no notice but a mention.
     mutedBy: z.array(accountId).default([]),
+    // The timer the next messages are given (see `ephemeral.rules.ts`).
+    ephemeral: z.enum(ephemeralTimers).default("OFF"),
   }),
   timestamps: true,
   actors,

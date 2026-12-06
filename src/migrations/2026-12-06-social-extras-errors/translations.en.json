@@ -1,0 +1,7 @@
+{
+  "social.errors.view-once-gone": "This view-once message is no longer available.",
+  "social.errors.poll-closed": "This poll is closed.",
+  "social.errors.invalid-poll": "A poll has a question and between {min} and {max} options.",
+  "social.errors.invalid-schedule": "Pick a send time between 1 minute and 30 days ahead, and a message that is not empty.",
+  "social.errors.schedule-full": "You already have {max} scheduled messages waiting."
+}
