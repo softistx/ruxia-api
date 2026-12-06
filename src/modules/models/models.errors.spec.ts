@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { codes, disabled, notFound, offline } from "./models.errors";
+import {
+  codes,
+  disabled,
+  notFound,
+  offline,
+  samplerOutOfRange,
+  samplersOllamaOnly,
+} from "./models.errors";
 
 const model = { _id: "ollama:qwen3:14b", label: "Qwen3 14B" };
 
@@ -31,11 +38,27 @@ describe("models errors", () => {
     });
   });
 
-  test("the inventory names all three", () => {
+  test("sampler errors name the field and its bounds, or the model", () => {
+    const range = samplerOutOfRange("temperature", { min: 0, max: 2 });
+    expect(range.extensions["code"]).toBe("models.errors.sampler-out-of-range");
+    expect(range.extensions["http"]).toEqual({ status: 422 });
+    expect(range.extensions["params"]).toEqual({
+      field: "temperature",
+      min: 0,
+      max: 2,
+    });
+    expect(samplersOllamaOnly(model).extensions["code"]).toBe(
+      "models.errors.samplers-ollama-only",
+    );
+  });
+
+  test("the inventory names all of them", () => {
     expect([...codes]).toEqual([
       "models.errors.not-found",
       "models.errors.disabled",
       "models.errors.offline",
+      "models.errors.sampler-out-of-range",
+      "models.errors.samplers-ollama-only",
     ]);
   });
 });

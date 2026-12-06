@@ -15,10 +15,10 @@ import {
 } from "@/modules/attachments";
 import {
   expandMacros,
+  heatOf,
   isRoleplay,
   matureModelFiltered,
   promptOf,
-  heatOf,
   replyLengthOf,
   roleplayReminder,
 } from "@/modules/personas";
@@ -34,6 +34,7 @@ import {
   type ModelAdapters,
   withReplyLength,
   withRoleplay,
+  withSamplers,
 } from "../conversations.adapters";
 import {
   limitedSend,
@@ -279,10 +280,9 @@ export class RunStartService {
   private async launch(exchange: Started, persona: PersonaDocument) {
     const { messages, adapters } = this.deps;
     const { conversation, user, assistant, model } = exchange;
-    const adapter = cappedSearches(
-      adapters,
+    const adapter = withSamplers(
+      cappedSearches(adapters, model, searchesAtProvider(model, persona)),
       model,
-      searchesAtProvider(model, persona),
     );
     const path = await messages.path(conversation, user._id);
     const kit = await kitOf(this.deps, {

@@ -40,6 +40,25 @@ const SET_MODEL_LABEL_MUTATION = graphql(`
   }
 `);
 
+const UPDATE_MODEL_SAMPLERS_MUTATION = graphql(`
+  mutation UpdateModelSamplers($id: ID!, $input: ModelSamplersInput!) {
+    updateModelSamplers(id: $id, input: $input) {
+      id
+      samplers {
+        temperature {
+          value
+          default
+          isDefault
+        }
+        repeatLastN {
+          value
+          isDefault
+        }
+      }
+    }
+  }
+`);
+
 const ids = ["spec-e2e:on", "spec-e2e:off"];
 afterAll(() => appMongo.db.models.raw.deleteMany({ _id: { $in: ids } }));
 await appMongo.db.models.createMany(
@@ -193,5 +212,46 @@ describe("models over /graphql", () => {
         },
       });
     expect(codeOf(result)).toBe("validation.errors.invalid-input");
+  });
+
+  test("an admin sets, then resets, a model's samplers; a member cannot; a Claude model has none", async () => {
+    const kit = authApp();
+    const admin = await signedInAccount(kit, { role: "admin" });
+    const member = await signedInAccount(kit);
+    const client = kit.client(admin.token);
+    const set = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
+      variables: {
+        id: "spec-e2e:on",
+        input: { temperature: 0.5, repeatLastN: 64 },
+      },
+    });
+    expect(set.data?.updateModelSamplers.samplers).toEqual({
+      temperature: { value: 0.5, default: 0.9, isDefault: false },
+      repeatLastN: { value: 64, isDefault: false },
+    });
+    const reset = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
+      variables: {
+        id: "spec-e2e:on",
+        input: { temperature: null, repeatLastN: null },
+      },
+    });
+    expect(reset.data?.updateModelSamplers.samplers).toEqual({
+      temperature: { value: 0.9, default: 0.9, isDefault: true },
+      repeatLastN: { value: 128, isDefault: true },
+    });
+    const refused = await kit
+      .client(member.token)
+      .query(UPDATE_MODEL_SAMPLERS_MUTATION, {
+        variables: { id: "spec-e2e:on", input: { temperature: 1 } },
+      });
+    expect(codeOf(refused)).toBe("auth.errors.forbidden");
+    const claude = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
+      variables: { id: "claude-sonnet-5-5", input: { temperature: 1 } },
+    });
+    expect(codeOf(claude)).toBe("models.errors.samplers-ollama-only");
+    const bad = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
+      variables: { id: "spec-e2e:on", input: { topP: 2 } },
+    });
+    expect(codeOf(bad)).toBe("models.errors.sampler-out-of-range");
   });
 });

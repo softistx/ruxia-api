@@ -150,12 +150,28 @@ describe("models utils", () => {
       unfiltered: false,
       inputPrice: 2,
       outputPrice: 10,
+      samplers: null,
     });
     expect(viewOf(qwen, undefined)).toMatchObject({
       provider: "OLLAMA",
       available: false,
       inputPrice: null,
       outputPrice: null,
+    });
+  });
+
+  test("an Ollama model's samplers are the default until some are stored", () => {
+    expect(viewOf(qwen, undefined).samplers?.temperature).toEqual({
+      value: 0.9,
+      default: 0.9,
+      isDefault: true,
+      min: 0,
+      max: 2,
+    });
+    const tuned = { ...qwen, samplers: { minP: 0.2 } } as ModelDocument;
+    expect(viewOf(tuned, undefined).samplers?.minP).toMatchObject({
+      value: 0.2,
+      isDefault: false,
     });
   });
 

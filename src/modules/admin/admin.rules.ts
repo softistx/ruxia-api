@@ -35,4 +35,5 @@ export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   testMcpServer: arg("id"),
   updateAdminSettings: none,
   updateMcpServer: arg("id"),
+  updateModelSamplers: arg("id"),
 };

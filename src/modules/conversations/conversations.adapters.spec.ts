@@ -5,6 +5,7 @@ import {
   serverAdapters,
   withReplyLength,
   withRoleplay,
+  withSamplers,
 } from "./conversations.adapters";
 import { WEB_SEARCH_MAX_USES } from "./conversations.utils";
 
@@ -340,5 +341,80 @@ describe("withRoleplay: the reminder and the sampling of a roleplay run", () => 
     };
     await run(withRoleplay(adapter, "[note]", names), [said, answer]);
     expect(requests[0]?.messages.at(-1)).toEqual(answer as never);
+  });
+});
+
+describe("withSamplers", () => {
+  const request = { messages: [] } as never;
+  // An adapter that records the request it is given.
+  function recording() {
+    const seen: Record<string, unknown>[] = [];
+    const adapter: ModelAdapter = {
+      provider: "ollama",
+      model: "qwen3:14b",
+      async *stream(req) {
+        seen.push(req as unknown as Record<string, unknown>);
+        yield { type: "done" } as unknown as ModelEvent;
+      },
+    };
+    return { seen, adapter };
+  }
+  const drain = async (adapter: ModelAdapter, req = request) => {
+    for await (const _ of adapter.stream(req, new AbortController().signal)) {
+      // Only the request matters.
+    }
+  };
+
+  test("an Ollama request carries the temperature and the options", async () => {
+    const { seen, adapter } = recording();
+    await drain(withSamplers(adapter, { provider: "ollama" }));
+    expect(seen[0]).toMatchObject({
+      temperature: 0.9,
+      providerOptions: {
+        options: {
+          top_p: 0.95,
+          min_p: 0.05,
+          repeat_penalty: 1.08,
+          repeat_last_n: 128,
+          presence_penalty: 0.15,
+          frequency_penalty: 0.25,
+        },
+      },
+    });
+  });
+
+  test("stored values replace the defaults", async () => {
+    const { seen, adapter } = recording();
+    await drain(
+      withSamplers(adapter, {
+        provider: "ollama",
+        samplers: { temperature: 0.3, minP: 0.2 },
+      }),
+    );
+    expect(seen[0]).toMatchObject({
+      temperature: 0.3,
+      providerOptions: { options: { min_p: 0.2, top_p: 0.95 } },
+    });
+  });
+
+  test("an Anthropic adapter is returned untouched", () => {
+    const { adapter } = recording();
+    expect(withSamplers(adapter, { provider: "anthropic" })).toBe(adapter);
+  });
+
+  test("the request's own temperature and providerOptions win", async () => {
+    const { seen, adapter } = recording();
+    await drain(withSamplers(adapter, { provider: "ollama" }), {
+      messages: [],
+      temperature: 0.2,
+      providerOptions: { keep_alive: "5m", options: { top_p: 0.5 } },
+    } as never);
+    expect(seen[0]).toMatchObject({
+      temperature: 0.2,
+      providerOptions: {
+        keep_alive: "5m",
+        options: { top_p: 0.5, min_p: 0.05 },
+      },
+    });
   });
 });

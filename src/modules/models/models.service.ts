@@ -1,8 +1,20 @@
 import { ConflictError, NotFoundError } from "@softistx/mongo";
 import type { AppMongo } from "../../config/db";
 import { invalid } from "../../shared/errors";
-import { disabled, notFound, offline } from "./models.errors";
+import {
+  disabled,
+  notFound,
+  offline,
+  samplerOutOfRange,
+  samplersOllamaOnly,
+} from "./models.errors";
 import type { ModelDocument } from "./models.model";
+import {
+  firstOutOfBounds,
+  patchedSamplers,
+  SAMPLER_BOUNDS,
+  type SamplerField,
+} from "./models.samplers.rules";
 import type { StatusStore } from "./models.status";
 import {
   failureCode,
@@ -12,7 +24,12 @@ import {
 } from "./models.utils";
 
 const LABEL_LIMIT = 60;
-type Patch = { enabled: boolean } | { unfiltered: boolean } | { label: string };
+type SamplerInput = Partial<Record<SamplerField, number | null | undefined>>;
+type Patch =
+  | { enabled: boolean }
+  | { unfiltered: boolean }
+  | { label: string }
+  | { samplers: NonNullable<ModelDocument["samplers"]> };
 
 // The model catalogue, for one request: the resolver ran the guard first
 // (member to list, admin to list the disabled and to enable). Availability is
@@ -74,7 +91,22 @@ export class ModelsService {
     return await this.change(id, { label: text });
   }
 
-  private async change(id: string, patch: Patch) {
+  // Changes an Ollama model's generation settings: a number sets a field,
+  // `null` resets it to the default, an omitted field stays. Out of bounds is
+  // `sampler-out-of-range`; a Claude model has none (`samplers-ollama-only`).
+  async updateSamplers(id: string, input: SamplerInput) {
+    const bad = firstOutOfBounds(input);
+    if (bad !== undefined) throw samplerOutOfRange(bad, SAMPLER_BOUNDS[bad]);
+    return await this.change(id, (model) => {
+      if (model.provider !== "ollama") throw samplersOllamaOnly(model);
+      return { samplers: patchedSamplers(model.samplers, input) };
+    });
+  }
+
+  private async change(
+    id: string,
+    patch: Patch | ((m: ModelDocument) => Patch),
+  ) {
     try {
       return await this.apply(id, patch);
     } catch (error) {
@@ -83,13 +115,19 @@ export class ModelsService {
     }
   }
 
-  private async apply(id: string, patch: Patch) {
+  private async apply(
+    id: string,
+    patchOf: Patch | ((m: ModelDocument) => Patch),
+  ) {
     const models = this.mongo.db.models;
     const model = await models.findById(id);
     if (!model) throw notFound();
+    const patch = typeof patchOf === "function" ? patchOf(model) : patchOf;
     try {
       const saved = Object.entries(patch).every(
-        ([field, value]) => model[field as keyof typeof patch] === value,
+        ([field, value]) =>
+          JSON.stringify(model[field as keyof typeof patch]) ===
+          JSON.stringify(value),
       )
         ? model
         : await models.update(id, patch);

@@ -264,3 +264,62 @@ describe("ModelsService: label", () => {
     );
   });
 });
+
+describe("ModelsService: samplers", () => {
+  const id = "spec-svc:on";
+  const reset = {
+    temperature: null,
+    topP: null,
+    minP: null,
+    repeatPenalty: null,
+    repeatLastN: null,
+    presencePenalty: null,
+    frequencyPenalty: null,
+  };
+
+  test("the default shows as default; an update sets only what it names", async () => {
+    const service = serviceOf();
+    await service.updateSamplers(id, reset);
+    const view = await service.updateSamplers(id, { temperature: 0.4 });
+    expect(view.samplers?.temperature).toMatchObject({
+      value: 0.4,
+      default: 0.9,
+      isDefault: false,
+    });
+    expect(view.samplers?.topP).toMatchObject({ value: 0.95, isDefault: true });
+    const stored = await collection.findById(id);
+    expect(stored?.samplers).toEqual({ temperature: 0.4 });
+  });
+
+  test("null resets a field to the default", async () => {
+    const service = serviceOf();
+    await service.updateSamplers(id, { temperature: 0.4, minP: 0.2 });
+    const view = await service.updateSamplers(id, { temperature: null });
+    expect(view.samplers?.temperature.isDefault).toBe(true);
+    expect(view.samplers?.minP).toMatchObject({ value: 0.2, isDefault: false });
+    await service.updateSamplers(id, reset);
+    expect((await collection.findById(id))?.samplers).toEqual({});
+  });
+
+  test("a value out of bounds is refused and nothing is written", async () => {
+    const service = serviceOf();
+    await service.updateSamplers(id, reset);
+    await expect(
+      service.updateSamplers(id, { temperature: 2.5 }),
+    ).rejects.toMatchObject(refused("models.errors.sampler-out-of-range"));
+    await expect(
+      service.updateSamplers(id, { repeatLastN: 1.5 }),
+    ).rejects.toMatchObject(refused("models.errors.sampler-out-of-range"));
+    expect((await collection.findById(id))?.samplers).toEqual({});
+  });
+
+  test("an unknown id is not-found; a Claude model has no samplers", async () => {
+    const service = serviceOf();
+    await expect(
+      service.updateSamplers("nope", { temperature: 1 }),
+    ).rejects.toMatchObject(refused("models.errors.not-found"));
+    await expect(
+      service.updateSamplers("claude-sonnet-5-5", { temperature: 1 }),
+    ).rejects.toMatchObject(refused("models.errors.samplers-ollama-only"));
+  });
+});

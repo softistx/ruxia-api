@@ -1,0 +1,4 @@
+{
+  "models.errors.sampler-out-of-range": "Le réglage {field} doit être compris entre {min} et {max}.",
+  "models.errors.samplers-ollama-only": "Le modèle {label} n'a pas de réglages de génération : seuls les modèles locaux en ont."
+}

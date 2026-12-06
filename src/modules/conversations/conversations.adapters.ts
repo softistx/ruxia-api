@@ -1,7 +1,7 @@
 import { anthropic, webSearch } from "@softistx/ai-anthropic";
 import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import { ollama } from "@softistx/ai-ollama";
-import type { ModelDocument } from "../models";
+import { type ModelDocument, ollamaOptionsOf, samplersOf } from "../models";
 import { REPLY_LENGTH_PLANS, type ReplyLength } from "../personas";
 import {
   type RoleplayNames,
@@ -194,6 +194,45 @@ export function withRoleplay(
       return streamRoleplayLines(
         adapter.stream({ ...req, messages }, signal),
         names,
+      );
+    },
+  };
+}
+
+// The adapter of an Ollama model with its sampler settings (the companion
+// default unless an administrator set some): the temperature, unless the
+// request sets one, and `top_p`, `min_p`, the repeat and the presence and
+// frequency penalties in Ollama's `options`, under any `providerOptions` the
+// request already carries. A Claude model's adapter is returned as it is.
+export function withSamplers(
+  adapter: ModelAdapter,
+  model: Pick<ModelDocument, "provider" | "samplers">,
+): ModelAdapter {
+  if (model.provider !== "ollama") return adapter;
+  const samplers = samplersOf(model);
+  const options = ollamaOptionsOf(samplers);
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) => {
+      const given = req.providerOptions ?? {};
+      const givenOptions =
+        typeof given["options"] === "object" && given["options"] !== null
+          ? (given["options"] as Record<string, unknown>)
+          : {};
+      return adapter.stream(
+        {
+          ...req,
+          temperature: req.temperature ?? samplers.temperature,
+          providerOptions: {
+            ...given,
+            options: { ...options, ...givenOptions },
+          },
+        },
+        signal,
       );
     },
   };

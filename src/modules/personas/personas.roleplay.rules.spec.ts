@@ -1,6 +1,6 @@
+import { describe, expect, test } from "bun:test";
 import { HEAT_REMINDERS } from "./personas.heat.rules";
 import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
-import { describe, expect, test } from "bun:test";
 import {
   isRoleplay,
   parseRoleplay,
