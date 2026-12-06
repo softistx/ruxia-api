@@ -82,7 +82,21 @@ export class AvatarsService implements AvatarClaims {
       filter: { "members.memberId": viewerId, "personas.0": { $exists: true } },
       limit: 200,
     });
-    return groups
+    // ... and into the channels of the Cercles the viewer belongs to.
+    const cercles = await this.mongo.db.cercles.findMany({
+      filter: { "members.memberId": viewerId },
+      limit: 200,
+    });
+    const channels = cercles.length
+      ? await this.mongo.db.cercleChannels.findMany({
+          filter: {
+            cercleId: { $in: cercles.map((c) => c._id) },
+            "personas.0": { $exists: true },
+          },
+          limit: 500,
+        })
+      : [];
+    return [...groups, ...channels]
       .flatMap((g) => g.personas.map((p) => p.personaId))
       .filter((id) => ObjectId.isValid(id))
       .map((id) => new ObjectId(id));

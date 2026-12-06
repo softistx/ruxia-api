@@ -9,6 +9,7 @@ import {
 } from "../direct.utils";
 import type { GroupPorts } from "../groups.integrity";
 import { mentionedHandles, personaHandle } from "../groups.rules";
+import { roleIn } from "../groups.utils";
 import type { DirectMessageDocument, GroupDocument } from "../models";
 import {
   emptyMessage,
@@ -272,7 +273,7 @@ export class GroupMessagesService {
   // members and raises the notices: a mention for a member it names (even when
   // the group is muted), a plain message for the others.
   async store(
-    group: GroupDocument,
+    group: GroupDocument & { cercleId?: string | null },
     values: Pick<DirectMessageDocument, "_id" | "kind" | "body" | "replyToId"> &
       Partial<
         Pick<
@@ -301,14 +302,14 @@ export class GroupMessagesService {
         } as never);
       }
     }
-    await this.mongo.db.groups.raw.updateOne({ _id: group._id }, {
+    await this.groups.patch(group._id, {
       $set: {
         lastMessageAt: now,
         lastMessageId: String(message._id),
         // The author has read their own message.
         [`reads.${senderId}`]: now,
       },
-    } as never);
+    });
     for (const member of group.members) {
       await this.ports.events.publish(member.memberId, {
         type: "message",
@@ -321,12 +322,24 @@ export class GroupMessagesService {
     }
     if (message.personaId === null) {
       this.ports.background.run("group notices", async () => {
+        // A channel of a Cercle notifies only the members it names.
+        const channel = group.cercleId ?? null;
         for (const member of group.members) {
           if (member.memberId === senderId) continue;
+          const mentioned = message.mentions.includes(member.memberId);
+          if (channel !== null) {
+            if (!mentioned) continue;
+            await this.ports.notices.publish({
+              type: "cercle-mention",
+              to: member.memberId,
+              from: senderId,
+              conversationId: group._id,
+              cercleId: channel,
+            });
+            continue;
+          }
           await this.ports.notices.publish({
-            type: message.mentions.includes(member.memberId)
-              ? "group-mention"
-              : "group-message",
+            type: mentioned ? "group-mention" : "group-message",
             to: member.memberId,
             from: senderId,
             conversationId: group._id,
@@ -397,10 +410,16 @@ export class GroupMessagesService {
   }
 
   // Deletes the viewer's own message, or a message of a persona they invited:
-  // the row stays, its text and clip are gone.
+  // the row stays, its text and clip are gone. In a Cercle's channel its owner
+  // and moderators delete any message.
   async remove(id: string) {
     const message = await this.requireMessage(id);
-    if (message.senderId !== this.actor) throw notEditable();
+    if (message.senderId !== this.actor) {
+      const group = await this.groups.require(message.conversationId);
+      if (group.cercleId === null || roleIn(group, this.actor) !== "ADMIN") {
+        throw notEditable();
+      }
+    }
     const updated = await this.mongo
       .as(this.actor)
       .db.directMessages.update(message._id, {

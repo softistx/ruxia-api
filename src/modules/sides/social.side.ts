@@ -9,6 +9,7 @@ import type { NoticePort } from "../notifications";
 import {
   type AfterGroupSend,
   BlocksService,
+  CerclesService,
   DirectService,
   FriendLinksService,
   FriendsService,
@@ -17,6 +18,7 @@ import {
   GroupsService,
   PresenceService,
   ProfilesService,
+  ReportsService,
   SocialGraph,
 } from "../social/services";
 import { clipsOf, speechToText } from "../voice";
@@ -31,6 +33,7 @@ export function socialSide(
     notices: NoticePort;
     modelCatalogue: ModelsService;
     budgets: BudgetsService;
+    cercleQuota: () => Promise<number>;
   },
 ) {
   const ports = {
@@ -119,6 +122,19 @@ export function socialSide(
   const warn = (message: string) => statusWarning("groups", message);
   const recorder = new SpendRecorder(appMongo, warn, deps.now);
   const groups = new GroupsService(appMongo, graph, groupPorts, deps.viewer);
+  const cercles = new CerclesService(
+    appMongo,
+    graph,
+    { ...groupPorts, quota: shared.cercleQuota },
+    deps.viewer,
+  );
+  const reports = new ReportsService(
+    appMongo,
+    groups,
+    cercles,
+    groupPorts,
+    deps.viewer,
+  );
   // The persona service is made after the messages service it reacts to, and
   // fills this hook.
   const after: { run: AfterGroupSend } = { run: () => undefined };
@@ -151,6 +167,8 @@ export function socialSide(
   return {
     direct,
     groups,
+    cercles,
+    reports,
     groupMessages,
     groupPersonas,
     presence,

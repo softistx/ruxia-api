@@ -43,6 +43,20 @@ describe("render", () => {
     ).toBe("New message in a group");
   });
 
+  test("a Cercle mention opens its channel, a decided report the inbox", async () => {
+    expect(hrefOf("cercle-mention", "c1/ch1")).toBe("/c/c1/ch1");
+    expect(hrefOf("report-decided", "r1")).toBe("/");
+    const mention = await render(
+      notice("cercle-mention", "c1/ch1"),
+      ctx("inApp", true, "en"),
+    );
+    expect(mention.href).toBe("/c/c1/ch1");
+    expect(
+      (await render(notice("report-decided", "r1"), ctx("inApp", true, "en")))
+        .href,
+    ).toBe("/");
+  });
+
   test("a notice opens its thread or the contacts", () => {
     expect(hrefOf("direct-message", "a b")).toBe("/d/a%20b");
     expect(hrefOf("friend-accepted", "x")).toBe("/contacts");

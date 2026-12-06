@@ -304,6 +304,23 @@ const MEMBER_MUTATIONS = [
   "updateGroup",
   "updateNotificationPreferences",
   "updatePresenceSettings",
+  "createCercle",
+  "createCercleChannel",
+  "createCercleInvite",
+  "deleteCercleChannel",
+  "joinCercle",
+  "joinCercleByInvite",
+  "kickCercleMember",
+  "leaveCercle",
+  "markCercleChannelRead",
+  "muteCercleChannel",
+  "reportCercle",
+  "reportMember",
+  "reportMessage",
+  "revokeCercleInvites",
+  "setCercleMemberRole",
+  "updateCercle",
+  "updateCercleChannel",
 ];
 
 describe("the audit covers every administrator mutation", () => {

@@ -10,6 +10,9 @@ export const MAX_PURGE_DAYS = 365;
 // set no quota, and the most an administrator may set.
 export const DEFAULT_INVITATION_QUOTA = 5;
 export const MAX_INVITATION_QUOTA = 100;
+// How many Cercles a member makes (an administrator's setting).
+export const DEFAULT_CERCLE_QUOTA = 3;
+export const MAX_CERCLE_QUOTA = 20;
 
 // Every mutation an administrator alone may call, and what its audit entry
 // names as the target: an argument of the call, the id of its result, or
@@ -22,7 +25,9 @@ const none: AuditTarget = { none: true };
 const arg = (name: string): AuditTarget => ({ arg: name });
 
 export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
+  closeCercle: arg("id"),
   createMcpServer: { result: "_id" },
+  decideReport: arg("id"),
   deleteMcpServer: arg("id"),
   disableMember: arg("id"),
   enableMember: arg("id"),

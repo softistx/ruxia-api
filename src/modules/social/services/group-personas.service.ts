@@ -102,7 +102,7 @@ export class GroupPersonasService {
       throw personaNotAllowed();
     }
     if (group.personas.length >= GROUP_PERSONAS_MAX) throw personaNotAllowed();
-    await this.mongo.db.groups.raw.updateOne({ _id: group._id }, {
+    await this.groups.patch(group._id, {
       $push: {
         personas: {
           personaId,
@@ -111,7 +111,7 @@ export class GroupPersonasService {
           addedAt: this.ports.now(),
         },
       },
-    } as never);
+    });
     await this.groups.emit(group, "personas");
     return this.list(groupId);
   }
@@ -132,9 +132,7 @@ export class GroupPersonasService {
 
   async remove(groupId: string, personaId: string) {
     const group = await this.managed(groupId, personaId);
-    await this.mongo.db.groups.raw.updateOne({ _id: group._id }, {
-      $pull: { personas: { personaId } },
-    } as never);
+    await this.groups.patch(group._id, { $pull: { personas: { personaId } } });
     await this.mongo.db.groupMemories.raw.deleteMany({
       groupId,
       personaId,
@@ -149,9 +147,10 @@ export class GroupPersonasService {
     respondsToAll: boolean,
   ) {
     const group = await this.managed(groupId, personaId);
-    await this.mongo.db.groups.raw.updateOne(
-      { _id: group._id, "personas.personaId": personaId },
-      { $set: { "personas.$.respondsToAll": respondsToAll } } as never,
+    await this.groups.patch(
+      group._id,
+      { $set: { "personas.$.respondsToAll": respondsToAll } },
+      { "personas.personaId": personaId },
     );
     await this.groups.emit(group, "personas");
     return this.list(groupId);
@@ -335,7 +334,7 @@ export class GroupPersonasService {
     const answer = withoutThoughts(text).trim();
     if (answer === "") return;
     const _id = new ObjectId();
-    const fresh = await this.mongo.db.groups.findById(group._id);
+    const fresh = await this.groups.load(group._id);
     if (!fresh) return;
     await this.messages.store(
       fresh,

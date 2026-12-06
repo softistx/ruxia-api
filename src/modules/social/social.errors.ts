@@ -1,6 +1,7 @@
 import { defineCodes } from "../../i18n/define-codes";
 import { Throttled } from "../../limits/ports";
 import { fail, retryParams } from "../../shared/errors";
+import { CERCLE_CHANNELS_MAX, CERCLE_MEMBERS_MAX } from "./cercles.rules";
 import { PINS_MAX } from "./direct.rules";
 import { GROUP_MEMBERS_MAX } from "./groups.rules";
 
@@ -31,6 +32,15 @@ export const codes = defineCodes("social", [
   "invalid-invite",
   "persona-not-allowed",
   "empty-name",
+  "cercle-limit",
+  "not-moderator",
+  "not-owner",
+  "cercle-full",
+  "suspended",
+  "channel-limit",
+  "last-channel",
+  "invalid-decision",
+  "already-reported",
 ]);
 
 export const notFound = () => fail("social.errors.not-found", { status: 404 });
@@ -137,3 +147,41 @@ export const personaNotAllowed = () =>
 
 export const emptyName = () =>
   fail("social.errors.empty-name", { status: 422, field: "name" });
+
+// A member who already owns as many Cercles as the administrator allows.
+export const cercleLimit = (max: number) =>
+  fail("social.errors.cercle-limit", { status: 409, params: { max } });
+
+// A Cercle action only an owner or a moderator may do.
+export const notModerator = () =>
+  fail("social.errors.not-moderator", { status: 403 });
+
+// A Cercle action only its owner may do.
+export const notOwner = () => fail("social.errors.not-owner", { status: 403 });
+
+export const cercleFull = () =>
+  fail("social.errors.cercle-full", {
+    status: 409,
+    params: { max: CERCLE_MEMBERS_MAX },
+  });
+
+// A member a decision suspended from the Cercle, who tries to join it again.
+export const suspended = () => fail("social.errors.suspended", { status: 403 });
+
+export const channelLimit = () =>
+  fail("social.errors.channel-limit", {
+    status: 409,
+    params: { max: CERCLE_CHANNELS_MAX },
+  });
+
+// The last channel of a Cercle cannot be deleted.
+export const lastChannel = () =>
+  fail("social.errors.last-channel", { status: 409 });
+
+// A decision that does not fit what the report names.
+export const invalidDecision = () =>
+  fail("social.errors.invalid-decision", { status: 409 });
+
+// The viewer already has an open report on the same target.
+export const alreadyReported = () =>
+  fail("social.errors.already-reported", { status: 409 });

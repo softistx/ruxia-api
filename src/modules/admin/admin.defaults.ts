@@ -1,6 +1,10 @@
 import type { AppMongo } from "../../config/db";
 import type { RestoreWindow } from "../../shared/retention";
-import { DEFAULT_INVITATION_QUOTA, PURGE_DAYS } from "./admin.rules";
+import {
+  DEFAULT_CERCLE_QUOTA,
+  DEFAULT_INVITATION_QUOTA,
+  PURGE_DAYS,
+} from "./admin.rules";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,6 +37,11 @@ export class TeamDefaults {
   // How many people a member may invite by e-mail.
   async invitationQuota(): Promise<number> {
     return (await this.saved())?.invitationQuota ?? DEFAULT_INVITATION_QUOTA;
+  }
+
+  // How many Cercles a member may create.
+  async cercleQuota(): Promise<number> {
+    return (await this.saved())?.cercleQuota ?? DEFAULT_CERCLE_QUOTA;
   }
 
   // The purge delay, as the restore window: how long a deleted conversation

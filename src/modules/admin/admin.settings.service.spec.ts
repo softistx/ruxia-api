@@ -50,6 +50,7 @@ describe("AdminSettingsService", () => {
       allowMaturePersonas: true,
       purgeDelayDays: 30,
       invitationQuota: 5,
+      cercleQuota: 3,
     });
     await zoe.budgets.setDefault(35);
     expect((await zoe.adminSettings.get()).defaultMonthlyUsd).toBe(35);

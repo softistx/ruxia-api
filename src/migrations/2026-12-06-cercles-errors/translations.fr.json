@@ -1,0 +1,11 @@
+{
+  "social.errors.cercle-limit": "Vous avez atteint la limite de {max, plural, one {# Cercle créé} other {# Cercles créés}}.",
+  "social.errors.not-moderator": "Seuls le propriétaire et les modérateurs du Cercle peuvent faire cela.",
+  "social.errors.not-owner": "Seul le propriétaire du Cercle peut faire cela.",
+  "social.errors.cercle-full": "Ce Cercle a atteint {max, plural, one {# membre} other {# membres}}.",
+  "social.errors.suspended": "Vous avez été suspendu de ce Cercle.",
+  "social.errors.channel-limit": "Ce Cercle a atteint {max, plural, one {# canal} other {# canaux}}.",
+  "social.errors.last-channel": "Un Cercle garde au moins un canal.",
+  "social.errors.invalid-decision": "Cette décision ne convient pas à ce signalement.",
+  "social.errors.already-reported": "Vous avez déjà signalé cet élément : nous l'examinons."
+}
