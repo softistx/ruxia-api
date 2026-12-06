@@ -1,9 +1,9 @@
 import { defineMigration } from "@softistx/mongo/migrations";
-import en from "./2027-01-01-cercles-errors/translations.en.json";
-import fr from "./2027-01-01-cercles-errors/translations.fr.json";
+import en from "./2026-12-06-cercles-errors/translations.en.json";
+import fr from "./2026-12-06-cercles-errors/translations.fr.json";
 import { translationSeeds, upsertTranslations } from "./kit";
 
-export const id = "2027-01-01-cercles-errors";
+export const id = "2026-12-06-cercles-errors";
 
 // The messages of the Cercles' error codes (`social.errors.cercle-limit` and the
 // like), in French and English (the data is frozen JSON beside this
