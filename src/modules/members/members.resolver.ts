@@ -46,8 +46,10 @@ export const members: Resolvers = {
       return role;
     },
     locale: (member) => (member.locale === "en" ? "EN" : "FR"),
+    pictureUrl: (member) => member.picture,
   },
   Viewer: {
+    pictureUrl: (_, __, ctx) => ctx.services.members.pictureOfViewer(),
     settings: async (_, __, ctx) => {
       requireMember(ctx);
       return settingsView(await ctx.services.members.mine());

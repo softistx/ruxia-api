@@ -75,6 +75,8 @@ x-api-env: &api-env
   # scope clavix:users.read. Its secret is the mounted file, never an env value.
   CLAVIX_MACHINE_CLIENT_ID: ${CLAVIX_MACHINE_CLIENT_ID:-ruxia-machine}
   CLAVIX_MACHINE_SECRET_FILE: /run/secrets/ruxia-machine-client-secret
+  # The signing secret of Clavix's profile events (POST /webhooks/clavix), a mounted file.
+  CLAVIX_WEBHOOK_SECRET_FILE: /run/secrets/ruxia-webhook-secret
   TOTP_KEYS: ${TOTP_KEYS:?}
   S3_ENDPOINT: http://ruxia-minio:9000
   MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
@@ -483,6 +485,7 @@ services:
     # 0400 file owned by the container's user, in CLAVIX_SECRETS_DIR.
     secrets:
       - ruxia-machine-client-secret
+      - ruxia-webhook-secret
     networks: [data, search, voice, embed, proxy]
     depends_on:
       api-migrate:
@@ -588,3 +591,5 @@ secrets:
     file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-session-secret
   ruxia-machine-client-secret:
     file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-machine-client-secret
+  ruxia-webhook-secret:
+    file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-webhook-secret

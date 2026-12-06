@@ -127,6 +127,17 @@ export class MembersService {
     return this.find(this.actor);
   }
 
+  // The signed-in member's picture URL at Clavix: null for an account that is
+  // no member yet or has no picture. No guard: it names the viewer's own.
+  async pictureOfViewer(): Promise<string | null> {
+    if (!this.viewer) return null;
+    const found = await this.members.findFirst({
+      _id: this.viewer.id,
+      ...LIVE,
+    });
+    return found?.picture ?? null;
+  }
+
   // Whether the member confirmed being 18 or older.
   async adultConfirmed(): Promise<boolean> {
     return (await this.mine()).adultConfirmedAt instanceof Date;

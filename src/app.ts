@@ -1,4 +1,8 @@
 import { health } from "@softistx/alxia";
+import {
+  type ClavixWebhooks,
+  clavixWebhookRoute,
+} from "@softistx/alxia-clavix/webhooks";
 import { graphql, type ServerContext } from "@softistx/alxia-graphql";
 import type { MediaBucket } from "@softistx/alxia-media";
 import {
@@ -10,6 +14,7 @@ import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
 import { withClavix } from "./config/clavix";
 import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
+import { serverClavixWebhooks } from "./config/clavix-webhooks";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -36,6 +41,7 @@ import {
 } from "./modules/conversations";
 import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
+import { memberProfiler } from "./modules/members";
 import type { StatusStore } from "./modules/models";
 import { AvatarsService } from "./modules/personas";
 import {
@@ -114,6 +120,9 @@ export type AppOptions = BaseOptions &
     voice?: VoicePorts;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
+    // Clavix's signed events (a member's name or picture changed): the route
+    // exists when `CLAVIX_WEBHOOK_SECRET_FILE` is set; a spec gives its own.
+    clavixWebhooks?: ClavixWebhooks;
     catalogues?: () => boolean;
   };
 
@@ -145,6 +154,7 @@ export function createApp(options: AppOptions = {}) {
   const titleModelId = options.titleModelId ?? env.TITLE_MODEL_ID;
   const { runtime, observers, heartbeatMs } = runTransport(options);
   const cataloguesReady = options.catalogues ?? cataloguesLoaded;
+  const clavixUsers = options.clavixUsers ?? serverClavixUsers();
   const servicesOf = servicesFactory({
     auth,
     throttle,
@@ -160,12 +170,25 @@ export function createApp(options: AppOptions = {}) {
     indexQueue,
     mcp,
     voice,
-    clavixUsers: options.clavixUsers ?? serverClavixUsers(),
+    clavixUsers,
     now,
   });
+  const webhooks =
+    options.clavixWebhooks ??
+    serverClavixWebhooks({
+      users: clavixUsers,
+      profile: memberProfiler(appMongo),
+      isMember: async (sub) =>
+        (await appMongo.db.members.count({
+          _id: sub,
+          movedTo: { $exists: false },
+        })) > 0,
+    });
   return (
     createBase(withClavix(options, auth))
       .plugin(probes(cataloguesReady))
+      // Clavix's signed profile events: its own signature, no access token.
+      .plugin(clavixWebhookRoute(webhooks))
       // The answers being written, beside /graphql: the same viewer and client
       // header, the events of a run a client follows and resumes.
       .plugin(runEvents(runtime, heartbeatMs))

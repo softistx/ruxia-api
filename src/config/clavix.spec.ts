@@ -38,6 +38,12 @@ describe("claims", () => {
     expect(clavixRoutes(new Request("https://x.test/health"))).toBe(false);
     expect(clavixRoutes(new Request("https://x.test/graphql"))).toBe(true);
   });
+
+  test("the signed webhook carries no access token", () => {
+    expect(clavixRoutes(new Request("https://x.test/webhooks/clavix"))).toBe(
+      false,
+    );
+  });
 });
 
 describe("provisionalViewer", () => {
