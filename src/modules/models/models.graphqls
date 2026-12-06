@@ -48,6 +48,51 @@ type Model {
   inputPrice: Float
   "USD per million output tokens; null when it is free."
   outputPrice: Float
+  "Generation settings: only an Ollama model has them (null for a Claude model)"
+  samplers: ModelSamplers
+  "The administrator's note added to this model's prompt (read by administrators; null for members or when none)."
+  promptNote: String
+}
+
+"One generation setting: its effective value and the default it falls back to."
+type SamplerSetting {
+  "The value a conversation uses."
+  value: Float!
+  "The companion default."
+  default: Float!
+  "Whether the value is the default (nothing is stored)."
+  isDefault: Boolean!
+  "The lowest value allowed."
+  min: Float!
+  "The highest value allowed."
+  max: Float!
+}
+
+"The generation settings of an Ollama model (the companion profile unless set)."
+type ModelSamplers {
+  temperature: SamplerSetting!
+  topP: SamplerSetting!
+  minP: SamplerSetting!
+  repeatPenalty: SamplerSetting!
+  repeatLastN: SamplerSetting!
+  presencePenalty: SamplerSetting!
+  frequencyPenalty: SamplerSetting!
+}
+
+"""
+The settings to change: a number sets the field, `null` resets it to the
+default, an omitted field is left as it is.
+"""
+input ModelSamplersInput {
+  temperature: Float
+  topP: Float
+  minP: Float
+  repeatPenalty: Float
+  repeatLastN: Float
+  presencePenalty: Float
+  frequencyPenalty: Float
+  "A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is."
+  promptNote: String
 }
 
 extend type Query {
@@ -78,8 +123,9 @@ extend type Mutation {
   """
   Marks a model as unfiltered (or not): what a mature persona needs. A no-op
   when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
-  `models.errors.not-found` for an id that names no model. Recorded in the
-  audit log.
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.unfiltered-claude` to mark a Claude model (never unfiltered).
+  Recorded in the audit log.
   """
   setModelUnfiltered(
     "The model's public id."
@@ -99,5 +145,23 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 200)
     "The name shown to people."
     label: String! @constraint(maxLength: 200)
+  ): Model!
+
+  """
+  Changes the generation settings of an Ollama model (a no-op when nothing
+  changes). Each value keeps its bounds: temperature 0 to 2, `topP` and `minP`
+  0 to 1, `repeatPenalty` 1 to 1.5, `repeatLastN` a whole number 0 to 512,
+  both penalties 0 to 1: 422 `models.errors.sampler-out-of-range`.
+  Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.samplers-ollama-only` for a Claude model; 422
+  `models.errors.prompt-note-too-long` past 1000 characters. Recorded in the
+  audit log.
+  """
+  updateModelSamplers(
+    "The model's public id."
+    id: ID! @constraint(maxLength: 200)
+    "The settings to change."
+    input: ModelSamplersInput!
   ): Model!
 }

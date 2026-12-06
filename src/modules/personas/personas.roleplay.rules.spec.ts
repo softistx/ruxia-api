@@ -1,6 +1,6 @@
+import { describe, expect, test } from "bun:test";
 import { HEAT_REMINDERS } from "./personas.heat.rules";
 import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
-import { describe, expect, test } from "bun:test";
 import {
   isRoleplay,
   parseRoleplay,
@@ -401,5 +401,14 @@ describe("isRoleplay and the block", () => {
     );
     expect(roleplayBlock(true)).not.toContain("as vivid and detailed");
     expect(roleplayBlock(true)).toContain("within the reply length");
+  });
+});
+
+describe("roleplayReminder: model note", () => {
+  test("restates the model's note last, and adds nothing without one", () => {
+    expect(roleplayReminder(false, "normal", "warm", " No lists. ")).toEndWith(
+      " Model note: No lists.]",
+    );
+    expect(roleplayReminder(false)).not.toContain("Model note");
   });
 });

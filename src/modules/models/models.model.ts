@@ -23,6 +23,18 @@ export const modelPrices = z.object({
   webSearch: z.number().min(0).optional(),
 });
 
+// The sampler settings an administrator set on an Ollama model; absent fields
+// mean the companion default (models.samplers.rules.ts).
+export const modelSamplers = z.object({
+  temperature: z.number().optional(),
+  topP: z.number().optional(),
+  minP: z.number().optional(),
+  repeatPenalty: z.number().optional(),
+  repeatLastN: z.number().int().optional(),
+  presencePenalty: z.number().optional(),
+  frequencyPenalty: z.number().optional(),
+});
+
 // The model catalogue (docs/spec.md, section 2): one document per model a
 // conversation may pick. `_id` is the public id the API and the UI speak
 // (`claude-sonnet-5-5`, `ollama:qwen3:14b`); `providerModel` is the id sent to
@@ -43,6 +55,9 @@ export const models = defineCollection({
     // (an administrator marks it). Absent on a row seeded before the field
     // existed: read as false (the seed migration is frozen).
     unfiltered: z.boolean().optional(),
+    samplers: modelSamplers.optional(),
+    // An administrator's note for this model, added to its runs' prompt.
+    promptNote: z.string().max(1000).optional(),
     prices: modelPrices.nullable().default(null),
   }),
   timestamps: true,

@@ -1442,8 +1442,16 @@ type Model {
   label: String!
   """USD per million output tokens; null when it is free."""
   outputPrice: Float
+  """
+  The administrator's note added to this model's prompt (read by administrators; null for members or when none).
+  """
+  promptNote: String
   """Who serves it."""
   provider: ModelProvider!
+  """
+  Generation settings: only an Ollama model has them (null for a Claude model)
+  """
+  samplers: ModelSamplers
   """
   Whether an administrator marked it as answering adult content: a mature persona only accepts such a model. False until marked.
   """
@@ -1470,6 +1478,37 @@ enum ModelProvider {
   An Ollama server (the owner's Mac): free, and offline when the Mac is off.
   """
   OLLAMA
+}
+
+"""
+The generation settings of an Ollama model (the companion profile unless set).
+"""
+type ModelSamplers {
+  frequencyPenalty: SamplerSetting!
+  minP: SamplerSetting!
+  presencePenalty: SamplerSetting!
+  repeatLastN: SamplerSetting!
+  repeatPenalty: SamplerSetting!
+  temperature: SamplerSetting!
+  topP: SamplerSetting!
+}
+
+"""
+The settings to change: a number sets the field, `null` resets it to the
+default, an omitted field is left as it is.
+"""
+input ModelSamplersInput {
+  frequencyPenalty: Float
+  minP: Float
+  presencePenalty: Float
+  """
+  A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is.
+  """
+  promptNote: String
+  repeatLastN: Float
+  repeatPenalty: Float
+  temperature: Float
+  topP: Float
 }
 
 """What the replies of one model cost, and the tokens they used."""
@@ -2144,8 +2183,9 @@ type Mutation {
   """
   Marks a model as unfiltered (or not): what a mature persona needs. A no-op
   when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
-  `models.errors.not-found` for an id that names no model. Recorded in the
-  audit log.
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.unfiltered-claude` to mark a Claude model (never unfiltered).
+  Recorded in the audit log.
   """
   setModelUnfiltered(
     """The model's public id."""
@@ -2272,6 +2312,23 @@ type Mutation {
     """The new text; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
+  """
+  Changes the generation settings of an Ollama model (a no-op when nothing
+  changes). Each value keeps its bounds: temperature 0 to 2, `topP` and `minP`
+  0 to 1, `repeatPenalty` 1 to 1.5, `repeatLastN` a whole number 0 to 512,
+  both penalties 0 to 1: 422 `models.errors.sampler-out-of-range`.
+  Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.samplers-ollama-only` for a Claude model; 422
+  `models.errors.prompt-note-too-long` past 1000 characters. Recorded in the
+  audit log.
+  """
+  updateModelSamplers(
+    """The model's public id."""
+    id: ID! @constraint(maxLength: 200)
+    """The settings to change."""
+    input: ModelSamplersInput!
+  ): Model!
   """
   Changes the member's own persona. 404 `personas.errors.not-found` for an
   unknown or PRIVATE one of someone else, 403 `personas.errors.not-owner` for a
@@ -3155,6 +3212,22 @@ scalar SHA512 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/fina
 
 """An integer from -9007199254740991 to 9007199254740991."""
 scalar SafeInt
+
+"""
+One generation setting: its effective value and the default it falls back to.
+"""
+type SamplerSetting {
+  """The companion default."""
+  default: Float!
+  """Whether the value is the default (nothing is stored)."""
+  isDefault: Boolean!
+  """The highest value allowed."""
+  max: Float!
+  """The lowest value allowed."""
+  min: Float!
+  """The value a conversation uses."""
+  value: Float!
+}
 
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")

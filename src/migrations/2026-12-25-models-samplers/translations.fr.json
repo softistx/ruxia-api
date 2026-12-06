@@ -1,0 +1,6 @@
+{
+  "models.errors.sampler-out-of-range": "Le réglage {field} doit être compris entre {min} et {max}.",
+  "models.errors.samplers-ollama-only": "Le modèle {label} n'a pas de réglages de génération : seuls les modèles locaux en ont.",
+  "models.errors.unfiltered-claude": "Le modèle {label} est un modèle Claude et ne peut pas être marqué sans filtre : la politique d'utilisation d'Anthropic interdit le contenu sexuel explicite.",
+  "models.errors.prompt-note-too-long": "La consigne du modèle ne peut pas dépasser {max} caractères."
+}

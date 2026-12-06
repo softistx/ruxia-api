@@ -1,0 +1,6 @@
+{
+  "models.errors.sampler-out-of-range": "The setting {field} must be between {min} and {max}.",
+  "models.errors.samplers-ollama-only": "The model {label} has no generation settings: only local models do.",
+  "models.errors.unfiltered-claude": "The model {label} is a Claude model and cannot be marked unfiltered: Anthropic's usage policy forbids explicit sexual content.",
+  "models.errors.prompt-note-too-long": "The model note holds at most {max} characters."
+}
