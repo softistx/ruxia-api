@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ollamaDown, ollamaUp } from "~/statuses";
-import type { ModelDocument } from "./models.model";
+import type { ModelDocument, ModelProvider } from "./models.model";
 import {
   capabilitiesOf,
   defaultLabel,
@@ -14,6 +14,7 @@ import {
   priceOf,
   shortLabel,
   undiscovered,
+  realName,
   viewOf,
 } from "./models.utils";
 
@@ -143,6 +144,7 @@ describe("models utils", () => {
       id: "claude-sonnet-5-5",
       provider: "ANTHROPIC",
       label: "Claude Sonnet 5.5",
+      name: "Claude Sonnet 5.5",
       capabilities: ["TOOLS", "VISION", "THINKING", "WEB_SEARCH"],
       contextWindow: 200_000,
       available: true,
@@ -225,4 +227,31 @@ describe("defaultLabel", () => {
     ).toBe("Ruxia Libre+");
     expect(defaultLabel("llava:7b")).toBe("llava 7b");
   });
+});
+
+describe("realName", () => {
+  const cases: [ModelProvider, string, string][] = [
+    ["ollama", "hf.co/TheDrummer/Cydonia-24B-v4.3-GGUF:Q6_K", "Cydonia 24B"],
+    ["ollama", "hf.co/TheDrummer/Cydonia-24B-v4.3-GGUF:Q4_K_M", "Cydonia 24B"],
+    [
+      "ollama",
+      "hf.co/llmfan46/gemma-4-31B-it-uncensored-heretic-v2-GGUF:Q4_K_M",
+      "Gemma 4 31B",
+    ],
+    ["ollama", "qwen3.8:27b", "Qwen 3.8 27B"],
+    [
+      "ollama",
+      "hf.co/huihui-ai/Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-GGUF:Q4_K_M",
+      "Mistral Small 3.2 24B",
+    ],
+    ["anthropic", "claude-haiku-5-5", "Claude Haiku 5.5"],
+    ["anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"],
+    ["anthropic", "claude-opus-5-5", "Claude Opus 5.5"],
+    ["ollama", "llava:7b", "Llava 7B"],
+    ["ollama", "mystery", "Mystery"],
+  ];
+  for (const [provider, tag, expected] of cases)
+    test(`${tag} is ${expected}`, () => {
+      expect(realName(provider, tag)).toBe(expected);
+    });
 });

@@ -74,6 +74,59 @@ export function shortLabel(tag: string): string {
   return (space > 0 ? cut.slice(0, space) : cut.slice(0, LABEL_MAX)).trim();
 }
 
+// Words of a tag that are build or tuning noise in a real name.
+const NAME_NOISE =
+  /^(gguf|llamacppfixed|instruct|it|uncensored|heretic|abliterated|huihui|\d{4}|v\d+(\.\d+)*)$/i;
+const SIZE_WORD = /^\d+(\.\d+)?[bm]$/i;
+const SNAPSHOT_SUFFIX = /-\d{8}$/;
+
+const capitalised = (word: string) =>
+  SIZE_WORD.test(word)
+    ? word.toUpperCase()
+    : word.charAt(0).toUpperCase() + word.slice(1);
+
+// The simplified real name of a model, shown beside its label (never the
+// technical id): `Cydonia 24B`, `Gemma 4 31B`, `Qwen 3.8 27B`,
+// `Claude Sonnet 5.5`. The owner prefix, the quantisation and the build noise
+// (GGUF, Instruct, it, uncensored, heretic, abliterated, versions, builds)
+// are dropped and a size is upper-case. A tag it cannot read falls back to
+// its capitalised short label.
+export function realName(
+  provider: ModelProvider,
+  providerModel: string,
+): string {
+  if (provider === "anthropic") {
+    const parts = providerModel.replace(SNAPSHOT_SUFFIX, "").split("-");
+    const words: string[] = [];
+    for (const part of parts) {
+      const last = words.length - 1;
+      if (
+        /^\d{1,2}$/.test(part) &&
+        last >= 0 &&
+        /^\d{1,2}(\.\d+)*$/.test(words[last] ?? "")
+      )
+        words[last] = `${words[last]}.${part}`;
+      else words.push(capitalised(part));
+    }
+    return words.join(" ");
+  }
+  const bare = providerModel.replace(/^hf\.co\/[^/]+\//i, "");
+  const colon = bare.lastIndexOf(":");
+  const name = colon < 0 ? bare : bare.slice(0, colon);
+  const tag = colon < 0 ? "" : bare.slice(colon + 1);
+  const words = name
+    .split(/[-_]+/)
+    .filter((word) => word !== "" && !NAME_NOISE.test(word))
+    .flatMap((word) => {
+      const split = /^([a-z]+)(\d[\d.]*)$/i.exec(word);
+      return split?.[1] && split[2] ? [split[1], split[2]] : [word];
+    });
+  if (SIZE_WORD.test(tag) && !words.some((word) => SIZE_WORD.test(word)))
+    words.push(tag);
+  const text = words.map(capitalised).join(" ");
+  return text === "" ? capitalised(shortLabel(providerModel)) : text;
+}
+
 // The house names members see instead of the technical ones, by what the
 // provider's tag says. The first match wins; `huihui` before `qwen`.
 const HOUSE_NAMES: readonly (readonly [RegExp, string])[] = [
@@ -186,6 +239,7 @@ export function viewOf(
     id: model._id,
     provider: providerNames[model.provider],
     label: model.label,
+    name: realName(model.provider, model.providerModel),
     capabilities: model.capabilities.map((name) => capabilityNames[name]),
     contextWindow: model.contextWindow,
     available: isAvailable(model, status),

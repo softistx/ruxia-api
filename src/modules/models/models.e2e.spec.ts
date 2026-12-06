@@ -11,6 +11,7 @@ const MODELS_QUERY = graphql(`
       id
       provider
       label
+      name
       capabilities
       contextWindow
       available
@@ -86,6 +87,7 @@ describe("models over /graphql", () => {
       id: "claude-sonnet-5-5",
       provider: "ANTHROPIC",
       label: "Ruxia",
+      name: "Claude Sonnet 5.5",
       capabilities: ["TOOLS", "VISION", "THINKING", "WEB_SEARCH"],
       contextWindow: 200000,
       available: true,
