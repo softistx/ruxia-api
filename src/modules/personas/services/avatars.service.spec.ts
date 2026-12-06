@@ -76,6 +76,31 @@ describe("AvatarsService", () => {
     teamAllows = true;
   });
 
+  test("a member of a group a persona was invited into reads its avatar", async () => {
+    const key = crypto.randomUUID();
+    const invited = await persona(key, "private");
+    const member = "0190b1c0-0000-7000-8000-000000000004";
+    expect(await avatars.mayRead(member, key, false)).toBe(false);
+    await appMongo.as(owner).db.groups.create({
+      _id: crypto.randomUUID(),
+      name: "G",
+      members: [
+        { memberId: owner, role: "ADMIN", joinedAt: new Date() },
+        { memberId: member, role: "MEMBER", joinedAt: new Date() },
+      ],
+      personas: [
+        {
+          personaId: String(invited._id),
+          invitedBy: owner,
+          respondsToAll: false,
+          addedAt: new Date(),
+        },
+      ],
+    } as never);
+    expect(await avatars.mayRead(member, key, false)).toBe(true);
+    await appMongo.db.groups.raw.deleteMany({});
+  });
+
   test("a mature persona's files are refused to its owner until they confirmed, and in mode Play", async () => {
     const key = crypto.randomUUID();
     const upload = crypto.randomUUID();

@@ -8,7 +8,7 @@ import type { PresenceService } from "./services/presence.service";
 // What one member's live stream carries. The events hold ids and flags, never
 // a message's text: the client reads the thread again to see what changed.
 export const directEventSchema = z.object({
-  type: z.enum(["message", "typing", "presence", "read"]),
+  type: z.enum(["message", "typing", "presence", "read", "delta", "group"]),
   conversationId: z.string().nullable().default(null),
   messageId: z.string().nullable().default(null),
   // For `message`: what happened to it.
@@ -21,6 +21,14 @@ export const directEventSchema = z.object({
   // `typing`: started or stopped; `presence`: online or not.
   on: z.boolean().nullable().default(null),
   at: z.string().nullable().default(null),
+  // `delta`: the next piece of the answer an invited persona is writing in a
+  // group (the only event that carries text, to the group's own members).
+  text: z.string().nullable().default(null),
+  // `group`: what changed in the group.
+  what: z
+    .enum(["created", "updated", "members", "personas", "removed", "memory"])
+    .nullable()
+    .default(null),
 });
 export type DirectEvent = z.infer<typeof directEventSchema>;
 export type DirectEventInput = z.input<typeof directEventSchema>;

@@ -64,6 +64,8 @@ export function services(deps: ServiceDeps) {
     members,
     throttle: deps.throttle,
     notices,
+    modelCatalogue,
+    budgets,
   });
   const memory = new MemoryService(appMongo, personas, members, deps.viewer);
   const chat = chatSide(
@@ -109,6 +111,9 @@ export function services(deps: ServiceDeps) {
     friendLinks: social.friendLinks,
     notifications,
     direct: social.direct,
+    groups: social.groups,
+    groupMessages: social.groupMessages,
+    groupPersonas: social.groupPersonas,
     presence: social.presence,
     directEvents: social.directEvents,
     artifacts,

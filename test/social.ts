@@ -5,10 +5,13 @@ import {
 } from "../src/modules/social/direct.events";
 import type { DirectPorts } from "../src/modules/social/direct.integrity";
 import {
+  type AfterGroupSend,
   BlocksService,
   DirectService,
   FriendLinksService,
   FriendsService,
+  GroupMessagesService,
+  GroupsService,
   PresenceService,
   ProfilesService,
   SocialGraph,
@@ -93,8 +96,50 @@ export async function personOf(
     },
     viewer,
   );
+  const groupPorts = {
+    seal: (id: string, text: string) => `sealed:${id}:${text}`,
+    unseal: (id: string, sealed: string) =>
+      sealed.startsWith(`sealed:${id}:`)
+        ? sealed.slice(`sealed:${id}:`.length)
+        : null,
+    events,
+    voice: {
+      read: async () => ({ bytes: new Uint8Array([1]), type: "audio/webm" }),
+      adopt: async () => {},
+      release: async () => {},
+      transcribe: async () => "bonjour",
+      ...options.voice,
+    },
+    notices: ports.notices,
+    now: ports.now,
+    names: memberNames,
+    limit: ports.limit,
+    adults: async (ids: readonly string[]) =>
+      new Set(
+        (
+          await appMongo.db.members.findMany({
+            filter: { _id: { $in: [...ids] }, adultConfirmedAt: { $ne: null } },
+          })
+        ).map((m) => m._id),
+      ),
+    // A spec's background work runs at once and is awaited.
+    background: { run: (_name: string, task: () => Promise<void>) => task() },
+  };
+  const groups = new GroupsService(appMongo, graph, groupPorts, viewer);
+  const afterGroup: { run: AfterGroupSend } = { run: () => undefined };
+  const groupMessages = new GroupMessagesService(
+    appMongo,
+    groups,
+    groupPorts,
+    afterGroup,
+    viewer,
+  );
   const person = {
     id: account.userId,
+    groups,
+    groupMessages,
+    groupPorts,
+    afterGroup,
     direct,
     presence,
     events,
@@ -129,5 +174,7 @@ export async function clearSocial() {
     appMongo.db.directConversations.raw.deleteMany({}),
     appMongo.db.directMessages.raw.deleteMany({}),
     appMongo.db.presenceSettings.raw.deleteMany({}),
+    appMongo.db.groups.raw.deleteMany({}),
+    appMongo.db.groupMemories.raw.deleteMany({}),
   ]);
 }

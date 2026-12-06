@@ -627,8 +627,16 @@ type DirectMessage {
   id: ID!
   """Text or voice."""
   kind: DirectMessageKind!
+  """
+  In a group: the ids of the members and personas the text names with @handle.
+  """
+  mentions: [ID!]!
   """Whether the viewer wrote it."""
   mine: Boolean!
+  """
+  In a group: the invited persona that wrote it (the message is marked AI); null for a member's message.
+  """
+  personaId: ID
   """Whether it is pinned in the conversation."""
   pinned: Boolean!
   """The reactions."""
@@ -643,6 +651,12 @@ type DirectMessage {
   senderId: ID!
   """The text; empty for a voice message or a deleted one."""
   text: String!
+  """In a group: how many replies in thread this message has."""
+  threadReplies: Int!
+  """
+  In a group: the root message this one answers in thread; null for a main-list message and in a direct conversation.
+  """
+  threadRootId: ID
   """A voice message's transcript; null when none."""
   transcript: String
   """
@@ -1017,6 +1031,128 @@ enum GhostMode {
   OFF
   """Hidden until the member turns it off."""
   UNTIL_OFF
+}
+
+"""
+A private group of up to 100 members, in the member's inbox beside the conversations.
+"""
+type Group {
+  """Whether only members who confirmed being 18 or older see and join it."""
+  adultsOnly: Boolean!
+  """Its colour (the group has no photo)."""
+  color: GroupColor!
+  """The group's id."""
+  id: ID!
+  """The last message; null for a new group."""
+  lastMessage: DirectMessage
+  """When the last message was sent."""
+  lastMessageAt: DateTime
+  """How many members it has."""
+  memberCount: Int!
+  """The members, admins first, read live."""
+  members: [GroupMember!]!
+  """
+  Whether the viewer muted it: new messages raise no notice, a mention still does.
+  """
+  muted: Boolean!
+  """The viewer's role."""
+  myRole: GroupRole!
+  """Its name."""
+  name: String!
+  """The personas invited into it."""
+  personas: [GroupPersona!]!
+  """How many messages the viewer has not read."""
+  unreadCount: Int!
+}
+
+"""A group's colour, a design token of the UI."""
+enum GroupColor {
+  """The informative tone."""
+  info
+  """The theme's primary colour."""
+  primary
+  """The theme's secondary colour."""
+  secondary
+  """The success tone."""
+  success
+  """The theme's tertiary colour."""
+  tertiary
+  """The warning tone."""
+  warning
+}
+
+"""An invitation link, shown once: only its hash is stored."""
+type GroupInvite {
+  """When the link stops working."""
+  expiresAt: DateTime!
+  """The token to put in the link `/g/join/<token>`."""
+  token: String!
+}
+
+"""What an invitation link shows before the viewer joins."""
+type GroupInvitePreview {
+  """Whether it is an 18+ group."""
+  adultsOnly: Boolean!
+  """Whether the viewer is already in it."""
+  alreadyMember: Boolean!
+  """Its colour."""
+  color: GroupColor!
+  """How many members it has."""
+  memberCount: Int!
+  """The group's name."""
+  name: String!
+}
+
+"""A member of a group, with their profile read live (no stored copy)."""
+type GroupMember {
+  """When they joined."""
+  joinedAt: DateTime!
+  """The member's profile."""
+  member: Profile!
+  """Their role."""
+  role: GroupRole!
+}
+
+"""
+A fact a persona keeps of one group (never of its private memory with its owner).
+"""
+type GroupMemory {
+  """The fact's id."""
+  id: ID!
+  """The persona."""
+  personaId: ID!
+  """The fact."""
+  text: String!
+}
+
+"""A persona invited into a group by one of its admins."""
+type GroupPersona {
+  """
+  Its avatar key in `persona-avatars` (read through `/media/persona-avatars/<key>`); null when none.
+  """
+  avatarKey: String
+  """The member who invited it, who pays its answers."""
+  invitedBy: ID!
+  """Whether it is a mature persona (only in an 18+ group)."""
+  mature: Boolean!
+  """Whether the viewer may remove it or change its answering."""
+  mayManage: Boolean!
+  """Its name, read live."""
+  name: String!
+  """The persona's id."""
+  personaId: ID!
+  """
+  Whether it answers every message (a group of at most 6 people) and not only when named.
+  """
+  respondsToAll: Boolean!
+}
+
+"""A member's role in a group."""
+enum GroupRole {
+  """Adds and removes members, renames the group, promotes."""
+  ADMIN
+  """Reads, writes and leaves."""
+  MEMBER
 }
 
 """A CSS hsl() color, such as hsl(120, 100%, 50%)."""
@@ -1779,6 +1915,35 @@ type Mutation {
     token: String! @constraint(maxLength: 200)
   ): Viewer!
   """
+  Adds friends (an admin). 403 `social.errors.not-admin`, 409 `social.errors.group-full`.
+  """
+  addGroupMembers(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The friends to add."""
+    memberIds: [ID!]! @constraint(maxItems: 99, maxLength: 64)
+  ): Group!
+  """Adds a fact a persona keeps of the group (an admin), 50 at most."""
+  addGroupMemory(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+    """The fact, up to 500 characters."""
+    text: String! @constraint(minLength: 1, maxLength: 500)
+  ): [GroupMemory!]!
+  """
+  Invites one of the viewer's own personas (an admin). 403 `social.errors.persona-not-allowed` for another's persona, a mature one outside an 18+ group, a duplicate or a sixth.
+  """
+  addGroupPersona(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+    """Whether it answers every message."""
+    respondsToAll: Boolean = false
+  ): [GroupPersona!]!
+  """
   Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
   """
@@ -1864,6 +2029,28 @@ type Mutation {
   """
   createGenerationTemplate(input: CreateGenerationTemplateInput!): GenerationTemplate!
   """
+  Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`.
+  """
+  createGroup(
+    """
+    Whether it is an 18+ group (the viewer and every member must have confirmed being an adult).
+    """
+    adultsOnly: Boolean
+    """The colour."""
+    color: GroupColor
+    """The friends to add, at most 99."""
+    memberIds: [ID!]! @constraint(maxItems: 99, maxLength: 64)
+    """The name, up to 60 characters."""
+    name: String! @constraint(maxLength: 60)
+  ): Group!
+  """
+  Creates an invitation link of 7 days (an admin), five live ones at most; the token is shown once.
+  """
+  createGroupInvite(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): GroupInvite!
+  """
   Registers a server, disabled unless `enabled`. Administrators only. 409
   `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
   `mcp-servers.errors.too-many` past 100; `url` is refused as
@@ -1933,6 +2120,13 @@ type Mutation {
   Deletes a template of the member's own; a provided one is 404 `generations.errors.template-not-found`. Answers its id.
   """
   deleteGenerationTemplate(id: ID! @constraint(maxLength: 64)): ID!
+  """
+  Deletes the member's own message, or one of an invited persona the member invited.
+  """
+  deleteGroupMessage(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
   """
   Deletes a server (soft) and answers its id. Administrators only. Personas keep
   the id, and the runs ignore it.
@@ -2010,6 +2204,13 @@ type Mutation {
   Edits the member's own text message. 409 `social.errors.not-editable`, 422 `social.errors.empty-message`.
   """
   editDirectMessage(
+    """The new text."""
+    body: String! @constraint(maxLength: 4000)
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
+  """Edits the member's own text message."""
+  editGroupMessage(
     """The new text."""
     body: String! @constraint(maxLength: 4000)
     """The message's id."""
@@ -2122,6 +2323,20 @@ type Mutation {
     role: Role!
   ): Invitation!
   """
+  Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`, 409 `social.errors.profile-required`.
+  """
+  joinGroup(
+    """The token of the link."""
+    token: String! @constraint(maxLength: 80)
+  ): Group!
+  """
+  Leaves the group. 409 `social.errors.last-admin` for the last admin of a group that has other members.
+  """
+  leaveGroup(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
+  """
   Marks one of the member's conversations as read up to now (the mark only
   moves forward). 404 `conversations.errors.not-found`.
   """
@@ -2134,6 +2349,11 @@ type Mutation {
     """The conversation's id."""
     conversationId: ID! @constraint(maxLength: 80)
   ): DirectConversation!
+  """Marks the group read up to now."""
+  markGroupRead(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Group!
   """
   Reads these notices; with no ids, every unread one. Answers how many changed.
   """
@@ -2158,6 +2378,15 @@ type Mutation {
     muted: Boolean!
   ): DirectConversation!
   """
+  Mutes or unmutes the group for the viewer only: a mention still raises a notice.
+  """
+  muteGroup(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+    """Mute or unmute."""
+    muted: Boolean!
+  ): Group!
+  """
   Opens the member's one conversation with a COMPANION persona: the existing
   thread, or a new one when there is none (its first run opens with the
   persona's greeting, shown before as `Persona.greetingShown`). Two calls at
@@ -2181,6 +2410,13 @@ type Mutation {
   Pins or unpins a message for both members, 20 at most. 409 `social.errors.pins-full`.
   """
   pinDirectMessage(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+    """Pin or unpin."""
+    pinned: Boolean!
+  ): DirectMessage!
+  """Pins or unpins a message for the whole group, 20 at most."""
+  pinGroupMessage(
     """The message's id."""
     id: ID! @constraint(maxLength: 40)
     """Pin or unpin."""
@@ -2214,6 +2450,13 @@ type Mutation {
   Reacts with an emoji of the set (the same emoji again removes it; null removes the member's reaction). 422 `social.errors.invalid-emoji`.
   """
   reactToDirectMessage(
+    """👍 ❤️ 😂 😮 😢 🙏, or null."""
+    emoji: String @constraint(maxLength: 16)
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
+  """Reacts with an emoji of the set (null removes the member's reaction)."""
+  reactToGroupMessage(
     """👍 ❤️ 😂 😮 😢 🙏, or null."""
     emoji: String @constraint(maxLength: 16)
     """The message's id."""
@@ -2278,6 +2521,31 @@ type Mutation {
     """The friend's member id."""
     memberId: ID! @constraint(maxLength: 64)
   ): ID!
+  """Removes a member (an admin). 403 `social.errors.not-admin`."""
+  removeGroupMember(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The member to remove."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): Group!
+  """Removes one of those facts (an admin)."""
+  removeGroupMemory(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The fact's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+  ): [GroupMemory!]!
+  """
+  Sends a persona away (an admin, or the member who invited it); its group memory goes with it.
+  """
+  removeGroupPersona(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+  ): [GroupPersona!]!
   """
   Removes a picture from the gallery. A role (avatar, cover, chat background)
   that used it is cleared, never kept: set it again from another picture or a
@@ -2400,6 +2668,11 @@ type Mutation {
     """The project's id."""
     id: ID! @constraint(maxLength: 64)
   ): Project!
+  """Revokes every live invitation link of the group (an admin)."""
+  revokeGroupInvites(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
   """
   Cancels a pending invitation. Administrators only. 404 `invitations.errors.not-found`, 409 `invitations.errors.not-pending`.
   """
@@ -2437,6 +2710,32 @@ type Mutation {
     replyToId: ID @constraint(maxLength: 40)
     """Its length in seconds, up to 300."""
     seconds: Int! @constraint(min: 0, max: 300)
+  ): DirectMessage!
+  """
+  Sends a text message to the group, optionally an answer, optionally in a thread. `@handle` names a member or a persona.
+  """
+  sendGroupMessage(
+    """The text, up to 4000 characters."""
+    body: String! @constraint(maxLength: 4000)
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The message answered."""
+    replyToId: ID @constraint(maxLength: 40)
+    """The root message of the thread this answers in."""
+    threadRootId: ID @constraint(maxLength: 40)
+  ): DirectMessage!
+  """Sends a voice message from a `voice-clips` upload of the member."""
+  sendGroupVoice(
+    """The media key the upload answered."""
+    clipKey: String! @constraint(maxLength: 64)
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The message answered."""
+    replyToId: ID @constraint(maxLength: 40)
+    """Its length in seconds, up to 300."""
+    seconds: Int! @constraint(min: 0, max: 300)
+    """The root message of the thread this answers in."""
+    threadRootId: ID @constraint(maxLength: 40)
   ): DirectMessage!
   """
   Sends a message and starts the run that answers it. 404
@@ -2533,6 +2832,37 @@ type Mutation {
     """The duration."""
     mode: GhostMode!
   ): PresenceSettings!
+  """
+  Promotes or demotes a member (an admin). 409 `social.errors.last-admin` when it would leave no admin.
+  """
+  setGroupMemberRole(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The member."""
+    memberId: ID! @constraint(maxLength: 64)
+    """The new role."""
+    role: GroupRole!
+  ): Group!
+  """
+  Changes whether a persona answers every message (an admin, or the member who invited it).
+  """
+  setGroupPersonaRespondsToAll(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+    """Answer every message, or only when named."""
+    respondsToAll: Boolean!
+  ): [GroupPersona!]!
+  """
+  Tells the other members the viewer is typing or stopped; nothing is stored. Answers true.
+  """
+  setGroupTyping(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """Started or stopped."""
+    on: Boolean!
+  ): Boolean!
   """
   Turns a server on or off for the personas. Administrators only; no test is required first.
   """
@@ -2726,6 +3056,19 @@ type Mutation {
     """The fields to change; a field left out stays."""
     input: AdminSettingsInput!
   ): AdminSettings!
+  """
+  Renames, recolours or turns on 18+ (an admin; 18+ never turns off). 403 `social.errors.not-admin`.
+  """
+  updateGroup(
+    """Turn on 18+."""
+    adultsOnly: Boolean
+    """The new colour."""
+    color: GroupColor
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The new name."""
+    name: String @constraint(maxLength: 60)
+  ): Group!
   """
   Changes a server. Administrators only. 409 `mcp-servers.errors.version-conflict` on a stale `version`.
   """
@@ -3745,6 +4088,52 @@ type Query {
     first: Int = 20 @constraint(min: 1, max: 100)
     search: String @constraint(maxLength: 80)
   ): GenerationConnection!
+  """One group. 404 `social.errors.not-found` for one the viewer is not in."""
+  group(
+    """The group's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Group!
+  """
+  What a link shows before joining. 404 `social.errors.invalid-invite` for a wrong, expired or revoked link.
+  """
+  groupInvitePreview(
+    """The token of the link."""
+    token: String! @constraint(maxLength: 80)
+  ): GroupInvitePreview!
+  """What an invited persona remembers of the group."""
+  groupMemory(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 40)
+  ): [GroupMemory!]!
+  """
+  A page of a group's main list, the oldest first (thread replies are read through `groupThread`).
+  """
+  groupMessages(
+    """The id of the oldest message already shown."""
+    before: ID @constraint(maxLength: 40)
+    """How many messages, at most 100."""
+    first: Int = 30 @constraint(min: 1, max: 100)
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+  ): DirectMessagePage!
+  """The pinned messages of a group, newest first, at most 20."""
+  groupPinned(
+    """The group's id."""
+    groupId: ID! @constraint(maxLength: 40)
+  ): [DirectMessage!]!
+  """
+  A thread: the root message, then its replies in thread, the oldest first.
+  """
+  groupThread(
+    """The root message's id."""
+    rootId: ID! @constraint(maxLength: 40)
+  ): [DirectMessage!]!
+  """
+  The viewer's groups, the latest activity first. An 18+ group of a viewer who has not confirmed being an adult is left out.
+  """
+  groups: [Group!]!
   """Whether a pseudo is valid and free (the member's own counts as free)."""
   handleAvailable(
     """The pseudo to check."""

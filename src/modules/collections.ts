@@ -38,6 +38,8 @@ export {
   directMessages,
   friendLinks,
   friendships,
+  groupMemories,
+  groups,
   presenceSettings,
   profiles,
 } from "./social/models";

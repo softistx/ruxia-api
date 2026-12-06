@@ -1,0 +1,9 @@
+{
+  "social.errors.not-admin": "Seuls les administrateurs du groupe peuvent faire cela.",
+  "social.errors.group-full": "Ce groupe a atteint {max, plural, one {# membre} other {# membres}} : retirez quelqu'un d'abord.",
+  "social.errors.last-admin": "Vous êtes le seul administrateur : nommez-en un autre avant de partir.",
+  "social.errors.adults-only": "Ce groupe est réservé aux adultes : confirmez que vous avez 18 ans ou plus dans vos réglages.",
+  "social.errors.invalid-invite": "Ce lien d'invitation n'est plus valable.",
+  "social.errors.persona-not-allowed": "Vous ne pouvez pas inviter ce persona dans ce groupe.",
+  "social.errors.empty-name": "Donnez un nom au groupe (60 caractères au plus)."
+}

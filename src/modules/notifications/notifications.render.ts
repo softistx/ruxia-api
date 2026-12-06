@@ -11,6 +11,12 @@ const words = {
     generic: "Vous avez une notification",
     "direct-message": (name: string | null) =>
       name === null ? "Nouveau message" : `Nouveau message de ${name}`,
+    "group-message": (name: string | null) =>
+      name === null
+        ? "Nouveau message dans un groupe"
+        : `${name} a écrit dans un groupe`,
+    "group-mention": (name: string | null) =>
+      name === null ? "Vous avez été mentionné" : `${name} vous a mentionné`,
     "friend-request": (name: string | null) =>
       name === null ? "Nouvelle demande d'ami" : `${name} veut être votre ami`,
     "friend-accepted": (name: string | null) =>
@@ -26,6 +32,10 @@ const words = {
     generic: "You have a notification",
     "direct-message": (name: string | null) =>
       name === null ? "New message" : `New message from ${name}`,
+    "group-message": (name: string | null) =>
+      name === null ? "New message in a group" : `${name} wrote in a group`,
+    "group-mention": (name: string | null) =>
+      name === null ? "You were mentioned" : `${name} mentioned you`,
     "friend-request": (name: string | null) =>
       name === null ? "New friend request" : `${name} wants to be friends`,
     "friend-accepted": (name: string | null) =>
@@ -44,6 +54,9 @@ const localeOf = (value: string): Locale => (value === "en" ? "en" : "fr");
 // Where a notice opens, an app path: a thread, or the contacts.
 export function hrefOf(type: NoticeType, ref: string | null): string {
   if (type === "direct-message" && ref) return `/d/${encodeURIComponent(ref)}`;
+  if ((type === "group-message" || type === "group-mention") && ref) {
+    return `/g/${encodeURIComponent(ref)}`;
+  }
   return "/contacts";
 }
 
@@ -68,8 +81,13 @@ export const createRender =
     const name = shownName !== "" ? shownName : null;
     const href = hrefOf(notice.type, notice.ref);
     const shown = context.channel === "inApp" || context.preview;
-    if (!shown && notice.type === "direct-message") {
-      return { title: text["direct-message"](null), href };
+    if (
+      !shown &&
+      (notice.type === "direct-message" ||
+        notice.type === "group-message" ||
+        notice.type === "group-mention")
+    ) {
+      return { title: text[notice.type](null), href };
     }
     if (!shown) return { title: text.generic, href };
     return { title: text[notice.type](name), href };

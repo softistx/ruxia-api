@@ -31,8 +31,21 @@ describe("render", () => {
     ).toBe("New message from Ada");
   });
 
+  test("a group message and a mention open the group", async () => {
+    const mention = await render(
+      notice("group-mention", "g1"),
+      ctx("inApp", true, "en"),
+    );
+    expect(mention.href).toBe("/g/g1");
+    expect(mention.title).toContain("Ada");
+    expect(
+      await titleOf(notice("group-message", "g1"), ctx("push", false, "en")),
+    ).toBe("New message in a group");
+  });
+
   test("a notice opens its thread or the contacts", () => {
     expect(hrefOf("direct-message", "a b")).toBe("/d/a%20b");
     expect(hrefOf("friend-accepted", "x")).toBe("/contacts");
+    expect(hrefOf("group-message", "g 1")).toBe("/g/g%201");
   });
 });

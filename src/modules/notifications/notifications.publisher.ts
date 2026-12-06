@@ -34,8 +34,7 @@ export class NoticePublisher implements NoticePort {
       if (!(await this.wanted(event))) return;
       await this.deps.notify.notify(recipientOf(this.ports.iss, event.to), {
         type: event.type,
-        ref:
-          event.type === "direct-message" ? event.conversationId : event.from,
+        ref: isThread(event) ? event.conversationId : event.from,
         data: { fromId: event.from },
       });
     } catch (error) {
@@ -43,18 +42,20 @@ export class NoticePublisher implements NoticePort {
     }
   }
 
-  // A direct message makes a notice only for a member who is away (no live
-  // stream touched their presence within the window), whose conversation is
-  // not muted, and who has no unread notice of that conversation already (one
-  // per thread, not one per message). Everything else always does.
+  // A message (direct or in a group) makes a notice only for a member who is
+  // away (no live stream touched their presence within the window), whose
+  // conversation is not muted, and who has no unread notice of that
+  // conversation already (one per thread, not one per message). A mention is
+  // never held back by the group's mute. Everything else always does.
   private async wanted(event: NoticeEvent): Promise<boolean> {
-    if (event.type !== "direct-message") return true;
-    const [presence, conversation] = await Promise.all([
-      this.deps.mongo.db.presenceSettings.findById(event.to),
-      this.deps.mongo.db.directConversations.findById(event.conversationId),
-    ]);
+    if (!isThread(event)) return true;
+    const presence = await this.deps.mongo.db.presenceSettings.findById(
+      event.to,
+    );
     if (isOnline(presence?.lastSeenAt ?? null, this.ports.now())) return false;
-    if (conversation?.mutedBy.includes(event.to)) return false;
+    if (event.type !== "group-mention" && (await this.muted(event))) {
+      return false;
+    }
     const unread = await this.deps.db
       .collection("notifyNotices")
       .countDocuments(
@@ -69,4 +70,22 @@ export class NoticePublisher implements NoticePort {
       );
     return unread === 0;
   }
+
+  private async muted(event: Extract<NoticeEvent, { conversationId: string }>) {
+    const conversation =
+      event.type === "direct-message"
+        ? await this.deps.mongo.db.directConversations.findById(
+            event.conversationId,
+          )
+        : await this.deps.mongo.db.groups.findById(event.conversationId);
+    return conversation?.mutedBy.includes(event.to) === true;
+  }
 }
+
+// A notice about a conversation: a direct message or a group's.
+const isThread = (
+  event: NoticeEvent,
+): event is Extract<NoticeEvent, { conversationId: string }> =>
+  event.type === "direct-message" ||
+  event.type === "group-message" ||
+  event.type === "group-mention";

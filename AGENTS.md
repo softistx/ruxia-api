@@ -58,7 +58,7 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
 - **Transports**: `/graphql` is the entry point; `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
   `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) and
   `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13) and
-  `GET /direct/events` (the member's one live stream of direct messages, typing, presence and
+  `GET /direct/events` (the member's one live stream of direct and group messages, typing, presence and
   read receipts; the owner asked for realtime over one SSE stream per member, social slice 2) are the transports
   beside it, through `@softistx/alxia-media`, `@softistx/ai-alxia` and `@softistx/alxia`. Any other route is
   asked about first.

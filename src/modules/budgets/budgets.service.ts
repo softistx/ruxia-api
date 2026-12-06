@@ -195,6 +195,16 @@ export class BudgetsService {
     });
   }
 
+  // Whether a member (not the viewer) may still spend on `provider` this
+  // month: what a run paid by another member (a persona invited in a group)
+  // asks before it starts. A free model is always within budget.
+  async withinBudget(memberId: string, provider: string) {
+    if (!isPaid(provider)) return true;
+    const month = monthOf(this.deps.now());
+    const { total, budgetUsd } = await this.figures(memberId, month);
+    return !isExhausted(total.spentUsd, budgetUsd);
+  }
+
   // After a run ended: raises the member's 80 % alert for the month the run
   // counts in (`at` is its assistant message's creation, so a run that crossed
   // midnight on the 1st is checked in the month it was spent in), once. The

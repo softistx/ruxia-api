@@ -8,6 +8,9 @@ import { defineNotices } from "@softistx/notify";
 export const catalogue = defineNotices({
   types: {
     "direct-message": { sensitive: true, defaults: { mail: true } },
+    // A group's message (muted per member) and a mention in it (never muted).
+    "group-message": { sensitive: true },
+    "group-mention": { sensitive: true, defaults: { mail: true } },
     "friend-request": { defaults: { mail: true } },
     "friend-accepted": {},
     "invitation-accepted": {},
