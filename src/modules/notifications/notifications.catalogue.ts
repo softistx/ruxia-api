@@ -11,6 +11,10 @@ export const catalogue = defineNotices({
     // A group's message (muted per member) and a mention in it (never muted).
     "group-message": { sensitive: true },
     "group-mention": { sensitive: true, defaults: { mail: true } },
+    // A mention in a channel of a Cercle (its other messages raise no notice).
+    "cercle-mention": { sensitive: true, defaults: { mail: true } },
+    // The decision on a report the member made.
+    "report-decided": {},
     "friend-request": { defaults: { mail: true } },
     "friend-accepted": {},
     "invitation-accepted": {},

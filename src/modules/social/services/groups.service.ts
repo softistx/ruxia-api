@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
+import { groupRoleOf } from "../cercles.rules";
 import type { DirectEventInput } from "../direct.events";
 import type { GroupPorts } from "../groups.integrity";
 import {
@@ -36,6 +37,10 @@ import {
 import { pairKey } from "../social.rules";
 import type { SocialGraph } from "./graph.service";
 
+// A group as the services read it: `cercleId` is set when it is the channel of a
+// Cercle.
+export type GroupScope = GroupDocument & { cercleId: string | null };
+
 // The viewer's private groups, for one request: the resolver ran the member
 // guard first. A group belongs to its members; anyone else, and a member who
 // has not confirmed being an adult for an 18+ group, gets `not-found`. Admins
@@ -53,10 +58,61 @@ export class GroupsService {
     return this.viewer.id;
   }
 
+  // The group, or the channel of a Cercle read as one (its members are the
+  // Cercle's: owner and moderators are its admins), whoever asks. Undefined for
+  // an unknown id and for a closed Cercle.
+  async load(id: string): Promise<GroupScope | undefined> {
+    const group = await this.mongo.db.groups.findById(id);
+    if (group) return { ...group, cercleId: null };
+    const channel = await this.mongo.db.cercleChannels.findById(id);
+    if (!channel) return undefined;
+    const cercle = await this.mongo.db.cercles.findById(channel.cercleId);
+    if (!cercle || cercle.closedAt !== null) return undefined;
+    return {
+      _id: channel._id,
+      name: channel.name,
+      color: cercle.color,
+      adultsOnly: cercle.adultsOnly,
+      members: cercle.members.map((m) => ({
+        memberId: m.memberId,
+        role: groupRoleOf(m.role),
+        joinedAt: m.joinedAt,
+      })),
+      personas: channel.personas,
+      invites: [],
+      lastMessageAt: channel.lastMessageAt,
+      lastMessageId: channel.lastMessageId,
+      reads: channel.reads,
+      mutedBy: channel.mutedBy,
+      createdAt: channel.createdAt,
+      updatedAt: channel.updatedAt,
+      cercleId: cercle._id,
+    } as unknown as GroupScope;
+  }
+
+  // Applies an update to the group or, for a channel id, to the channel (their
+  // `personas`, `reads`, `mutedBy` and last message fields share one shape).
+  async patch(
+    id: string,
+    update: Record<string, unknown>,
+    where: Record<string, unknown> = {},
+  ) {
+    const done = await this.mongo.db.groups.raw.updateOne(
+      { _id: id, ...where } as never,
+      update as never,
+    );
+    if (done.matchedCount === 0) {
+      await this.mongo.db.cercleChannels.raw.updateOne(
+        { _id: id, ...where } as never,
+        update as never,
+      );
+    }
+  }
+
   // The group, when the viewer is one of its members (and an adult for an 18+
   // group): what every group operation starts from.
-  async require(id: string): Promise<GroupDocument> {
-    const group = await this.mongo.db.groups.findById(id);
+  async require(id: string): Promise<GroupScope> {
+    const group = await this.load(id);
     const me = this.actor;
     if (!group || roleIn(group, me) === null) throw notFound();
     if (group.adultsOnly && !(await this.ports.adults([me])).has(me)) {
@@ -65,7 +121,7 @@ export class GroupsService {
     return group;
   }
 
-  async requireAdmin(id: string): Promise<GroupDocument> {
+  async requireAdmin(id: string): Promise<GroupScope> {
     const group = await this.require(id);
     if (roleIn(group, this.actor) !== "ADMIN") throw notAdmin();
     return group;

@@ -79,6 +79,15 @@ describe("social errors", () => {
       "social.errors.invalid-invite",
       "social.errors.persona-not-allowed",
       "social.errors.empty-name",
+      "social.errors.cercle-limit",
+      "social.errors.not-moderator",
+      "social.errors.not-owner",
+      "social.errors.cercle-full",
+      "social.errors.suspended",
+      "social.errors.channel-limit",
+      "social.errors.last-channel",
+      "social.errors.invalid-decision",
+      "social.errors.already-reported",
     ]);
   });
 });

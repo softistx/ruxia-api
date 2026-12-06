@@ -2,7 +2,9 @@ import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../shared/actors";
 import {
+  DEFAULT_CERCLE_QUOTA,
   DEFAULT_INVITATION_QUOTA,
+  MAX_CERCLE_QUOTA,
   MAX_INVITATION_QUOTA,
   MAX_PURGE_DAYS,
   MIN_PURGE_DAYS,
@@ -38,6 +40,13 @@ export const adminSettings = defineCollection({
       .min(0)
       .max(MAX_INVITATION_QUOTA)
       .default(DEFAULT_INVITATION_QUOTA),
+    // How many Cercles a member may create.
+    cercleQuota: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_CERCLE_QUOTA)
+      .default(DEFAULT_CERCLE_QUOTA),
   }),
   timestamps: true,
   actors,

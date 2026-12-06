@@ -1,0 +1,414 @@
+"The role of a member in a Cercle."
+enum CercleRole {
+  "Made the Cercle: changes it and its roles, moderates."
+  OWNER
+  "Moderates: removes messages and members, makes channels and links."
+  MODERATOR
+  "Reads, writes and leaves."
+  MEMBER
+}
+
+"Who finds and joins a Cercle."
+enum CercleVisibility {
+  "Listed in the Explorer, free to join."
+  PUBLIC
+  "Joined through an invitation link only."
+  PRIVATE
+}
+
+"Why something is reported."
+enum ReportReason {
+  "Unwanted advertising or repetition."
+  SPAM
+  "Insults, threats or bullying."
+  HARASSMENT
+  "Adult content where it does not belong."
+  ADULT_CONTENT
+  "Anything illegal."
+  ILLEGAL
+  "Something else, said in the note."
+  OTHER
+}
+
+"What a report names."
+enum ReportKind {
+  "A message."
+  MESSAGE
+  "A member."
+  MEMBER
+  "A Cercle."
+  CERCLE
+}
+
+"Where a report stands."
+enum ReportStatus {
+  "Waiting for an administrator."
+  OPEN
+  "Looked at, nothing to do."
+  DISMISSED
+  "The message was removed."
+  CONTENT_REMOVED
+  "The Cercle was closed."
+  CERCLE_CLOSED
+  "The member was suspended from the Cercle."
+  SUSPENDED
+}
+
+"What an administrator decides on a report."
+enum ReportDecision {
+  "Nothing to do."
+  DISMISS
+  "Remove the reported message."
+  REMOVE_CONTENT
+  "Close the reported Cercle."
+  CLOSE_CERCLE
+  "Suspend the reported member from the Cercle."
+  SUSPEND
+}
+
+"A member of a Cercle, with their profile read live (no stored copy)."
+type CercleMember {
+  "The member's profile."
+  member: Profile!
+  "Their role."
+  role: CercleRole!
+  "When they joined."
+  joinedAt: DateTime!
+}
+
+"A text channel of a Cercle. Its messages are read and written like a group's (`groupMessages`, `sendGroupMessage`, ... take the channel's id)."
+type CercleChannel {
+  "The channel's id, which is also the id of its thread."
+  id: ID!
+  "Its Cercle."
+  cercleId: ID!
+  "Its name, lower case."
+  name: String!
+  "What it is for; empty when not said."
+  topic: String!
+  "The last message; null for a new channel."
+  lastMessage: DirectMessage
+  "When the last message was sent."
+  lastMessageAt: DateTime
+  "How many messages the viewer has not read."
+  unreadCount: Int!
+  "Whether the viewer muted it: new messages raise no notice, a mention still does."
+  muted: Boolean!
+  "The personas invited into it."
+  personas: [GroupPersona!]!
+}
+
+"A community of up to 500 members with text channels, in the member's list."
+type Cercle {
+  "The Cercle's id."
+  id: ID!
+  "Its name."
+  name: String!
+  "What it is about; empty when not said."
+  description: String!
+  "Its colour (a Cercle has no photo)."
+  color: GroupColor!
+  "Who finds and joins it."
+  visibility: CercleVisibility!
+  "Whether only members who confirmed being 18 or older see and join it."
+  adultsOnly: Boolean!
+  "How many members it has."
+  memberCount: Int!
+  "The viewer's role."
+  myRole: CercleRole!
+  "How many messages the viewer has not read in its channels."
+  unreadCount: Int!
+  "Whether the viewer muted every channel."
+  muted: Boolean!
+  "The channels, the oldest first."
+  channels: [CercleChannel!]!
+  "The members, owner and moderators first, read live."
+  members: [CercleMember!]!
+}
+
+"A public Cercle as the Explorer lists it."
+type CercleCard {
+  "The Cercle's id."
+  id: ID!
+  "Its name."
+  name: String!
+  "What it is about."
+  description: String!
+  "Its colour."
+  color: GroupColor!
+  "Whether it is an 18+ Cercle."
+  adultsOnly: Boolean!
+  "How many members it has."
+  memberCount: Int!
+  "Whether the viewer is already in it."
+  joined: Boolean!
+}
+
+"A page of the Explorer."
+type CercleCardPage {
+  "The Cercles, the newest first."
+  nodes: [CercleCard!]!
+  "The cursor of the next page; null at the end."
+  nextCursor: ID
+}
+
+"An invitation link, shown once: only its hash is stored."
+type CercleInvite {
+  "The token to put in the link `/c/join/<token>`."
+  token: String!
+  "When the link stops working."
+  expiresAt: DateTime!
+}
+
+"What an invitation link shows before the viewer joins."
+type CercleInvitePreview {
+  "The Cercle's name."
+  name: String!
+  "What it is about."
+  description: String!
+  "Its colour."
+  color: GroupColor!
+  "Whether it is an 18+ Cercle."
+  adultsOnly: Boolean!
+  "How many members it has."
+  memberCount: Int!
+  "Whether the viewer is already in it."
+  alreadyMember: Boolean!
+}
+
+"Who is named in a report."
+type ReportParty {
+  "The member's or the Cercle's id."
+  id: ID!
+  "Its name."
+  name: String!
+}
+
+"A report in the administrators' queue."
+type ModerationReport {
+  "The report's id."
+  id: ID!
+  "What it names."
+  kind: ReportKind!
+  "Why."
+  reason: ReportReason!
+  "What the reporter added."
+  note: String!
+  "Where it stands."
+  status: ReportStatus!
+  "When it was made."
+  createdAt: DateTime!
+  "Who reported."
+  reporter: ReportParty!
+  "The member it concerns (the sender of a reported message); null for a Cercle."
+  subject: ReportParty
+  "The Cercle it happened in; null outside one."
+  cercle: ReportParty
+  "The reported message's text as it was when reported, up to 400 characters; null for other reports and once decided."
+  excerpt: String
+  "When it was decided."
+  decidedAt: DateTime
+  "What the administrator wrote."
+  decisionNote: String!
+}
+
+"A page of the moderation queue."
+type ModerationReportPage {
+  "The reports, the newest first."
+  nodes: [ModerationReport!]!
+  "The cursor of the next page; null at the end."
+  nextCursor: ID
+}
+
+extend type Query {
+  "The viewer's Cercles, the newest first. An 18+ Cercle of a viewer who has not confirmed being an adult is left out."
+  cercles: [Cercle!]!
+
+  "One Cercle. 404 `social.errors.not-found` for one the viewer is not in."
+  cercle("The Cercle's id." id: ID! @constraint(maxLength: 40)): Cercle!
+
+  "The public Cercles, the newest first (the Explorer)."
+  exploreCercles(
+    "Words of the name or the description."
+    search: String @constraint(maxLength: 60)
+    "How many, at most 20."
+    first: Int = 20 @constraint(min: 1, max: 20)
+    "The cursor of the last Cercle shown."
+    after: ID @constraint(maxLength: 40)
+  ): CercleCardPage!
+
+  "What a link shows before joining. 404 `social.errors.invalid-invite` for a wrong, expired or revoked link."
+  cercleInvitePreview(
+    "The token of the link."
+    token: String! @constraint(maxLength: 80)
+  ): CercleInvitePreview!
+
+  "The moderation queue, the newest first (administrators)."
+  moderationReports(
+    "Only the reports in this state."
+    status: ReportStatus
+    "How many, at most 20."
+    first: Int = 20 @constraint(min: 1, max: 20)
+    "The cursor of the last report shown."
+    after: ID @constraint(maxLength: 40)
+  ): ModerationReportPage!
+}
+
+extend type Mutation {
+  "Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`, 403 `social.errors.adults-only`."
+  createCercle(
+    "The name, up to 40 characters."
+    name: String! @constraint(maxLength: 40)
+    "What it is about, up to 200 characters."
+    description: String @constraint(maxLength: 200)
+    "The colour."
+    color: GroupColor
+    "Public (default) or private."
+    visibility: CercleVisibility
+    "Whether it is an 18+ Cercle (the viewer must have confirmed being an adult)."
+    adultsOnly: Boolean
+  ): Cercle!
+
+  "Changes the Cercle (its owner); 18+ never turns off. 403 `social.errors.not-owner`."
+  updateCercle(
+    "The Cercle's id."
+    id: ID! @constraint(maxLength: 40)
+    "The new name."
+    name: String @constraint(maxLength: 40)
+    "The new description."
+    description: String @constraint(maxLength: 200)
+    "The new colour."
+    color: GroupColor
+    "The new visibility."
+    visibility: CercleVisibility
+    "Turn on 18+."
+    adultsOnly: Boolean
+  ): Cercle!
+
+  "Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`, 403 `social.errors.adults-only`."
+  joinCercle("The Cercle's id." id: ID! @constraint(maxLength: 40)): Cercle!
+
+  "Joins through an invitation link. 404 `social.errors.invalid-invite`."
+  joinCercleByInvite(
+    "The token of the link."
+    token: String! @constraint(maxLength: 80)
+  ): Cercle!
+
+  "Leaves a Cercle (not its owner, unless alone: then it is deleted)."
+  leaveCercle("The Cercle's id." id: ID! @constraint(maxLength: 40)): Boolean!
+
+  "Removes a member (a moderator; the owner removes moderators too). 403 `social.errors.not-moderator`."
+  kickCercleMember(
+    "The Cercle's id."
+    id: ID! @constraint(maxLength: 40)
+    "The member to remove."
+    memberId: ID! @constraint(maxLength: 64)
+  ): Cercle!
+
+  "Promotes a member to moderator or demotes them (the owner). 403 `social.errors.not-owner`."
+  setCercleMemberRole(
+    "The Cercle's id."
+    id: ID! @constraint(maxLength: 40)
+    "The member."
+    memberId: ID! @constraint(maxLength: 64)
+    "MODERATOR or MEMBER."
+    role: CercleRole!
+  ): Cercle!
+
+  "A link anyone with a pseudo can join through, for seven days (a moderator)."
+  createCercleInvite(
+    "The Cercle's id."
+    id: ID! @constraint(maxLength: 40)
+  ): CercleInvite!
+
+  "Revokes every link of the Cercle (a moderator)."
+  revokeCercleInvites(
+    "The Cercle's id."
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
+
+  "Makes a text channel (a moderator). 409 `social.errors.channel-limit`."
+  createCercleChannel(
+    "The Cercle's id."
+    cercleId: ID! @constraint(maxLength: 40)
+    "The name, up to 30 characters."
+    name: String! @constraint(maxLength: 30)
+    "What it is for, up to 120 characters."
+    topic: String @constraint(maxLength: 120)
+  ): CercleChannel!
+
+  "Renames a channel or changes its topic (a moderator)."
+  updateCercleChannel(
+    "The channel's id."
+    id: ID! @constraint(maxLength: 40)
+    "The new name."
+    name: String @constraint(maxLength: 30)
+    "The new topic."
+    topic: String @constraint(maxLength: 120)
+  ): CercleChannel!
+
+  "Deletes a channel with its messages (a moderator). 409 `social.errors.last-channel`."
+  deleteCercleChannel(
+    "The channel's id."
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
+
+  "Marks a channel read."
+  markCercleChannelRead(
+    "The channel's id."
+    id: ID! @constraint(maxLength: 40)
+  ): CercleChannel!
+
+  "Mutes a channel or unmutes it."
+  muteCercleChannel(
+    "The channel's id."
+    id: ID! @constraint(maxLength: 40)
+    "Muted or not."
+    muted: Boolean!
+  ): CercleChannel!
+
+  "Reports a message of a conversation, a group or a channel the viewer is in. 409 `social.errors.already-reported`, 400 `social.errors.self`."
+  reportMessage(
+    "The message's id."
+    messageId: ID! @constraint(maxLength: 40)
+    "Why."
+    reason: ReportReason!
+    "What to add, up to 500 characters."
+    note: String @constraint(maxLength: 500)
+  ): Boolean!
+
+  "Reports a member, in a Cercle both are in or in general."
+  reportMember(
+    "The member's id."
+    memberId: ID! @constraint(maxLength: 64)
+    "The Cercle, when it happened in one."
+    cercleId: ID @constraint(maxLength: 40)
+    "Why."
+    reason: ReportReason!
+    "What to add, up to 500 characters."
+    note: String @constraint(maxLength: 500)
+  ): Boolean!
+
+  "Reports a Cercle the viewer is in or the Explorer shows."
+  reportCercle(
+    "The Cercle's id."
+    cercleId: ID! @constraint(maxLength: 40)
+    "Why."
+    reason: ReportReason!
+    "What to add, up to 500 characters."
+    note: String @constraint(maxLength: 500)
+  ): Boolean!
+
+  "Decides an open report (administrators); the reporter gets a notice. 409 `social.errors.invalid-decision` for a decision the report does not allow or one already decided."
+  decideReport(
+    "The report's id."
+    id: ID! @constraint(maxLength: 40)
+    "What to do."
+    decision: ReportDecision!
+    "What to tell, up to 500 characters."
+    note: String @constraint(maxLength: 500)
+  ): ModerationReport!
+
+  "Closes a Cercle (administrators): its members lose it, nothing is erased."
+  closeCercle("The Cercle's id." id: ID! @constraint(maxLength: 40)): Boolean!
+}

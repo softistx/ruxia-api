@@ -17,6 +17,11 @@ const words = {
         : `${name} a écrit dans un groupe`,
     "group-mention": (name: string | null) =>
       name === null ? "Vous avez été mentionné" : `${name} vous a mentionné`,
+    "cercle-mention": (name: string | null) =>
+      name === null
+        ? "Vous avez été mentionné dans un Cercle"
+        : `${name} vous a mentionné dans un Cercle`,
+    "report-decided": () => "Votre signalement a été examiné",
     "friend-request": (name: string | null) =>
       name === null ? "Nouvelle demande d'ami" : `${name} veut être votre ami`,
     "friend-accepted": (name: string | null) =>
@@ -36,6 +41,11 @@ const words = {
       name === null ? "New message in a group" : `${name} wrote in a group`,
     "group-mention": (name: string | null) =>
       name === null ? "You were mentioned" : `${name} mentioned you`,
+    "cercle-mention": (name: string | null) =>
+      name === null
+        ? "You were mentioned in a Cercle"
+        : `${name} mentioned you in a Cercle`,
+    "report-decided": () => "Your report has been reviewed",
     "friend-request": (name: string | null) =>
       name === null ? "New friend request" : `${name} wants to be friends`,
     "friend-accepted": (name: string | null) =>
@@ -57,6 +67,11 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
   if ((type === "group-message" || type === "group-mention") && ref) {
     return `/g/${encodeURIComponent(ref)}`;
   }
+  if (type === "cercle-mention" && ref) {
+    const [cercleId, channelId] = ref.split("/");
+    return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
+  }
+  if (type === "report-decided") return "/inbox";
   return "/contacts";
 }
 
@@ -85,7 +100,8 @@ export const createRender =
       !shown &&
       (notice.type === "direct-message" ||
         notice.type === "group-message" ||
-        notice.type === "group-mention")
+        notice.type === "group-mention" ||
+        notice.type === "cercle-mention")
     ) {
       return { title: text[notice.type](null), href };
     }

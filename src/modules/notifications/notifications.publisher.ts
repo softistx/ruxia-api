@@ -34,7 +34,7 @@ export class NoticePublisher implements NoticePort {
       if (!(await this.wanted(event))) return;
       await this.deps.notify.notify(recipientOf(this.ports.iss, event.to), {
         type: event.type,
-        ref: isThread(event) ? event.conversationId : event.from,
+        ref: refOf(event),
         data: { fromId: event.from },
       });
     } catch (error) {
@@ -53,7 +53,11 @@ export class NoticePublisher implements NoticePort {
       event.to,
     );
     if (isOnline(presence?.lastSeenAt ?? null, this.ports.now())) return false;
-    if (event.type !== "group-mention" && (await this.muted(event))) {
+    if (
+      event.type !== "group-mention" &&
+      event.type !== "cercle-mention" &&
+      (await this.muted(event))
+    ) {
       return false;
     }
     const unread = await this.deps.db
@@ -63,7 +67,7 @@ export class NoticePublisher implements NoticePort {
           iss: this.ports.iss,
           sub: event.to,
           type: event.type,
-          ref: event.conversationId,
+          ref: refOf(event),
           readAt: null,
         },
         { limit: 1 },
@@ -82,10 +86,22 @@ export class NoticePublisher implements NoticePort {
   }
 }
 
-// A notice about a conversation: a direct message or a group's.
+// A notice about a conversation: a direct message, a group's or a mention in
+// a channel.
 const isThread = (
   event: NoticeEvent,
 ): event is Extract<NoticeEvent, { conversationId: string }> =>
   event.type === "direct-message" ||
   event.type === "group-message" ||
-  event.type === "group-mention";
+  event.type === "group-mention" ||
+  event.type === "cercle-mention";
+
+// What a notice refers to: its thread (a channel's as `cercle/channel`), the
+// report, or the member who caused it.
+const refOf = (event: NoticeEvent) => {
+  if (event.type === "cercle-mention") {
+    return `${event.cercleId}/${event.conversationId}`;
+  }
+  if (event.type === "report-decided") return event.reportId;
+  return isThread(event) ? event.conversationId : event.from;
+};

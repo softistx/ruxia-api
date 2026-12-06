@@ -34,6 +34,8 @@ export {
 export { chunks, projectDocuments, projects } from "./projects/models";
 export {
   blocks,
+  cercleChannels,
+  cercles,
   directConversations,
   directMessages,
   friendLinks,
@@ -42,6 +44,7 @@ export {
   groups,
   presenceSettings,
   profiles,
+  reports,
 } from "./social/models";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";

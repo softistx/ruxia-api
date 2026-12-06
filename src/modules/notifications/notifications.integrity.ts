@@ -15,6 +15,14 @@ export type NoticeEvent =
       from: string;
       conversationId: string;
     }
+  | {
+      type: "cercle-mention";
+      to: string;
+      from: string;
+      conversationId: string;
+      cercleId: string;
+    }
+  | { type: "report-decided"; to: string; from: string; reportId: string }
   | { type: "friend-request"; to: string; from: string }
   | { type: "friend-accepted"; to: string; from: string }
   | { type: "invitation-accepted"; to: string; from: string };

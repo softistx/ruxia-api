@@ -44,6 +44,7 @@ import { socialErrors } from "./2026-12-28-social-errors.migration";
 import { directErrors } from "./2026-12-29-direct-errors.migration";
 import { notificationsErrors } from "./2026-12-30-notifications-errors.migration";
 import { groupsErrors } from "./2026-12-31-groups-errors.migration";
+import { cerclesErrors } from "./2027-01-01-cercles-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -93,4 +94,5 @@ export const migrations: Migration[] = [
   directErrors,
   notificationsErrors,
   groupsErrors,
+  cerclesErrors,
 ];

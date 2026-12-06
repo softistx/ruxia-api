@@ -52,6 +52,9 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
   read with its `ownerId`, and a spec per module proves another member gets `not-found`.
 - **Privacy**: the admin never reads members' conversations, messages, attachments,
   memory or projects; no resolver or script exposes them (a leak spec guards it).
+  **The one exception is a report**: when a member reports a message, a snapshot of that
+  message (sealed at rest, the report's id as context) is kept and shown to the admin as
+  a 400-character excerpt, only while the report is open. No other message is ever read.
 - **AI through `@softistx/ai-*` only**: no provider SDK, no hand-made SSE writer, no
   app-side embeddings or search client (`$vectorSearch` of our own MongoDB is not a
   search client). A gap is filed on softistx/ai and the slice waits.

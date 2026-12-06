@@ -114,6 +114,10 @@ type AdminSettings {
   """
   allowMaturePersonas: Boolean!
   """
+  How many Cercles a member may create (0 to 20; 3 until set). Lowering it never removes a Cercle.
+  """
+  cercleQuota: Int!
+  """
   The model a new persona gets when it names none; null while none is chosen.
   """
   defaultModelId: String
@@ -139,6 +143,8 @@ type AdminSettings {
 input AdminSettingsInput {
   """Whether members may make and open mature personas (true by default)."""
   allowMaturePersonas: Boolean
+  """How many Cercles a member may create, 0 to 20."""
+  cercleQuota: Int @constraint(min: 0, max: 20)
   """An enabled model of the catalogue; null clears it."""
   defaultModelId: String @constraint(maxLength: 100)
   """How many people a member may invite, 0 to 100."""
@@ -341,6 +347,140 @@ scalar CIDRv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4632")
 
 """An IPv6 block in CIDR notation, such as 2001:db8::/32."""
 scalar CIDRv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
+
+"""
+A community of up to 500 members with text channels, in the member's list.
+"""
+type Cercle {
+  """Whether only members who confirmed being 18 or older see and join it."""
+  adultsOnly: Boolean!
+  """The channels, the oldest first."""
+  channels: [CercleChannel!]!
+  """Its colour (a Cercle has no photo)."""
+  color: GroupColor!
+  """What it is about; empty when not said."""
+  description: String!
+  """The Cercle's id."""
+  id: ID!
+  """How many members it has."""
+  memberCount: Int!
+  """The members, owner and moderators first, read live."""
+  members: [CercleMember!]!
+  """Whether the viewer muted every channel."""
+  muted: Boolean!
+  """The viewer's role."""
+  myRole: CercleRole!
+  """Its name."""
+  name: String!
+  """How many messages the viewer has not read in its channels."""
+  unreadCount: Int!
+  """Who finds and joins it."""
+  visibility: CercleVisibility!
+}
+
+"""A public Cercle as the Explorer lists it."""
+type CercleCard {
+  """Whether it is an 18+ Cercle."""
+  adultsOnly: Boolean!
+  """Its colour."""
+  color: GroupColor!
+  """What it is about."""
+  description: String!
+  """The Cercle's id."""
+  id: ID!
+  """Whether the viewer is already in it."""
+  joined: Boolean!
+  """How many members it has."""
+  memberCount: Int!
+  """Its name."""
+  name: String!
+}
+
+"""A page of the Explorer."""
+type CercleCardPage {
+  """The cursor of the next page; null at the end."""
+  nextCursor: ID
+  """The Cercles, the newest first."""
+  nodes: [CercleCard!]!
+}
+
+"""
+A text channel of a Cercle. Its messages are read and written like a group's (`groupMessages`, `sendGroupMessage`, ... take the channel's id).
+"""
+type CercleChannel {
+  """Its Cercle."""
+  cercleId: ID!
+  """The channel's id, which is also the id of its thread."""
+  id: ID!
+  """The last message; null for a new channel."""
+  lastMessage: DirectMessage
+  """When the last message was sent."""
+  lastMessageAt: DateTime
+  """
+  Whether the viewer muted it: new messages raise no notice, a mention still does.
+  """
+  muted: Boolean!
+  """Its name, lower case."""
+  name: String!
+  """The personas invited into it."""
+  personas: [GroupPersona!]!
+  """What it is for; empty when not said."""
+  topic: String!
+  """How many messages the viewer has not read."""
+  unreadCount: Int!
+}
+
+"""An invitation link, shown once: only its hash is stored."""
+type CercleInvite {
+  """When the link stops working."""
+  expiresAt: DateTime!
+  """The token to put in the link `/c/join/<token>`."""
+  token: String!
+}
+
+"""What an invitation link shows before the viewer joins."""
+type CercleInvitePreview {
+  """Whether it is an 18+ Cercle."""
+  adultsOnly: Boolean!
+  """Whether the viewer is already in it."""
+  alreadyMember: Boolean!
+  """Its colour."""
+  color: GroupColor!
+  """What it is about."""
+  description: String!
+  """How many members it has."""
+  memberCount: Int!
+  """The Cercle's name."""
+  name: String!
+}
+
+"""A member of a Cercle, with their profile read live (no stored copy)."""
+type CercleMember {
+  """When they joined."""
+  joinedAt: DateTime!
+  """The member's profile."""
+  member: Profile!
+  """Their role."""
+  role: CercleRole!
+}
+
+"""The role of a member in a Cercle."""
+enum CercleRole {
+  """Reads, writes and leaves."""
+  MEMBER
+  """Moderates: removes messages and members, makes channels and links."""
+  MODERATOR
+  """Made the Cercle: changes it and its roles, moderates."""
+  OWNER
+}
+
+"""Who finds and joins a Cercle."""
+enum CercleVisibility {
+  """Joined through an invitation link only."""
+  PRIVATE
+  """Listed in the Explorer, free to join."""
+  PUBLIC
+}
 
 """
 A conversation between the signed-in member and a persona (spec 4.4). Only its
@@ -1882,6 +2022,46 @@ type ModelUsage {
   webSearches: Int!
 }
 
+"""A report in the administrators' queue."""
+type ModerationReport {
+  """The Cercle it happened in; null outside one."""
+  cercle: ReportParty
+  """When it was made."""
+  createdAt: DateTime!
+  """When it was decided."""
+  decidedAt: DateTime
+  """What the administrator wrote."""
+  decisionNote: String!
+  """
+  The reported message's text as it was when reported, up to 400 characters; null for other reports and once decided.
+  """
+  excerpt: String
+  """The report's id."""
+  id: ID!
+  """What it names."""
+  kind: ReportKind!
+  """What the reporter added."""
+  note: String!
+  """Why."""
+  reason: ReportReason!
+  """Who reported."""
+  reporter: ReportParty!
+  """Where it stands."""
+  status: ReportStatus!
+  """
+  The member it concerns (the sender of a reported message); null for a Cercle.
+  """
+  subject: ReportParty
+}
+
+"""A page of the moderation queue."""
+type ModerationReportPage {
+  """The cursor of the next page; null at the end."""
+  nextCursor: ID
+  """The reports, the newest first."""
+  nodes: [ModerationReport!]!
+}
+
 """
 Write operations. There is no sign-up: an account exists only through an
 invitation (acceptInvitation).
@@ -2005,6 +2185,13 @@ type Mutation {
     personaId: ID!
   ): Int!
   """
+  Closes a Cercle (administrators): its members lose it, nothing is erased.
+  """
+  closeCercle(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
+  """
   Confirms a pending action and applies it now; answers it with its outcome. A
   second confirm answers the stored outcome and runs nothing. 404
   `conversations.errors.action-not-found`; 409 `conversations.errors.action-expired`
@@ -2020,6 +2207,39 @@ type Mutation {
   settings.
   """
   confirmAdult: MemberSettings!
+  """
+  Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`, 403 `social.errors.adults-only`.
+  """
+  createCercle(
+    """
+    Whether it is an 18+ Cercle (the viewer must have confirmed being an adult).
+    """
+    adultsOnly: Boolean
+    """The colour."""
+    color: GroupColor
+    """What it is about, up to 200 characters."""
+    description: String @constraint(maxLength: 200)
+    """The name, up to 40 characters."""
+    name: String! @constraint(maxLength: 40)
+    """Public (default) or private."""
+    visibility: CercleVisibility
+  ): Cercle!
+  """Makes a text channel (a moderator). 409 `social.errors.channel-limit`."""
+  createCercleChannel(
+    """The Cercle's id."""
+    cercleId: ID! @constraint(maxLength: 40)
+    """The name, up to 30 characters."""
+    name: String! @constraint(maxLength: 30)
+    """What it is for, up to 120 characters."""
+    topic: String @constraint(maxLength: 120)
+  ): CercleChannel!
+  """
+  A link anyone with a pseudo can join through, for seven days (a moderator).
+  """
+  createCercleInvite(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): CercleInvite!
   """
   Makes a link and code to be added as a friend; it works for 7 days. 409 `social.errors.profile-required`, 429 `social.errors.too-many-actions`.
   """
@@ -2087,6 +2307,17 @@ type Mutation {
     input: CreateProjectInput!
   ): Project!
   """
+  Decides an open report (administrators); the reporter gets a notice. 409 `social.errors.invalid-decision` for a decision the report does not allow or one already decided.
+  """
+  decideReport(
+    """What to do."""
+    decision: ReportDecision!
+    """The report's id."""
+    id: ID! @constraint(maxLength: 40)
+    """What to tell, up to 500 characters."""
+    note: String @constraint(maxLength: 500)
+  ): ModerationReport!
+  """
   Removes an upload no message carries yet (its file and its record). 404
   `attachments.errors.not-found`; 409 `attachments.errors.in-use` once a
   message carries it. Answers its id.
@@ -2095,6 +2326,13 @@ type Mutation {
     """The attachment's id."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
+  """
+  Deletes a channel with its messages (a moderator). 409 `social.errors.last-channel`.
+  """
+  deleteCercleChannel(
+    """The channel's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
   """
   Soft-deletes one of the member's conversations; it can be restored for 30
   days, then it is purged with its messages and exports. 404
@@ -2323,6 +2561,18 @@ type Mutation {
     role: Role!
   ): Invitation!
   """
+  Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`, 403 `social.errors.adults-only`.
+  """
+  joinCercle(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Cercle!
+  """Joins through an invitation link. 404 `social.errors.invalid-invite`."""
+  joinCercleByInvite(
+    """The token of the link."""
+    token: String! @constraint(maxLength: 80)
+  ): Cercle!
+  """
   Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`, 409 `social.errors.profile-required`.
   """
   joinGroup(
@@ -2330,12 +2580,31 @@ type Mutation {
     token: String! @constraint(maxLength: 80)
   ): Group!
   """
+  Removes a member (a moderator; the owner removes moderators too). 403 `social.errors.not-moderator`.
+  """
+  kickCercleMember(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The member to remove."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): Cercle!
+  """Leaves a Cercle (not its owner, unless alone: then it is deleted)."""
+  leaveCercle(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
+  """
   Leaves the group. 409 `social.errors.last-admin` for the last admin of a group that has other members.
   """
   leaveGroup(
     """The group's id."""
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
+  """Marks a channel read."""
+  markCercleChannelRead(
+    """The channel's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): CercleChannel!
   """
   Marks one of the member's conversations as read up to now (the mark only
   moves forward). 404 `conversations.errors.not-found`.
@@ -2368,6 +2637,13 @@ type Mutation {
     """The time the bell opened."""
     upTo: DateTime!
   ): Boolean!
+  """Mutes a channel or unmutes it."""
+  muteCercleChannel(
+    """The channel's id."""
+    id: ID! @constraint(maxLength: 40)
+    """Muted or not."""
+    muted: Boolean!
+  ): CercleChannel!
   """
   Mutes or unmutes the conversation for the member: a muted thread raises no notice (the messages still arrive).
   """
@@ -2586,6 +2862,37 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
+  """Reports a Cercle the viewer is in or the Explorer shows."""
+  reportCercle(
+    """The Cercle's id."""
+    cercleId: ID! @constraint(maxLength: 40)
+    """What to add, up to 500 characters."""
+    note: String @constraint(maxLength: 500)
+    """Why."""
+    reason: ReportReason!
+  ): Boolean!
+  """Reports a member, in a Cercle both are in or in general."""
+  reportMember(
+    """The Cercle, when it happened in one."""
+    cercleId: ID @constraint(maxLength: 40)
+    """The member's id."""
+    memberId: ID! @constraint(maxLength: 64)
+    """What to add, up to 500 characters."""
+    note: String @constraint(maxLength: 500)
+    """Why."""
+    reason: ReportReason!
+  ): Boolean!
+  """
+  Reports a message of a conversation, a group or a channel the viewer is in. 409 `social.errors.already-reported`, 400 `social.errors.self`.
+  """
+  reportMessage(
+    """The message's id."""
+    messageId: ID! @constraint(maxLength: 40)
+    """What to add, up to 500 characters."""
+    note: String @constraint(maxLength: 500)
+    """Why."""
+    reason: ReportReason!
+  ): Boolean!
   """
   Asks a member to be friends, by pseudo; when they already asked the member,
   both are friends at once. Answers the member's card. 404
@@ -2668,6 +2975,11 @@ type Mutation {
     """The project's id."""
     id: ID! @constraint(maxLength: 64)
   ): Project!
+  """Revokes every link of the Cercle (a moderator)."""
+  revokeCercleInvites(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Boolean!
   """Revokes every live invitation link of the group (an admin)."""
   revokeGroupInvites(
     """The group's id."""
@@ -2764,6 +3076,17 @@ type Mutation {
     """A message of the branch to show."""
     messageId: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  Promotes a member to moderator or demotes them (the owner). 403 `social.errors.not-owner`.
+  """
+  setCercleMemberRole(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The member."""
+    memberId: ID! @constraint(maxLength: 64)
+    """MODERATOR or MEMBER."""
+    role: CercleRole!
+  ): Cercle!
   """
   Changes the model of one of the member's conversations. 404
   `conversations.errors.not-found`, 409 `conversations.errors.model-unavailable`
@@ -3056,6 +3379,32 @@ type Mutation {
     """The fields to change; a field left out stays."""
     input: AdminSettingsInput!
   ): AdminSettings!
+  """
+  Changes the Cercle (its owner); 18+ never turns off. 403 `social.errors.not-owner`.
+  """
+  updateCercle(
+    """Turn on 18+."""
+    adultsOnly: Boolean
+    """The new colour."""
+    color: GroupColor
+    """The new description."""
+    description: String @constraint(maxLength: 200)
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The new name."""
+    name: String @constraint(maxLength: 40)
+    """The new visibility."""
+    visibility: CercleVisibility
+  ): Cercle!
+  """Renames a channel or changes its topic (a moderator)."""
+  updateCercleChannel(
+    """The channel's id."""
+    id: ID! @constraint(maxLength: 40)
+    """The new name."""
+    name: String @constraint(maxLength: 30)
+    """The new topic."""
+    topic: String @constraint(maxLength: 120)
+  ): CercleChannel!
   """
   Renames, recolours or turns on 18+ (an admin; 18+ never turns off). 403 `social.errors.not-admin`.
   """
@@ -3981,6 +4330,24 @@ type Query {
     first: Int = 20 @constraint(min: 1, max: 100)
   ): PersonaConnection!
   """
+  One Cercle. 404 `social.errors.not-found` for one the viewer is not in.
+  """
+  cercle(
+    """The Cercle's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): Cercle!
+  """
+  What a link shows before joining. 404 `social.errors.invalid-invite` for a wrong, expired or revoked link.
+  """
+  cercleInvitePreview(
+    """The token of the link."""
+    token: String! @constraint(maxLength: 80)
+  ): CercleInvitePreview!
+  """
+  The viewer's Cercles, the newest first. An 18+ Cercle of a viewer who has not confirmed being an adult is left out.
+  """
+  cercles: [Cercle!]!
+  """
   One of the member's conversations. 404 `conversations.errors.not-found` for
   an unknown one, another member's, or a malformed id (the admin's reads
   nothing of the members').
@@ -4054,6 +4421,15 @@ type Query {
     """The catalogue's language; the request's language when omitted."""
     language: Language
   ): String!
+  """The public Cercles, the newest first (the Explorer)."""
+  exploreCercles(
+    """The cursor of the last Cercle shown."""
+    after: ID @constraint(maxLength: 40)
+    """How many, at most 20."""
+    first: Int = 20 @constraint(min: 1, max: 20)
+    """Words of the name or the description."""
+    search: String @constraint(maxLength: 60)
+  ): CercleCardPage!
   """
   The pending friend requests the member received or sent, newest first, at most 100.
   """
@@ -4208,6 +4584,15 @@ type Query {
     """Also list the models an administrator has not enabled."""
     includeDisabled: Boolean = false
   ): [Model!]!
+  """The moderation queue, the newest first (administrators)."""
+  moderationReports(
+    """The cursor of the last report shown."""
+    after: ID @constraint(maxLength: 40)
+    """How many, at most 20."""
+    first: Int = 20 @constraint(min: 1, max: 20)
+    """Only the reports in this state."""
+    status: ReportStatus
+  ): ModerationReportPage!
   """The signed-in member's own invitations and quota."""
   myInvitations: MyInvitations!
   """The viewer's notices, the newest first (50 at most per page)."""
@@ -4385,6 +4770,64 @@ enum ReplyLength {
   NORMAL
   """One to three short sentences, like a text message."""
   SHORT
+}
+
+"""What an administrator decides on a report."""
+enum ReportDecision {
+  """Close the reported Cercle."""
+  CLOSE_CERCLE
+  """Nothing to do."""
+  DISMISS
+  """Remove the reported message."""
+  REMOVE_CONTENT
+  """Suspend the reported member from the Cercle."""
+  SUSPEND
+}
+
+"""What a report names."""
+enum ReportKind {
+  """A Cercle."""
+  CERCLE
+  """A member."""
+  MEMBER
+  """A message."""
+  MESSAGE
+}
+
+"""Who is named in a report."""
+type ReportParty {
+  """The member's or the Cercle's id."""
+  id: ID!
+  """Its name."""
+  name: String!
+}
+
+"""Why something is reported."""
+enum ReportReason {
+  """Adult content where it does not belong."""
+  ADULT_CONTENT
+  """Insults, threats or bullying."""
+  HARASSMENT
+  """Anything illegal."""
+  ILLEGAL
+  """Something else, said in the note."""
+  OTHER
+  """Unwanted advertising or repetition."""
+  SPAM
+}
+
+"""Where a report stands."""
+enum ReportStatus {
+  """The Cercle was closed."""
+  CERCLE_CLOSED
+  """The message was removed."""
+  CONTENT_REMOVED
+  """Looked at, nothing to do."""
+  DISMISSED
+  """Waiting for an administrator."""
+  OPEN
+  """The member was suspended from the Cercle."""
+  SUSPENDED
 }
 
 """

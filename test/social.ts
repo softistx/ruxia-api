@@ -7,6 +7,7 @@ import type { DirectPorts } from "../src/modules/social/direct.integrity";
 import {
   type AfterGroupSend,
   BlocksService,
+  CerclesService,
   DirectService,
   FriendLinksService,
   FriendsService,
@@ -14,6 +15,7 @@ import {
   GroupsService,
   PresenceService,
   ProfilesService,
+  ReportsService,
   SocialGraph,
 } from "../src/modules/social/services";
 import type { SocialPorts } from "../src/modules/social/social.integrity";
@@ -53,6 +55,8 @@ export async function personOf(
     voice?: Partial<DirectPorts["voice"]>;
     // Where the notices of the person's actions go (recorded by default).
     notices?: SocialPorts["notices"];
+    // How many Cercles the person may create (3 by default).
+    cercleQuota?: number;
   } = {},
 ) {
   const { name = "Ada", handle = null } = options;
@@ -134,9 +138,24 @@ export async function personOf(
     afterGroup,
     viewer,
   );
+  const cercles = new CerclesService(
+    appMongo,
+    graph,
+    { ...groupPorts, quota: async () => options.cercleQuota ?? 3 },
+    viewer,
+  );
+  const reports = new ReportsService(
+    appMongo,
+    groups,
+    cercles,
+    groupPorts,
+    viewer,
+  );
   const person = {
     id: account.userId,
     groups,
+    cercles,
+    reports,
     groupMessages,
     groupPorts,
     afterGroup,
@@ -176,5 +195,8 @@ export async function clearSocial() {
     appMongo.db.presenceSettings.raw.deleteMany({}),
     appMongo.db.groups.raw.deleteMany({}),
     appMongo.db.groupMemories.raw.deleteMany({}),
+    appMongo.db.cercles.raw.deleteMany({}),
+    appMongo.db.cercleChannels.raw.deleteMany({}),
+    appMongo.db.reports.raw.deleteMany({}),
   ]);
 }

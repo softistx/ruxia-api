@@ -66,6 +66,7 @@ export function services(deps: ServiceDeps) {
     notices,
     modelCatalogue,
     budgets,
+    cercleQuota: () => teamDefaults.cercleQuota(),
   });
   const memory = new MemoryService(appMongo, personas, members, deps.viewer);
   const chat = chatSide(
@@ -112,6 +113,8 @@ export function services(deps: ServiceDeps) {
     notifications,
     direct: social.direct,
     groups: social.groups,
+    cercles: social.cercles,
+    reports: social.reports,
     groupMessages: social.groupMessages,
     groupPersonas: social.groupPersonas,
     presence: social.presence,
