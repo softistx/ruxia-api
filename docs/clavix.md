@@ -20,8 +20,26 @@ ruxia-api is a Clavix resource server. ruxia-ui's BFF signs the user in at Clavi
 
 Environment: `CLAVIX_ISSUER`, `CLAVIX_AUDIENCE`, `CLAVIX_API_ORIGIN`, `CLAVIX_SCOPE`,
 and for `acceptInvitation` `CLAVIX_MACHINE_CLIENT_ID` and `CLAVIX_MACHINE_SECRET_FILE`
-(the file mounted at `/run/secrets/ruxia-machine-client-secret`; scope `clavix:users.read`). A janus bearer is refused, and so is a token with no DPoP key (`cnf.jkt`): 401
+(the file mounted at `/run/secrets/ruxia-machine-client-secret`; scope `clavix:users.read`), `CLAVIX_WEBHOOK_SECRET_FILE` for the profile events. A janus bearer is refused, and so is a token with no DPoP key (`cnf.jkt`): 401
 (Temporary: alxia-clavix has no require-bound option yet).
+
+## Keeping the profile current
+
+A member's name, given and family names and picture are Clavix's: they are edited on
+the Clavix account page, never here. The API keeps a copy on the `members` document
+(`name`, `givenName`, `familyName`, `picture`, the picture's absolute URL):
+
+- at acceptance, from what the machine client reads of the user;
+- afterwards, from Clavix's signed events `user.profileUpdated`, `user.avatarChanged`
+  and `user.avatarRemoved` (`POST /webhooks/clavix`, Standard Webhooks, no access
+  token: `clavixRoutes` leaves the path out). The handler reads the user again with the
+  machine client and stores the result; it is idempotent, deduplicated in Redis
+  (memory in development). The signing secret is the file `CLAVIX_WEBHOOK_SECRET_FILE`;
+  without it the route answers 503 and Clavix retries.
+
+The language stays the member's own setting (`updateMemberSettings`), not Clavix's
+`locale`. `Viewer.pictureUrl` and `Member.pictureUrl` carry the picture URL for the
+UI's server to fetch and serve from its own `/media` route; a browser never loads it.
 
 ## Removed
 

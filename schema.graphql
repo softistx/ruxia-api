@@ -1172,12 +1172,22 @@ type Member {
   disabledAt: DateTime
   """The sign-in address."""
   email: EmailAddress!
+  """Family name, as Clavix keeps it; null when unset."""
+  familyName: String
+  """Given name, as Clavix keeps it; null when unset."""
+  givenName: String
   """The account's id."""
   id: ID!
   """The member's language."""
   locale: Language!
   """Display name."""
   name: String!
+  """
+  Absolute URL of the member's picture at Clavix; null when there is none.
+  For the UI's server to fetch and serve from its own origin: a browser never
+  loads it.
+  """
+  pictureUrl: String
   """The member's one role, held in the account system."""
   role: Role!
 }
@@ -3858,6 +3868,12 @@ type Viewer {
   name: String!
   """The member's own profile; null until they chose a pseudo."""
   profile: Profile
+  """
+  Absolute URL of the member's picture at Clavix; null when there is none or
+  the account is not a member yet. For the UI's server to fetch and serve from
+  its own origin: a browser never loads it.
+  """
+  pictureUrl: String
   """
   The account's one role. An account with none is refused: 403 `auth.errors.forbidden`.
   """

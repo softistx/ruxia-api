@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
-import type { ClavixUsers } from "../../config/clavix-users";
+import type { ClavixUser, ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import { fail, invalid } from "../../shared/errors";
 import { authCall } from "../accounts";
-import type { MemberRenamer } from "../members";
+import type { MemberProfiler, MemberRenamer } from "../members";
 import { alreadyMember, emailMismatch } from "./invitations.errors";
 import { sameEmail } from "./invitations.utils";
 
@@ -17,6 +17,8 @@ export interface Acceptance {
   rename: MemberRenamer;
   // Makes the inviter and the invitee friends.
   befriend: (inviterId: string, memberId: string) => Promise<void>;
+  // The profile Clavix keeps, stored once the member exists (optional).
+  profile?: MemberProfiler | undefined;
 }
 
 type Account = Parameters<Auth["accounts"]["user"]["update"]>[0];
@@ -38,7 +40,12 @@ export async function acceptOnce(
     movedTo: { $exists: false },
   });
   if (member > 0) throw alreadyMember();
-  const { email, name, preview } = await verified(deps, viewer, token, rawName);
+  const { email, name, preview, known } = await verified(
+    deps,
+    viewer,
+    token,
+    rawName,
+  );
   const { account, resuming } = await eligible(deps, viewer, email, preview);
   let inviter: string | null = null;
   try {
@@ -54,12 +61,13 @@ export async function acceptOnce(
     if (!resuming) await discard(deps, account.id);
     throw error;
   }
-  const kept = await saveName(deps, account, name, preview);
+  const saved = await saveName(deps, account, name, preview);
+  await saveProfile(deps, viewer.id, known, saved);
   await befriendInviter(deps, inviter, account.id);
   return {
     ...viewer,
     email,
-    name: kept,
+    name: saved,
     emailVerified: true,
     role: await deps.auth.roles.roleOf(account.id),
   };
@@ -87,7 +95,7 @@ async function verified(
   if (name === "") {
     throw invalid([{ path: "name", code: "validation.errors.required" }]);
   }
-  return { email: preview.email, name, preview: preview.name };
+  return { email: preview.email, name, preview: preview.name, known };
 }
 
 // The account of this `sub` (a password nobody knows: the janus acceptance
@@ -157,5 +165,20 @@ async function befriendInviter(
     await deps.befriend(inviter, memberId);
   } catch (error) {
     console.error("invitation accepted, friendship not made", error);
+  }
+}
+
+// The profile Clavix keeps beside the name the member chose: best-effort, a
+// failure is logged and the webhook brings it later.
+async function saveProfile(
+  deps: Acceptance,
+  sub: string,
+  known: ClavixUser,
+  name: string,
+) {
+  try {
+    await deps.profile?.(sub, { ...known, name });
+  } catch (error) {
+    console.error("invitation accepted, profile not saved", error);
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { settingsPatch, settingsView } from "./members.utils";
+import { profilePatch, settingsPatch, settingsView } from "./members.utils";
 
 const base = {
   settings: {
@@ -41,5 +41,43 @@ describe("settingsView", () => {
       adultConfirmedAt: null,
       ...base.settings,
     });
+  });
+});
+
+describe("profilePatch", () => {
+  const profile = {
+    name: " Ada Lovelace ",
+    givenName: "Ada",
+    familyName: "Lovelace",
+    picture: "https://id.example.test/p/1.png",
+  };
+
+  test("takes the trimmed name, the names and the picture", () => {
+    expect(profilePatch(profile)).toEqual({
+      name: "Ada Lovelace",
+      givenName: "Ada",
+      familyName: "Lovelace",
+      picture: "https://id.example.test/p/1.png",
+    });
+  });
+
+  test("never blanks the name, but clears a removed picture and names", () => {
+    expect(
+      profilePatch({
+        name: null,
+        givenName: null,
+        familyName: " ",
+        picture: null,
+      }),
+    ).toEqual({ givenName: null, familyName: null, picture: null });
+  });
+
+  test("keeps only an http(s) picture URL", () => {
+    expect(
+      profilePatch({ ...profile, picture: "javascript:alert(1)" }).picture,
+    ).toBeNull();
+    expect(
+      profilePatch({ ...profile, picture: "not a url" }).picture,
+    ).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { ClientLimit } from "../../limits/ports";
 import { authCall, limited } from "../accounts";
-import type { MemberRenamer } from "../members";
+import type { MemberProfiler, MemberRenamer } from "../members";
 import { acceptOnce } from "./invitations.acceptance";
 import { invalidCursor, notFound, notPending } from "./invitations.errors";
 import type { InvitationPorts } from "./invitations.integrity";
@@ -42,6 +42,8 @@ export class InvitationsService {
     private readonly rename: MemberRenamer,
     // The other modules' ports, passed explicitly (never defaulted).
     private readonly ports: InvitationPorts,
+    // The profile Clavix keeps (`memberProfiler`); a spec may leave it out.
+    private readonly profile?: MemberProfiler,
   ) {}
 
   private get actor() {
@@ -166,6 +168,7 @@ export class InvitationsService {
             clavixUsers: this.clavixUsers,
             rename: this.rename,
             befriend: this.ports.befriend,
+            profile: this.profile,
           },
           viewer,
           token,

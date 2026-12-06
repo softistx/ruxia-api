@@ -5,6 +5,7 @@ import {
   memoryDpopReplayStore,
 } from "@softistx/alxia-clavix";
 import { clavixEnv } from "@softistx/alxia-clavix/env";
+import { CLAVIX_WEBHOOK_PATH } from "@softistx/alxia-clavix/webhooks";
 import { redisDpopReplayStore } from "@softistx/alxia-redis";
 import type { Auth } from "../auth/auth";
 import { type Viewer, viewerOf } from "../auth/viewer";
@@ -111,7 +112,9 @@ export function clavixViewerOf(
 // the probes.
 export const clavixRoutes = (request: Request) => {
   const { pathname } = new URL(request.url);
-  return !["/health", "/ready"].includes(pathname);
+  // The webhook is Clavix's own call, signed (Standard Webhooks), carrying no
+  // access token.
+  return !["/health", "/ready", CLAVIX_WEBHOOK_PATH].includes(pathname);
 };
 
 export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {

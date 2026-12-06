@@ -83,7 +83,17 @@ const inviteeService = (
     },
     unlimited,
     // What Clavix says of the signed-in user.
-    { user: async () => ({ email, emailVerified: verified, name: null }) },
+    {
+      user: async () => ({
+        email,
+        emailVerified: verified,
+        name: null,
+        givenName: null,
+        familyName: null,
+        locale: null,
+        picture: null,
+      }),
+    },
     () => kit.clock.now(),
     rename,
     ports,
