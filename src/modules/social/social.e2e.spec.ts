@@ -89,9 +89,8 @@ test("pseudo, request, accept, link, block over /graphql", async () => {
     {},
     cy.token,
   );
-  const token = (link.data as Record<string, { token: string }>)[
-    "createFriendLink"
-  ].token;
+  const token = (link.data as { createFriendLink: { token: string } })
+    .createFriendLink.token;
   const used = await post(
     "mutation($t: String!) { acceptFriendLink(token: $t) { relationship } }",
     { t: token },
