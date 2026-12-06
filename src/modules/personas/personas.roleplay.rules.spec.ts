@@ -307,6 +307,25 @@ describe("isRoleplay and the block", () => {
     expect(ROLEPLAY_REMINDER).toContain("double parentheses ((...))");
   });
 
+  test("speech dominates and a thought is optional", () => {
+    expect(ROLEPLAY_BLOCK).toContain("speech is the heart of every reply");
+    expect(ROLEPLAY_BLOCK).toContain("most replies have none");
+    expect(ROLEPLAY_BLOCK).toContain("A ((thought)) is optional");
+    expect(ROLEPLAY_REMINDER).toContain("Mostly speech");
+    expect(ROLEPLAY_REMINDER).toContain("none in most replies");
+    expect(ROLEPLAY_REMINDER).not.toContain("now and then add one");
+    const example = (
+      ROLEPLAY_BLOCK.split("Example of a correct reply")[1] ?? ""
+    )
+      .split("\n")
+      .slice(1, 4);
+    expect(example).toHaveLength(3);
+    const marked = example.filter(
+      (line) => line.startsWith("*") || line.startsWith("(("),
+    );
+    expect(example.length - marked.length).toBeGreaterThan(marked.length);
+  });
+
   test("the block and the reminder carry the several-characters rule", () => {
     expect(ROLEPLAY_BLOCK).toContain("presents several characters");
     expect(ROLEPLAY_BLOCK).toContain("**Léa :** Hi.");
@@ -338,12 +357,12 @@ describe("isRoleplay and the block", () => {
     expect(roleplayBlock(true)).toContain(
       "inner thoughts may use the same explicit adult language",
     );
-    expect(roleplayBlock(false)).toContain("add one ((thought))");
+    expect(roleplayBlock(false)).toContain("now and then");
     expect(roleplayBlock(false)).toContain(
       "follows logically from the previous messages",
     );
     expect(roleplayReminder(false)).toContain(
-      "follows logically and concretely from the previous messages",
+      "Follow logically and concretely from the previous messages",
     );
     expect(roleplayReminder(false)).toContain("settings and limits");
     for (const adult of [false, true]) {
