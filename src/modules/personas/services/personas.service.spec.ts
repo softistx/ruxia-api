@@ -227,6 +227,37 @@ describe("PersonasService: updates", () => {
     expect(cleared.voiceId).toBeNull();
   });
 
+  test("a companion's relationship evolves from the first stage unless told otherwise", async () => {
+    const ada = await member();
+    const assistant = await create(ada.service, "Helper");
+    const companion = await create(ada.service, "Lea", { type: "COMPANION" });
+    const set = await create(ada.service, "Mia", {
+      type: "COMPANION",
+      relationshipStart: "CLOSENESS",
+      relationshipEvolves: false,
+    });
+    expect(assistant).toMatchObject({
+      relationshipStart: "meeting",
+      relationshipEvolves: false,
+    });
+    expect(companion).toMatchObject({
+      relationshipStart: "meeting",
+      relationshipEvolves: true,
+    });
+    expect(set).toMatchObject({
+      relationshipStart: "closeness",
+      relationshipEvolves: false,
+    });
+    const saved = await ada.service.update(String(set._id), {
+      relationshipStart: "INTIMACY",
+      relationshipEvolves: true,
+    });
+    expect(saved).toMatchObject({
+      relationshipStart: "intimacy",
+      relationshipEvolves: true,
+    });
+  });
+
   test("a null on a field that cannot be cleared is refused as required", async () => {
     const ada = await member();
     const made = String((await create(ada.service, "Keep"))._id);

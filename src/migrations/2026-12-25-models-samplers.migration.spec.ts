@@ -33,6 +33,7 @@ describe(id, () => {
 
   test("down removes only its own text", async () => {
     await migrate(db, migrations);
+    await rollback(db, migrations, { to: id });
     const total = await rows().countDocuments();
     await rollback(db, migrations, { to: voiceNoSpeech.id });
     expect(await rows().countDocuments()).toBe(total - Object.keys(fr).length);

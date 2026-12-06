@@ -32,6 +32,7 @@ export const codes = defineCodes("conversations", [
   "too-many-resets",
   "model-play-mode",
   "minor-content",
+  "relationship-off",
 ]);
 
 // An id that names no conversation of the viewer (or a malformed one).
@@ -141,6 +142,14 @@ export const actionNotFound = () =>
 // The action's time to be answered has passed: nothing ran.
 export const actionExpired = () =>
   fail("conversations.errors.action-expired", { status: 409 });
+
+// The conversation's persona does not let its relationship evolve (or is not
+// a companion): there is nothing to start over.
+export const relationshipOff = () =>
+  fail("conversations.errors.relationship-off", {
+    status: 409,
+    field: "id",
+  });
 
 // The persona is an assistant: only a companion has one thread and a reset.
 export const notACompanion = () =>

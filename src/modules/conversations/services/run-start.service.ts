@@ -14,6 +14,8 @@ import {
   voiceIssues,
 } from "@/modules/attachments";
 import {
+  effectiveHeat,
+  evolvesOf,
   expandMacros,
   heatOf,
   isRoleplay,
@@ -57,6 +59,7 @@ import type {
   ConversationProjects,
 } from "../conversations.integrity";
 import { recorder } from "../conversations.recorder";
+import { stageFor } from "../conversations.relationship.rules";
 import { searchesAtProvider, systemOf } from "../conversations.rules";
 import {
   type ConversationsRuntime,
@@ -70,6 +73,7 @@ import type { ActionsService } from "./actions.service";
 import type { ConversationsService } from "./conversations.service";
 import type { IdleService } from "./idle.service";
 import type { MessagesService } from "./messages.service";
+import type { RelationshipService } from "./relationship.service";
 import { RunEndService, type Started } from "./run-end.service";
 import type { RunMessagesService } from "./run-messages.service";
 import type { TitlesService } from "./titles.service";
@@ -83,6 +87,7 @@ export interface RunStartDeps {
     "insertExchange" | "finalise" | "ofRun" | "release"
   >;
   titles: Pick<TitlesService, "name">;
+  relationship: Pick<RelationshipService, "afterReply">;
   actions: Pick<ActionsService, "outcomes">;
   models: ConversationModels;
   budgets: ConversationBudgets;
@@ -220,6 +225,13 @@ export class RunStartService {
           conversation.activeLeafId === null &&
           conversation.title === null,
         roleplay: isRoleplay(persona),
+        relationship: evolvesOf(persona)
+          ? {
+              char: persona.name,
+              user: await this.deps.nicknames.userNameFor(String(persona._id)),
+              start: persona.relationshipStart,
+            }
+          : null,
       };
       await this.launchOrFail(exchange, persona);
       return {
@@ -321,12 +333,20 @@ export class RunStartService {
     const { tools } = kit;
     const userName = await this.deps.nicknames.userNameFor(String(persona._id));
     const unfiltered = await this.deps.models.unfiltered(model.id);
+    // The stage the relationship stands at (null: it does not evolve) and
+    // the intimacy level it lets through (null: none, the stage block alone).
+    const stage = stageFor(conversation, persona);
+    const heat =
+      persona.mature === true && unfiltered
+        ? effectiveHeat(heatOf(persona), stage)
+        : null;
     const base = {
       systemPrompt: promptOf(
         persona,
         userName,
         conversation.scenario,
         unfiltered,
+        { stage, now: this.deps.now() },
       ),
       locale: this.actor.locale,
       memory: kit.facts,
@@ -354,10 +374,11 @@ export class RunStartService {
             adapter,
             expandMacros(
               roleplayReminder(
-                persona.mature === true && unfiltered,
+                heat !== null,
                 replyLengthOf(persona),
-                heatOf(persona),
+                heat,
                 model.promptNote,
+                stage,
               ),
               {
                 char: persona.name,

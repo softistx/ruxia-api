@@ -26,8 +26,9 @@
 //   the `name` segment, then the line's segments carry `speaker`. The next
 //   line is back to no speaker. A bold anywhere else is plain speech.
 
-import type { Heat, ReplyLength } from "./models";
+import type { Heat, RelationshipStage, ReplyLength } from "./models";
 import { HEAT_REMINDERS } from "./personas.heat.rules";
+import { STAGE_REMINDERS } from "./personas.relationship.rules";
 import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
 
 export type RoleplayKind = "speech" | "action" | "thought" | "name";
@@ -274,8 +275,17 @@ export const ROLEPLAY_BLOCK = roleplayBlock(false);
 
 // The closing sentences of the reminder: the reply length and, for an adult
 // run, the heat level, both restated where the model reads them last.
-const restated = (adult: boolean, length: ReplyLength, heat: Heat) =>
-  [REPLY_LENGTH_PLANS[length].instruction, adult ? HEAT_REMINDERS[heat] : null]
+const restated = (
+  adult: boolean,
+  length: ReplyLength,
+  heat: Heat | null,
+  stage: RelationshipStage | null,
+) =>
+  [
+    REPLY_LENGTH_PLANS[length].instruction,
+    adult && heat !== null ? HEAT_REMINDERS[heat] : null,
+    stage === null ? null : STAGE_REMINDERS[stage],
+  ]
     .filter((line) => line !== null)
     .map((line) => ` ${line}`)
     .join("");
@@ -287,15 +297,17 @@ const restated = (adult: boolean, length: ReplyLength, heat: Heat) =>
 export const roleplayReminder = (
   adult: boolean,
   length: ReplyLength = "normal",
-  heat: Heat = "warm",
+  heat: Heat | null = "warm",
   // The model's own note (an administrator's), restated last.
   modelNote = "",
+  // The relationship's stage, when the persona's evolves.
+  stage: RelationshipStage | null = null,
 ) =>
   `[Note for {{char}}, unseen by {{user}}: Mostly speech: at most one or two short *actions*, and a ((thought)) only occasionally (none in most replies). Vary the opening and the shape of the reply; no stock gestures; be inventive and take initiative. Stay in character and never write {{user}}'s words, actions or thoughts, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Syntax: speech as plain text, no quotation marks; actions between single asterisks (*...*), {{char}} and {{user}} both in the third person or by name, never tu or vous; thoughts between double parentheses ((...)), {{char}} in the first person and {{user}} in the third person, never "you"; speech still addresses {{user}} directly; a bare line is speech only. When the persona presents several characters, each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; a single-character persona uses no name marker. Follow logically and concretely from the previous messages, consistent with everything already established. ${
     adult
       ? "The narration and the thoughts may be as explicit and unfiltered as the speech, within {{char}}'s intimacy level."
       : "The narration and the thoughts stay within {{char}}'s settings and limits."
-  } Never any sexual content involving a minor.${restated(adult, length, heat)}${
+  } Never any sexual content involving a minor.${restated(adult, length, heat, stage)}${
     modelNote.trim() === "" ? "" : ` Model note: ${modelNote.trim()}`
   }]`;
 

@@ -18,6 +18,8 @@ const keptFields = [
   "type",
   "mature",
   "roleplay",
+  "relationshipStart",
+  "relationshipEvolves",
 ] as const;
 
 // The media keys of an input, by path: the avatar, the cover and the chat

@@ -17,6 +17,7 @@ import {
   notRegenerable,
   personaUnavailable,
   reactionLimit,
+  relationshipOff,
   restoreExpired,
   runInProgress,
   runNotFound,
@@ -42,6 +43,7 @@ describe("conversations errors", () => {
       [notRegenerable(), "not-regenerable", 409],
       [reactionLimit(), "reaction-limit", 409],
       [restoreExpired(), "restore-expired", 409],
+      [relationshipOff(), "relationship-off", 409],
     ] as const;
     for (const [error, slug, code] of cases) {
       expect(error.extensions["code"]).toBe(`conversations.errors.${slug}`);
@@ -78,7 +80,7 @@ describe("conversations errors", () => {
     await expect(broken).rejects.toThrow("boom");
   });
 
-  test("the inventory names all twenty-four", () => {
+  test("the inventory names all twenty-five", () => {
     expect(codes).toHaveLength(24);
     expect(codes).toContain("conversations.errors.invalid-parent");
     expect(codes).toContain("conversations.errors.not-a-companion");

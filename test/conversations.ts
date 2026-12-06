@@ -54,6 +54,7 @@ import {
   type ModelAdapters,
   PersonaConversationsService,
   ReactionsService,
+  RelationshipService,
   RunMessagesService,
   RunsService,
   SEARCH_CAP,
@@ -250,9 +251,20 @@ function servicesOfMember(
     viewer,
   );
   const artifactRuns = new ArtifactsRunsService(appMongo, viewer, now);
+  const relationship = new RelationshipService(
+    appMongo,
+    conversations,
+    messages,
+    idle,
+    adapters,
+    warn,
+    viewer,
+    now,
+  );
   const deps = {
     conversations,
     budgets,
+    relationship,
     messages,
     runMessages: core.runMessages,
     titles,
@@ -323,6 +335,7 @@ function servicesOfMember(
     titles,
     runtime: core.runtime,
     deps,
+    relationship,
     runs: new RunsService(deps, viewer),
     search: new SearchService(appMongo, conversations, viewer, SEARCH_CAP),
     marks: new MarksService(appMongo, conversations, viewer, now),
