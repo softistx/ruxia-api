@@ -38,6 +38,7 @@ import { generationsErrors } from "./2026-12-22-generations-errors.migration";
 import { conversationsDeletedPersonas } from "./2026-12-23-conversations-deleted-personas.migration";
 import { voiceNoSpeech } from "./2026-12-24-voice-no-speech.migration";
 import { modelsSamplers } from "./2026-12-25-models-samplers.migration";
+import { modelsVote } from "./2026-12-26-models-vote.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -81,4 +82,5 @@ export const migrations: Migration[] = [
   conversationsDeletedPersonas,
   voiceNoSpeech,
   modelsSamplers,
+  modelsVote,
 ];
