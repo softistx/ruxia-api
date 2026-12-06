@@ -90,7 +90,7 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(options),
-      new NicknamesService(appMongo, viewer),
+      new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     ),
   };
@@ -681,7 +681,11 @@ describe("PersonasService: mature personas", () => {
       async (id) => ({ id, name: "Ada" }),
       async () => null,
       maturityOf({ play: true }),
-      new NicknamesService(appMongo, ada.viewer),
+      new NicknamesService(
+        appMongo,
+        ada.viewer,
+        async () => ada.viewer?.name ?? "",
+      ),
       new PersonaConversationsService(appMongo, ada.viewer, () => new Date()),
     );
     expect((await ada.service.list({})).edges.length).toBe(2);

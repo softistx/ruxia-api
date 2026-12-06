@@ -11,10 +11,8 @@ beforeAll(() => appMongo.db.personaNicknames.raw.deleteMany({}));
 
 async function member(name: string) {
   const account = await signedInAccount(kit, { name });
-  return new NicknamesService(
-    appMongo,
-    await sessionViewer(kit, account.token),
-  );
+  const viewer = await sessionViewer(kit, account.token);
+  return new NicknamesService(appMongo, viewer, async () => viewer.name);
 }
 
 const persona = () => new ObjectId().toHexString();
@@ -74,10 +72,18 @@ describe("NicknamesService", () => {
         };
       },
     };
-    const writer = new NicknamesService(counting as never, viewer);
+    const writer = new NicknamesService(
+      counting as never,
+      viewer,
+      async () => viewer?.name ?? "",
+    );
     await writer.set(a, "A");
     await writer.set(c, "C");
-    const reader = new NicknamesService(counting as never, viewer);
+    const reader = new NicknamesService(
+      counting as never,
+      viewer,
+      async () => viewer?.name ?? "",
+    );
     const read = await Promise.all([a, b, c].map((id) => reader.of(id)));
     expect(read).toEqual(["A", null, "C"]);
     expect(reads).toBe(1);

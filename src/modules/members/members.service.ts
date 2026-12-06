@@ -24,6 +24,8 @@ const LIVE = { movedTo: { $exists: false } };
 // from `auth.roles`, never stored on the document. Janus keeps the id a
 // re-keyed member had (`janusIdOf`), so every call to it goes by that id.
 export class MembersService {
+  private readonly profileLoader: DataLoader<string, ClavixProfile | null>;
+
   constructor(
     private readonly mongo: AppMongo,
     private readonly auth: Pick<Auth, "accounts" | "roles">,
@@ -38,8 +40,6 @@ export class MembersService {
       return ids.map((id) => found.get(id) ?? null);
     });
   }
-
-  private readonly profileLoader: DataLoader<string, ClavixProfile | null>;
 
   // The live profile of a member (null when Clavix has none to give).
   profileOf(id: string) {

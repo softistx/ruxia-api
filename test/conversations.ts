@@ -158,10 +158,14 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
     maturityOf(options.maturity),
-    new NicknamesService(appMongo, viewer),
+    new NicknamesService(appMongo, viewer, async () => viewer.name),
     new PersonaConversationsService(appMongo, viewer, now),
   );
-  const nicknames = new NicknamesService(appMongo, viewer);
+  const nicknames = new NicknamesService(
+    appMongo,
+    viewer,
+    async () => viewer.name,
+  );
   const messages = new MessagesService(appMongo, viewer, now);
   const attachments = new AttachmentsService(
     appMongo,

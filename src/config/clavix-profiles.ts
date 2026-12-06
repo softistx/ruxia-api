@@ -21,12 +21,6 @@ export interface ClavixProfiles {
   forget(sub: string): Promise<void>;
 }
 
-// For a spec that has no Clavix: knows nothing.
-export const noClavixProfiles: ClavixProfiles = {
-  of: async (subs) => new Map(subs.map((sub) => [sub, null])),
-  forget: async () => {},
-};
-
 export const PROFILE_TTL_MS = 5 * 60_000;
 // How many reads of Clavix one batch has in flight at once.
 const CONCURRENCY = 8;

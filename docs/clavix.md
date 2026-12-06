@@ -89,3 +89,11 @@ placeholder) and left out of every read; the new member keeps the old id in
   `members.janusId`.
 - No admin freshness or second-factor gate exists yet; `auth_time` and `amr` are carried
   on the viewer for it.
+
+The notice texts (`src/config/notify.ts`) read names through a second
+`ClavixProfiles` instance, because `serverNotify` is built at import. With
+Redis both instances share one cache, so a webhook's `forget` clears both;
+without Redis (a development run) each keeps its own in-memory cache and a
+change shows in a notice after at most five minutes. A webhook arriving while
+a read is in flight can let the older profile be cached until the five minutes
+end.
