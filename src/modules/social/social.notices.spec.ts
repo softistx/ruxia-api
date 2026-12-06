@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { authApp } from "~/auth";
 import { recordedNotices } from "~/notify";
+import { setProfile } from "~/profiles";
 import { clearSocial, personOf, uniqueHandle } from "~/social";
-import { appMongo } from "../../config/db";
 
 const kit = authApp();
 const now = () => new Date();
@@ -79,10 +79,10 @@ describe("social notices", () => {
       handle: uniqueHandle(),
       now,
     });
-    await appMongo.db.members.raw.updateOne(
-      { _id: bob.id },
-      { $set: { picture: "https://clavix.test/p/bob.png" } },
-    );
+    setProfile(bob.id, {
+      name: "Bob",
+      picture: "https://clavix.test/p/bob.png",
+    });
     expect((await eve.profiles.byHandle(bh)).pictureUrl).toBeNull();
     await ada.friends.request(bh);
     const [request] = await bob.friends.requests("INCOMING");

@@ -26,6 +26,7 @@ import {
   PURGE_INTERVAL_MS,
   sweepRuns,
 } from "./modules/conversations";
+import { fallbackName } from "./modules/members";
 import {
   intervalTicker,
   ModelsProbe,
@@ -222,7 +223,7 @@ const socialSweep = new SocialSweep({
       {
         id: member._id,
         email: member.email,
-        name: member.name,
+        name: fallbackName(member.email),
         hasSecondFactor: false,
       },
       undefined,

@@ -64,7 +64,7 @@ type InvitationConnection {
 type InvitationPreview {
   "The address the invitation was sent to."
   email: EmailAddress!
-  "The name to start with; the invitee can change it when accepting."
+  "The name to start with; the member's real name is Clavix's, read live."
   name: String!
   "The role the invitee gets."
   role: Role!
@@ -145,7 +145,5 @@ extend type Mutation {
   acceptInvitation(
     "The token of the mailed link."
     token: String! @constraint(maxLength: 200)
-    "The display name, the invitee's own; the one their Clavix account gives when left out."
-    name: String @constraint(maxLength: 200)
   ): Viewer!
 }

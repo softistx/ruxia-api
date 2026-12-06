@@ -15,7 +15,7 @@ export class AvatarsSweep {
   ) {}
 
   // Whether anything still shows `key`: a persona (deleted ones too, as for
-  // `mayRead`), a conversation's snapshot of its persona, or a member's avatar.
+  // `mayRead`), or a conversation's snapshot of its persona.
   private async referenced(key: string) {
     const db = this.mongo.db;
     if (
@@ -41,7 +41,7 @@ export class AvatarsSweep {
     ) {
       return true;
     }
-    return db.members.exists({ avatarKey: key });
+    return false;
   }
 
   // Removes the uploads created before `before` that nothing carries. The

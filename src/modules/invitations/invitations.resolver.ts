@@ -33,9 +33,9 @@ export const invitations: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.invitations.revoke(id);
     },
-    acceptInvitation: (_, { token, name }, ctx) => {
+    acceptInvitation: (_, { token }, ctx) => {
       requireViewer(ctx);
-      return ctx.services.invitations.accept(token, name);
+      return ctx.services.invitations.accept(token);
     },
   },
 };

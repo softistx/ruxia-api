@@ -5,8 +5,7 @@ import {
   memoryDedupeStore,
 } from "@softistx/alxia-clavix/webhooks";
 import { redisWebhookDedupeStore } from "@softistx/alxia-redis";
-import type { MemberProfiler } from "../modules/members/members.joiner";
-import type { ClavixUsers } from "./clavix-users";
+import type { ClavixProfiles } from "./clavix-profiles";
 import { redis } from "./redis";
 
 // The route when no secret is configured: 503, never a skipped delivery.
@@ -15,19 +14,18 @@ export const noClavixWebhooks: ClavixWebhooks = {
   receive: async () => 503,
 };
 
-// What the webhook reads and writes: the members' port for the profile and
-// what Clavix says of a user.
+// What the webhook uses: the live profiles, whose cache it clears, and whether
+// a live member has the `sub`. It copies nothing.
 export interface ClavixWebhookPorts {
-  users: ClavixUsers;
-  profile: MemberProfiler;
+  profiles: Pick<ClavixProfiles, "forget">;
   // Whether a live member has this `sub`.
   isMember: (sub: string) => Promise<boolean>;
 }
 
 // Clavix's signed events (POST /webhooks/clavix, Standard Webhooks): when a
-// member changes their name or picture there, the member's copy is read again
-// from Clavix (the event carries identifiers only) and stored. Idempotent, so
-// a redelivery is harmless. Without `CLAVIX_WEBHOOK_SECRET_FILE` the
+// member changes their name or picture there, the cached profile is cleared
+// (the event carries identifiers only), so the next read is fresh. Nothing is
+// copied or stored. Idempotent, so a redelivery is harmless. Without `CLAVIX_WEBHOOK_SECRET_FILE` the
 // route answers 503 (`noClavixWebhooks`): Clavix retries. The signing secret is the mounted file, never an
 // environment value.
 export function serverClavixWebhooks(
@@ -51,11 +49,7 @@ export function clavixWebhooksOf(
   >,
 ) {
   const refresh = async ({ event }: { event: { sub: string } }) => {
-    const user = await ports.users.user(event.sub);
-    // Deleted or deactivated: `user.deleted` and `user.disabled` are not
-    // this slice's; nothing to copy.
-    if (user === null) return;
-    await ports.profile(event.sub, user);
+    await ports.profiles.forget(event.sub);
   };
   return clavixWebhooks({
     ...options,

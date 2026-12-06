@@ -28,6 +28,7 @@ import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
 import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
+import { setProfile, specProfiles } from "./profiles";
 import { projectPorts } from "./projects";
 import { noWebSearch } from "./web-search";
 
@@ -124,6 +125,7 @@ export function authApp(
     mcp,
     voice,
     clavixUsers,
+    clavixProfiles: specProfiles,
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });
@@ -196,6 +198,7 @@ export async function signedInAccount(
     name,
     locale: "fr",
   });
+  setProfile(created.id, { name });
   const signedIn = await users.signIn({ email, password: specPassword });
   if (signedIn.status !== "signedIn")
     throw new Error("spec account not signed in");

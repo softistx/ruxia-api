@@ -24,7 +24,7 @@ enum FriendRequestDirection {
 
 """
 A member as the other members see them: name, pseudo and bio. The photo is the
-member's own (`Member.avatarKey`); a profile holds none.
+member's own (`Member.pictureUrl`); a profile holds none.
 """
 type Profile {
   "The member's id."

@@ -1,7 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../auth/guards";
 import { fail } from "../../shared/errors";
-import { settingsView } from "./members.utils";
+import { displayName, settingsView } from "./members.utils";
 
 // Guards first. A member is read by an administrator; the settings are the
 // signed-in member's own.
@@ -46,9 +46,20 @@ export const members: Resolvers = {
       return role;
     },
     locale: (member) => (member.locale === "en" ? "EN" : "FR"),
-    pictureUrl: (member) => member.picture,
+    name: async (member, _, ctx) =>
+      displayName(
+        await ctx.services.members.profileOf(member._id),
+        member.email,
+      ),
+    givenName: async (member, _, ctx) =>
+      (await ctx.services.members.profileOf(member._id))?.givenName ?? null,
+    familyName: async (member, _, ctx) =>
+      (await ctx.services.members.profileOf(member._id))?.familyName ?? null,
+    pictureUrl: async (member, _, ctx) =>
+      (await ctx.services.members.profileOf(member._id))?.picture ?? null,
   },
   Viewer: {
+    name: (_, __, ctx) => ctx.services.members.nameOfViewer(),
     pictureUrl: (_, __, ctx) => ctx.services.members.pictureOfViewer(),
     settings: async (_, __, ctx) => {
       requireMember(ctx);

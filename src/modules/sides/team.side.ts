@@ -7,7 +7,7 @@ import {
 } from "../admin";
 import type { BudgetsService } from "../budgets";
 import { InvitationsService, MemberInvitationsService } from "../invitations";
-import { type MembersService, memberProfiler, memberRenamer } from "../members";
+import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
 
 import type { ServiceDeps } from "./deps";
@@ -60,9 +60,7 @@ export function teamSide(
       limit,
       deps.clavixUsers,
       () => new Date(),
-      memberRenamer(appMongo),
       ports,
-      memberProfiler(appMongo),
     ),
     memberInvitations: new MemberInvitationsService(
       appMongo,

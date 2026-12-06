@@ -15,7 +15,7 @@
         "@softistx/ai-ollama": "^0.5.3",
         "@softistx/ai-telemetry": "^0.3.9",
         "@softistx/alxia": "^0.29.1",
-        "@softistx/alxia-clavix": "^0.9.0",
+        "@softistx/alxia-clavix": "^0.9.3",
         "@softistx/alxia-env": "^0.6.1",
         "@softistx/alxia-graphql": "^0.21.2",
         "@softistx/alxia-i18n": "^0.7.2",
@@ -323,7 +323,7 @@
 
     "@softistx/alxia": ["@softistx/alxia@0.29.1", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-/ojqCwpzcjQjrea8tbYm9Eaz+hDVryLsyYH54ZQMdbk3AStElW69+iZAPn8rYUtsyIBsr218l4XbeeQ+BXvLTQ=="],
 
-    "@softistx/alxia-clavix": ["@softistx/alxia-clavix@0.9.0", "", { "peerDependencies": { "@softistx/alxia": "^0.29.1", "@softistx/alxia-jwt": "^0.11.0", "@softistx/janus-webhooks": "^0.18.6", "typescript": "^6.0.3 || ^7.0.0", "zod": "^4.2.0" }, "optionalPeers": ["@softistx/janus-webhooks", "zod"] }, "sha512-12b56DIZVHxAPjRS6DFn6r9Wna7c08pvHqzfuL9zeM6mTElGePpbU8he9mnQ3rYhFBleVRfcVEZktH5kIjtQKg=="],
+    "@softistx/alxia-clavix": ["@softistx/alxia-clavix@0.9.3", "", { "peerDependencies": { "@softistx/alxia": "^0.29.1", "@softistx/alxia-jwt": "^0.11.0", "@softistx/janus-webhooks": "^0.18.6", "typescript": "^6.0.3 || ^7.0.0", "zod": "^4.2.0" }, "optionalPeers": ["@softistx/janus-webhooks", "zod"] }, "sha512-g24s0/h8EPpDaS2zBoiXCeTSfxc6vip5p4CuweKCCAYHTjD45AQNZv9K7yljun2TWlvoqTBJMUkbbW6elIhv0A=="],
 
     "@softistx/alxia-env": ["@softistx/alxia-env@0.6.1", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "bin": { "alxia-env": "dist/cli/index.js" } }, "sha512-9wrvzeSNy97smz1Mx03bUm+ALxyjFgKDQHjGzqpXTA3qj48FU9xNSZ7JT2ibjn3XrQzfbDscj+MWhbFnGpZsAw=="],
 

@@ -3,7 +3,6 @@ import { authApp, signedInAccount, tokenSent, uniqueEmail } from "~/auth";
 import { sessionViewer } from "~/execute";
 import { clearSocial, memberNames, personOf, uniqueHandle } from "~/social";
 import { appMongo } from "../../config/db";
-import { memberRenamer } from "../members";
 import type { InvitationPorts } from "./invitations.integrity";
 import { MemberInvitationsService } from "./invitations.member.service";
 import { InvitationsService } from "./invitations.service";
@@ -107,10 +106,9 @@ describe("MemberInvitationsService", () => {
         }),
       },
       () => kit.clock.now(),
-      memberRenamer(appMongo),
       ports,
     );
-    await accepting.accept(token, "Guest");
+    await accepting.accept(token);
     const friends = await inviter.friends.list({});
     expect(friends.edges.map((e) => e.node.memberId)).toEqual([sub]);
     expect(await mine.mine()).toMatchObject({ used: 1, left: 0 });

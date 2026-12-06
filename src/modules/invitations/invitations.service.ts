@@ -6,7 +6,6 @@ import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { ClientLimit } from "../../limits/ports";
 import { authCall, limited } from "../accounts";
-import type { MemberProfiler, MemberRenamer } from "../members";
 import { acceptOnce } from "./invitations.acceptance";
 import { invalidCursor, notFound, notPending } from "./invitations.errors";
 import type { InvitationPorts } from "./invitations.integrity";
@@ -38,12 +37,8 @@ export class InvitationsService {
     // What Clavix says of the viewer: the address and its proof, never the token's.
     private readonly clavixUsers: ClavixUsers,
     private readonly now: () => Date,
-    // The members module's write of a name (`memberRenamer`), never defaulted.
-    private readonly rename: MemberRenamer,
     // The other modules' ports, passed explicitly (never defaulted).
     private readonly ports: InvitationPorts,
-    // The profile Clavix keeps (`memberProfiler`); a spec may leave it out.
-    private readonly profile?: MemberProfiler,
   ) {}
 
   private get actor() {
@@ -157,7 +152,7 @@ export class InvitationsService {
   // viewer's `sub` (no usable password: sign-in is Clavix's), holding the
   // invitation's role, and the member is recorded. Answers the viewer, now a
   // member. An address that already has an account is `already-member`.
-  async accept(token: string, rawName?: string | null): Promise<Viewer> {
+  async accept(token: string): Promise<Viewer> {
     const viewer = this.actor;
     return limited(this.limit, "tokens", () =>
       serial(viewer.id, () =>
@@ -166,13 +161,10 @@ export class InvitationsService {
             mongo: this.mongo,
             auth: this.auth,
             clavixUsers: this.clavixUsers,
-            rename: this.rename,
             befriend: this.ports.befriend,
-            profile: this.profile,
           },
           viewer,
           token,
-          rawName,
         ),
       ),
     );

@@ -7,7 +7,7 @@ import type { MembersService } from "../members";
 // the budgets read no message; `find` is the member behind an alert or a
 // budget, `roster` every member's name.
 export type MessageSpend = Pick<SpendService, "ofMember" | "ofTeam">;
-export type BudgetMembers = Pick<MembersService, "find" | "roster">;
+export type BudgetMembers = Pick<MembersService, "find" | "roster" | "namesOf">;
 
 // The mail an alert goes out by: the app's mailer and its sender.
 export type BudgetMail = { mailer: Mailer; from: Address };

@@ -14,6 +14,8 @@ export class NicknamesService {
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
     private readonly viewer: Viewer | null,
+    // The viewer's display name, read live from Clavix (members' port).
+    private readonly displayName: () => Promise<string>,
   ) {}
 
   private get memberId() {
@@ -65,7 +67,7 @@ export class NicknamesService {
   // What `{{user}}` reads in this persona's texts for the member: their
   // nickname for it, else the first name of their display name.
   async userNameFor(personaId: string) {
-    const name = this.viewer?.name;
+    const name = await this.displayName();
     return (await this.of(personaId)) ?? (name ? firstNameOf(name) : "User");
   }
 }

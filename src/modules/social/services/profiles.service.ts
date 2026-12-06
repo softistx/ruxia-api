@@ -67,7 +67,9 @@ export class ProfilesService {
   // A free pseudo made from the viewer's name (`ada`, `ada2`, ...).
   async suggested(): Promise<string> {
     const viewer = this.actor;
-    const base = handleFromName(viewer.name);
+    // The name Clavix gives now, else the one the viewer's account carries.
+    const [live] = await this.ports.names([viewer.id]);
+    const base = handleFromName(live?.name || viewer.name);
     for (let n = 1; n <= VARIANTS; n++) {
       const handle = variantOf(base, n);
       if (await this.available(handle)) return handle;

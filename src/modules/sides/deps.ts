@@ -3,6 +3,7 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import type { Notify } from "@softistx/notify";
 import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
+import type { ClavixProfiles } from "../../config/clavix-profiles";
 import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
@@ -52,6 +53,8 @@ export type ServiceDeps = {
   voice: VoicePorts;
   // What Clavix says of a user (its address, proved or not, and its name).
   clavixUsers: ClavixUsers;
+  // Members' names and photos, read live from Clavix (five minutes at most).
+  clavixProfiles: ClavixProfiles;
   // The direct messages' live events (Redis, or this process).
   directEvents: DirectEvents;
   // The notices' delivery (store, queues, Web Push) and the issuer their

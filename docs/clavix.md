@@ -23,23 +23,33 @@ and for `acceptInvitation` `CLAVIX_MACHINE_CLIENT_ID` and `CLAVIX_MACHINE_SECRET
 (the file mounted at `/run/secrets/ruxia-machine-client-secret`; scope `clavix:users.read`), `CLAVIX_WEBHOOK_SECRET_FILE` for the profile events. A janus bearer is refused, and so is a token with no DPoP key (`cnf.jkt`): 401
 (Temporary: alxia-clavix has no require-bound option yet).
 
-## Keeping the profile current
+## The profile is read live
 
-A member's name, given and family names and picture are Clavix's: they are edited on
-the Clavix account page, never here. The API keeps a copy on the `members` document
-(`name`, `givenName`, `familyName`, `picture`, the picture's absolute URL):
+A member's name, given and family names and photo are Clavix's: they are edited on
+the Clavix account page (`<issuer>/account`), never here, and the API keeps **no copy**
+of them in its database (a migration, `2026-12-06-members-clavix-profile`, unset the
+stored ones). It reads them with the machine client (`machine.user({ id: sub })`,
+`src/config/clavix-profiles.ts`):
 
-- at acceptance, from what the machine client reads of the user;
-- afterwards, from Clavix's signed events `user.profileUpdated`, `user.avatarChanged`
-  and `user.avatarRemoved` (`POST /webhooks/clavix`, Standard Webhooks, no access
-  token: `clavixRoutes` leaves the path out). The handler reads the user again with the
-  machine client and stores the result; it is idempotent, deduplicated in Redis
-  (memory in development). The signing secret is the file `CLAVIX_WEBHOOK_SECRET_FILE`;
-  without it the route answers 503 and Clavix retries.
+- through a cache of five minutes (`redis.cache.profiles`, in memory without Redis);
+- batched: `MembersService` reads a list through one DataLoader and
+  `ClavixProfiles.of(subs)` asks Clavix for each id once, eight at a time, so a
+  list of friends, direct messages, groups or members never makes one call per row;
+- a read that fails is logged, not cached, and answers no profile: the name falls back
+  to the part of the address before the `@` and the photo is absent (initials in the
+  UI), so a list never fails for a name;
+- Clavix's signed events `user.profileUpdated`, `user.avatarChanged` and
+  `user.avatarRemoved` (`POST /webhooks/clavix`, Standard Webhooks, no access token:
+  `clavixRoutes` leaves the path out) only **clear that member's cache entry**
+  (`forgetProfile`); the next read is fresh. The handler is idempotent, deduplicated in
+  Redis (memory in development). The signing secret is the file
+  `CLAVIX_WEBHOOK_SECRET_FILE`; without it the route answers 503 and Clavix retries.
 
-The language stays the member's own setting (`updateMemberSettings`), not Clavix's
-`locale`. `Viewer.pictureUrl` and `Member.pictureUrl` carry the picture URL for the
-UI's server to fetch and serve from its own `/media` route; a browser never loads it.
+What stays the app's own: the `@pseudo` and bio (`profiles`), the persona avatars, the
+language (`updateMemberSettings`, not Clavix's `locale`). `Member.name`, `Viewer.name`,
+`Viewer.pictureUrl` and `Member.pictureUrl` carry the live values; the picture URL is
+for the UI's server to fetch and serve from its own `/media` route, a browser never
+loads it. No operation edits a name or a photo.
 
 ## Removed
 
@@ -50,7 +60,7 @@ roles (keyed on `sub`).
 ## Invitations
 
 An account exists only through an invitation. The invitee signs up or in at Clavix first,
-then the UI posts the mailed token with `acceptInvitation(token, name?)`, which needs that
+then the UI posts the mailed token with `acceptInvitation(token)`, which needs that
 signed-in viewer (401 otherwise). A Clavix user with no account yet has a provisional
 viewer (`role` null, no address: every member operation is 403, `viewer` is null). The
 acceptance reads the user from Clavix with the machine client (`src/config/clavix-users.ts`,
@@ -79,3 +89,11 @@ placeholder) and left out of every read; the new member keeps the old id in
   `members.janusId`.
 - No admin freshness or second-factor gate exists yet; `auth_time` and `amr` are carried
   on the viewer for it.
+
+The notice texts (`src/config/notify.ts`) read names through a second
+`ClavixProfiles` instance, because `serverNotify` is built at import. With
+Redis both instances share one cache, so a webhook's `forget` clears both;
+without Redis (a development run) each keeps its own in-memory cache and a
+change shows in a notice after at most five minutes. A webhook arriving while
+a read is in flight can let the older profile be cached until the five minutes
+end.

@@ -5,22 +5,23 @@ self-registered; an administrator manages them.
 type Member {
   "The account's id."
   id: ID!
-  "Display name."
+  """
+  Display name, read live from Clavix (the address's first part when it has
+  none). It cannot be changed here: the member edits it at Clavix.
+  """
   name: String!
   "The sign-in address."
   email: EmailAddress!
   "The member's one role, held in the account system."
   role: Role!
-  "Key of the member's avatar file; null until one is set."
-  avatarKey: String
-  "Given name, as Clavix keeps it; null when unset."
+  "Given name, read live from Clavix; null when unset."
   givenName: String
-  "Family name, as Clavix keeps it; null when unset."
+  "Family name, read live from Clavix; null when unset."
   familyName: String
   """
-  Absolute URL of the member's picture at Clavix; null when there is none.
-  For the UI's server to fetch and serve from its own origin: a browser never
-  loads it.
+  Absolute URL of the member's picture at Clavix, read live; null when there is
+  none. For the UI's server to fetch and serve from its own origin: a browser
+  never loads it.
   """
   pictureUrl: String
   "The member's language."

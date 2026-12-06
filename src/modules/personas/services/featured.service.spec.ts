@@ -55,7 +55,7 @@ async function member(
       }),
       async () => options.defaultModelId ?? null,
       maturityOf(),
-      new NicknamesService(appMongo, viewer),
+      new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     ),
   };
@@ -194,7 +194,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
-      new NicknamesService(appMongo, viewer),
+      new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );
     await expect(racy.setFeatured(id, true)).rejects.toMatchObject(
@@ -231,7 +231,7 @@ describe("PersonasService: the featured catalogue", () => {
       async (i) => ({ id: i, name: "x" }),
       async () => null,
       maturityOf(),
-      new NicknamesService(appMongo, viewer),
+      new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );
     const out = await racy.reorderFeatured([b, a]);

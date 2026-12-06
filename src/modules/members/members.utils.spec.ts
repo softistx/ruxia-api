@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { profilePatch, settingsPatch, settingsView } from "./members.utils";
+import {
+  displayName,
+  fallbackName,
+  settingsPatch,
+  settingsView,
+} from "./members.utils";
 
 const base = {
   settings: {
@@ -44,40 +49,18 @@ describe("settingsView", () => {
   });
 });
 
-describe("profilePatch", () => {
-  const profile = {
-    name: " Ada Lovelace ",
-    givenName: "Ada",
-    familyName: "Lovelace",
-    picture: "https://id.example.test/p/1.png",
-  };
-
-  test("takes the trimmed name, the names and the picture", () => {
-    expect(profilePatch(profile)).toEqual({
-      name: "Ada Lovelace",
-      givenName: "Ada",
-      familyName: "Lovelace",
-      picture: "https://id.example.test/p/1.png",
-    });
+describe("fallbackName and displayName", () => {
+  test("the fallback is the part of the address before the @", () => {
+    expect(fallbackName("ada@example.test")).toBe("ada");
+    expect(fallbackName("@odd")).toBe("@odd");
   });
 
-  test("never blanks the name, but clears a removed picture and names", () => {
-    expect(
-      profilePatch({
-        name: null,
-        givenName: null,
-        familyName: " ",
-        picture: null,
-      }),
-    ).toEqual({ givenName: null, familyName: null, picture: null });
-  });
-
-  test("keeps only an http(s) picture URL", () => {
-    expect(
-      profilePatch({ ...profile, picture: "javascript:alert(1)" }).picture,
-    ).toBeNull();
-    expect(
-      profilePatch({ ...profile, picture: "not a url" }).picture,
-    ).toBeNull();
+  test("Clavix's name wins, trimmed; a blank or missing one falls back", () => {
+    expect(displayName({ name: " Ada Lovelace " }, "a@x.test")).toBe(
+      "Ada Lovelace",
+    );
+    expect(displayName({ name: " " }, "a@x.test")).toBe("a");
+    expect(displayName(null, "a@x.test")).toBe("a");
+    expect(displayName(undefined, "a@x.test")).toBe("a");
   });
 });

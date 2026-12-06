@@ -10,11 +10,14 @@ import {
   createWebPushSender,
   loadVapidKeyFile,
 } from "@softistx/push";
+import { displayName } from "../modules/members/members.utils";
 import {
   catalogue,
   type NoticeType,
 } from "../modules/notifications/notifications.catalogue";
 import { createRender } from "../modules/notifications/notifications.render";
+import { serverClavixProfiles } from "./clavix-profiles";
+import { serverClavixUsers } from "./clavix-users";
 import { appMongo, databaseOf } from "./db";
 import { env } from "./env";
 import { serverQueues } from "./redis";
@@ -54,6 +57,10 @@ if (keyRing === null) console.warn("web push off: no VAPID key file");
 // `REDIS_URL`) to Web Push as the member chose. The mail is the app's own
 // 24-hour digest (`notifications.digest.ts`), not one mail per notice, so no
 // `mail` is given here.
+// Members' names for the notice texts: the same live read as the API's, over
+// the shared cache.
+const profilesOf = serverClavixProfiles(serverClavixUsers());
+
 export const serverNotify: Notify<NoticeType> = createNotify<NoticeType>({
   catalogue,
   store: createNoticeStore(databaseOf(appMongo)),
@@ -62,7 +69,12 @@ export const serverNotify: Notify<NoticeType> = createNotify<NoticeType>({
     const found = await appMongo.db.members.findMany({
       filter: { _id: { $in: [...ids] } },
     });
-    return found.map((m) => ({ id: m._id, name: m.name }));
+    // Names are Clavix's, read live (cached five minutes), never stored.
+    const profiles = await profilesOf.of(found.map((m) => m._id));
+    return found.map((m) => ({
+      id: m._id,
+      name: displayName(profiles.get(m._id), m.email),
+    }));
   }),
   recipients: {
     contact: async ({ iss, sub }) => {

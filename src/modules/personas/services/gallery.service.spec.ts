@@ -38,7 +38,7 @@ async function member(confirmed = true) {
     async (id) => ({ id, name: "Ada" }),
     async () => null,
     maturityOf({ confirmed }),
-    new NicknamesService(appMongo, viewer),
+    new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
     new PersonaConversationsService(appMongo, viewer, () => new Date()),
   );
   return { id: account.userId, service };

@@ -1481,7 +1481,7 @@ type InvitationPreview {
   email: EmailAddress!
   """When the link stops working."""
   expiresAt: DateTime!
-  """The name to start with; the invitee can change it when accepting."""
+  """The name to start with; the member's real name is Clavix's, read live."""
   name: String!
   """The role the invitee gets."""
   role: Role!
@@ -1662,28 +1662,29 @@ A person with an account on this ruxia. Members are invited, never
 self-registered; an administrator manages them.
 """
 type Member {
-  """Key of the member's avatar file; null until one is set."""
-  avatarKey: String
   """When the member joined."""
   createdAt: DateTime!
   """When the member was disabled (cannot sign in); null while active."""
   disabledAt: DateTime
   """The sign-in address."""
   email: EmailAddress!
-  """Family name, as Clavix keeps it; null when unset."""
+  """Family name, read live from Clavix; null when unset."""
   familyName: String
-  """Given name, as Clavix keeps it; null when unset."""
+  """Given name, read live from Clavix; null when unset."""
   givenName: String
   """The account's id."""
   id: ID!
   """The member's language."""
   locale: Language!
-  """Display name."""
+  """
+  Display name, read live from Clavix (the address's first part when it has
+  none). It cannot be changed here: the member edits it at Clavix.
+  """
   name: String!
   """
-  Absolute URL of the member's picture at Clavix; null when there is none.
-  For the UI's server to fetch and serve from its own origin: a browser never
-  loads it.
+  Absolute URL of the member's picture at Clavix, read live; null when there is
+  none. For the UI's server to fetch and serve from its own origin: a browser
+  never loads it.
   """
   pictureUrl: String
   """The member's one role, held in the account system."""
@@ -2179,10 +2180,6 @@ type Mutation {
   unknown, spent or expired token. Counted by the caller's address.
   """
   acceptInvitation(
-    """
-    The display name, the invitee's own; the one their Clavix account gives when left out.
-    """
-    name: String @constraint(maxLength: 200)
     """The token of the mailed link."""
     token: String! @constraint(maxLength: 200)
   ): Viewer!
@@ -4353,7 +4350,7 @@ type PresenceSettings {
 
 """
 A member as the other members see them: name, pseudo and bio. The photo is the
-member's own (`Member.avatarKey`); a profile holds none.
+member's own (`Member.pictureUrl`); a profile holds none.
 """
 type Profile {
   """A one-line bio, up to 160 characters; empty when none."""
