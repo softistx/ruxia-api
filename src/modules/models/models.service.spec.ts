@@ -323,3 +323,58 @@ describe("ModelsService: samplers", () => {
     ).rejects.toMatchObject(refused("models.errors.samplers-ollama-only"));
   });
 });
+
+describe("ModelsService: prompt note and Claude models", () => {
+  const id = "spec-svc:on";
+
+  test("the note is set, kept when omitted, cleared by null and bounded", async () => {
+    const service = serviceOf();
+    const view = await service.updateSamplers(id, {
+      promptNote: "  Be brief.  ",
+    });
+    expect(view.promptNote).toBe("Be brief.");
+    expect(
+      (await service.updateSamplers(id, { temperature: 0.5 })).promptNote,
+    ).toBe("Be brief.");
+    expect(
+      (await service.updateSamplers(id, { promptNote: null })).promptNote,
+    ).toBeNull();
+    await expect(
+      service.updateSamplers(id, { promptNote: "x".repeat(1001) }),
+    ).rejects.toMatchObject(refused("models.errors.prompt-note-too-long"));
+    await service.updateSamplers(id, { temperature: null });
+  });
+
+  test("members never see the note", async () => {
+    const service = serviceOf();
+    await service.updateSamplers(id, { promptNote: "Secret." });
+    const admin = await service.list({ includeDisabled: true });
+    const member = await service.list({ includeDisabled: false });
+    expect(admin.find((m) => m.id === id)?.promptNote).toBe("Secret.");
+    expect(member.find((m) => m.id === id)?.promptNote).toBeNull();
+    await service.updateSamplers(id, { promptNote: null });
+  });
+
+  test("a Claude model is never unfiltered: marking it is refused and a stored flag is ignored", async () => {
+    const service = serviceOf();
+    await expect(
+      service.setUnfiltered("claude-sonnet-5-5", true),
+    ).rejects.toMatchObject(refused("models.errors.unfiltered-claude"));
+    await collection.raw.updateOne(
+      { _id: "claude-sonnet-5-5" },
+      { $set: { unfiltered: true } },
+    );
+    try {
+      expect(await service.unfiltered("claude-sonnet-5-5")).toBe(false);
+      const list = await service.list({ includeDisabled: true });
+      expect(list.find((m) => m.id === "claude-sonnet-5-5")?.unfiltered).toBe(
+        false,
+      );
+    } finally {
+      await collection.raw.updateOne(
+        { _id: "claude-sonnet-5-5" },
+        { $unset: { unfiltered: "" } },
+      );
+    }
+  });
+});

@@ -56,6 +56,8 @@ export const models = defineCollection({
     // existed: read as false (the seed migration is frozen).
     unfiltered: z.boolean().optional(),
     samplers: modelSamplers.optional(),
+    // An administrator's note for this model, added to its runs' prompt.
+    promptNote: z.string().max(1000).optional(),
     prices: modelPrices.nullable().default(null),
   }),
   timestamps: true,

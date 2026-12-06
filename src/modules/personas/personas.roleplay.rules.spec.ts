@@ -403,3 +403,12 @@ describe("isRoleplay and the block", () => {
     expect(roleplayBlock(true)).toContain("within the reply length");
   });
 });
+
+describe("roleplayReminder: model note", () => {
+  test("restates the model's note last, and adds nothing without one", () => {
+    expect(roleplayReminder(false, "normal", "warm", " No lists. ")).toEndWith(
+      " Model note: No lists.]",
+    );
+    expect(roleplayReminder(false)).not.toContain("Model note");
+  });
+});

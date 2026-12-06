@@ -10,6 +10,8 @@ export const codes = defineCodes("models", [
   "offline",
   "sampler-out-of-range",
   "samplers-ollama-only",
+  "unfiltered-claude",
+  "prompt-note-too-long",
 ]);
 
 // An id that names no model of the catalogue.
@@ -47,4 +49,19 @@ export const samplersOllamaOnly = (
   fail("models.errors.samplers-ollama-only", {
     status: 409,
     params: named(model),
+  });
+
+// A Claude model cannot be marked unfiltered: Anthropic's usage policy forbids
+// explicit sexual content.
+export const unfilteredClaude = (model: Pick<ModelDocument, "_id" | "label">) =>
+  fail("models.errors.unfiltered-claude", {
+    status: 409,
+    params: named(model),
+  });
+
+// A prompt note over its limit.
+export const promptNoteTooLong = (max: number) =>
+  fail("models.errors.prompt-note-too-long", {
+    status: 422,
+    params: { max },
   });

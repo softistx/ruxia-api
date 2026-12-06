@@ -13,6 +13,7 @@ import {
   type SamplerField,
   samplersOf,
 } from "./models.samplers.rules";
+import { isUnfiltered } from "./models.unfiltered.rules";
 
 // A model Ollama says nothing about its context window for: a safe default
 // that an admin cannot change yet (a migration or the document does).
@@ -177,6 +178,8 @@ const samplersViewOf = (
 export function viewOf(
   model: ModelDocument,
   status: OllamaStatus | undefined,
+  // The prompt note is the administrators'.
+  withNote = true,
 ): Model {
   const price = priceOf(model);
   return {
@@ -187,10 +190,11 @@ export function viewOf(
     contextWindow: model.contextWindow,
     available: isAvailable(model, status),
     enabled: model.enabled,
-    unfiltered: model.unfiltered === true,
+    unfiltered: isUnfiltered(model),
     inputPrice: price?.input ?? null,
     outputPrice: price?.output ?? null,
     samplers: samplersViewOf(model),
+    promptNote: withNote && model.promptNote ? model.promptNote : null,
   };
 }
 

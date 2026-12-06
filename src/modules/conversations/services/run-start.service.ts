@@ -32,6 +32,8 @@ import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import {
   cappedSearches,
   type ModelAdapters,
+  withoutThinking,
+  withPromptNote,
   withReplyLength,
   withRoleplay,
   withSamplers,
@@ -345,25 +347,32 @@ export class RunStartService {
       expand: (lists) => attachments.expand(lists, readerOf(model)),
       preface: await this.deps.actions.outcomes(path),
     });
+    // Inside the reply length's wrapper, so the note follows its instruction.
+    const noted = withPromptNote(
+      isRoleplay(persona)
+        ? withRoleplay(
+            adapter,
+            expandMacros(
+              roleplayReminder(
+                persona.mature === true && unfiltered,
+                replyLengthOf(persona),
+                heatOf(persona),
+                model.promptNote,
+              ),
+              {
+                char: persona.name,
+                user: userName,
+              },
+            ),
+            { user: userName, char: persona.name },
+          )
+        : adapter,
+      model.promptNote,
+    );
     const run = runAgent({
       model: withReplyLength(
-        isRoleplay(persona)
-          ? withRoleplay(
-              adapter,
-              expandMacros(
-                roleplayReminder(
-                  persona.mature === true && unfiltered,
-                  replyLengthOf(persona),
-                  heatOf(persona),
-                ),
-                {
-                  char: persona.name,
-                  user: userName,
-                },
-              ),
-              { user: userName, char: persona.name },
-            )
-          : adapter,
+        // A companion's reply is short and fast: no thinking.
+        persona.type === "companion" ? withoutThinking(noted, model) : noted,
         replyLengthOf(persona),
       ),
       system: systemOf({ ...base, summary: context.summary }),

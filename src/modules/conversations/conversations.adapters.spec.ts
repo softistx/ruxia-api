@@ -3,6 +3,8 @@ import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import {
   cappedSearches,
   serverAdapters,
+  withoutThinking,
+  withPromptNote,
   withReplyLength,
   withRoleplay,
   withSamplers,
@@ -416,5 +418,78 @@ describe("withSamplers", () => {
         options: { top_p: 0.5, min_p: 0.05 },
       },
     });
+  });
+});
+
+describe("withPromptNote, withoutThinking and keep_alive", () => {
+  const seen: Record<string, unknown>[] = [];
+  const base: ModelAdapter = {
+    provider: "ollama",
+    model: "qwen3:14b",
+    async *stream(req) {
+      seen.push(req as unknown as Record<string, unknown>);
+      yield { type: "done" } as unknown as ModelEvent;
+    },
+  };
+  const drain = async (
+    adapter: ModelAdapter,
+    req: object = { messages: [] },
+  ) => {
+    seen.length = 0;
+    for await (const _ of adapter.stream(
+      req as never,
+      new AbortController().signal,
+    )) {
+      // Only the request matters.
+    }
+    return seen[0] as Record<string, unknown>;
+  };
+
+  test("the note is a system part after the reply length's instruction", async () => {
+    const wrapped = withReplyLength(
+      withPromptNote(base, " Stay short. "),
+      "short",
+    );
+    const req = await drain(wrapped, {
+      messages: [],
+      system: [{ text: "persona" }],
+    });
+    const texts = (req["system"] as { text: string }[]).map((b) => b.text);
+    expect(texts[0]).toBe("persona");
+    expect(texts.at(-1)).toBe("Stay short.");
+    expect(texts.length).toBeGreaterThan(2);
+  });
+
+  test("a blank or missing note leaves the adapter as it is", () => {
+    expect(withPromptNote(base, undefined)).toBe(base);
+    expect(withPromptNote(base, "  ")).toBe(base);
+  });
+
+  test("an Ollama companion run sends think false and keeps the token ceiling", async () => {
+    const wrapped = withReplyLength(
+      withoutThinking(withSamplers(base, { provider: "ollama" }), {
+        provider: "ollama",
+      }),
+      "short",
+    );
+    const req = await drain(wrapped);
+    expect(req["providerOptions"]).toMatchObject({
+      think: false,
+      keep_alive: "10m",
+    });
+    expect(req["thinking"]).toBeUndefined();
+    expect(typeof req["maxTokens"]).toBe("number");
+  });
+
+  test("a Claude adapter is left as it is by withoutThinking and withSamplers", () => {
+    expect(withoutThinking(base, { provider: "anthropic" })).toBe(base);
+    expect(withSamplers(base, { provider: "anthropic" })).toBe(base);
+  });
+
+  test("every Ollama request carries keep_alive at the top level", async () => {
+    const req = await drain(withSamplers(base, { provider: "ollama" }));
+    expect(
+      (req["providerOptions"] as Record<string, unknown>)["keep_alive"],
+    ).toBe("10m");
   });
 });

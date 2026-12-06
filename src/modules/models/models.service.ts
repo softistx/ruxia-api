@@ -5,8 +5,10 @@ import {
   disabled,
   notFound,
   offline,
+  promptNoteTooLong,
   samplerOutOfRange,
   samplersOllamaOnly,
+  unfilteredClaude,
 } from "./models.errors";
 import type { ModelDocument } from "./models.model";
 import {
@@ -16,6 +18,7 @@ import {
   type SamplerField,
 } from "./models.samplers.rules";
 import type { StatusStore } from "./models.status";
+import { isUnfiltered, PROMPT_NOTE_LIMIT } from "./models.unfiltered.rules";
 import {
   failureCode,
   inCatalogueOrder,
@@ -24,12 +27,17 @@ import {
 } from "./models.utils";
 
 const LABEL_LIMIT = 60;
-type SamplerInput = Partial<Record<SamplerField, number | null | undefined>>;
+type SamplerInput = Partial<Record<SamplerField, number | null | undefined>> & {
+  promptNote?: string | null | undefined;
+};
 type Patch =
   | { enabled: boolean }
   | { unfiltered: boolean }
   | { label: string }
-  | { samplers: NonNullable<ModelDocument["samplers"]> };
+  | {
+      samplers: NonNullable<ModelDocument["samplers"]>;
+      promptNote?: string;
+    };
 
 // The model catalogue, for one request: the resolver ran the guard first
 // (member to list, admin to list the disabled and to enable). Availability is
@@ -60,7 +68,9 @@ export class ModelsService {
       ),
       this.status(),
     ]);
-    return found.sort(inCatalogueOrder).map((model) => viewOf(model, status));
+    return found
+      .sort(inCatalogueOrder)
+      .map((model) => viewOf(model, status, options.includeDisabled));
   }
 
   // Enables or disables a model; one already in that state is left as it is.
@@ -71,7 +81,12 @@ export class ModelsService {
 
   // Marks a model unfiltered or not, the same way.
   setUnfiltered(id: string, unfiltered: boolean) {
-    return this.change(id, { unfiltered });
+    return this.change(id, (model) => {
+      if (unfiltered && model.provider === "anthropic") {
+        throw unfilteredClaude(model);
+      }
+      return { unfiltered };
+    });
   }
 
   // Renames a model: the label is trimmed and must keep 1 to 60 characters.
@@ -95,11 +110,21 @@ export class ModelsService {
   // `null` resets it to the default, an omitted field stays. Out of bounds is
   // `sampler-out-of-range`; a Claude model has none (`samplers-ollama-only`).
   async updateSamplers(id: string, input: SamplerInput) {
-    const bad = firstOutOfBounds(input);
+    const { promptNote, ...samplers } = input;
+    const bad = firstOutOfBounds(samplers);
     if (bad !== undefined) throw samplerOutOfRange(bad, SAMPLER_BOUNDS[bad]);
+    const note = promptNote?.trim();
+    if (note !== undefined && note.length > PROMPT_NOTE_LIMIT) {
+      throw promptNoteTooLong(PROMPT_NOTE_LIMIT);
+    }
     return await this.change(id, (model) => {
       if (model.provider !== "ollama") throw samplersOllamaOnly(model);
-      return { samplers: patchedSamplers(model.samplers, input) };
+      return {
+        samplers: patchedSamplers(model.samplers, samplers),
+        // Omitted: kept; null or blank: cleared (stored as "": a shallow
+        // patch cannot remove a field).
+        ...(promptNote !== undefined && { promptNote: note ?? "" }),
+      };
     });
   }
 
@@ -151,7 +176,7 @@ export class ModelsService {
   // catalogue lacks): what a mature persona needs.
   async unfiltered(id: string): Promise<boolean> {
     const model = await this.mongo.db.models.findById(id);
-    return model?.unfiltered === true;
+    return isUnfiltered(model);
   }
 
   // The first enabled, unfiltered model that runs on the team's own server

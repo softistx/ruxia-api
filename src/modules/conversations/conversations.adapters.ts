@@ -199,6 +199,56 @@ export function withRoleplay(
   };
 }
 
+// How long Ollama keeps the model loaded after a chat request.
+export const OLLAMA_KEEP_ALIVE = "10m";
+
+// The adapter of a run whose model note an administrator wrote: the note is
+// one more system part, after what the caller already put there (the reply
+// length's instruction, when this wraps the length's adapter from inside).
+export function withPromptNote(
+  adapter: ModelAdapter,
+  note: string | undefined,
+): ModelAdapter {
+  const text = note?.trim();
+  if (text === undefined || text === "") return adapter;
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) =>
+      adapter.stream(
+        { ...req, system: [...(req.system ?? []), { text }] },
+        signal,
+      ),
+  };
+}
+
+// The adapter of a companion's run: no thinking. For Ollama that is
+// `think: false` in the request body (`providerOptions`, merged at the top
+// level by `@softistx/ai-ollama`; `req.thinking` stays unset so the reply
+// length's token ceiling still applies). A Claude call thinks only when the
+// request asks, so its adapter is returned as it is.
+export function withoutThinking(
+  adapter: ModelAdapter,
+  model: Pick<ModelDocument, "provider">,
+): ModelAdapter {
+  if (model.provider !== "ollama") return adapter;
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) =>
+      adapter.stream(
+        { ...req, providerOptions: { ...req.providerOptions, think: false } },
+        signal,
+      ),
+  };
+}
+
 // The adapter of an Ollama model with its sampler settings (the companion
 // default unless an administrator set some): the temperature, unless the
 // request sets one, and `top_p`, `min_p`, the repeat and the presence and
@@ -228,6 +278,8 @@ export function withSamplers(
           ...req,
           temperature: req.temperature ?? samplers.temperature,
           providerOptions: {
+            // Loaded for ten minutes after each call: no reload between turns.
+            keep_alive: OLLAMA_KEEP_ALIVE,
             ...given,
             options: { ...options, ...givenOptions },
           },

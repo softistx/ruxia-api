@@ -1,5 +1,5 @@
 import { modelPlayMode } from "../conversations/conversations.errors";
-import type { ModelDocument } from "../models";
+import { isUnfiltered, type ModelDocument } from "../models";
 import {
   draftUnavailable,
   matureModelFiltered,
@@ -24,22 +24,22 @@ export async function generatorFor(
   if (typeof picked === "string") {
     // A model the member named is theirs to get or to be refused: no fallback.
     model = await deps.models.requireAvailable(picked);
-    if (play && model.unfiltered === true) throw modelPlayMode();
-    if (mature && model.unfiltered !== true) throw matureModelFiltered();
+    if (play && isUnfiltered(model)) throw modelPlayMode();
+    if (mature && !isUnfiltered(model)) throw matureModelFiltered();
     return model;
   }
   const chosen = await deps.settings.personaGeneratorModelId();
   if (chosen !== null) {
     try {
       model = await deps.models.requireAvailable(chosen);
-      if (play && model.unfiltered === true) model = null;
+      if (play && isUnfiltered(model)) model = null;
     } catch {
       warn("draft generator: the chosen generator is not available");
     }
   }
   if (!play) model ??= await deps.models.firstUnfiltered();
   if (model === null) throw draftUnavailable();
-  if (mature && model.unfiltered !== true) {
+  if (mature && !isUnfiltered(model)) {
     const unfiltered = await deps.models.firstUnfiltered();
     if (unfiltered === null) throw matureModelFiltered();
     return unfiltered;

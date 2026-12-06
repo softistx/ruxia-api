@@ -1442,6 +1442,10 @@ type Model {
   label: String!
   """USD per million output tokens; null when it is free."""
   outputPrice: Float
+  """
+  The administrator's note added to this model's prompt (read by administrators; null for members or when none).
+  """
+  promptNote: String
   """Who serves it."""
   provider: ModelProvider!
   """
@@ -1497,6 +1501,10 @@ input ModelSamplersInput {
   frequencyPenalty: Float
   minP: Float
   presencePenalty: Float
+  """
+  A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is.
+  """
+  promptNote: String
   repeatLastN: Float
   repeatPenalty: Float
   temperature: Float
@@ -2175,8 +2183,9 @@ type Mutation {
   """
   Marks a model as unfiltered (or not): what a mature persona needs. A no-op
   when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
-  `models.errors.not-found` for an id that names no model. Recorded in the
-  audit log.
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.unfiltered-claude` to mark a Claude model (never unfiltered).
+  Recorded in the audit log.
   """
   setModelUnfiltered(
     """The model's public id."""
@@ -2310,7 +2319,8 @@ type Mutation {
   both penalties 0 to 1: 422 `models.errors.sampler-out-of-range`.
   Administrators only: 403 `auth.errors.forbidden`. 404
   `models.errors.not-found` for an id that names no model; 409
-  `models.errors.samplers-ollama-only` for a Claude model. Recorded in the
+  `models.errors.samplers-ollama-only` for a Claude model; 422
+  `models.errors.prompt-note-too-long` past 1000 characters. Recorded in the
   audit log.
   """
   updateModelSamplers(

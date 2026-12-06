@@ -5,7 +5,7 @@ import { translationSeeds, upsertTranslations } from "./kit";
 
 export const id = "2026-12-25-models-samplers";
 
-// The messages of the models sampler codes (`models.errors.sampler-out-of-range`, `models.errors.samplers-ollama-only`). In French and English; the data is frozen JSON beside this file.
+// The messages of the models sampler codes (`models.errors.sampler-out-of-range`, `models.errors.samplers-ollama-only`, `models.errors.unfiltered-claude`, `models.errors.prompt-note-too-long`). In French and English; the data is frozen JSON beside this file.
 const seeds = () => translationSeeds({ fr, en });
 
 export const modelsSamplers = defineMigration({

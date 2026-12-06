@@ -288,11 +288,15 @@ export const roleplayReminder = (
   adult: boolean,
   length: ReplyLength = "normal",
   heat: Heat = "warm",
+  // The model's own note (an administrator's), restated last.
+  modelNote = "",
 ) =>
   `[Note for {{char}}, unseen by {{user}}: Mostly speech: at most one or two short *actions*, and a ((thought)) only occasionally (none in most replies). Vary the opening and the shape of the reply; no stock gestures; be inventive and take initiative. Stay in character and never write {{user}}'s words, actions or thoughts, never a **{{user}} :** line; begin directly with {{char}}'s reaction. Syntax: speech as plain text, no quotation marks; actions between single asterisks (*...*) in the third person; thoughts in the first person between double parentheses ((...)); a bare line is speech only. When the persona presents several characters, each speech line starts with the speaker's name in bold and a colon (**Léa :** ...) at the start of the reply and at each change of voice, unless the narration just before already names the speaker; a single-character persona uses no name marker. Follow logically and concretely from the previous messages, consistent with everything already established. ${
     adult
       ? "The narration and the thoughts may be as explicit and unfiltered as the speech, within {{char}}'s intimacy level."
       : "The narration and the thoughts stay within {{char}}'s settings and limits."
-  } Never any sexual content involving a minor.${restated(adult, length, heat)}]`;
+  } Never any sexual content involving a minor.${restated(adult, length, heat)}${
+    modelNote.trim() === "" ? "" : ` Model note: ${modelNote.trim()}`
+  }]`;
 
 export const ROLEPLAY_REMINDER = roleplayReminder(false);

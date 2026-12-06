@@ -4,8 +4,10 @@ import {
   disabled,
   notFound,
   offline,
+  promptNoteTooLong,
   samplerOutOfRange,
   samplersOllamaOnly,
+  unfilteredClaude,
 } from "./models.errors";
 
 const model = { _id: "ollama:qwen3:14b", label: "Qwen3 14B" };
@@ -52,6 +54,13 @@ describe("models errors", () => {
     );
   });
 
+  test("a Claude model cannot be unfiltered, a note has a limit", () => {
+    expect(unfilteredClaude(model).extensions["code"]).toBe(
+      "models.errors.unfiltered-claude",
+    );
+    expect(promptNoteTooLong(1000).extensions["params"]).toEqual({ max: 1000 });
+  });
+
   test("the inventory names all of them", () => {
     expect([...codes]).toEqual([
       "models.errors.not-found",
@@ -59,6 +68,8 @@ describe("models errors", () => {
       "models.errors.offline",
       "models.errors.sampler-out-of-range",
       "models.errors.samplers-ollama-only",
+      "models.errors.unfiltered-claude",
+      "models.errors.prompt-note-too-long",
     ]);
   });
 });
