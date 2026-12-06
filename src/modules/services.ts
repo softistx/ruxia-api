@@ -13,6 +13,7 @@ import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
 import { generationsSide } from "./sides/generations.side";
+import { notificationsSide } from "./sides/notifications.side";
 import { personasSide } from "./sides/personas.side";
 import { projectLoaders, projectsSide } from "./sides/projects.side";
 import { socialSide } from "./sides/social.side";
@@ -58,7 +59,12 @@ export function services(deps: ServiceDeps) {
   const writers = { modelCatalogue, teamDefaults, budgets, personas };
   const drafts = draftsSide(deps, writers);
   const { generations, generationTemplates } = generationsSide(deps, writers);
-  const social = socialSide(deps, { members, throttle: deps.throttle });
+  const { notices, notifications } = notificationsSide(deps);
+  const social = socialSide(deps, {
+    members,
+    throttle: deps.throttle,
+    notices,
+  });
   const memory = new MemoryService(appMongo, personas, members, deps.viewer);
   const chat = chatSide(
     deps,
@@ -101,6 +107,7 @@ export function services(deps: ServiceDeps) {
     friends: social.friends,
     blocks: social.blocks,
     friendLinks: social.friendLinks,
+    notifications,
     direct: social.direct,
     presence: social.presence,
     directEvents: social.directEvents,

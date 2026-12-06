@@ -1,0 +1,177 @@
+"The channels a notice travels by."
+enum NotificationChannel {
+  "The notices centre (the bell)."
+  IN_APP
+  "A Web Push on the member's devices."
+  PUSH
+  "A mail, sent as a digest once a notice stayed unread for a day."
+  MAIL
+}
+
+"A notice of the member's centre."
+type Notice {
+  "The notice's id."
+  id: ID!
+  "Its type (`direct-message`, `friend-request`, `friend-accepted`, `invitation-accepted`)."
+  type: String!
+  "Its title, in the member's language."
+  title: String!
+  "Its body; null when it has none (a direct message never carries its text)."
+  body: String
+  "Where it opens, an app path (`/d/<id>`, `/contacts`); null when it opens nothing."
+  href: String
+  "When it was made."
+  createdAt: DateTime!
+  "When the member read it; null while unread."
+  readAt: DateTime
+}
+
+"A notice and its cursor."
+type NoticeEdge {
+  "The `after` of the page that follows this notice."
+  cursor: String!
+  "The notice."
+  node: Notice!
+}
+
+"Where a page of notices ends."
+type NoticePageInfo {
+  "Whether older notices follow."
+  hasNextPage: Boolean!
+  "The `after` of the next page; null when the page is empty."
+  endCursor: String
+}
+
+"A page of the member's notices."
+type NoticeConnection {
+  "The notices, the newest first."
+  edges: [NoticeEdge!]!
+  "Where the page ends."
+  pageInfo: NoticePageInfo!
+  "How many notices are unread, whatever the page."
+  unreadCount: Int!
+  "Up to when the member opened the bell; null when never."
+  seenUpTo: DateTime
+}
+
+"A browser registered for Web Push."
+type PushDevice {
+  "The registration's id."
+  id: ID!
+  "The push service's address of this browser."
+  endpoint: String!
+}
+
+"Whether Web Push is available on this server."
+type PushAvailability {
+  "False until a VAPID key file is mounted."
+  available: Boolean!
+  "The public key a browser subscribes with (`applicationServerKey`); null when unavailable."
+  publicKey: String
+  "The key's id; null when unavailable."
+  kid: String
+}
+
+"One choice of the preferences grid."
+type NotificationPreference {
+  "The notice type."
+  type: String!
+  "The channel."
+  channel: NotificationChannel!
+  "Whether this type reaches the member by this channel."
+  enabled: Boolean!
+}
+
+"The member's notification choices."
+type NotificationPreferences {
+  "A row per type and channel."
+  preferences: [NotificationPreference!]!
+  "Whether a locked screen may show more than a generic title."
+  showPreviews: Boolean!
+  "Whether Web Push is on offer."
+  push: PushAvailability!
+}
+
+"One choice to change."
+input NotificationPreferenceInput {
+  "The notice type."
+  type: String! @constraint(maxLength: 64)
+  "The channel."
+  channel: NotificationChannel!
+  "On or off; null clears the choice, back to the default."
+  enabled: Boolean
+}
+
+"The keys of a browser's push subscription."
+input PushKeysInput {
+  "The browser's public key (base64url)."
+  p256dh: String! @constraint(maxLength: 200)
+  "The browser's authentication secret (base64url)."
+  auth: String! @constraint(maxLength: 100)
+}
+
+"A browser's push subscription, as `PushSubscription.toJSON()` gives it."
+input PushSubscriptionInput {
+  "The push service's address."
+  endpoint: String! @constraint(maxLength: 2000)
+  "When the subscription ends, in milliseconds; null when it does not."
+  expirationTime: Float
+  "Its keys."
+  keys: PushKeysInput!
+  "The browser's name, to tell devices apart."
+  userAgent: String @constraint(maxLength: 300)
+}
+
+extend type Query {
+  """
+  The viewer's notices, the newest first (50 at most per page).
+  """
+  notices(
+    "How many notices."
+    first: Int = 20 @constraint(min: 1, max: 50)
+    "The `endCursor` of the previous page."
+    after: String @constraint(maxLength: 500)
+    "Only the unread ones."
+    unread: Boolean
+  ): NoticeConnection!
+
+  "The viewer's notification choices and whether Web Push is on offer."
+  notificationPreferences: NotificationPreferences!
+}
+
+extend type Mutation {
+  """
+  Reads these notices; with no ids, every unread one. Answers how many changed.
+  """
+  markNoticesRead(
+    "The notices to read; null or empty reads them all."
+    ids: [ID!] @constraint(maxItems: 100, maxLength: 64)
+  ): Int!
+
+  "The bell was opened: everything up to this time was seen. Reads nothing."
+  markNoticesSeen("The time the bell opened." upTo: DateTime!): Boolean!
+
+  """
+  Registers this browser for Web Push. 503 `notifications.errors.push-unavailable`
+  when the server holds no key; 400 `notifications.errors.invalid-subscription`
+  for an address that is not a push service.
+  """
+  subscribePush(
+    "The browser's subscription."
+    subscription: PushSubscriptionInput!
+  ): PushDevice!
+
+  "Forgets this browser. Answers whether it was registered."
+  unsubscribePush(
+    "The push service's address of this browser."
+    endpoint: String! @constraint(maxLength: 2000)
+  ): Boolean!
+
+  "Changes the viewer's choices. A row with a null `enabled` clears its choice."
+  updateNotificationPreferences(
+    "The rows to change."
+    preferences: [NotificationPreferenceInput!] @constraint(maxItems: 40)
+    "Whether a locked screen may show more than a generic title."
+    showPreviews: Boolean
+  ): NotificationPreferences!
+}

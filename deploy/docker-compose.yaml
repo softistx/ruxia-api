@@ -77,6 +77,8 @@ x-api-env: &api-env
   CLAVIX_MACHINE_SECRET_FILE: /run/secrets/ruxia-machine-client-secret
   # The signing secret of Clavix's profile events (POST /webhooks/clavix), a mounted file.
   CLAVIX_WEBHOOK_SECRET_FILE: /run/secrets/ruxia-webhook-secret
+  # Web Push: the VAPID key file (mode 0600, owned by uid 1000).
+  VAPID_KEYS_FILE: /run/secrets/ruxia-push-vapid
   TOTP_KEYS: ${TOTP_KEYS:?}
   S3_ENDPOINT: http://ruxia-minio:9000
   MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
@@ -486,6 +488,7 @@ services:
     secrets:
       - ruxia-machine-client-secret
       - ruxia-webhook-secret
+      - ruxia-push-vapid
     networks: [data, search, voice, embed, proxy]
     depends_on:
       api-migrate:
@@ -593,3 +596,5 @@ secrets:
     file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-machine-client-secret
   ruxia-webhook-secret:
     file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-webhook-secret
+  ruxia-push-vapid:
+    file: ${CLAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-clavix}/ruxia-push-vapid

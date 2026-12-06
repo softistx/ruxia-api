@@ -44,6 +44,8 @@ for (const name of [
   await appMongo.sync();
   await syncMongoAdapter(databaseOf(appMongo));
   await syncMongoInvitations(databaseOf(appMongo));
+  const { syncNoticeStore } = await import("@softistx/notify-mongo");
+  await syncNoticeStore(databaseOf(appMongo));
   // The migrations, as `bun run db:migrate` runs them: the API's texts (the
   // `translations` collection) are in them. Then the catalogues load, as the
   // server does at startup, so `i18n.t()` and `errorCatalogue` see them.

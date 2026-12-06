@@ -77,6 +77,17 @@ export class MembersService {
     return ids.map((id) => ({ id, name: names.get(id) ?? "" }));
   }
 
+  // The picture URLs (at Clavix) of these members, in the order asked (null for
+  // a member with none, or an id that names none). No guard here: the caller
+  // shows a picture only of a member it already let the viewer see.
+  async picturesOf(ids: readonly string[]) {
+    const found = await this.members.findMany({
+      filter: { _id: { $in: [...ids] }, ...LIVE },
+    });
+    const urls = new Map(found.map((member) => [member._id, member.picture]));
+    return ids.map((id) => ({ id, url: urls.get(id) ?? null }));
+  }
+
   // Every member's id and name, for the team's usage figures (administrators
   // only: the resolver ran the guard).
   async roster() {

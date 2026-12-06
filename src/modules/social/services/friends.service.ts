@@ -117,7 +117,14 @@ export class FriendsService {
     const existing = await this.friendships.findById(key);
     if (existing) {
       if (existing.status === "ACCEPTED") throw alreadyFriends();
-      if (existing.requesterId === target) await this.accept(key);
+      if (existing.requesterId === target) {
+        await this.accept(key);
+        await this.ports.notices.publish({
+          type: "friend-accepted",
+          to: target,
+          from: me,
+        });
+      }
       return;
     }
     try {
@@ -126,6 +133,11 @@ export class FriendsService {
         requesterId: me,
         addresseeId: target,
         status: "PENDING",
+      });
+      await this.ports.notices.publish({
+        type: "friend-request",
+        to: target,
+        from: me,
       });
     } catch (error) {
       if (!(error instanceof ConflictError) || !retry) throw error;
@@ -152,8 +164,14 @@ export class FriendsService {
     ) {
       throw notFound();
     }
-    if (accept) await this.accept(request._id);
-    else await this.friendships.delete(request._id);
+    if (accept) {
+      await this.accept(request._id);
+      await this.ports.notices.publish({
+        type: "friend-accepted",
+        to: request.requesterId,
+        from: me,
+      });
+    } else await this.friendships.delete(request._id);
     return this.graph.card(me, request.requesterId);
   }
 

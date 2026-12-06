@@ -35,6 +35,8 @@ type Profile {
   name: String!
   "A one-line bio, up to 160 characters; empty when none."
   bio: String!
+  "The member's picture at Clavix (an absolute URL, to be read through the BFF): only for the member's own profile, their friends and the other side of a direct conversation; null otherwise."
+  pictureUrl: String
   "How the signed-in member stands with this one."
   relationship: FriendState!
   "The pending request between the two, to accept, decline or cancel; null when none."

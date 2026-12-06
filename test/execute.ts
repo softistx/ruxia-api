@@ -14,6 +14,7 @@ import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
 import { noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
+import { SPEC_ISS, testNotify } from "./notify";
 import { noWebSearch } from "./web-search";
 
 // Runs an operation in process, as `viewer`, with the resolvers of /graphql
@@ -51,6 +52,8 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         voice: noVoice,
         clavixUsers: noClavixUsers,
         directEvents: localDirectEvents(),
+        notify: testNotify().notify,
+        noticeIss: SPEC_ISS,
         now: () => new Date(),
       }),
     },

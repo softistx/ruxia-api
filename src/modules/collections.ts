@@ -25,6 +25,7 @@ export { mcpServers } from "./mcp-servers/mcp-servers.model";
 export { members } from "./members/members.model";
 export { memoryItems } from "./memory/memory.model";
 export { models } from "./models/models.model";
+export { notifyDigests } from "./notifications/notifications.model";
 export {
   personaAvatars,
   personaNicknames,

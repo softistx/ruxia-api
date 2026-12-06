@@ -31,8 +31,14 @@ export function teamSide(
   const ports = {
     names: (ids: readonly string[]) => members.namesOf(ids),
     quota: () => teamDefaults.invitationQuota(),
-    befriend: (inviterId: string, memberId: string) =>
-      social.friends.befriend(inviterId, memberId),
+    befriend: async (inviterId: string, memberId: string) => {
+      await social.friends.befriend(inviterId, memberId);
+      await social.socialPorts.notices.publish({
+        type: "invitation-accepted",
+        to: inviterId,
+        from: memberId,
+      });
+    },
     limit: social.socialPorts.limit,
   };
   return {

@@ -9,6 +9,7 @@ import { codes as mcpServers } from "../modules/mcp-servers/mcp-servers.errors";
 import { codes as members } from "../modules/members/members.errors";
 import { codes as memory } from "../modules/memory/memory.errors";
 import { codes as models } from "../modules/models/models.errors";
+import { codes as notifications } from "../modules/notifications/notifications.errors";
 import { codes as personas } from "../modules/personas/personas.errors";
 import { codes as projects } from "../modules/projects/projects.errors";
 import { codes as social } from "../modules/social/social.errors";
@@ -67,6 +68,7 @@ export const errorCodes = [
   ...members,
   ...memory,
   ...models,
+  ...notifications,
   ...personas,
   ...mcpServers,
   ...projects,

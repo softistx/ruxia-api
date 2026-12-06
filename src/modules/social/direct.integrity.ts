@@ -1,3 +1,4 @@
+import type { NoticePort } from "../notifications/notifications.integrity";
 import type { DirectEvents } from "./direct.events";
 
 // What the direct messages take of the others, passed explicitly (never
@@ -27,5 +28,7 @@ export interface DirectPorts {
       type: string;
     }) => Promise<string | null>;
   };
+  // Raises the notice of a new message (never throws).
+  notices: NoticePort;
   now: () => Date;
 }

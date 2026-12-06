@@ -1,0 +1,18 @@
+import { defineNotices } from "@softistx/notify";
+
+// The notice types the app sends (@softistx/notify). In-app and push are on by
+// default; mail is the 24-hour digest (`notifications.digest.ts`), on by
+// default only for what a member may miss: a message and a friend request.
+// A direct message is sensitive: a locked screen shows a generic title, and
+// its notice never holds the text (it names the sender only).
+export const catalogue = defineNotices({
+  types: {
+    "direct-message": { sensitive: true, defaults: { mail: true } },
+    "friend-request": { defaults: { mail: true } },
+    "friend-accepted": {},
+    "invitation-accepted": {},
+  },
+});
+
+export type NoticeType = keyof typeof catalogue.types;
+export const NOTICE_TYPES = Object.keys(catalogue.types) as NoticeType[];

@@ -1,5 +1,6 @@
 import type { AgentObserver } from "@softistx/ai-core";
 import type { MediaBucket } from "@softistx/alxia-media";
+import type { Notify } from "@softistx/notify";
 import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
 import type { ClavixUsers } from "../../config/clavix-users";
@@ -13,6 +14,7 @@ import type {
 } from "../conversations";
 import type { McpConnector } from "../mcp-servers";
 import { oncePerMinute, type StatusStore } from "../models";
+import type { NoticeType } from "../notifications";
 import type { AvatarMaturity } from "../personas";
 import type { IndexQueue, ProjectEmbedder, VectorIndex } from "../projects";
 import type { DirectEvents } from "../social";
@@ -52,6 +54,10 @@ export type ServiceDeps = {
   clavixUsers: ClavixUsers;
   // The direct messages' live events (Redis, or this process).
   directEvents: DirectEvents;
+  // The notices' delivery (store, queues, Web Push) and the issuer their
+  // recipients are keyed under.
+  notify: Notify<NoticeType>;
+  noticeIss: string;
   now: () => Date;
 };
 

@@ -13,6 +13,8 @@ export const directConversations = defineCollection({
     lastMessageAt: z.date().nullable().default(null),
     lastMessageId: z.string().nullable().default(null),
     reads: z.record(z.string(), z.date()).default({}),
+    // The members who muted the thread: no notice for its new messages.
+    mutedBy: z.array(accountId).default([]),
   }),
   timestamps: true,
   actors,

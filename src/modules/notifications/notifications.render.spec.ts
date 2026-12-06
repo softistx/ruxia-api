@@ -1,0 +1,38 @@
+import { describe, expect, test } from "bun:test";
+import { createRender, hrefOf } from "./notifications.render";
+
+type Input = Parameters<ReturnType<typeof createRender>>;
+const render = createRender(async () => [{ id: "a", name: "Ada" }]);
+const notice = (type: string, ref: string | null) =>
+  ({ type, ref, data: { fromId: "a" } }) as unknown as Input[0];
+const ctx = (channel: string, preview: boolean, locale = "fr") =>
+  ({ channel, preview, locale }) as unknown as Input[1];
+const titleOf = async (n: Input[0], c: Input[1]) => (await render(n, c)).title;
+
+describe("render", () => {
+  test("a direct message names the sender, never the text", async () => {
+    const out = await render(notice("direct-message", "c1"), ctx("push", true));
+    expect(out.title).toBe("Nouveau message de Ada");
+    expect(out.href).toBe("/d/c1");
+  });
+
+  test("without preview a push words a generic title", async () => {
+    expect(
+      await titleOf(notice("direct-message", "c1"), ctx("push", false)),
+    ).toBe("Nouveau message");
+    expect(
+      await titleOf(notice("friend-request", null), ctx("mail", false, "en")),
+    ).toBe("You have a notification");
+  });
+
+  test("the in-app centre always names the sender", async () => {
+    expect(
+      await titleOf(notice("direct-message", "c1"), ctx("inApp", false, "en")),
+    ).toBe("New message from Ada");
+  });
+
+  test("a notice opens its thread or the contacts", () => {
+    expect(hrefOf("direct-message", "a b")).toBe("/d/a%20b");
+    expect(hrefOf("friend-accepted", "x")).toBe("/contacts");
+  });
+});

@@ -602,6 +602,10 @@ type DirectConversation {
   """The other member."""
   member: Profile!
   """
+  Whether the member muted the conversation: its new messages raise no notice.
+  """
+  muted: Boolean!
+  """
   Whether the other member is online; false when they or the viewer hide presence.
   """
   online: Boolean!
@@ -2131,6 +2135,29 @@ type Mutation {
     conversationId: ID! @constraint(maxLength: 80)
   ): DirectConversation!
   """
+  Reads these notices; with no ids, every unread one. Answers how many changed.
+  """
+  markNoticesRead(
+    """The notices to read; null or empty reads them all."""
+    ids: [ID!] @constraint(maxItems: 100, maxLength: 64)
+  ): Int!
+  """
+  The bell was opened: everything up to this time was seen. Reads nothing.
+  """
+  markNoticesSeen(
+    """The time the bell opened."""
+    upTo: DateTime!
+  ): Boolean!
+  """
+  Mutes or unmutes the conversation for the member: a muted thread raises no notice (the messages still arrive).
+  """
+  muteDirectConversation(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """Mute or unmute."""
+    muted: Boolean!
+  ): DirectConversation!
+  """
   Opens the member's one conversation with a COMPANION persona: the existing
   thread, or a new one when there is none (its first run opens with the
   persona's greeting, shown before as `Persona.greetingShown`). Two calls at
@@ -2651,6 +2678,15 @@ type Mutation {
     runId: ID! @constraint(maxLength: 64)
   ): Message!
   """
+  Registers this browser for Web Push. 503 `notifications.errors.push-unavailable`
+  when the server holds no key; 400 `notifications.errors.invalid-subscription`
+  for an address that is not a push service.
+  """
+  subscribePush(
+    """The browser's subscription."""
+    subscription: PushSubscriptionInput!
+  ): PushDevice!
+  """
   Connects to a server, enabled or not, and lists all its tools (10 seconds).
   Administrators only. A failure to connect is the answer, not an error.
   """
@@ -2676,6 +2712,11 @@ type Mutation {
     """The member's id."""
     memberId: ID! @constraint(maxLength: 64)
   ): ID!
+  """Forgets this browser. Answers whether it was registered."""
+  unsubscribePush(
+    """The push service's address of this browser."""
+    endpoint: String! @constraint(maxLength: 2000)
+  ): Boolean!
   """
   Changes the team's default model, persona generator model, mature-persona switch and purge delay. A model must be enabled:
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
@@ -2727,6 +2768,15 @@ type Mutation {
     """The settings to change."""
     input: ModelSamplersInput!
   ): Model!
+  """
+  Changes the viewer's choices. A row with a null `enabled` clears its choice.
+  """
+  updateNotificationPreferences(
+    """The rows to change."""
+    preferences: [NotificationPreferenceInput!] @constraint(maxItems: 40)
+    """Whether a locked screen may show more than a generic title."""
+    showPreviews: Boolean
+  ): NotificationPreferences!
   """
   Changes the member's own persona. 404 `personas.errors.not-found` for an
   unknown or PRIVATE one of someone else, 403 `personas.errors.not-owner` for a
@@ -2817,6 +2867,98 @@ scalar NonPositiveFloat
 
 """An integer from -2147483648 to 0."""
 scalar NonPositiveInt
+
+"""A notice of the member's centre."""
+type Notice {
+  """
+  Its body; null when it has none (a direct message never carries its text).
+  """
+  body: String
+  """When it was made."""
+  createdAt: DateTime!
+  """
+  Where it opens, an app path (`/d/<id>`, `/contacts`); null when it opens nothing.
+  """
+  href: String
+  """The notice's id."""
+  id: ID!
+  """When the member read it; null while unread."""
+  readAt: DateTime
+  """Its title, in the member's language."""
+  title: String!
+  """
+  Its type (`direct-message`, `friend-request`, `friend-accepted`, `invitation-accepted`).
+  """
+  type: String!
+}
+
+"""A page of the member's notices."""
+type NoticeConnection {
+  """The notices, the newest first."""
+  edges: [NoticeEdge!]!
+  """Where the page ends."""
+  pageInfo: NoticePageInfo!
+  """Up to when the member opened the bell; null when never."""
+  seenUpTo: DateTime
+  """How many notices are unread, whatever the page."""
+  unreadCount: Int!
+}
+
+"""A notice and its cursor."""
+type NoticeEdge {
+  """The `after` of the page that follows this notice."""
+  cursor: String!
+  """The notice."""
+  node: Notice!
+}
+
+"""Where a page of notices ends."""
+type NoticePageInfo {
+  """The `after` of the next page; null when the page is empty."""
+  endCursor: String
+  """Whether older notices follow."""
+  hasNextPage: Boolean!
+}
+
+"""The channels a notice travels by."""
+enum NotificationChannel {
+  """The notices centre (the bell)."""
+  IN_APP
+  """A mail, sent as a digest once a notice stayed unread for a day."""
+  MAIL
+  """A Web Push on the member's devices."""
+  PUSH
+}
+
+"""One choice of the preferences grid."""
+type NotificationPreference {
+  """The channel."""
+  channel: NotificationChannel!
+  """Whether this type reaches the member by this channel."""
+  enabled: Boolean!
+  """The notice type."""
+  type: String!
+}
+
+"""One choice to change."""
+input NotificationPreferenceInput {
+  """The channel."""
+  channel: NotificationChannel!
+  """On or off; null clears the choice, back to the default."""
+  enabled: Boolean
+  """The notice type."""
+  type: String! @constraint(maxLength: 64)
+}
+
+"""The member's notification choices."""
+type NotificationPreferences {
+  """A row per type and channel."""
+  preferences: [NotificationPreference!]!
+  """Whether Web Push is on offer."""
+  push: PushAvailability!
+  """Whether a locked screen may show more than a generic title."""
+  showPreviews: Boolean!
+}
 
 """A MongoDB ObjectId: 24 hexadecimal digits."""
 scalar ObjectID @specifiedBy(url: "https://www.mongodb.com/docs/manual/reference/method/ObjectId/")
@@ -3249,6 +3391,10 @@ type Profile {
   memberId: ID!
   """The member's display name."""
   name: String!
+  """
+  The member's picture at Clavix (an absolute URL, to be read through the BFF): only for the member's own profile, their friends and the other side of a direct conversation; null otherwise.
+  """
+  pictureUrl: String
   """How the signed-in member stands with this one."""
   relationship: FriendState!
   """
@@ -3399,6 +3545,48 @@ enum ProposedActionStatus {
   REJECTED
   """Confirmed; its tool is running."""
   RUNNING
+}
+
+"""Whether Web Push is available on this server."""
+type PushAvailability {
+  """False until a VAPID key file is mounted."""
+  available: Boolean!
+  """The key's id; null when unavailable."""
+  kid: String
+  """
+  The public key a browser subscribes with (`applicationServerKey`); null when unavailable.
+  """
+  publicKey: String
+}
+
+"""A browser registered for Web Push."""
+type PushDevice {
+  """The push service's address of this browser."""
+  endpoint: String!
+  """The registration's id."""
+  id: ID!
+}
+
+"""The keys of a browser's push subscription."""
+input PushKeysInput {
+  """The browser's authentication secret (base64url)."""
+  auth: String! @constraint(maxLength: 100)
+  """The browser's public key (base64url)."""
+  p256dh: String! @constraint(maxLength: 200)
+}
+
+"""
+A browser's push subscription, as `PushSubscription.toJSON()` gives it.
+"""
+input PushSubscriptionInput {
+  """The push service's address."""
+  endpoint: String! @constraint(maxLength: 2000)
+  """When the subscription ends, in milliseconds; null when it does not."""
+  expirationTime: Float
+  """Its keys."""
+  keys: PushKeysInput!
+  """The browser's name, to tell devices apart."""
+  userAgent: String @constraint(maxLength: 300)
 }
 
 """
@@ -3633,6 +3821,17 @@ type Query {
   ): [Model!]!
   """The signed-in member's own invitations and quota."""
   myInvitations: MyInvitations!
+  """The viewer's notices, the newest first (50 at most per page)."""
+  notices(
+    """The `endCursor` of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many notices."""
+    first: Int = 20 @constraint(min: 1, max: 50)
+    """Only the unread ones."""
+    unread: Boolean
+  ): NoticeConnection!
+  """The viewer's notification choices and whether Web Push is on offer."""
+  notificationPreferences: NotificationPreferences!
   """
   The member's actions still waiting in a conversation, oldest first (the
   expired ones are left out). 404 `conversations.errors.not-found` for a

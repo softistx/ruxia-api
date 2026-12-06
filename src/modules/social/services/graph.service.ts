@@ -14,7 +14,7 @@ import {
 export class SocialGraph {
   constructor(
     private readonly mongo: Pick<AppMongo, "db">,
-    private readonly ports: Pick<SocialPorts, "names">,
+    private readonly ports: Pick<SocialPorts, "names" | "pictures">,
   ) {}
 
   // The viewer's pseudo: a social action before it is 409 `profile-required`.
@@ -54,12 +54,16 @@ export class SocialGraph {
     viewerId: string,
     ids: readonly string[],
     only?: FriendState,
+    // Whose picture shows: the viewer's and their friends' (default), or also
+    // the other side of a direct conversation, whom the viewer may have left.
+    pictures: "friends" | "participants" = "friends",
   ): Promise<ProfileView[]> {
     if (ids.length === 0) return [];
     const unique = [...new Set(ids)];
-    const [profiles, names, friendships, blocks] = await Promise.all([
+    const [profiles, names, links, friendships, blocks] = await Promise.all([
       this.mongo.db.profiles.findMany({ filter: { _id: { $in: unique } } }),
       this.ports.names(unique),
+      this.ports.pictures(unique),
       this.mongo.db.friendships.findMany({
         filter: {
           _id: {
@@ -75,6 +79,7 @@ export class SocialGraph {
     ]);
     const profileOf = new Map(profiles.map((p) => [p._id, p]));
     const nameOf = new Map(names.map((n) => [n.id, n.name]));
+    const pictureOf = new Map(links.map((p) => [p.id, p.url]));
     const friendshipOf = new Map(friendships.map((f) => [f._id, f]));
     const blockedByViewer = new Set(blocks.map((b) => b.blockedId));
     return ids.map((id) => {
@@ -94,6 +99,12 @@ export class SocialGraph {
         handle: profile?.handle ?? null,
         name: nameOf.get(id) ?? "",
         bio: profile?.bio ?? "",
+        pictureUrl:
+          relationship === "SELF" ||
+          relationship === "FRIEND" ||
+          (pictures === "participants" && relationship !== "BLOCKED")
+            ? (pictureOf.get(id) ?? null)
+            : null,
         relationship,
         requestId:
           friendship?.status === "PENDING" && relationship !== "BLOCKED"
