@@ -312,6 +312,8 @@ export class PersonasService {
       roleplay: source.roleplay,
       replyLength: source.replyLength,
       heat: source.heat,
+      relationshipStart: source.relationshipStart,
+      relationshipEvolves: source.relationshipEvolves,
       age: source.age,
       greeting: source.greeting,
       coverKey: source.coverKey,

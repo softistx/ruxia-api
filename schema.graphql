@@ -401,6 +401,13 @@ type Conversation {
   """
   purgeAt: DateTime
   """
+  The relationship with the persona: its stage and progress, from the
+  persona's start stage until it moves. Null when the persona's relationship
+  does not evolve (an ASSISTANT's, or a COMPANION with the switch off), where
+  nothing limits it but its own settings.
+  """
+  relationship: Relationship
+  """
   The conversation's own scenario (macros `{{char}}`, `{{persona}}` and
   `{{user}}` allowed, as stored), which replaces the persona's for this
   conversation only; null when the persona's scenario applies.
@@ -528,6 +535,14 @@ input CreatePersonaInput {
   mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  Whether the relationship evolves (see `Persona.relationshipEvolves`); true by default for a COMPANION, false otherwise.
+  """
+  relationshipEvolves: Boolean
+  """
+  Where the relationship starts (see `Persona.relationshipStart`); MEETING by default.
+  """
+  relationshipStart: RelationshipStage
   """
   How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """
@@ -2012,6 +2027,18 @@ type Mutation {
     scenario: String @constraint(maxLength: 2000)
   ): Conversation!
   """
+  Starts the relationship of one of the member's conversations over: the
+  persona's start stage, no progress, no stage change kept. Owner only: 404
+  `conversations.errors.not-found` for anyone else's, 409
+  `conversations.errors.relationship-off` when the persona's relationship does
+  not evolve, 409 `conversations.errors.run-in-progress` while an answer is
+  being written.
+  """
+  resetRelationship(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): Conversation!
+  """
   Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
   `conversations.errors.restore-expired`.
@@ -2513,6 +2540,14 @@ type Persona {
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
+  """
+  Whether the relationship evolves through each conversation (stages that limit what it does, judged every few turns). Only a COMPANION's can; false behaves as before: no stage, `heat` applies.
+  """
+  relationshipEvolves: Boolean!
+  """
+  The stage a new conversation with it starts at: what the creator chose, else MEETING.
+  """
+  relationshipStart: RelationshipStage!
   """How long its replies are: what was chosen, else NORMAL."""
   replyLength: ReplyLength!
   """
@@ -3183,6 +3218,59 @@ scalar RGB @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 """A CSS rgba() color, such as rgba(255, 0, 0, 0.5)."""
 scalar RGBA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 
+"""
+Where the relationship between a COMPANION and the member stands in one
+conversation (see `Persona.relationshipEvolves`).
+"""
+type Relationship {
+  """The stage changes so far, oldest first (the latest 50)."""
+  changes: [RelationshipChange!]!
+  """
+  The progress within the stage, an integer from -3 to 3: +3 moves up one stage, -3 moves down one, and either restarts the progress at 0.
+  """
+  progress: Int!
+  """The stage it is at."""
+  stage: RelationshipStage!
+}
+
+"""
+A change of stage in a conversation's relationship, kept for the thread to show.
+"""
+type RelationshipChange {
+  """When it changed."""
+  at: DateTime!
+  """The stage it was at."""
+  from: RelationshipStage!
+  """
+  The stage it reached; a lower one than `from` means the relationship cooled.
+  """
+  to: RelationshipStage!
+}
+
+"""
+How far the relationship between a companion and the member has come, in order. Each stage limits what the companion does until the relationship has evolved.
+"""
+enum RelationshipStage {
+  """
+  Connaissance: friendly and curious, at most a light compliment, no physical intimacy.
+  """
+  ACQUAINTANCE
+  """
+  Attirance: open flirting, holding hands, a first kiss possible; the intimacy level is capped at TENDER.
+  """
+  ATTRACTION
+  """
+  Complicité: warm and teasing, confidences, light ambiguous flirting, no kissing.
+  """
+  CLOSENESS
+  """Intimité: the persona's own intimacy level (`heat`) applies fully."""
+  INTIMACY
+  """
+  Rencontre: polite to friendly and curious, at most a light compliment, no physical intimacy.
+  """
+  MEETING
+}
+
 """How long a persona's replies are."""
 enum ReplyLength {
   """One short paragraph (two to five sentences)."""
@@ -3431,6 +3519,14 @@ input UpdatePersonaInput {
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """
+  Whether the relationship evolves (see `Persona.relationshipEvolves`); true by default for a COMPANION, false otherwise.
+  """
+  relationshipEvolves: Boolean
+  """
+  Where the relationship starts (see `Persona.relationshipStart`); MEETING by default.
+  """
+  relationshipStart: RelationshipStage
   """
   How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """

@@ -106,6 +106,7 @@ export class CompanionService {
           projectId: null,
           scenario: screenedScene(scenario),
           activeLeafId: null,
+          relationship: null,
           archivedAt: null,
           lastMessageAt: at,
           lastReadAt: at,

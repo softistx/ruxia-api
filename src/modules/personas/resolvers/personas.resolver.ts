@@ -5,9 +5,11 @@ import { heatOf } from "../personas.heat.rules";
 import { expandMacros, taglineOf } from "../personas.prompt";
 import { replyLengthOf } from "../personas.reply-length.rules";
 import {
+  evolvesOf,
   mediaRolesOf,
   shownHeat,
   shownReplyLength,
+  shownStage,
   shownType,
   shownVisibility,
   storedType,
@@ -165,6 +167,8 @@ export const personas: Resolvers = {
     type: (persona) => shownType(persona.type),
     replyLength: (persona) => shownReplyLength(replyLengthOf(persona)),
     heat: (persona) => shownHeat(heatOf(persona)),
+    relationshipStart: (persona) => shownStage(persona.relationshipStart),
+    relationshipEvolves: (persona) => evolvesOf(persona),
     // Its own tagline, else the first sentence of its description.
     tagline: async (persona, _, ctx) => {
       if (await ctx.services.personas.sealed(persona)) return "";

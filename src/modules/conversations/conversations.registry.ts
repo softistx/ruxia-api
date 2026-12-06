@@ -31,6 +31,7 @@ import { MarksService } from "./services/marks.service";
 import { MessageDeletionService } from "./services/message-deletion.service";
 import { MessagesService } from "./services/messages.service";
 import { ReactionsService } from "./services/reactions.service";
+import { RelationshipService } from "./services/relationship.service";
 import { RunMessagesService } from "./services/run-messages.service";
 import { RunsService } from "./services/runs.service";
 import { SEARCH_CAP, SearchService } from "./services/search.service";
@@ -94,10 +95,21 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
     (message) => deps.warn("titles", message),
     now,
   );
+  const relationship = new RelationshipService(
+    mongo,
+    shared.conversations,
+    shared.messages,
+    shared.idle,
+    deps.adapters,
+    (message) => deps.warn("relationship", message),
+    viewer,
+    now,
+  );
   const runs = new RunsService(
     {
       ...shared,
       titles,
+      relationship,
       models,
       budgets: deps.budgets,
       personas,
@@ -119,7 +131,7 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
     },
     viewer,
   );
-  return { titles, runs };
+  return { titles, runs, relationship };
 }
 
 // The conversations' services for one request, wired to each other.

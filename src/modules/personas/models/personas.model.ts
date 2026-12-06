@@ -18,6 +18,15 @@ export type ReplyLength = (typeof replyLengths)[number];
 // How intimate a mature persona may be on an unfiltered model.
 export const heats = ["tender", "warm", "hot"] as const;
 export type Heat = (typeof heats)[number];
+// How far a companion's relationship with the member has come, in order.
+export const relationshipStages = [
+  "meeting",
+  "acquaintance",
+  "closeness",
+  "attraction",
+  "intimacy",
+] as const;
+export type RelationshipStage = (typeof relationshipStages)[number];
 
 // The longest caption of a gallery picture.
 export const CAPTION_MAX = 200;
@@ -75,6 +84,11 @@ export const personas = defineCollection({
     // How intimate it may be (mature, on an unfiltered model): null reads as
     // the default (warm), see `heatOf`.
     heat: z.enum(heats).nullable().default(null),
+    // The stage a new conversation with it starts at, and whether the
+    // relationship evolves through the conversation (companion only; false
+    // behaves as before the feature: no stage, the persona's heat applies).
+    relationshipStart: z.enum(relationshipStages).default("meeting"),
+    relationshipEvolves: z.boolean().default(false),
     age: z.number().int().min(0).max(150).nullable().default(null),
     // One line; empty reads as the first sentence of the description.
     tagline: z.string().trim().max(160).default(""),
