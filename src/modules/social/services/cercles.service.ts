@@ -24,6 +24,7 @@ import type {
   CercleView,
 } from "../cercles.utils";
 import type { DirectEventInput } from "../direct.events";
+import { liveFilter } from "../ephemeral.rules";
 import { cleanName, type GroupColor } from "../groups.rules";
 import { hashToken, newInviteToken } from "../groups.utils";
 import type { CercleChannelDocument, CercleDocument } from "../models";
@@ -225,6 +226,7 @@ export class CerclesService {
       conversationId: channel._id,
       senderId: { $ne: me },
       deletedAt: null,
+      ...liveFilter(this.ports.now()),
       threadRootId: null,
       ...(channel.reads[me] ? { createdAt: { $gt: channel.reads[me] } } : {}),
     });
@@ -574,6 +576,7 @@ export class CerclesService {
       lastMessageAt: c.lastMessageAt,
       unreadCount: unread,
       muted: c.mutedBy.includes(this.actor),
+      ephemeral: c.ephemeral,
     };
   }
 

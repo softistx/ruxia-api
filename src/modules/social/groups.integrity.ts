@@ -9,7 +9,7 @@ import type { DirectPorts } from "./direct.integrity";
 export interface GroupPorts
   extends Pick<
     DirectPorts,
-    "seal" | "unseal" | "events" | "voice" | "notices" | "now"
+    "seal" | "unseal" | "events" | "voice" | "notices" | "search" | "now"
   > {
   // The names of these members, in the order asked.
   names: (ids: readonly string[]) => Promise<{ id: string; name: string }[]>;

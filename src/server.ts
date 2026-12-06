@@ -4,6 +4,7 @@ import { MigrationLockedError } from "@softistx/mongo/migrations";
 import { startNotifyWorkers } from "@softistx/notify/redis";
 import { syncNoticeStore } from "@softistx/notify-mongo";
 import { app } from "./app";
+import { viewerOf } from "./auth/viewer";
 import { appMongo, databaseOf } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -46,6 +47,12 @@ import {
   PROJECTS_PURGE_INTERVAL_MS,
   ProjectsPurge,
 } from "./modules/projects";
+import {
+  SOCIAL_SWEEP_BATCH,
+  SOCIAL_SWEEP_INTERVAL_MS,
+  SocialSweep,
+} from "./modules/social";
+import { MessageIndex } from "./modules/social/search.index";
 import { bootCatalogues } from "./modules/translations";
 import {
   clipsOf,
@@ -198,6 +205,39 @@ const voicePurge = new VoiceClipsPurge({
   log: (message) => console.warn(message),
 });
 voicePurge.start();
+// Every half minute: the ephemeral messages past their time are deleted and the
+// scheduled messages that are due are sent, each as its sender.
+const socialSweep = new SocialSweep({
+  mongo: appMongo,
+  clips: clipsOf(
+    serverMedia,
+    (message) => console.warn(message),
+    () => new Date(),
+  ),
+  search: new MessageIndex(appMongo),
+  scheduledFor: async (senderId) => {
+    const member = await appMongo.db.members.findById(senderId);
+    if (!member) throw new Error("sender is gone");
+    const viewer = viewerOf(
+      {
+        id: member._id,
+        email: member.email,
+        name: member.name,
+        hasSecondFactor: false,
+      },
+      undefined,
+      null,
+    );
+    return app.servicesOf(viewer, new Request(env.UI_ORIGIN), undefined)
+      .scheduled;
+  },
+  ticker: intervalTicker,
+  intervalMs: SOCIAL_SWEEP_INTERVAL_MS,
+  batch: SOCIAL_SWEEP_BATCH,
+  now: () => new Date(),
+  log: (message) => console.warn(message),
+});
+socialSweep.start();
 // The daily sweep of the avatar uploads no persona carries.
 const avatarsPurge = new PersonaAvatarsPurge({
   avatars: new AvatarsSweep(appMongo, serverMedia, (message) =>
@@ -213,6 +253,7 @@ avatarsPurge.start();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     voicePurge.stop();
+    socialSweep.stop();
     avatarsPurge.stop();
     projectsPurge.stop();
     void indexing.stop();

@@ -96,6 +96,8 @@ type CercleChannel {
   muted: Boolean!
   "The personas invited into it."
   personas: [GroupPersona!]!
+  "The disappearing-message timer applied to the new messages."
+  ephemeral: EphemeralTimer!
 }
 
 "A community of up to 500 members with text channels, in the member's list."

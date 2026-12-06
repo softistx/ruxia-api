@@ -164,6 +164,7 @@ describe("a member's conversations are private", () => {
     expect(adminRoots.sort()).toEqual([
       "conversation",
       "conversations",
+      "createPoll",
       "deleteConversation",
       "deleteDirectMessage",
       "deleteGroupMessage",
@@ -183,6 +184,8 @@ describe("a member's conversations are private", () => {
       "muteDirectConversation",
       "openCompanionConversation",
       "openDirectConversation",
+      "openDirectViewOnce",
+      "openGroupViewOnce",
       "pinDirectMessage",
       "pinGroupMessage",
       "pinMessage",
@@ -195,6 +198,8 @@ describe("a member's conversations are private", () => {
       "resetRelationship",
       "restoreConversation",
       "restoreMessage",
+      "scheduleMessage",
+      "scheduledMessages",
       "sendDirectMessage",
       "sendDirectVoice",
       "sendGroupMessage",
@@ -205,6 +210,7 @@ describe("a member's conversations are private", () => {
       "setConversationPinned",
       "setConversationProject",
       "setConversationScenario",
+      "setDirectEphemeral",
       "startConversation",
       "stopRun",
     ]);

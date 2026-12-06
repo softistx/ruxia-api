@@ -4,6 +4,8 @@ import { fail, retryParams } from "../../shared/errors";
 import { CERCLE_CHANNELS_MAX, CERCLE_MEMBERS_MAX } from "./cercles.rules";
 import { PINS_MAX } from "./direct.rules";
 import { GROUP_MEMBERS_MAX } from "./groups.rules";
+import { POLL_OPTIONS_MAX, POLL_OPTIONS_MIN } from "./polls.rules";
+import { SCHEDULED_MAX } from "./schedule.rules";
 
 // The module's refusals (CONTEXT.md lists their codes). `not-found` covers an
 // unknown pseudo, a member who blocked the viewer (or whom the viewer blocked)
@@ -44,6 +46,11 @@ export const codes = defineCodes("social", [
   "ai-unavailable",
   "ai-budget",
   "invalid-language",
+  "view-once-gone",
+  "poll-closed",
+  "invalid-poll",
+  "invalid-schedule",
+  "schedule-full",
 ]);
 
 export const notFound = () => fail("social.errors.not-found", { status: 404 });
@@ -198,3 +205,26 @@ export const aiBudget = () => fail("social.errors.ai-budget", { status: 402 });
 // A language that is not a language tag.
 export const invalidLanguage = () =>
   fail("social.errors.invalid-language", { status: 422, field: "language" });
+
+// A view-once message the viewer already opened, or one that is not theirs to
+// open.
+export const viewOnceGone = () =>
+  fail("social.errors.view-once-gone", { status: 410 });
+// A vote on a poll that closed.
+export const pollClosed = () =>
+  fail("social.errors.poll-closed", { status: 409 });
+// A poll with no question, too few or too many options, or an unknown option.
+export const invalidPoll = () =>
+  fail("social.errors.invalid-poll", {
+    status: 422,
+    params: { min: POLL_OPTIONS_MIN, max: POLL_OPTIONS_MAX },
+  });
+// A send time too soon, too far, or a text that is empty or too long.
+export const invalidSchedule = () =>
+  fail("social.errors.invalid-schedule", { status: 422, field: "sendAt" });
+// The member already has the most scheduled messages waiting.
+export const scheduleFull = () =>
+  fail("social.errors.schedule-full", {
+    status: 409,
+    params: { max: SCHEDULED_MAX },
+  });

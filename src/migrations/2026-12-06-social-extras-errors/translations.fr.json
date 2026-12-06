@@ -1,0 +1,7 @@
+{
+  "social.errors.view-once-gone": "Ce message à vue unique n'est plus disponible.",
+  "social.errors.poll-closed": "Ce sondage est fermé.",
+  "social.errors.invalid-poll": "Un sondage a une question et entre {min} et {max} options.",
+  "social.errors.invalid-schedule": "Choisissez une heure d'envoi entre 1 minute et 30 jours, et un message non vide.",
+  "social.errors.schedule-full": "Vous avez déjà {max} messages programmés en attente."
+}

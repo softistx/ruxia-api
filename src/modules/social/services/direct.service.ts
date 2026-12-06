@@ -17,7 +17,15 @@ import {
   type DirectMessagePage,
   type DirectMessageView,
   messageViewOf,
+  replyPreviewOf,
 } from "../direct.utils";
+import {
+  type EphemeralTimer,
+  expiryOf,
+  hasOpened,
+  isLive,
+  liveFilter,
+} from "../ephemeral.rules";
 import type {
   DirectConversationDocument,
   DirectMessageDocument,
@@ -31,6 +39,7 @@ import {
   notFriends,
   pinsFull,
   self,
+  viewOnceGone,
   voiceUnavailable,
 } from "../social.errors";
 import { pairKey } from "../social.rules";
@@ -175,6 +184,7 @@ export class DirectService {
           conversationId: c._id,
           senderId: { $ne: me },
           deletedAt: null,
+          ...liveFilter(now),
           ...(c.reads[me] ? { createdAt: { $gt: c.reads[me] } } : {}),
         }),
       ),
@@ -193,9 +203,10 @@ export class DirectService {
         lastSeenAt: null,
       };
       const shown = seen(mine, theirs, now, "presence");
-      const last = conv.lastMessageId
+      const lastDoc = conv.lastMessageId
         ? lastMessages.get(conv.lastMessageId)
         : undefined;
+      const last = lastDoc && isLive(lastDoc, now) ? lastDoc : undefined;
       views.push({
         id: conv._id,
         member: card,
@@ -206,6 +217,7 @@ export class DirectService {
         lastSeenAt: shown ? theirs.lastSeenAt : null,
         canSend: friendIds.has(pairKey(me, other)),
         muted: conv.mutedBy.includes(me),
+        ephemeral: conv.ephemeral,
       });
     }
     return views;
@@ -231,6 +243,7 @@ export class DirectService {
     other: string,
     replies?: Map<string, DirectMessageDocument>,
     readByOtherAllowed?: boolean,
+    reveal = false,
   ): Promise<DirectMessageView> {
     const me = this.actor;
     const reply = message.replyToId
@@ -245,14 +258,13 @@ export class DirectService {
       text: this.text(message),
       transcript: this.unsealTranscript(message),
       replyTo: reply
-        ? {
-            id: String(reply._id),
-            senderId: reply.senderId,
-            kind: reply.kind,
-            text: this.text(reply) || (this.unsealTranscript(reply) ?? ""),
-            deleted: reply.deletedAt !== null,
-          }
+        ? replyPreviewOf(
+            reply,
+            this.text(reply) || (this.unsealTranscript(reply) ?? ""),
+            me,
+          )
         : null,
+      reveal,
       readByOther:
         message.senderId === me &&
         allowed &&
@@ -289,6 +301,7 @@ export class DirectService {
     const found = await this.mongo.db.directMessages.findMany({
       filter: {
         conversationId,
+        ...liveFilter(this.ports.now()),
         ...(cursor ? { _id: { $lt: cursor } } : {}),
       },
       sort: { _id: -1 },
@@ -318,7 +331,12 @@ export class DirectService {
   async pinned(conversationId: string) {
     const { conv, other } = await this.conversation(conversationId);
     const found = await this.mongo.db.directMessages.findMany({
-      filter: { conversationId, pinned: true, deletedAt: null },
+      filter: {
+        conversationId,
+        pinned: true,
+        deletedAt: null,
+        ...liveFilter(this.ports.now()),
+      },
       sort: { _id: -1 },
       limit: PINS_MAX,
     });
@@ -337,7 +355,11 @@ export class DirectService {
     const target = oid
       ? await this.mongo.db.directMessages.findById(oid)
       : undefined;
-    if (!target || target.conversationId !== conversationId) {
+    if (
+      !target ||
+      target.conversationId !== conversationId ||
+      !isLive(target, this.ports.now())
+    ) {
       throw messageNotFound();
     }
     return replyToId;
@@ -347,6 +369,7 @@ export class DirectService {
     conversationId: string;
     body: string;
     replyToId?: string | null;
+    viewOnce?: boolean | null;
   }) {
     const body = input.body.trim();
     if (body === "" || body.length > BODY_MAX) throw emptyMessage();
@@ -358,6 +381,25 @@ export class DirectService {
       kind: "TEXT",
       body: this.ports.seal(String(_id), body),
       replyToId,
+      viewOnce: input.viewOnce === true,
+      indexed: body,
+    });
+  }
+
+  // A poll's message: its question is the text (searchable like any), the poll
+  // itself is the polls service's, stored under this id first.
+  async sendPoll(input: {
+    conversationId: string;
+    id: ObjectId;
+    question: string;
+  }) {
+    const { conv, other } = await this.requireSendable(input.conversationId);
+    return this.store(conv, other, {
+      _id: input.id,
+      kind: "POLL",
+      body: this.ports.seal(String(input.id), input.question),
+      replyToId: null,
+      indexed: input.question,
     });
   }
 
@@ -369,6 +411,7 @@ export class DirectService {
     clipKey: string;
     seconds: number;
     replyToId?: string | null;
+    viewOnce?: boolean | null;
   }) {
     const me = this.actor;
     const { conv, other } = await this.requireSendable(input.conversationId);
@@ -385,6 +428,8 @@ export class DirectService {
         replyToId,
         voiceKey: input.clipKey,
         voiceSeconds: input.seconds,
+        viewOnce: input.viewOnce === true,
+        indexed: text?.trim() ?? "",
         transcript:
           text === null || text.trim() === ""
             ? null
@@ -401,18 +446,24 @@ export class DirectService {
   private async store(
     conv: DirectConversationDocument,
     other: string,
-    values: Pick<DirectMessageDocument, "_id" | "kind" | "body" | "replyToId"> &
+    input: Pick<DirectMessageDocument, "_id" | "kind" | "body" | "replyToId"> &
       Partial<
-        Pick<DirectMessageDocument, "voiceKey" | "voiceSeconds" | "transcript">
-      >,
+        Pick<
+          DirectMessageDocument,
+          "voiceKey" | "voiceSeconds" | "transcript" | "viewOnce"
+        >
+      > & { indexed?: string },
   ) {
     const me = this.actor;
+    const now = this.ports.now();
+    const { indexed, ...values } = input;
     const message = await this.mongo.as(me).db.directMessages.create({
       conversationId: conv._id,
       senderId: me,
+      expiresAt: expiryOf(conv.ephemeral, values.viewOnce === true, now),
       ...values,
     });
-    const now = this.ports.now();
+    if (indexed) await this.ports.search.index(message, indexed);
     const updated = await this.mongo
       .as(me)
       .db.directConversations.update(conv._id, {
@@ -449,7 +500,7 @@ export class DirectService {
   private async changed(
     conv: DirectConversationDocument,
     message: DirectMessageDocument,
-    change: "edited" | "deleted" | "reaction" | "pinned",
+    change: "edited" | "deleted" | "reaction" | "pinned" | "viewed",
   ) {
     await this.emit(conv.memberIds, {
       type: "message",
@@ -477,6 +528,7 @@ export class DirectService {
         body: this.ports.seal(String(message._id), body),
         editedAt: this.ports.now(),
       });
+    await this.ports.search.index(updated, body);
     await this.changed(conv, updated, "edited");
     return this.messageView(updated, conv, other);
   }
@@ -495,8 +547,52 @@ export class DirectService {
         reactions: [],
         deletedAt: this.ports.now(),
       });
+    await this.ports.search.drop(String(message._id));
     await this.changed(conv, updated, "deleted");
     return this.messageView(updated, conv, other);
+  }
+
+  // Opens a view-once message the viewer did not write: its content comes back
+  // once, then this viewer sees nothing (the sender's view is their own).
+  async openViewOnce(id: string) {
+    const { message, conv, other } = await this.requireMessage(id);
+    const me = this.actor;
+    const now = this.ports.now();
+    if (
+      !message.viewOnce ||
+      message.senderId === me ||
+      message.deletedAt !== null ||
+      !isLive(message, now) ||
+      hasOpened(message, me)
+    ) {
+      throw viewOnceGone();
+    }
+    // Claims the open atomically, so two requests never both read it.
+    const claimed = await this.mongo.db.directMessages.raw.updateOne(
+      { _id: message._id, "views.memberId": { $ne: me } },
+      { $push: { views: { memberId: me, at: now } } } as never,
+    );
+    if (claimed.modifiedCount === 0) throw viewOnceGone();
+    const opened = {
+      ...message,
+      views: [...message.views, { memberId: me, at: now }],
+    };
+    await this.changed(conv, opened, "viewed");
+    return this.messageView(opened, conv, other, undefined, undefined, true);
+  }
+
+  // Sets the conversation's timer: either member, for new messages only.
+  async setEphemeral(conversationId: string, timer: EphemeralTimer) {
+    const { conv } = await this.conversation(conversationId);
+    await this.mongo
+      .as(this.actor)
+      .db.directConversations.update(conv._id, { ephemeral: timer });
+    await this.emit(conv.memberIds, {
+      type: "conversation",
+      conversationId: conv._id,
+      what: "ephemeral",
+    });
+    return this.view(conv._id);
   }
 
   // Reacts with an emoji of the set; the same emoji again removes it, `null`

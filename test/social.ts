@@ -4,6 +4,7 @@ import {
   localDirectEvents,
 } from "../src/modules/social/direct.events";
 import type { DirectPorts } from "../src/modules/social/direct.integrity";
+import { MessageIndex } from "../src/modules/social/search.index";
 import {
   type AfterGroupSend,
   BlocksService,
@@ -13,9 +14,12 @@ import {
   FriendsService,
   GroupMessagesService,
   GroupsService,
+  PollsService,
   PresenceService,
   ProfilesService,
   ReportsService,
+  ScheduledService,
+  SearchService,
   SocialGraph,
 } from "../src/modules/social/services";
 import type { SocialPorts } from "../src/modules/social/social.integrity";
@@ -82,6 +86,7 @@ export async function personOf(
     graph,
     presence,
     {
+      search: new MessageIndex(appMongo),
       seal: (id, text) => `sealed:${id}:${text}`,
       unseal: (id, sealed) =>
         sealed.startsWith(`sealed:${id}:`)
@@ -101,6 +106,7 @@ export async function personOf(
     viewer,
   );
   const groupPorts = {
+    search: new MessageIndex(appMongo),
     seal: (id: string, text: string) => `sealed:${id}:${text}`,
     unseal: (id: string, sealed: string) =>
       sealed.startsWith(`sealed:${id}:`)
@@ -151,8 +157,41 @@ export async function personOf(
     groupPorts,
     viewer,
   );
+  const polls = new PollsService(
+    appMongo,
+    graph,
+    groups,
+    direct,
+    groupMessages,
+    { events, now: ports.now },
+    viewer,
+  );
+  const scheduled = new ScheduledService(
+    appMongo,
+    groups,
+    direct,
+    groupMessages,
+    { seal: groupPorts.seal, unseal: groupPorts.unseal, now: ports.now },
+    viewer,
+  );
+  const search = new SearchService(
+    appMongo,
+    graph,
+    cercles,
+    {
+      unseal: groupPorts.unseal,
+      names: memberNames,
+      adults: groupPorts.adults,
+      now: ports.now,
+    },
+    viewer,
+  );
   const person = {
     id: account.userId,
+    polls,
+    scheduled,
+    search,
+    viewer,
     groups,
     cercles,
     reports,
@@ -200,5 +239,9 @@ export async function clearSocial() {
     appMongo.db.cercles.raw.deleteMany({}),
     appMongo.db.cercleChannels.raw.deleteMany({}),
     appMongo.db.reports.raw.deleteMany({}),
+    appMongo.db.polls.raw.deleteMany({}),
+    appMongo.db.pollVotes.raw.deleteMany({}),
+    appMongo.db.scheduledMessages.raw.deleteMany({}),
+    appMongo.db.messageSearch.raw.deleteMany({}),
   ]);
 }

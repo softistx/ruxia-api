@@ -327,6 +327,15 @@ const MEMBER_MUTATIONS = [
   "translateMessages",
   "suggestReplies",
   "rewriteDraft",
+  "setDirectEphemeral",
+  "setGroupEphemeral",
+  "openDirectViewOnce",
+  "openGroupViewOnce",
+  "createPoll",
+  "votePoll",
+  "closePoll",
+  "scheduleMessage",
+  "cancelScheduledMessage",
 ];
 
 describe("the audit covers every administrator mutation", () => {

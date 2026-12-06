@@ -2,10 +2,11 @@ import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../../shared/actors";
 
-export const directMessageKinds = ["TEXT", "VOICE"] as const;
+export const directMessageKinds = ["TEXT", "VOICE", "POLL"] as const;
 export type DirectMessageKind = (typeof directMessageKinds)[number];
 
-// A message of a direct conversation. `body` and `transcript` are sealed at
+// A message of a direct conversation (a `POLL` one holds its question; the poll
+// itself is the `polls` row of the same id). `body` and `transcript` are sealed at
 // rest (`directSealer`, the message `_id` as context); a deleted message keeps
 // its row with both cleared. A voice message holds the key of its clip (a
 // `voice-clips` file adopted by the conversation).
@@ -35,6 +36,14 @@ export const directMessages = defineCollection({
     threadReplies: z.number().int().min(0).default(0),
     mentions: z.array(z.string().max(40)).default([]),
     personaId: z.string().max(40).nullable().default(null),
+    // An ephemeral message is deleted for good at `expiresAt` (the
+    // conversation's timer when it was sent, at most a week for a view-once
+    // one) and is kept out of the AI helpers, the search and the memories.
+    expiresAt: z.date().nullable().default(null),
+    // A view-once message shows its content once to each recipient (`views`
+    // says who opened it, and when); the sender always sees their own.
+    viewOnce: z.boolean().default(false),
+    views: z.array(z.object({ memberId: accountId, at: z.date() })).default([]),
   }),
   timestamps: true,
   actors,
@@ -47,6 +56,7 @@ export const directMessages = defineCollection({
       key: { conversationId: 1, threadRootId: 1, _id: -1 },
       name: "direct_messages_thread",
     },
+    { key: { expiresAt: 1 }, name: "direct_messages_expiry" },
   ],
 });
 

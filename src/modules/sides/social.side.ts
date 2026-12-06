@@ -6,6 +6,8 @@ import { SpendRecorder } from "../conversations";
 import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
 import type { NoticePort } from "../notifications";
+import { isEphemeral } from "../social/ephemeral.rules";
+import { MessageIndex } from "../social/search.index";
 import {
   type AfterGroupSend,
   AiAssistService,
@@ -19,9 +21,12 @@ import {
   GroupMessagesService,
   GroupPersonasService,
   GroupsService,
+  PollsService,
   PresenceService,
   ProfilesService,
   ReportsService,
+  ScheduledService,
+  SearchService,
   SocialGraph,
 } from "../social/services";
 import { clipsOf, speechToText } from "../voice";
@@ -65,32 +70,8 @@ export function socialSide(
     viewer: deps.viewer,
     signal: deps.request.signal,
   });
-  const direct = new DirectService(
-    appMongo,
-    graph,
-    presence,
-    {
-      seal: directSealer.seal,
-      unseal: directSealer.unseal,
-      events: deps.directEvents,
-      voice: {
-        read: (ownerId, key) => clips.read(ownerId, key),
-        adopt: (ownerId, key, conversationId) =>
-          clips.adopt(ownerId, key, conversationId),
-        release: (ownerId, key) => clips.release(ownerId, key),
-        // No speech server, or no words heard: the clip is sent without text.
-        transcribe: async (audio) =>
-          speech.transcribeAudio(audio).then(
-            (heard) => heard.text,
-            () => null,
-          ),
-      },
-      notices: shared.notices,
-      now: deps.now,
-    },
-    deps.viewer,
-  );
   const directPorts = {
+    search: new MessageIndex(appMongo),
     seal: directSealer.seal,
     unseal: directSealer.unseal,
     events: deps.directEvents,
@@ -108,6 +89,13 @@ export function socialSide(
     notices: shared.notices,
     now: deps.now,
   };
+  const direct = new DirectService(
+    appMongo,
+    graph,
+    presence,
+    directPorts,
+    deps.viewer,
+  );
   const groupPorts = {
     ...directPorts,
     names: ports.names,
@@ -190,14 +178,46 @@ export function socialSide(
       unseal: directSealer.unseal,
       names: ports.names,
       now: deps.now,
-      // Temporary: ephemeral messages are kept out of the AI helpers here once
-      // they exist.
-      excluded: () => false,
+      // Ephemeral messages (a timer or view-once) stay out of every AI helper.
+      excluded: (message) => isEphemeral(message),
+    },
+    deps.viewer,
+  );
+  const polls = new PollsService(
+    appMongo,
+    graph,
+    groups,
+    direct,
+    groupMessages,
+    { events: deps.directEvents, now: deps.now },
+    deps.viewer,
+  );
+  const scheduled = new ScheduledService(
+    appMongo,
+    groups,
+    direct,
+    groupMessages,
+    { seal: directSealer.seal, unseal: directSealer.unseal, now: deps.now },
+    deps.viewer,
+  );
+  const search = new SearchService(
+    appMongo,
+    graph,
+    cercles,
+    {
+      unseal: directSealer.unseal,
+      names: ports.names,
+      adults: groupPorts.adults,
+      now: deps.now,
     },
     deps.viewer,
   );
   return {
     direct,
+    polls,
+    scheduled,
+    search,
+    clips,
     groups,
     cercles,
     reports,

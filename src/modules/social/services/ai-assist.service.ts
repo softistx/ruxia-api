@@ -20,6 +20,7 @@ import {
   withinPrompt,
 } from "../ai-assist.rules";
 import { leftOut, promptLine, textOf } from "../ai-assist.utils";
+import { liveFilter } from "../ephemeral.rules";
 import type { DirectMessageDocument } from "../models";
 import { emptyMessage, invalidLanguage, notFound } from "../social.errors";
 import type { AiRunner } from "./ai-runner.service";
@@ -116,6 +117,7 @@ export class AiAssistService {
           conversationId,
           threadRootId: null,
           deletedAt: null,
+          ...liveFilter(this.ports.now()),
           senderId: { $ne: me },
           ...(space.readAt ? { createdAt: { $gt: space.readAt } } : {}),
         },
@@ -175,6 +177,7 @@ export class AiAssistService {
       filter: {
         conversationId,
         deletedAt: null,
+        ...liveFilter(this.ports.now()),
         _id: { $in: wanted.map((id) => new ObjectId(id)) },
       },
     });
@@ -282,7 +285,12 @@ export class AiAssistService {
     const me = this.actor;
     const rows = (
       await this.mongo.db.directMessages.findMany({
-        filter: { conversationId, threadRootId: null, deletedAt: null },
+        filter: {
+          conversationId,
+          threadRootId: null,
+          deletedAt: null,
+          ...liveFilter(this.ports.now()),
+        },
         sort: { _id: -1 },
         limit: 12,
       })

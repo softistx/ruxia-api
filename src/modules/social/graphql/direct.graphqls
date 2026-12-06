@@ -4,6 +4,8 @@ enum DirectMessageKind {
   TEXT
   "A voice message, with its transcript when there is one."
   VOICE
+  "A poll: its question and options are in the message's `poll`."
+  POLL
 }
 
 "How long a ghost mode lasts."
@@ -82,6 +84,14 @@ type DirectMessage {
   mentions: [ID!]!
   "In a group: the invited persona that wrote it (the message is marked AI); null for a member's message."
   personaId: ID
+  "When the message disappears (its conversation's timer, or a view-once message's longest life); null when it stays."
+  expiresAt: DateTime
+  "Whether it is a view-once message: shown once to each recipient, then gone for them."
+  viewOnce: Boolean!
+  "On a view-once message the viewer did not write: whether they already opened it. Its text and clip stay hidden until `openViewOnce`."
+  viewOnceOpened: Boolean!
+  "The poll of a `POLL` message; null for any other."
+  poll: Poll
 }
 
 "A page of a thread."
@@ -112,6 +122,8 @@ type DirectConversation {
   canSend: Boolean!
   "Whether the member muted the conversation: its new messages raise no notice."
   muted: Boolean!
+  "The disappearing-message timer applied to the new messages."
+  ephemeral: EphemeralTimer!
 }
 
 "What a friend's presence looks like to the viewer (reciprocal)."
@@ -186,6 +198,8 @@ extend type Mutation {
     body: String! @constraint(maxLength: 4000)
     "The message answered."
     replyToId: ID @constraint(maxLength: 40)
+    "Send it as a view-once message: shown once to each recipient, then gone for them."
+    viewOnce: Boolean
   ): DirectMessage!
 
   "Sends a voice message from a `voice-clips` upload of the member (webm, ogg, mp4, mpeg or wav). The clip is given to the conversation so both read it. 422 `social.errors.voice-unavailable`."
@@ -198,6 +212,8 @@ extend type Mutation {
     seconds: Int! @constraint(min: 0, max: 300)
     "The message answered."
     replyToId: ID @constraint(maxLength: 40)
+    "Send it as a view-once message: shown once to each recipient, then gone for them."
+    viewOnce: Boolean
   ): DirectMessage!
 
   "Edits the member's own text message. 409 `social.errors.not-editable`, 422 `social.errors.empty-message`."

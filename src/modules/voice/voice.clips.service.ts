@@ -1,6 +1,7 @@
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { AppMongo } from "../../config/db";
 import { boundedBytes } from "../../shared/streams";
+import { mayPlayOnce } from "../social/ephemeral.rules";
 import { clipPlace } from "./voice.media";
 import {
   CLAIM_TTL_MS,
@@ -37,10 +38,23 @@ export class VoiceClips {
       directConversationId: { $exists: true },
     });
     if (clip?.directConversationId === undefined) return false;
-    return this.mongo.db.directConversations.exists({
+    const member = await this.mongo.db.directConversations.exists({
       _id: clip.directConversationId,
       memberIds: ownerId,
     });
+    if (!member) return false;
+    return this.mayPlay(ownerId, key);
+  }
+
+  // A view-once clip plays for its recipient only shortly after the open that
+  // recorded their view; the sender and every other message are unaffected.
+  private async mayPlay(memberId: string, key: string) {
+    const message = await this.mongo.db.directMessages.findFirst({
+      voiceKey: key,
+      viewOnce: true,
+    });
+    if (!message || message.senderId === memberId) return true;
+    return mayPlayOnce(message, memberId, this.now());
   }
 
   // Gives a read clip to a direct conversation: it stays, readable by its two

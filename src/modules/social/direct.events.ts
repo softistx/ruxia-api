@@ -8,12 +8,20 @@ import type { PresenceService } from "./services/presence.service";
 // What one member's live stream carries. The events hold ids and flags, never
 // a message's text: the client reads the thread again to see what changed.
 export const directEventSchema = z.object({
-  type: z.enum(["message", "typing", "presence", "read", "delta", "group"]),
+  type: z.enum([
+    "message",
+    "typing",
+    "presence",
+    "read",
+    "delta",
+    "group",
+    "conversation",
+  ]),
   conversationId: z.string().nullable().default(null),
   messageId: z.string().nullable().default(null),
   // For `message`: what happened to it.
   change: z
-    .enum(["new", "edited", "deleted", "reaction", "pinned"])
+    .enum(["new", "edited", "deleted", "reaction", "pinned", "viewed", "poll"])
     .nullable()
     .default(null),
   // For `typing`, `presence` and `read`: who.
@@ -26,7 +34,15 @@ export const directEventSchema = z.object({
   text: z.string().nullable().default(null),
   // `group`: what changed in the group.
   what: z
-    .enum(["created", "updated", "members", "personas", "removed", "memory"])
+    .enum([
+      "created",
+      "updated",
+      "members",
+      "personas",
+      "removed",
+      "memory",
+      "ephemeral",
+    ])
     .nullable()
     .default(null),
 });

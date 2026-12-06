@@ -1,5 +1,25 @@
 import type { NoticePort } from "../notifications/notifications.integrity";
 import type { DirectEvents } from "./direct.events";
+import type { DirectMessageDocument } from "./models";
+
+// The search index of the messages: kept up as they are written, edited and
+// deleted. An ephemeral message is never indexed.
+export interface MessageSearchPort {
+  index: (
+    message: Pick<
+      DirectMessageDocument,
+      | "_id"
+      | "conversationId"
+      | "senderId"
+      | "kind"
+      | "createdAt"
+      | "expiresAt"
+      | "viewOnce"
+    >,
+    text: string,
+  ) => Promise<void>;
+  drop: (id: string) => Promise<void>;
+}
 
 // What the direct messages take of the others, passed explicitly (never
 // defaulted).
@@ -30,5 +50,7 @@ export interface DirectPorts {
   };
   // Raises the notice of a new message (never throws).
   notices: NoticePort;
+  // The index of the messages' words.
+  search: MessageSearchPort;
   now: () => Date;
 }

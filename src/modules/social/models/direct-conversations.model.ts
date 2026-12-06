@@ -1,6 +1,7 @@
 import { defineCollection, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../../shared/actors";
+import { ephemeralTimers } from "../ephemeral.rules";
 
 // A one-to-one conversation between two friends: `_id` is the two member ids in
 // order (`pairKey`), so a pair has one. `reads` holds, per member, the instant
@@ -15,6 +16,8 @@ export const directConversations = defineCollection({
     reads: z.record(z.string(), z.date()).default({}),
     // The members who muted the thread: no notice for its new messages.
     mutedBy: z.array(accountId).default([]),
+    // The timer the next messages are given (see `ephemeral.rules.ts`).
+    ephemeral: z.enum(ephemeralTimers).default("OFF"),
   }),
   timestamps: true,
   actors,

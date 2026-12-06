@@ -91,6 +91,11 @@ describe("social errors", () => {
       "social.errors.ai-unavailable",
       "social.errors.ai-budget",
       "social.errors.invalid-language",
+      "social.errors.view-once-gone",
+      "social.errors.poll-closed",
+      "social.errors.invalid-poll",
+      "social.errors.invalid-schedule",
+      "social.errors.schedule-full",
     ]);
   });
 });

@@ -18,6 +18,7 @@ import { adminErrors } from "./2026-12-05-admin-errors.migration";
 import { aiAssistErrors } from "./2026-12-06-ai-assist-errors.migration";
 import { attachmentsPdfErrors } from "./2026-12-06-attachments-pdf-errors.migration";
 import { cerclesErrors } from "./2026-12-06-cercles-errors.migration";
+import { socialExtrasErrors } from "./2026-12-06-social-extras-errors.migration";
 import { personasMatureErrors } from "./2026-12-07-personas-mature-errors.migration";
 import { messagesDeleteErrors } from "./2026-12-08-messages-delete-errors.migration";
 import { personasDescription } from "./2026-12-09-personas-description.migration";
@@ -97,4 +98,5 @@ export const migrations: Migration[] = [
   groupsErrors,
   cerclesErrors,
   aiAssistErrors,
+  socialExtrasErrors,
 ];

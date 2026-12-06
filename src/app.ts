@@ -205,44 +205,45 @@ export function createApp(options: AppOptions = {}) {
           movedTo: { $exists: false },
         })) > 0,
     });
-  return (
-    createBase(withClavix(options, auth))
-      .plugin(probes(cataloguesReady))
-      // Clavix's signed profile events: its own signature, no access token.
-      .plugin(clavixWebhookRoute(webhooks))
-      // The answers being written, beside /graphql: the same viewer and client
-      // header, the events of a run a client follows and resumes.
-      .plugin(runEvents(runtime, heartbeatMs))
-      // The live events of the direct messages (typing, presence, new
-      // messages), one stream per member, beside /graphql.
-      .plugin(
-        directEventsRoute((viewer, request, ip) => {
-          const social = servicesOf(viewer, request, ip);
-          return { presence: social.presence, events: social.directEvents };
-        }, PRESENCE_TOUCH_MS),
-      )
-      // The audio of a message read aloud, beside /graphql too.
-      .plugin(
-        speechRoute(
-          (viewer, request, ip) => servicesOf(viewer, request, ip).speech,
-        ),
-      )
-      // The files, beside /graphql (the persona avatars and the exports of
-      // conversations): the viewer is resolved above, the kinds' callbacks
-      // read it. Mounted before the body limit, which is /graphql's.
-      .plugin(filesOf(throttle, media, indexQueue, now))
-      // A body past 100 KiB is refused (413) before it is read, for /graphql
-      // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
-      .bodyLimit(BODY_LIMIT)
-      .plugin((app) => graphqlRoute(app, auth, servicesOf))
-      .onStop(async () => {
-        // The runs end first (FAILED `INTERRUPTED`, written before the
-        // database closes); the open streams have ended with the shutdown.
-        await runtime.abortAll();
-        await closeDatabases();
-        await redis?.close();
-      })
-  );
+  const built = createBase(withClavix(options, auth))
+    .plugin(probes(cataloguesReady))
+    // Clavix's signed profile events: its own signature, no access token.
+    .plugin(clavixWebhookRoute(webhooks))
+    // The answers being written, beside /graphql: the same viewer and client
+    // header, the events of a run a client follows and resumes.
+    .plugin(runEvents(runtime, heartbeatMs))
+    // The live events of the direct messages (typing, presence, new
+    // messages), one stream per member, beside /graphql.
+    .plugin(
+      directEventsRoute((viewer, request, ip) => {
+        const social = servicesOf(viewer, request, ip);
+        return { presence: social.presence, events: social.directEvents };
+      }, PRESENCE_TOUCH_MS),
+    )
+    // The audio of a message read aloud, beside /graphql too.
+    .plugin(
+      speechRoute(
+        (viewer, request, ip) => servicesOf(viewer, request, ip).speech,
+      ),
+    )
+    // The files, beside /graphql (the persona avatars and the exports of
+    // conversations): the viewer is resolved above, the kinds' callbacks
+    // read it. Mounted before the body limit, which is /graphql's.
+    .plugin(filesOf(throttle, media, indexQueue, now))
+    // A body past 100 KiB is refused (413) before it is read, for /graphql
+    // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
+    .bodyLimit(BODY_LIMIT)
+    .plugin((app) => graphqlRoute(app, auth, servicesOf))
+    .onStop(async () => {
+      // The runs end first (FAILED `INTERRUPTED`, written before the
+      // database closes); the open streams have ended with the shutdown.
+      await runtime.abortAll();
+      await closeDatabases();
+      await redis?.close();
+    });
+  // `servicesOf` stays reachable for the background jobs started by
+  // src/server.ts, which act as a member (the scheduled messages).
+  return Object.assign(built, { servicesOf });
 }
 
 // The services of a request: what every request shares, bound to its viewer,

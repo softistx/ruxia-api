@@ -27,6 +27,6 @@ export interface AiAssistPorts
   extends Pick<DirectPorts, "seal" | "unseal" | "now">,
     Pick<GroupPorts, "names"> {
   // Whether a message stays out of every AI helper whatever its sender chose.
-  // Temporary: ephemeral messages plug in here when they exist.
+  // Ephemeral messages (a timer or view-once) stay out of them all.
   excluded: (message: DirectMessageDocument) => boolean;
 }
