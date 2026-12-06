@@ -14,6 +14,7 @@ import {
   type ReportPageView,
   type ReportView,
 } from "../cercles.utils";
+import { concealed, hasOpened, isLive } from "../ephemeral.rules";
 import type { GroupPorts } from "../groups.integrity";
 import type { DirectMessageDocument, ReportDocument } from "../models";
 import {
@@ -98,6 +99,10 @@ export class ReportsService {
     if (!message || message.deletedAt !== null) throw messageNotFound();
     const cercleId = await this.accessOf(message);
     if (message.senderId === me) throw self();
+    // An expired or unopened view-once message is never snapshotted.
+    if (!isLive(message, this.ports.now())) throw messageNotFound();
+    if (concealed(message, me) && !hasOpened(message, me))
+      throw messageNotFound();
     const text =
       this.ports.unseal(String(message._id), message.body) ||
       (message.transcript

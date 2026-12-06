@@ -37,7 +37,7 @@ describe("poll rules", () => {
     expect(cleanPoll("q", many)).toBeNull();
   });
 
-  test("a closing time is a minute to a year away", () => {
+  test("a closing time is a minute to 30 days away", () => {
     expect(closeTimeOk(new Date(now.getTime() + POLL_CLOSE_MIN_MS), now)).toBe(
       true,
     );

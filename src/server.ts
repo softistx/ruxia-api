@@ -217,7 +217,7 @@ const socialSweep = new SocialSweep({
   search: new MessageIndex(appMongo),
   scheduledFor: async (senderId) => {
     const member = await appMongo.db.members.findById(senderId);
-    if (!member) throw new Error("sender is gone");
+    if (!member || member.disabledAt) throw new Error("sender is gone");
     const viewer = viewerOf(
       {
         id: member._id,

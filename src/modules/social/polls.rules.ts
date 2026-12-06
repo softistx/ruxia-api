@@ -4,9 +4,9 @@ export const POLL_QUESTION_MAX = 200;
 export const POLL_OPTION_MAX = 80;
 export const POLL_OPTIONS_MIN = 2;
 export const POLL_OPTIONS_MAX = 10;
-// A closing time is at least a minute away and at most a year.
+// A closing time is at least a minute away and at most 30 days.
 export const POLL_CLOSE_MIN_MS = 60 * 1000;
-export const POLL_CLOSE_MAX_MS = 365 * 24 * 60 * 60 * 1000;
+export const POLL_CLOSE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type PollDraft = {
   question: string;

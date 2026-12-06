@@ -67,7 +67,7 @@ export class ScheduledService {
         senderId: this.actor,
         status: { $in: ["PENDING", "FAILED"] },
       },
-      sort: { sendAt: 1 },
+      sort: { status: -1, sendAt: 1 },
       limit: SCHEDULED_MAX * 2,
     });
     return found.map((row) => this.viewOf(row));
@@ -110,13 +110,17 @@ export class ScheduledService {
     return this.viewOf(row);
   }
 
-  // Cancels a message that has not been sent.
+  // Cancels a message that has not been sent (a failed one is dismissed so).
   async cancel(id: string) {
     const oid =
       ObjectId.isValid(id) && id.length === 24 ? new ObjectId(id) : null;
     const done = oid
       ? await this.mongo.db.scheduledMessages.raw.findOneAndUpdate(
-          { _id: oid, senderId: this.actor, status: "PENDING" } as never,
+          {
+            _id: oid,
+            senderId: this.actor,
+            status: { $in: ["PENDING", "FAILED"] },
+          } as never,
           {
             $set: { status: "CANCELLED", updatedAt: this.ports.now() },
           } as never,
