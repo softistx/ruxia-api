@@ -7,7 +7,12 @@ import type {
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
 import { escapeRegex } from "../../shared/text";
-import type { Heat, PersonaDocument, ReplyLength } from "./models";
+import type {
+  Heat,
+  PersonaDocument,
+  RelationshipStage,
+  ReplyLength,
+} from "./models";
 
 // A value the input gave: neither left out nor null (a null on a field that
 // cannot be cleared was refused before, see `personas.rules.ts`).
@@ -67,6 +72,28 @@ export const storedHeat = (
 
 export const shownHeat = (heat: Heat) => heat.toUpperCase() as ShownHeat;
 
+const STORED_STAGES = {
+  MEETING: "meeting",
+  ACQUAINTANCE: "acquaintance",
+  CLOSENESS: "closeness",
+  ATTRACTION: "attraction",
+  INTIMACY: "intimacy",
+} as const satisfies Record<string, RelationshipStage>;
+
+export type ShownStage = keyof typeof STORED_STAGES;
+
+export const storedStage = (stage: ShownStage): RelationshipStage =>
+  STORED_STAGES[stage];
+
+export const shownStage = (stage: RelationshipStage) =>
+  stage.toUpperCase() as ShownStage;
+
+// Whether the relationship evolves: only a companion's, and a persona that
+// is not one never does, whatever was stored.
+export const evolvesOf = (
+  persona: Pick<PersonaDocument, "type" | "relationshipEvolves">,
+) => persona.type === "companion" && persona.relationshipEvolves === true;
+
 export const shownType = (type: PersonaDocument["type"]) =>
   type === "companion" ? ("COMPANION" as const) : ("ASSISTANT" as const);
 
@@ -84,6 +111,10 @@ export const profileOf = (input: CreatePersonaInput) => ({
   roleplay: input.roleplay ?? false,
   replyLength: storedReplyLength(input.replyLength),
   heat: storedHeat(input.heat),
+  // A companion's relationship evolves unless the creator turned it off.
+  relationshipStart: storedStage(input.relationshipStart ?? "MEETING"),
+  relationshipEvolves:
+    input.relationshipEvolves ?? (input.type ?? "ASSISTANT") === "COMPANION",
   age: input.age ?? null,
   description: input.description?.trim() ?? "",
 });
@@ -206,6 +237,12 @@ export function updatePatch(
       replyLength: storedReplyLength(input.replyLength),
     }),
     ...(input.heat !== undefined && { heat: storedHeat(input.heat) }),
+    ...(given(input.relationshipStart) && {
+      relationshipStart: storedStage(input.relationshipStart),
+    }),
+    ...(given(input.relationshipEvolves) && {
+      relationshipEvolves: input.relationshipEvolves,
+    }),
     ...(input.age !== undefined && { age: input.age }),
     ...(input.greeting !== undefined && {
       greeting: textOrNull(input.greeting),

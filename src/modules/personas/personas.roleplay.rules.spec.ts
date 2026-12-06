@@ -308,14 +308,16 @@ describe("isRoleplay and the block", () => {
   });
 
   test("actions and thoughts never address the member as you", () => {
-    expect(ROLEPLAY_BLOCK).toContain("never as \"you\" (no tu, no vous)");
+    expect(ROLEPLAY_BLOCK).toContain('never as "you" (no tu, no vous)');
     expect(ROLEPLAY_BLOCK).toContain(
-      "the third person for {{user}} (by name, or he or she), never \"you\"",
+      'the third person for {{user}} (by name, or he or she), never "you"',
     );
-    expect(ROLEPLAY_BLOCK).toContain("Speech still addresses {{user}} directly");
+    expect(ROLEPLAY_BLOCK).toContain(
+      "Speech still addresses {{user}} directly",
+    );
     expect(roleplayReminder(false)).toContain("never tu or vous");
     expect(roleplayReminder(false)).toContain(
-      "{{user}} in the third person, never \"you\"",
+      '{{user}} in the third person, never "you"',
     );
   });
 
