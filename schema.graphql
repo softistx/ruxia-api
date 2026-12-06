@@ -157,6 +157,56 @@ input AdminSettingsInput {
   purgeDelayDays: Int @constraint(min: 7, max: 365)
 }
 
+"""A short summary of what the reader missed in a conversation."""
+type AiCatchUp {
+  """The decisions, questions and mentions, in the order they came."""
+  items: [AiCatchUpItem!]!
+  """How many of them were left out (a sender refused the processing)."""
+  skipped: Int!
+  """At most three sentences; empty when there is nothing to summarise."""
+  summary: String!
+  """
+  The unread messages of the main list that were looked at (at most 150).
+  """
+  unreadCount: Int!
+}
+
+"""A point of a catch-up, with the message it comes from."""
+type AiCatchUpItem {
+  """What kind of point it is."""
+  kind: CatchUpKind!
+  """The message to jump to."""
+  messageId: ID!
+  """What it says, in the reader's language."""
+  text: String!
+}
+
+"""A member's choices for the AI helpers of the messaging."""
+type AiSettings {
+  """
+  Whether the member's own messages may be summarised and translated for the others (on until changed).
+  """
+  allowProcessing: Boolean!
+  """The conversations translated automatically."""
+  autoTranslate: [ID!]!
+  """
+  The language messages are translated into; null: the interface's language.
+  """
+  language: String
+}
+
+"""A message in a language."""
+type AiTranslation {
+  """The language it was translated into."""
+  language: String!
+  """The message translated."""
+  messageId: ID!
+  """What came of the translation."""
+  status: TranslationStatus!
+  """The translation; null unless TRANSLATED or SAME."""
+  text: String
+}
+
 """
 A document a model made in a conversation (spec 4.11). Only its owner reads it:
 another member gets `artifacts.errors.not-found`, and so does the admin.
@@ -347,6 +397,16 @@ scalar CIDRv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4632")
 
 """An IPv6 block in CIDR notation, such as 2001:db8::/32."""
 scalar CIDRv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
+
+"""What a catch-up item is."""
+enum CatchUpKind {
+  """Something was decided."""
+  DECISION
+  """A message that names the reader."""
+  MENTION
+  """A question addressed to the reader."""
+  QUESTION
+}
 
 """
 A community of up to 500 members with text channels, in the member's list.
@@ -2178,6 +2238,15 @@ type Mutation {
     id: ID! @constraint(maxLength: 100)
   ): ID!
   """
+  Summarises what the viewer missed in a conversation (spends from their budget).
+  """
+  catchUp(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The summary's language; the viewer's setting by default."""
+    language: String @constraint(maxLength: 12)
+  ): AiCatchUp!
+  """
   Deletes every entry, facts and moments, the member has for a persona and answers how many.
   """
   clearMemory(
@@ -2999,6 +3068,15 @@ type Mutation {
     """The invitation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Invitation!
+  """The viewer's draft in another tone. Nothing is sent."""
+  rewriteDraft(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The text the viewer wrote."""
+    draft: String! @constraint(maxLength: 2000)
+    """The tone to rewrite it in."""
+    tone: RewriteTone!
+  ): String!
   """
   Sends a text message, optionally an answer to another. 403 `social.errors.not-friends`, 404 `social.errors.not-found` or `social.errors.message-not-found`, 422 `social.errors.empty-message`.
   """
@@ -3076,6 +3154,13 @@ type Mutation {
     """A message of the branch to show."""
     messageId: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """Turns the automatic translation of a conversation on or off."""
+  setAutoTranslate(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """True to translate it automatically."""
+    on: Boolean!
+  ): AiSettings!
   """
   Promotes a member to moderator or demotes them (the owner). 403 `social.errors.not-owner`.
   """
@@ -3339,6 +3424,13 @@ type Mutation {
     """The browser's subscription."""
     subscription: PushSubscriptionInput!
   ): PushDevice!
+  """Two or three replies the viewer could send. Nothing is sent."""
+  suggestReplies(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The target language; the viewer's setting by default."""
+    language: String @constraint(maxLength: 12)
+  ): [String!]!
   """
   Connects to a server, enabled or not, and lists all its tools (10 seconds).
   Administrators only. A failure to connect is the answer, not an error.
@@ -3360,6 +3452,17 @@ type Mutation {
     """The media key the upload answered."""
     mediaKey: String! @constraint(maxLength: 64)
   ): Transcription!
+  """
+  Translates up to 40 messages of a conversation; a cached translation is free.
+  """
+  translateMessages(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The target language; the viewer's setting by default."""
+    language: String @constraint(maxLength: 12)
+    """The messages to translate."""
+    messageIds: [ID!]! @constraint(maxItems: 40, maxLength: 40)
+  ): [AiTranslation!]!
   """Unblocks a member and answers their id."""
   unblockMember(
     """The member's id."""
@@ -3379,6 +3482,15 @@ type Mutation {
     """The fields to change; a field left out stays."""
     input: AdminSettingsInput!
   ): AdminSettings!
+  """
+  Changes the AI helper choices; a missing one is left as is, a blank language goes back to the interface's.
+  """
+  updateAiSettings(
+    """Whether the viewer's messages may be processed."""
+    allowProcessing: Boolean
+    """A language tag such as fr or pt-BR."""
+    language: String @constraint(maxLength: 12)
+  ): AiSettings!
   """
   Changes the Cercle (its owner); 18+ never turns off. 403 `social.errors.not-owner`.
   """
@@ -4288,6 +4400,8 @@ an unauthenticated call is 401 `auth.errors.unauthenticated`.
 type Query {
   """The team's default settings. Administrators only."""
   adminSettings: AdminSettings!
+  """The viewer's choices for the AI helpers."""
+  aiSettings: AiSettings!
   """
   One of the member's artifacts, with its versions. 404
   `artifacts.errors.not-found` for any other, or one of a deleted conversation.
@@ -4830,6 +4944,16 @@ enum ReportStatus {
   SUSPENDED
 }
 
+"""How a draft is rewritten."""
+enum RewriteTone {
+  """Funnier."""
+  FUNNIER
+  """Shorter."""
+  SHORTER
+  """Warmer and kinder."""
+  WARMER
+}
+
 """
 A member's role (CONTEXT.md "Role"): an administrator manages the members and
 the invitations; a member uses the app. One role per account.
@@ -4987,6 +5111,18 @@ type Transcription {
   language: String
   """The transcribed text, trimmed. Empty when the clip holds no speech."""
   text: String!
+}
+
+"""What came of translating a message."""
+enum TranslationStatus {
+  """Already in the language: the text is the original."""
+  SAME
+  """Its sender refused the processing (or it is kept out): not translated."""
+  SKIPPED
+  """Translated."""
+  TRANSLATED
+  """No text to translate, or no answer from the model."""
+  UNAVAILABLE
 }
 
 """A ULID: 26 characters of Crockford base32."""

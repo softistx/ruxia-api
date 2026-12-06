@@ -88,6 +88,9 @@ describe("social errors", () => {
       "social.errors.last-channel",
       "social.errors.invalid-decision",
       "social.errors.already-reported",
+      "social.errors.ai-unavailable",
+      "social.errors.ai-budget",
+      "social.errors.invalid-language",
     ]);
   });
 });

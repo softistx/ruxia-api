@@ -193,6 +193,8 @@ export async function clearSocial() {
     appMongo.db.directConversations.raw.deleteMany({}),
     appMongo.db.directMessages.raw.deleteMany({}),
     appMongo.db.presenceSettings.raw.deleteMany({}),
+    appMongo.db.aiSettings.raw.deleteMany({}),
+    appMongo.db.messageTranslations.raw.deleteMany({}),
     appMongo.db.groups.raw.deleteMany({}),
     appMongo.db.groupMemories.raw.deleteMany({}),
     appMongo.db.cercles.raw.deleteMany({}),

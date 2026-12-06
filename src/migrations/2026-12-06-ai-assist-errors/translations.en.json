@@ -1,0 +1,5 @@
+{
+  "social.errors.ai-unavailable": "The assistant is not available right now: try again in a moment.",
+  "social.errors.ai-budget": "You have used this month's budget for the assistant.",
+  "social.errors.invalid-language": "This language is not valid."
+}

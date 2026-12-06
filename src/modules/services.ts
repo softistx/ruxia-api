@@ -117,6 +117,8 @@ export function services(deps: ServiceDeps) {
     reports: social.reports,
     groupMessages: social.groupMessages,
     groupPersonas: social.groupPersonas,
+    aiSettings: social.aiSettings,
+    aiAssist: social.aiAssist,
     presence: social.presence,
     directEvents: social.directEvents,
     artifacts,

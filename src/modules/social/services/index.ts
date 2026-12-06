@@ -1,3 +1,6 @@
+export * from "./ai-assist.service";
+export * from "./ai-runner.service";
+export * from "./ai-settings.service";
 export * from "./blocks.service";
 export * from "./cercles.service";
 export * from "./direct.service";

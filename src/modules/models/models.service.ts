@@ -206,6 +206,25 @@ export class ModelsService {
     );
   }
 
+  // The enabled models the AI helpers of the messaging may use: the ones on
+  // the team's own server (Ollama), then Claude Haiku, each in catalogue order.
+  // The caller leaves Claude out for an 18+ space.
+  async assistCandidates(): Promise<{
+    local: ModelDocument[];
+    claude: ModelDocument[];
+  }> {
+    const found = (
+      await this.mongo.db.models.findMany({ filter: { enabled: true } })
+    ).sort(inCatalogueOrder);
+    return {
+      local: found.filter((model) => model.provider === "ollama"),
+      claude: found.filter(
+        (model) =>
+          model.provider === "anthropic" && /haiku/i.test(String(model._id)),
+      ),
+    };
+  }
+
   // The model, or `not-found` for an id the catalogue lacks and `disabled` for
   // one an administrator has not enabled: what the team's default model must
   // be. Availability is not asked.
