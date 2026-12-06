@@ -71,7 +71,7 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
     const [cercleId, channelId] = ref.split("/");
     return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
   }
-  if (type === "report-decided") return "/inbox";
+  if (type === "report-decided") return "/";
   return "/contacts";
 }
 

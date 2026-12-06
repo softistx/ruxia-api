@@ -45,7 +45,7 @@ describe("render", () => {
 
   test("a Cercle mention opens its channel, a decided report the inbox", async () => {
     expect(hrefOf("cercle-mention", "c1/ch1")).toBe("/c/c1/ch1");
-    expect(hrefOf("report-decided", "r1")).toBe("/inbox");
+    expect(hrefOf("report-decided", "r1")).toBe("/");
     const mention = await render(
       notice("cercle-mention", "c1/ch1"),
       ctx("inApp", true, "en"),
@@ -54,7 +54,7 @@ describe("render", () => {
     expect(
       (await render(notice("report-decided", "r1"), ctx("inApp", true, "en")))
         .href,
-    ).toBe("/inbox");
+    ).toBe("/");
   });
 
   test("a notice opens its thread or the contacts", () => {
