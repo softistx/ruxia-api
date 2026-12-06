@@ -1,0 +1,31 @@
+import type { DirectEvents } from "./direct.events";
+
+// What the direct messages take of the others, passed explicitly (never
+// defaulted).
+export interface DirectPorts {
+  // Seals and opens a text stored at rest, bound to the id of its row.
+  seal: (id: string, text: string) => string;
+  unseal: (id: string, sealed: string) => string | null;
+  // The live events of each member (one stream per member).
+  events: DirectEvents;
+  // The voice clips a member uploaded: read and claimed once, given to the
+  // conversation, or given back.
+  voice: {
+    read: (
+      ownerId: string,
+      key: string,
+    ) => Promise<{ bytes: Uint8Array; type: string } | undefined>;
+    adopt: (
+      ownerId: string,
+      key: string,
+      conversationId: string,
+    ) => Promise<void>;
+    release: (ownerId: string, key: string) => Promise<void>;
+    // The text of the audio, null when no speech server answers.
+    transcribe: (audio: {
+      bytes: Uint8Array;
+      type: string;
+    }) => Promise<string | null>;
+  };
+  now: () => Date;
+}

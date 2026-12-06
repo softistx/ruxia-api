@@ -1,0 +1,9 @@
+{
+  "social.errors.not-friends": "Vous ne pouvez écrire qu'à vos amis.",
+  "social.errors.message-not-found": "Ce message est introuvable.",
+  "social.errors.empty-message": "Écrivez un message (4 000 caractères au plus).",
+  "social.errors.invalid-emoji": "Cette réaction n'est pas disponible.",
+  "social.errors.not-editable": "Vous ne pouvez pas modifier ce message.",
+  "social.errors.pins-full": "Cette conversation a déjà {max, plural, one {# message épinglé} other {# messages épinglés}} : retirez-en un d'abord.",
+  "social.errors.voice-unavailable": "Ce message vocal n'a pas pu être envoyé : enregistrez-le de nouveau."
+}

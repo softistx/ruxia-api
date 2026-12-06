@@ -152,4 +152,27 @@ describe("VoiceClips", () => {
     await kit.service.sweepAll(100);
     expect(await kit.service.mayRead(owner, key("k-all-3"))).toBe(false);
   });
+
+  test("an adopted clip is readable by the conversation's members only, and kept", async () => {
+    const conversationId = `spec-direct-${crypto.randomUUID()}`;
+    const third = "00000000-0000-7000-8000-0000000000c3";
+    await appMongo
+      .as(owner)
+      .db.directConversations.upsert(
+        { _id: conversationId },
+        { memberIds: [owner, other] },
+      );
+    const kit = clips(() => new Date(Date.now() + CLIP_TTL_MS + 1000));
+    await stored(kit, owner, key("k-adopted"));
+    await kit.service.adopt(owner, key("k-adopted"), conversationId);
+    expect(await kit.service.mayRead(other, key("k-adopted"))).toBe(true);
+    expect(await kit.service.mayRead(third, key("k-adopted"))).toBe(false);
+    // Out of the quota and of the purge.
+    expect(await kit.service.count(owner)).toBe(0);
+    await kit.service.sweepAll(10_000);
+    expect(await kit.service.mayRead(other, key("k-adopted"))).toBe(true);
+    await appMongo.db.directConversations.raw.deleteOne({
+      _id: conversationId,
+    });
+  });
 });

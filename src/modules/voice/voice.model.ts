@@ -17,6 +17,9 @@ export const voiceClips = defineCollection({
     bytes: z.number().int().min(0),
     // Set while a `transcribe` holds the clip (see `VoiceClips.read`).
     claimedAt: z.date().optional(),
+    // Set when a direct message adopted the clip: both members of that
+    // conversation may play it, and no sweep or quota touches it.
+    directConversationId: z.string().optional(),
   }),
   timestamps: true,
   actors,

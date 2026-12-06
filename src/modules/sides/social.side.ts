@@ -1,14 +1,18 @@
 import { appMongo } from "../../config/db";
+import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
 import type { MembersService } from "../members";
 import {
   BlocksService,
+  DirectService,
   FriendLinksService,
   FriendsService,
+  PresenceService,
   ProfilesService,
   SocialGraph,
 } from "../social/services";
-import type { ServiceDeps } from "./deps";
+import { clipsOf, speechToText } from "../voice";
+import { type ServiceDeps, statusWarning } from "./deps";
 
 // The profiles, friends, blocks and friend links.
 export function socialSide(
@@ -22,7 +26,51 @@ export function socialSide(
   };
   const graph = new SocialGraph(appMongo, ports);
   const friends = new FriendsService(appMongo, graph, ports, deps.viewer);
+  const presence = new PresenceService(
+    appMongo,
+    { now: deps.now, events: deps.directEvents },
+    deps.viewer,
+  );
+  const clips = clipsOf(
+    deps.media,
+    (message) => statusWarning("voice", message),
+    deps.now,
+  );
+  const speech = speechToText({
+    clips,
+    voice: deps.voice,
+    throttle: shared.throttle,
+    viewer: deps.viewer,
+    signal: deps.request.signal,
+  });
+  const direct = new DirectService(
+    appMongo,
+    graph,
+    presence,
+    {
+      seal: directSealer.seal,
+      unseal: directSealer.unseal,
+      events: deps.directEvents,
+      voice: {
+        read: (ownerId, key) => clips.read(ownerId, key),
+        adopt: (ownerId, key, conversationId) =>
+          clips.adopt(ownerId, key, conversationId),
+        release: (ownerId, key) => clips.release(ownerId, key),
+        // No speech server, or no words heard: the clip is sent without text.
+        transcribe: async (audio) =>
+          speech.transcribeAudio(audio).then(
+            (heard) => heard.text,
+            () => null,
+          ),
+      },
+      now: deps.now,
+    },
+    deps.viewer,
+  );
   return {
+    direct,
+    presence,
+    directEvents: deps.directEvents,
     profiles: new ProfilesService(appMongo, graph, ports, deps.viewer),
     friends,
     blocks: new BlocksService(appMongo, graph, ports, deps.viewer),

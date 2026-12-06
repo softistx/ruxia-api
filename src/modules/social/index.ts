@@ -1,3 +1,7 @@
+export * from "./direct.events";
+export * from "./direct.integrity";
+export * from "./direct.rules";
+export * from "./direct.utils";
 export * from "./models";
 export * from "./services";
 export * from "./social.errors";

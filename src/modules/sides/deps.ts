@@ -15,6 +15,7 @@ import type { McpConnector } from "../mcp-servers";
 import { oncePerMinute, type StatusStore } from "../models";
 import type { AvatarMaturity } from "../personas";
 import type { IndexQueue, ProjectEmbedder, VectorIndex } from "../projects";
+import type { DirectEvents } from "../social";
 import type { VoicePorts } from "../voice";
 
 // One logger for every request: a down status store is said once a minute.
@@ -49,6 +50,8 @@ export type ServiceDeps = {
   voice: VoicePorts;
   // What Clavix says of a user (its address, proved or not, and its name).
   clavixUsers: ClavixUsers;
+  // The direct messages' live events (Redis, or this process).
+  directEvents: DirectEvents;
   now: () => Date;
 };
 

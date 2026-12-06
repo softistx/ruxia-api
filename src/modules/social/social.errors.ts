@@ -1,6 +1,7 @@
 import { defineCodes } from "../../i18n/define-codes";
 import { Throttled } from "../../limits/ports";
 import { fail, retryParams } from "../../shared/errors";
+import { PINS_MAX } from "./direct.rules";
 
 // The module's refusals (CONTEXT.md lists their codes). `not-found` covers an
 // unknown pseudo, a member who blocked the viewer (or whom the viewer blocked)
@@ -15,6 +16,13 @@ export const codes = defineCodes("social", [
   "invalid-link",
   "too-many-actions",
   "invalid-cursor",
+  "not-friends",
+  "message-not-found",
+  "empty-message",
+  "invalid-emoji",
+  "not-editable",
+  "pins-full",
+  "voice-unavailable",
 ]);
 
 export const notFound = () => fail("social.errors.not-found", { status: 404 });
@@ -66,3 +74,28 @@ export async function limitedSocial(limit: () => Promise<void>) {
     throw error;
   }
 }
+
+// A direct message to someone who is not (or no longer) a friend, or who
+// blocked the viewer: they look alike.
+export const notFriends = () =>
+  fail("social.errors.not-friends", { status: 403 });
+
+export const messageNotFound = () =>
+  fail("social.errors.message-not-found", { status: 404 });
+
+export const emptyMessage = () =>
+  fail("social.errors.empty-message", { status: 422, field: "body" });
+
+export const invalidEmoji = () =>
+  fail("social.errors.invalid-emoji", { status: 422, field: "emoji" });
+
+// Editing a message that is not the viewer's, deleted or a voice message.
+export const notEditable = () =>
+  fail("social.errors.not-editable", { status: 409 });
+
+export const pinsFull = () =>
+  fail("social.errors.pins-full", { status: 409, params: { max: PINS_MAX } });
+
+// A voice message whose clip is unknown, too long or not the viewer's.
+export const voiceUnavailable = () =>
+  fail("social.errors.voice-unavailable", { status: 422 });

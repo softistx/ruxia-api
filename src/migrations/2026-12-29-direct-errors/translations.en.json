@@ -1,0 +1,9 @@
+{
+  "social.errors.not-friends": "You can only write to your friends.",
+  "social.errors.message-not-found": "This message could not be found.",
+  "social.errors.empty-message": "Write a message (4,000 characters at most).",
+  "social.errors.invalid-emoji": "This reaction is not available.",
+  "social.errors.not-editable": "You cannot edit this message.",
+  "social.errors.pins-full": "This conversation already has {max, plural, one {# pinned message} other {# pinned messages}}: unpin one first.",
+  "social.errors.voice-unavailable": "This voice message could not be sent: record it again."
+}

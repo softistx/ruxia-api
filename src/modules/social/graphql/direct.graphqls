@@ -1,0 +1,249 @@
+"What a direct message holds."
+enum DirectMessageKind {
+  "Text."
+  TEXT
+  "A voice message, with its transcript when there is one."
+  VOICE
+}
+
+"How long a ghost mode lasts."
+enum GhostMode {
+  "Not hidden."
+  OFF
+  "Hidden for one hour."
+  HOUR
+  "Hidden until the member turns it off."
+  UNTIL_OFF
+}
+
+"A reaction on a message, grouped by emoji."
+type DirectReaction {
+  "The emoji."
+  emoji: String!
+  "How many members reacted with it."
+  count: Int!
+  "Whether the viewer did."
+  mine: Boolean!
+}
+
+"The message a message answers."
+type DirectReply {
+  "The message's id."
+  id: ID!
+  "Who wrote it."
+  senderId: ID!
+  "Text or voice."
+  kind: DirectMessageKind!
+  "Its text (the transcript of a voice message); empty when deleted."
+  text: String!
+  "Whether it was deleted."
+  deleted: Boolean!
+}
+
+"A message of a direct conversation."
+type DirectMessage {
+  "The message's id."
+  id: ID!
+  "Its conversation."
+  conversationId: ID!
+  "Who wrote it."
+  senderId: ID!
+  "Whether the viewer wrote it."
+  mine: Boolean!
+  "Text or voice."
+  kind: DirectMessageKind!
+  "The text; empty for a voice message or a deleted one."
+  text: String!
+  "The message this one answers; null when none."
+  replyTo: DirectReply
+  "The reactions."
+  reactions: [DirectReaction!]!
+  "When it was last edited; null when never."
+  editedAt: DateTime
+  "Whether its author deleted it (the text is gone)."
+  deleted: Boolean!
+  "Whether it is pinned in the conversation."
+  pinned: Boolean!
+  "When it was sent."
+  createdAt: DateTime!
+  "A voice message's media key in `voice-clips` (read through `/media/voice-clips/<key>`); null otherwise."
+  voiceKey: String
+  "A voice message's length in seconds."
+  voiceSeconds: Int
+  "A voice message's transcript; null when none."
+  transcript: String
+  "On the viewer's own message: whether the other member read it, shown only when both show read receipts."
+  readByOther: Boolean!
+}
+
+"A page of a thread."
+type DirectMessagePage {
+  "The messages, the oldest of the page first."
+  messages: [DirectMessage!]!
+  "Whether older messages exist: ask again with `before` set to the first one's id."
+  hasMore: Boolean!
+}
+
+"A one-to-one conversation with a friend, in the member's inbox beside the persona conversations."
+type DirectConversation {
+  "The conversation's id."
+  id: ID!
+  "The other member."
+  member: Profile!
+  "The last message; null for a new conversation."
+  lastMessage: DirectMessage
+  "When the last message was sent; null for a new conversation."
+  lastMessageAt: DateTime
+  "How many messages the member has not read."
+  unreadCount: Int!
+  "Whether the other member is online; false when they or the viewer hide presence."
+  online: Boolean!
+  "When the other member was last seen; null when hidden or never."
+  lastSeenAt: DateTime
+  "Whether the member may send (the two are still friends)."
+  canSend: Boolean!
+}
+
+"What a friend's presence looks like to the viewer (reciprocal)."
+type FriendPresence {
+  "The friend's id."
+  memberId: ID!
+  "Whether they are online."
+  online: Boolean!
+  "When they were last seen; null when hidden."
+  lastSeenAt: DateTime
+}
+
+"The member's privacy choices for presence, typing and read receipts."
+type PresenceSettings {
+  "Show online status and last seen (and see the others', when they show theirs)."
+  showPresence: Boolean!
+  "Show the typing indicator (and see the others')."
+  showTyping: Boolean!
+  "Show read receipts (and see the others')."
+  showReceipts: Boolean!
+  "Whether ghost mode is on now (the three above are then off for the others)."
+  ghost: Boolean!
+  "When ghost mode ends; null when it lasts until turned off or is off."
+  ghostUntil: DateTime
+}
+
+extend type Query {
+  "The member's direct conversations, the latest activity first, at most 200. A pair where one blocked the other is left out."
+  directConversations: [DirectConversation!]!
+
+  "One direct conversation. 404 `social.errors.not-found` for one that is not the viewer's."
+  directConversation(
+    "The conversation's id."
+    id: ID! @constraint(maxLength: 80)
+  ): DirectConversation!
+
+  "A page of a thread, the oldest first. 404 `social.errors.not-found`."
+  directMessages(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+    "How many messages, at most 100."
+    first: Int = 30 @constraint(min: 1, max: 100)
+    "The id of the oldest message already shown."
+    before: ID @constraint(maxLength: 40)
+  ): DirectMessagePage!
+
+  "The pinned messages of a conversation, newest first, at most 20."
+  directPinned(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+  ): [DirectMessage!]!
+
+  "What the member sees of their friends' presence: only those who show it while the member does too."
+  friendsPresence: [FriendPresence!]!
+
+  "The member's own presence settings."
+  presenceSettings: PresenceSettings!
+}
+
+extend type Mutation {
+  "Opens (or creates) the conversation with a friend. 403 `social.errors.not-friends`, 400 `social.errors.self`, 409 `social.errors.profile-required`."
+  openDirectConversation(
+    "The friend's member id."
+    memberId: ID! @constraint(maxLength: 64)
+  ): DirectConversation!
+
+  "Sends a text message, optionally an answer to another. 403 `social.errors.not-friends`, 404 `social.errors.not-found` or `social.errors.message-not-found`, 422 `social.errors.empty-message`."
+  sendDirectMessage(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+    "The text, up to 4000 characters."
+    body: String! @constraint(maxLength: 4000)
+    "The message answered."
+    replyToId: ID @constraint(maxLength: 40)
+  ): DirectMessage!
+
+  "Sends a voice message from a `voice-clips` upload of the member (webm, ogg, mp4, mpeg or wav). The clip is given to the conversation so both read it. 422 `social.errors.voice-unavailable`."
+  sendDirectVoice(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+    "The media key the upload answered."
+    clipKey: String! @constraint(maxLength: 64)
+    "Its length in seconds, up to 300."
+    seconds: Int! @constraint(min: 0, max: 300)
+    "The message answered."
+    replyToId: ID @constraint(maxLength: 40)
+  ): DirectMessage!
+
+  "Edits the member's own text message. 409 `social.errors.not-editable`, 422 `social.errors.empty-message`."
+  editDirectMessage(
+    "The message's id."
+    id: ID! @constraint(maxLength: 40)
+    "The new text."
+    body: String! @constraint(maxLength: 4000)
+  ): DirectMessage!
+
+  "Deletes the member's own message (the row stays, its text and clip are removed). 409 `social.errors.not-editable`."
+  deleteDirectMessage(
+    "The message's id."
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
+
+  "Reacts with an emoji of the set (the same emoji again removes it; null removes the member's reaction). 422 `social.errors.invalid-emoji`."
+  reactToDirectMessage(
+    "The message's id."
+    id: ID! @constraint(maxLength: 40)
+    "👍 ❤️ 😂 😮 😢 🙏, or null."
+    emoji: String @constraint(maxLength: 16)
+  ): DirectMessage!
+
+  "Pins or unpins a message for both members, 20 at most. 409 `social.errors.pins-full`."
+  pinDirectMessage(
+    "The message's id."
+    id: ID! @constraint(maxLength: 40)
+    "Pin or unpin."
+    pinned: Boolean!
+  ): DirectMessage!
+
+  "Marks the conversation read up to now."
+  markDirectRead(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+  ): DirectConversation!
+
+  "Tells the other member the viewer is typing or stopped; nothing is stored. Answers true."
+  setDirectTyping(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+    "Started or stopped."
+    on: Boolean!
+  ): Boolean!
+
+  "Changes the presence, typing and read-receipt choices; a missing one is left as is."
+  updatePresenceSettings(
+    "Show online status and last seen."
+    showPresence: Boolean
+    "Show the typing indicator."
+    showTyping: Boolean
+    "Show read receipts."
+    showReceipts: Boolean
+  ): PresenceSettings!
+
+  "Turns ghost mode on (one hour or until turned off) or off."
+  setGhostMode("The duration." mode: GhostMode!): PresenceSettings!
+}
