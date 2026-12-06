@@ -16,6 +16,9 @@ export type ProfileView = {
   handle: string | null;
   name: string;
   bio: string;
+  // The picture at Clavix: only for the viewer and their friends (and the
+  // other side of a direct conversation); null otherwise.
+  pictureUrl: string | null;
   relationship: FriendState;
   // The pending request between the two, to answer or cancel it.
   requestId: string | null;

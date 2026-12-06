@@ -156,7 +156,7 @@ export class DirectService {
     convs.sort((a, b) => (order.get(a._id) ?? 0) - (order.get(b._id) ?? 0));
     const others = convs.map((c) => this.otherOf(c));
     const [cards, visibility, lastMessages, friends] = await Promise.all([
-      this.graph.cards(me, others),
+      this.graph.cards(me, others, undefined, "participants"),
       this.presence.visibilityOf([me, ...others]),
       this.messagesByIds(
         convs.flatMap((c) => (c.lastMessageId ? [c.lastMessageId] : [])),
@@ -205,6 +205,7 @@ export class DirectService {
         online: shown && isOnline(theirs.lastSeenAt, now),
         lastSeenAt: shown ? theirs.lastSeenAt : null,
         canSend: friendIds.has(pairKey(me, other)),
+        muted: conv.mutedBy.includes(me),
       });
     }
     return views;
@@ -430,6 +431,12 @@ export class DirectService {
         lastMessageAt: now,
         lastMessageId: String(message._id),
       });
+    await this.ports.notices.publish({
+      type: "direct-message",
+      to: other,
+      from: me,
+      conversationId: conv._id,
+    });
     await this.emit(conv.memberIds, {
       type: "message",
       conversationId: conv._id,
@@ -561,6 +568,19 @@ export class DirectService {
         at: now.toISOString(),
       });
     }
+    return this.view(conv._id);
+  }
+
+  // Mutes or unmutes the thread for the viewer alone.
+  async mute(conversationId: string, muted: boolean) {
+    const { conv } = await this.conversation(conversationId);
+    const me = this.actor;
+    await this.mongo
+      .as(me)
+      .db.directConversations.update(
+        conv._id,
+        muted ? { $addToSet: { mutedBy: me } } : { $pull: { mutedBy: me } },
+      );
     return this.view(conv._id);
   }
 

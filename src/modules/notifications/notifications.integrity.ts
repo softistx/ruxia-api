@@ -1,0 +1,26 @@
+// What the other modules ask of the notices: one event, described by ids. The
+// publisher decides whether it becomes a notice (a member who is online, a
+// muted conversation and a blocked pair get none) and never throws: a failed
+// notice must not fail the action that caused it.
+export type NoticeEvent =
+  | {
+      type: "direct-message";
+      to: string;
+      from: string;
+      conversationId: string;
+    }
+  | { type: "friend-request"; to: string; from: string }
+  | { type: "friend-accepted"; to: string; from: string }
+  | { type: "invitation-accepted"; to: string; from: string };
+
+export interface NoticePort {
+  publish: (event: NoticeEvent) => Promise<void>;
+}
+
+// What the notices take of the others, passed explicitly (never defaulted).
+export interface NotificationsPorts {
+  // The Clavix issuer: with the member's id, the recipient of a notice.
+  iss: string;
+  now: () => Date;
+  log: (message: string) => void;
+}

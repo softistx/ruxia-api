@@ -37,6 +37,9 @@
         "@softistx/mail": "^1.8.1",
         "@softistx/mail-smtp": "^1.2.2",
         "@softistx/mongo": "^0.33.0",
+        "@softistx/notify": "0.1.0",
+        "@softistx/notify-mongo": "0.1.0",
+        "@softistx/push": "0.1.0",
         "@softistx/redis": "^0.24.2",
         "@softistx/s3": "^0.13.2",
         "@softistx/telemetry": "^0.5.1",
@@ -367,6 +370,12 @@
     "@softistx/mail-smtp": ["@softistx/mail-smtp@1.2.2", "", { "peerDependencies": { "@softistx/mail": "^1.8.1", "nodemailer": ">=7.0.0 <11", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-MBD7SmhVItqxerPXfSsJxAp7sTjJDvweqEQGzJ5mOBov4QJM9mHN5HfzzFEyle73wf//1CnbzoL3H+IfPWinUg=="],
 
     "@softistx/mongo": ["@softistx/mongo@0.33.0", "", { "peerDependencies": { "mongodb": ">=7.6.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-/YSZBtRQgqEMT6Pfqn5lqWahg1fgVKNfLUJPsABdEgTw1CrDj6EX1dHN9O57UrM3R5lLBcTazXb/vvlRsp/9Cw=="],
+
+    "@softistx/notify": ["@softistx/notify@0.1.0", "", { "peerDependencies": { "@softistx/redis": ">=0.24.0 <1", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/redis", "zod"] }, "sha512-Fsvt0GaWcObpAHbjlZ6ZcqhDoojXsTYBKYYaFBILmFw8ndUXBI2p3AKD3Yjf+U+gAh/HBVpzW6V/iE7Sw84f8w=="],
+
+    "@softistx/notify-mongo": ["@softistx/notify-mongo@0.1.0", "", { "peerDependencies": { "@softistx/mongo": ">=0.27.0 <1", "@softistx/notify": "^0.1.0", "mongodb": ">=7.0.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-YtG7uvnDRq2D9LtoXEq4P1lkCdRMKv2VbIXJ+1oYwxW9YbH9SDG4edctcHC/YQy276j788jaNN5m2eO6xVkUOg=="],
+
+    "@softistx/push": ["@softistx/push@0.1.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "bin": { "push-keys": "dist/cli/main.js" } }, "sha512-HJfsbK3Zs+L5T3MpJDJYiU/mUx0aoZGot/9kPSnkyEqYqRycsr5OaMQza0V5BDxJ5qLLxdnWjnFCGVfqR2/biw=="],
 
     "@softistx/redis": ["@softistx/redis@0.24.2", "", { "peerDependencies": { "redis-memory-server": ">=0.17.1 <0.18", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["redis-memory-server"] }, "sha512-amXXr+a0/25byHeubuKE2TQ64gwf1+DTCZLXYHCRz5ZYEIHUg59nIBFwuG2o2OR1W3PpCuEVHE4sVYaZB9EI9w=="],
 

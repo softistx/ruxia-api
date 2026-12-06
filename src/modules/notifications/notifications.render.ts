@@ -1,0 +1,76 @@
+import type { Render } from "@softistx/notify";
+import type { NoticeType } from "./notifications.catalogue";
+
+type Locale = "fr" | "en";
+
+// The words of each notice. `name` is the sender's name when the channel may
+// show it. A direct message never carries its text: the notice names the
+// sender at most (the thread holds the words, sealed at rest).
+const words = {
+  fr: {
+    generic: "Vous avez une notification",
+    "direct-message": (name: string | null) =>
+      name === null ? "Nouveau message" : `Nouveau message de ${name}`,
+    "friend-request": (name: string | null) =>
+      name === null ? "Nouvelle demande d'ami" : `${name} veut être votre ami`,
+    "friend-accepted": (name: string | null) =>
+      name === null
+        ? "Une demande d'ami a été acceptée"
+        : `${name} a accepté votre demande`,
+    "invitation-accepted": (name: string | null) =>
+      name === null
+        ? "Une invitation a été acceptée"
+        : `${name} a rejoint Ruxia grâce à vous`,
+  },
+  en: {
+    generic: "You have a notification",
+    "direct-message": (name: string | null) =>
+      name === null ? "New message" : `New message from ${name}`,
+    "friend-request": (name: string | null) =>
+      name === null ? "New friend request" : `${name} wants to be friends`,
+    "friend-accepted": (name: string | null) =>
+      name === null
+        ? "A friend request was accepted"
+        : `${name} accepted your request`,
+    "invitation-accepted": (name: string | null) =>
+      name === null
+        ? "An invitation was accepted"
+        : `${name} joined Ruxia through you`,
+  },
+} as const;
+
+const localeOf = (value: string): Locale => (value === "en" ? "en" : "fr");
+
+// Where a notice opens, an app path: a thread, or the contacts.
+export function hrefOf(type: NoticeType, ref: string | null): string {
+  if (type === "direct-message" && ref) return `/d/${encodeURIComponent(ref)}`;
+  return "/contacts";
+}
+
+// The `render` of @softistx/notify. Without `preview` (a sensitive type, or a
+// member who turned previews off) a push or a mail words a generic title; the
+// in-app centre is the member's own screen and always names the sender.
+// The sender's name is read live from the members when it is worded (only
+// `fromId` is stored in a notice), never kept in the notice.
+export type NamesOf = (
+  ids: readonly string[],
+) => Promise<{ id: string; name: string }[]>;
+
+export const createRender =
+  (names: NamesOf): Render<NoticeType> =>
+  async (notice, context) => {
+    const text = words[localeOf(context.locale)];
+    const from = notice.data["fromId"];
+    const shownName =
+      typeof from === "string" && from !== ""
+        ? ((await names([from]))[0]?.name ?? "")
+        : "";
+    const name = shownName !== "" ? shownName : null;
+    const href = hrefOf(notice.type, notice.ref);
+    const shown = context.channel === "inApp" || context.preview;
+    if (!shown && notice.type === "direct-message") {
+      return { title: text["direct-message"](null), href };
+    }
+    if (!shown) return { title: text.generic, href };
+    return { title: text[notice.type](name), href };
+  };

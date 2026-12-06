@@ -16,6 +16,7 @@ import {
 import type { SocialPorts } from "../src/modules/social/social.integrity";
 import { type AuthApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
+import { recordedNotices } from "./notify";
 
 // The members' names read straight from the collection, as the real port does.
 export const memberNames: SocialPorts["names"] = async (ids) => {
@@ -24,6 +25,15 @@ export const memberNames: SocialPorts["names"] = async (ids) => {
   });
   const names = new Map(found.map((m) => [m._id, m.name]));
   return ids.map((id) => ({ id, name: names.get(id) ?? "" }));
+};
+
+// The picture URLs read straight from the collection, as the real port does.
+export const memberPictures: SocialPorts["pictures"] = async (ids) => {
+  const found = await appMongo.db.members.findMany({
+    filter: { _id: { $in: [...ids] } },
+  });
+  const urls = new Map(found.map((m) => [m._id, m.picture]));
+  return ids.map((id) => ({ id, url: urls.get(id) ?? null }));
 };
 
 // The social services of one signed-in member, over a real account. `limit`
@@ -38,6 +48,8 @@ export async function personOf(
     // Shared by the people of one spec, so that they hear each other.
     events?: DirectEvents;
     voice?: Partial<DirectPorts["voice"]>;
+    // Where the notices of the person's actions go (recorded by default).
+    notices?: SocialPorts["notices"];
   } = {},
 ) {
   const { name = "Ada", handle = null } = options;
@@ -45,7 +57,9 @@ export async function personOf(
   const viewer = await sessionViewer(kit, account.token);
   const ports: SocialPorts = {
     names: memberNames,
+    pictures: memberPictures,
     limit: options.limit ?? (() => async () => {}),
+    notices: options.notices ?? recordedNotices(),
     now: options.now ?? (() => kit.clock.now()),
   };
   const graph = new SocialGraph(appMongo, ports);
@@ -74,6 +88,7 @@ export async function personOf(
         transcribe: async () => "bonjour",
         ...options.voice,
       },
+      notices: ports.notices,
       now: ports.now,
     },
     viewer,

@@ -1,14 +1,18 @@
 import { ollamaStatus } from "@softistx/ai-ollama";
 import { syncMongoAdapter, syncMongoInvitations } from "@softistx/janus-mongo";
 import { MigrationLockedError } from "@softistx/mongo/migrations";
+import { startNotifyWorkers } from "@softistx/notify/redis";
+import { syncNoticeStore } from "@softistx/notify-mongo";
 import { app } from "./app";
 import { appMongo, databaseOf } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
 import { serverMedia } from "./config/media";
 import { ollamaFetch } from "./config/models";
+import { notifyQueues, serverNotify } from "./config/notify";
 import { redis, serverQueues, serverStatuses } from "./config/redis";
 import { serverVectors } from "./config/vectors";
+import { serverMailer } from "./mail/mailer";
 import { MigrationsOutOfSyncError } from "./migrations/status";
 import { TeamDefaults } from "./modules/admin";
 import { ArtifactsPurge } from "./modules/artifacts";
@@ -27,6 +31,7 @@ import {
   PROBE_INTERVAL_MS,
   PROBE_TIMEOUT_MS,
 } from "./modules/models";
+import { NoticesDigest } from "./modules/notifications";
 import {
   AVATAR_PURGE_INTERVAL_MS,
   AVATAR_UNLINKED_TTL_MS,
@@ -60,6 +65,7 @@ if (development) {
   await appMongo.sync();
   await syncMongoAdapter(databaseOf(appMongo));
   await syncMongoInvitations(databaseOf(appMongo));
+  await syncNoticeStore(databaseOf(appMongo));
   // The vector index needs MongoDB's search component (`mongot`, deploy/): a
   // development database without it only loses `search_project`.
   try {
@@ -210,6 +216,40 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     avatarsPurge.stop();
     projectsPurge.stop();
     void indexing.stop();
+  });
+}
+
+// The notices' delivery (in-app, Web Push) runs in the queues' workers, and the
+// 24-hour mail digest of the notices left unread: started here only, never by a
+// spec.
+const noticeWorkers = startNotifyWorkers(serverNotify, notifyQueues, {
+  concurrency: { deliver: 4, push: 4, mail: 1 },
+  onFailed: (failure) =>
+    console.warn(`notice ${failure.queue} job failed: ${failure.error.name}`),
+});
+const noticesDigest = new NoticesDigest({
+  mongo: appMongo,
+  db: databaseOf(appMongo),
+  notify: serverNotify,
+  mailer: serverMailer({
+    url: env.MAIL_URL,
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    user: env.SMTP_USER,
+    password: env.SMTP_PASSWORD,
+    tlsServername: env.SMTP_TLS_SERVERNAME,
+  }),
+  ticker: intervalTicker,
+  from: env.MAIL_FROM,
+  uiOrigin: env.UI_ORIGIN,
+  now: () => new Date(),
+  log: (message) => console.warn(message),
+});
+noticesDigest.start();
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    noticesDigest.stop();
+    void noticeWorkers.stop({ grace: 5_000 });
   });
 }
 

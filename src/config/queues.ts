@@ -1,3 +1,8 @@
+import {
+  notifyDeliverQueue,
+  notifyMailQueue,
+  notifyPushQueue,
+} from "@softistx/notify/redis";
 import { defineQueue } from "@softistx/redis";
 import { z } from "zod";
 
@@ -20,3 +25,9 @@ export const indexing = defineQueue({
   keepCompleted: { age: "10m", count: 100 },
   keepFailed: "7d",
 });
+
+// The notices' delivery (@softistx/notify): planning, one Web Push per device,
+// one mail per notice. Their definitions are the package's own.
+export const notifyDeliver = notifyDeliverQueue;
+export const notifyPush = notifyPushQueue;
+export const notifyMail = notifyMailQueue;

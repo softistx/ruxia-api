@@ -1,0 +1,6 @@
+{
+  "notifications.errors.push-unavailable": "Les notifications sur cet appareil ne sont pas encore disponibles. Réessayez plus tard.",
+  "notifications.errors.invalid-subscription": "Cet appareil n'a pas pu être enregistré pour les notifications.",
+  "notifications.errors.channel-locked": "Cette notification ne peut pas être désactivée.",
+  "notifications.errors.unknown-type": "Ce type de notification n'existe pas."
+}

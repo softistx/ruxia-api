@@ -1,4 +1,5 @@
 import { syncMongoAdapter, syncMongoInvitations } from "@softistx/janus-mongo";
+import { syncNoticeStore } from "@softistx/notify-mongo";
 import { appMongo, closeDatabases, databaseOf } from "../config/db";
 import { ensureVectorIndex } from "../modules/projects/projects.vector.mongo";
 
@@ -12,6 +13,8 @@ try {
   await syncMongoAdapter(databaseOf(appMongo));
   // Not part of syncMongoAdapter: the invitations are an opt-in port.
   await syncMongoInvitations(databaseOf(appMongo));
+  // The notices' own collections (@softistx/notify-mongo).
+  await syncNoticeStore(databaseOf(appMongo));
   // The vector search index of the chunks: created once, needs `mongot`
   // (deploy/docker-compose.yaml). A failure stops the step.
   const vectorIndex = await ensureVectorIndex(appMongo.db.chunks.raw);

@@ -9,6 +9,7 @@ import {
   janusGraxia,
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
+import type { Notify } from "@softistx/notify";
 import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
@@ -21,6 +22,7 @@ import { env } from "./config/env";
 import { serverMcp } from "./config/mcp";
 import { serverMedia } from "./config/media";
 import { serverModels } from "./config/models";
+import { issuer, serverNotify } from "./config/notify";
 import {
   redis,
   serverDirectEvents,
@@ -48,6 +50,7 @@ import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
 import { memberProfiler } from "./modules/members";
 import type { StatusStore } from "./modules/models";
+import type { NoticeType } from "./modules/notifications";
 import { AvatarsService } from "./modules/personas";
 import {
   DocumentFiles,
@@ -132,6 +135,8 @@ export type AppOptions = BaseOptions &
     clavixUsers?: ClavixUsers;
     // The direct messages' live events: `serverDirectEvents` by default.
     directEvents?: DirectEvents;
+    // The notices' delivery: `serverNotify` by default.
+    notify?: Notify<NoticeType>;
     // Clavix's signed events (a member's name or picture changed): the route
     // exists when `CLAVIX_WEBHOOK_SECRET_FILE` is set; a spec gives its own.
     clavixWebhooks?: ClavixWebhooks;
@@ -185,6 +190,8 @@ export function createApp(options: AppOptions = {}) {
     voice,
     clavixUsers,
     directEvents,
+    notify: options.notify ?? serverNotify,
+    noticeIss: issuer,
     now,
   });
   const webhooks =

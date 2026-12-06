@@ -102,6 +102,8 @@ type DirectConversation {
   lastSeenAt: DateTime
   "Whether the member may send (the two are still friends)."
   canSend: Boolean!
+  "Whether the member muted the conversation: its new messages raise no notice."
+  muted: Boolean!
 }
 
 "What a friend's presence looks like to the viewer (reciprocal)."
@@ -224,6 +226,14 @@ extend type Mutation {
   markDirectRead(
     "The conversation's id."
     conversationId: ID! @constraint(maxLength: 80)
+  ): DirectConversation!
+
+  "Mutes or unmutes the conversation for the member: a muted thread raises no notice (the messages still arrive)."
+  muteDirectConversation(
+    "The conversation's id."
+    conversationId: ID! @constraint(maxLength: 80)
+    "Mute or unmute."
+    muted: Boolean!
   ): DirectConversation!
 
   "Tells the other member the viewer is typing or stopped; nothing is stored. Answers true."

@@ -62,6 +62,10 @@ export const direct: Resolvers = {
       requireMember(ctx);
       return ctx.services.direct.markRead(conversationId);
     },
+    muteDirectConversation: (_, { conversationId, muted }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.direct.mute(conversationId, muted);
+    },
     setDirectTyping: (_, { conversationId, on }, ctx) => {
       requireMember(ctx);
       return ctx.services.direct.typing(conversationId, on);

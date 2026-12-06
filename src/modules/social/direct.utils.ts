@@ -39,6 +39,7 @@ export type DirectConversationView = {
   online: boolean;
   lastSeenAt: Date | null;
   canSend: boolean;
+  muted: boolean;
 };
 
 export type DirectMessagePage = {

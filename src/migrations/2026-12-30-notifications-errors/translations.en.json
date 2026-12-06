@@ -1,0 +1,6 @@
+{
+  "notifications.errors.push-unavailable": "Notifications on this device are not available yet. Try again later.",
+  "notifications.errors.invalid-subscription": "This device could not be registered for notifications.",
+  "notifications.errors.channel-locked": "This notification cannot be turned off.",
+  "notifications.errors.unknown-type": "This kind of notification does not exist."
+}

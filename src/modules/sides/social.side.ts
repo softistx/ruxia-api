@@ -2,6 +2,7 @@ import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
 import type { MembersService } from "../members";
+import type { NoticePort } from "../notifications";
 import {
   BlocksService,
   DirectService,
@@ -17,11 +18,17 @@ import { type ServiceDeps, statusWarning } from "./deps";
 // The profiles, friends, blocks and friend links.
 export function socialSide(
   deps: ServiceDeps,
-  shared: { members: MembersService; throttle: Throttle },
+  shared: {
+    members: MembersService;
+    throttle: Throttle;
+    notices: NoticePort;
+  },
 ) {
   const ports = {
     names: (ids: readonly string[]) => shared.members.namesOf(ids),
+    pictures: (ids: readonly string[]) => shared.members.picturesOf(ids),
     limit: (viewerId: string) => shared.throttle.social(viewerId),
+    notices: shared.notices,
     now: deps.now,
   };
   const graph = new SocialGraph(appMongo, ports);
@@ -63,6 +70,7 @@ export function socialSide(
             () => null,
           ),
       },
+      notices: shared.notices,
       now: deps.now,
     },
     deps.viewer,

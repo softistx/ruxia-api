@@ -218,6 +218,10 @@ export const env = defineEnv(
     // TOTP_KEYS: the sealing keys of the accounts' TOTP secrets. Required in
     // production; a development key stands in elsewhere.
     TOTP_KEYS: inProduction(totpKeys, devTotpKeys),
+    // VAPID_KEYS_FILE: the Web Push key file (`push-keys generate`, mode 0600,
+    // owned by the app's uid). Unset or absent: push is unavailable
+    // (`notifications.errors.push-unavailable`) and everything else works.
+    VAPID_KEYS_FILE: unsetIfEmpty,
     PORT: z.coerce.number().default(3000),
   },
   {
