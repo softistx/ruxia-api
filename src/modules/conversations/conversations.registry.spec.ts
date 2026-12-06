@@ -9,7 +9,7 @@ import { unthrottled } from "../../limits/throttle";
 import { memoryActionTools } from "../memory";
 import { conversationsServices } from "./conversations.registry";
 
-test("builds the thirteen conversations services, wired to the viewer", async () => {
+test("builds the fourteen conversations services, wired to the viewer", async () => {
   const kit = authApp();
   const ada = await memberOf(kit);
   const group = conversationsServices({
@@ -61,6 +61,7 @@ test("builds the thirteen conversations services, wired to the viewer", async ()
     "marks",
     "messages",
     "reactions",
+    "relationship",
     "runMessages",
     "runs",
     "search",
