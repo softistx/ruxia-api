@@ -1,17 +1,30 @@
 import { expect, test } from "bun:test";
 import { graphqlPost } from "~/app";
 import { authApp, signedInAccount, tokenSent, uniqueEmail } from "~/auth";
+import type { ClavixUser } from "../../config/clavix-users";
+
+type Known = Pick<ClavixUser, "email" | "emailVerified" | "name">;
 
 // The whole onboarding over /graphql, as the UI does it: an administrator
 // invites, the invitee accepts from the mailed link as a signed-in Clavix viewer, and a member
 // is then refused an administrator's mutation.
 test("invite, accept as a Clavix viewer, then the role guard refuses the member", async () => {
-  const clavixUsers = new Map<
-    string,
-    { email: string; emailVerified: boolean; name: string | null }
-  >();
+  const clavixUsers = new Map<string, Known>();
   const kit = authApp(undefined, {
-    clavixUsers: { user: async (sub) => clavixUsers.get(sub) ?? null },
+    clavixUsers: {
+      user: async (sub) => {
+        const known = clavixUsers.get(sub);
+        return known
+          ? {
+              ...known,
+              givenName: null,
+              familyName: null,
+              locale: null,
+              picture: null,
+            }
+          : null;
+      },
+    },
   });
   const admin = await signedInAccount(kit, { role: "admin", name: "Root" });
   const post = async (

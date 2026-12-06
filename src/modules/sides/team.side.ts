@@ -3,7 +3,7 @@ import type { Throttle } from "../../limits/throttle";
 import { AdminSettingsService, AuditService } from "../admin";
 import type { BudgetsService } from "../budgets";
 import { InvitationsService } from "../invitations";
-import { type MembersService, memberRenamer } from "../members";
+import { type MembersService, memberProfiler, memberRenamer } from "../members";
 import type { ModelsService } from "../models";
 
 import type { ServiceDeps } from "./deps";
@@ -39,6 +39,7 @@ export function teamSide(
       deps.clavixUsers,
       () => new Date(),
       memberRenamer(appMongo),
+      memberProfiler(appMongo),
     ),
   };
 }

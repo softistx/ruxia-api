@@ -14,6 +14,12 @@ export interface ClavixUser {
   email: string;
   emailVerified: boolean;
   name: string | null;
+  // The profile Clavix keeps, null when unset. `picture` is an absolute URL
+  // that only this server reads, never the browser (the UI proxies it).
+  givenName: string | null;
+  familyName: string | null;
+  locale: string | null;
+  picture: string | null;
 }
 
 // The port `acceptInvitation` reads: null when the tenant has no such user.
@@ -64,6 +70,10 @@ export function serverClavixUsers(timeoutMs = 5000): ClavixUsers {
             email: found.email,
             emailVerified: found.emailVerified,
             name: found.name,
+            givenName: found.givenName,
+            familyName: found.familyName,
+            locale: found.locale,
+            picture: found.picture,
           }
         : null;
     },

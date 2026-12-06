@@ -13,6 +13,16 @@ type Member {
   role: Role!
   "Key of the member's avatar file; null until one is set."
   avatarKey: String
+  "Given name, as Clavix keeps it; null when unset."
+  givenName: String
+  "Family name, as Clavix keeps it; null when unset."
+  familyName: String
+  """
+  Absolute URL of the member's picture at Clavix; null when there is none.
+  For the UI's server to fetch and serve from its own origin: a browser never
+  loads it.
+  """
+  pictureUrl: String
   "The member's language."
   locale: Language!
   "When the member joined."
@@ -68,6 +78,12 @@ input MemberSettingsInput {
 }
 
 extend type Viewer {
+  """
+  Absolute URL of the member's picture at Clavix; null when there is none or
+  the account is not a member yet. For the UI's server to fetch and serve from
+  its own origin: a browser never loads it.
+  """
+  pictureUrl: String
   "The member's own settings."
   settings: MemberSettings!
 }

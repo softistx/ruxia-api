@@ -6,7 +6,7 @@ import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { ClientLimit } from "../../limits/ports";
 import { authCall, limited } from "../accounts";
-import type { MemberRenamer } from "../members";
+import type { MemberProfiler, MemberRenamer } from "../members";
 import { acceptOnce } from "./invitations.acceptance";
 import {
   alreadyMember,
@@ -46,6 +46,8 @@ export class InvitationsService {
     private readonly now: () => Date,
     // The members module's write of a name (`memberRenamer`), never defaulted.
     private readonly rename: MemberRenamer,
+    // The profile Clavix keeps (`memberProfiler`); a spec may leave it out.
+    private readonly profile?: MemberProfiler,
   ) {}
 
   private get actor() {
@@ -174,6 +176,7 @@ export class InvitationsService {
             auth: this.auth,
             clavixUsers: this.clavixUsers,
             rename: this.rename,
+            profile: this.profile,
           },
           viewer,
           token,

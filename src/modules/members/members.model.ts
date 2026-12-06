@@ -28,6 +28,12 @@ export const members = defineCollection({
     email: z.string().max(320),
     locale: z.enum(memberLocales).default("fr"),
     avatarKey: z.string().max(500).nullable().default(null),
+    // The profile Clavix keeps (src/config/clavix-webhooks.ts keeps it
+    // current): `name` follows it; `picture` is its absolute URL, read by this
+    // server only and shown through the UI's own /media route.
+    givenName: z.string().max(200).nullable().default(null),
+    familyName: z.string().max(200).nullable().default(null),
+    picture: z.string().max(2000).nullable().default(null),
     disabledAt: z.date().nullable().default(null),
     // When the member confirmed being 18 or older (once, never cleared): what
     // opening a mature persona needs.
