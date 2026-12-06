@@ -30,6 +30,8 @@ type Model {
   provider: ModelProvider!
   "The name shown to people."
   label: String!
+  "The model's real name, simplified, e.g. `Cydonia 24B`; shown beside the label."
+  name: String!
   "What it can do."
   capabilities: [ModelCapability!]!
   "How many tokens of context it holds."
