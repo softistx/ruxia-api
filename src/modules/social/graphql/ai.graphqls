@@ -42,6 +42,7 @@ type AiSettings {
 
 "A point of a catch-up, with the message it comes from."
 type AiCatchUpItem {
+  "What kind of point it is."
   kind: CatchUpKind!
   "What it says, in the reader's language."
   text: String!
@@ -53,6 +54,7 @@ type AiCatchUpItem {
 type AiCatchUp {
   "At most three sentences; empty when there is nothing to summarise."
   summary: String!
+  "The decisions, questions and mentions, in the order they came."
   items: [AiCatchUpItem!]!
   "The unread messages of the main list that were looked at (at most 150)."
   unreadCount: Int!
@@ -62,10 +64,13 @@ type AiCatchUp {
 
 "A message in a language."
 type AiTranslation {
+  "The message translated."
   messageId: ID!
+  "The language it was translated into."
   language: String!
   "The translation; null unless TRANSLATED or SAME."
   text: String
+  "What came of the translation."
   status: TranslationStatus!
 }
 
@@ -85,12 +90,15 @@ extend type Mutation {
 
   "Turns the automatic translation of a conversation on or off."
   setAutoTranslate(
+    "The conversation (a DM or a group, or a channel)."
     conversationId: ID! @constraint(maxLength: 80)
+    "True to translate it automatically."
     on: Boolean!
   ): AiSettings!
 
   "Summarises what the viewer missed in a conversation (spends from their budget)."
   catchUp(
+    "The conversation (a DM or a group, or a channel)."
     conversationId: ID! @constraint(maxLength: 80)
     "The summary's language; the viewer's setting by default."
     language: String @constraint(maxLength: 12)
@@ -98,21 +106,29 @@ extend type Mutation {
 
   "Translates up to 40 messages of a conversation; a cached translation is free."
   translateMessages(
+    "The conversation (a DM or a group, or a channel)."
     conversationId: ID! @constraint(maxLength: 80)
+    "The messages to translate."
     messageIds: [ID!]! @constraint(maxItems: 40, maxLength: 40)
+    "The target language; the viewer's setting by default."
     language: String @constraint(maxLength: 12)
   ): [AiTranslation!]!
 
   "Two or three replies the viewer could send. Nothing is sent."
   suggestReplies(
+    "The conversation (a DM or a group, or a channel)."
     conversationId: ID! @constraint(maxLength: 80)
+    "The target language; the viewer's setting by default."
     language: String @constraint(maxLength: 12)
   ): [String!]!
 
   "The viewer's draft in another tone. Nothing is sent."
   rewriteDraft(
+    "The conversation (a DM or a group, or a channel)."
     conversationId: ID! @constraint(maxLength: 80)
+    "The text the viewer wrote."
     draft: String! @constraint(maxLength: 2000)
+    "The tone to rewrite it in."
     tone: RewriteTone!
   ): String!
 }

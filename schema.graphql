@@ -159,6 +159,7 @@ input AdminSettingsInput {
 
 """A short summary of what the reader missed in a conversation."""
 type AiCatchUp {
+  """The decisions, questions and mentions, in the order they came."""
   items: [AiCatchUpItem!]!
   """How many of them were left out (a sender refused the processing)."""
   skipped: Int!
@@ -172,6 +173,7 @@ type AiCatchUp {
 
 """A point of a catch-up, with the message it comes from."""
 type AiCatchUpItem {
+  """What kind of point it is."""
   kind: CatchUpKind!
   """The message to jump to."""
   messageId: ID!
@@ -195,8 +197,11 @@ type AiSettings {
 
 """A message in a language."""
 type AiTranslation {
+  """The language it was translated into."""
   language: String!
+  """The message translated."""
   messageId: ID!
+  """What came of the translation."""
   status: TranslationStatus!
   """The translation; null unless TRANSLATED or SAME."""
   text: String
@@ -2236,6 +2241,7 @@ type Mutation {
   Summarises what the viewer missed in a conversation (spends from their budget).
   """
   catchUp(
+    """The conversation (a DM or a group, or a channel)."""
     conversationId: ID! @constraint(maxLength: 80)
     """The summary's language; the viewer's setting by default."""
     language: String @constraint(maxLength: 12)
@@ -3063,7 +3069,14 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Invitation!
   """The viewer's draft in another tone. Nothing is sent."""
-  rewriteDraft(conversationId: ID! @constraint(maxLength: 80), draft: String! @constraint(maxLength: 2000), tone: RewriteTone!): String!
+  rewriteDraft(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The text the viewer wrote."""
+    draft: String! @constraint(maxLength: 2000)
+    """The tone to rewrite it in."""
+    tone: RewriteTone!
+  ): String!
   """
   Sends a text message, optionally an answer to another. 403 `social.errors.not-friends`, 404 `social.errors.not-found` or `social.errors.message-not-found`, 422 `social.errors.empty-message`.
   """
@@ -3142,7 +3155,12 @@ type Mutation {
     messageId: ID! @constraint(maxLength: 64)
   ): Conversation!
   """Turns the automatic translation of a conversation on or off."""
-  setAutoTranslate(conversationId: ID! @constraint(maxLength: 80), on: Boolean!): AiSettings!
+  setAutoTranslate(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """True to translate it automatically."""
+    on: Boolean!
+  ): AiSettings!
   """
   Promotes a member to moderator or demotes them (the owner). 403 `social.errors.not-owner`.
   """
@@ -3407,7 +3425,12 @@ type Mutation {
     subscription: PushSubscriptionInput!
   ): PushDevice!
   """Two or three replies the viewer could send. Nothing is sent."""
-  suggestReplies(conversationId: ID! @constraint(maxLength: 80), language: String @constraint(maxLength: 12)): [String!]!
+  suggestReplies(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The target language; the viewer's setting by default."""
+    language: String @constraint(maxLength: 12)
+  ): [String!]!
   """
   Connects to a server, enabled or not, and lists all its tools (10 seconds).
   Administrators only. A failure to connect is the answer, not an error.
@@ -3432,7 +3455,14 @@ type Mutation {
   """
   Translates up to 40 messages of a conversation; a cached translation is free.
   """
-  translateMessages(conversationId: ID! @constraint(maxLength: 80), language: String @constraint(maxLength: 12), messageIds: [ID!]! @constraint(maxItems: 40, maxLength: 40)): [AiTranslation!]!
+  translateMessages(
+    """The conversation (a DM or a group, or a channel)."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The target language; the viewer's setting by default."""
+    language: String @constraint(maxLength: 12)
+    """The messages to translate."""
+    messageIds: [ID!]! @constraint(maxItems: 40, maxLength: 40)
+  ): [AiTranslation!]!
   """Unblocks a member and answers their id."""
   unblockMember(
     """The member's id."""
