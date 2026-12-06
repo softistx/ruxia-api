@@ -585,6 +585,112 @@ scalar Date @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.
 """An instant: an RFC 3339 date-time with its offset."""
 scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339")
 
+"""
+A one-to-one conversation with a friend, in the member's inbox beside the persona conversations.
+"""
+type DirectConversation {
+  """Whether the member may send (the two are still friends)."""
+  canSend: Boolean!
+  """The conversation's id."""
+  id: ID!
+  """The last message; null for a new conversation."""
+  lastMessage: DirectMessage
+  """When the last message was sent; null for a new conversation."""
+  lastMessageAt: DateTime
+  """When the other member was last seen; null when hidden or never."""
+  lastSeenAt: DateTime
+  """The other member."""
+  member: Profile!
+  """
+  Whether the other member is online; false when they or the viewer hide presence.
+  """
+  online: Boolean!
+  """How many messages the member has not read."""
+  unreadCount: Int!
+}
+
+"""A message of a direct conversation."""
+type DirectMessage {
+  """Its conversation."""
+  conversationId: ID!
+  """When it was sent."""
+  createdAt: DateTime!
+  """Whether its author deleted it (the text is gone)."""
+  deleted: Boolean!
+  """When it was last edited; null when never."""
+  editedAt: DateTime
+  """The message's id."""
+  id: ID!
+  """Text or voice."""
+  kind: DirectMessageKind!
+  """Whether the viewer wrote it."""
+  mine: Boolean!
+  """Whether it is pinned in the conversation."""
+  pinned: Boolean!
+  """The reactions."""
+  reactions: [DirectReaction!]!
+  """
+  On the viewer's own message: whether the other member read it, shown only when both show read receipts.
+  """
+  readByOther: Boolean!
+  """The message this one answers; null when none."""
+  replyTo: DirectReply
+  """Who wrote it."""
+  senderId: ID!
+  """The text; empty for a voice message or a deleted one."""
+  text: String!
+  """A voice message's transcript; null when none."""
+  transcript: String
+  """
+  A voice message's media key in `voice-clips` (read through `/media/voice-clips/<key>`); null otherwise.
+  """
+  voiceKey: String
+  """A voice message's length in seconds."""
+  voiceSeconds: Int
+}
+
+"""What a direct message holds."""
+enum DirectMessageKind {
+  """Text."""
+  TEXT
+  """A voice message, with its transcript when there is one."""
+  VOICE
+}
+
+"""A page of a thread."""
+type DirectMessagePage {
+  """
+  Whether older messages exist: ask again with `before` set to the first one's id.
+  """
+  hasMore: Boolean!
+  """The messages, the oldest of the page first."""
+  messages: [DirectMessage!]!
+}
+
+"""A reaction on a message, grouped by emoji."""
+type DirectReaction {
+  """How many members reacted with it."""
+  count: Int!
+  """The emoji."""
+  emoji: String!
+  """Whether the viewer did."""
+  mine: Boolean!
+}
+
+"""The message a message answers."""
+type DirectReply {
+  """Whether it was deleted."""
+  deleted: Boolean!
+  """The message's id."""
+  id: ID!
+  """Text or voice."""
+  kind: DirectMessageKind!
+  """Who wrote it."""
+  senderId: ID!
+  """Its text (the transcript of a voice message); empty when deleted."""
+  text: String!
+}
+
 """Where the indexing of a project document stands."""
 enum DocumentStatus {
   """Not searchable; `errorCode` says why."""
@@ -694,6 +800,16 @@ type FriendLink {
   The token, shown once: the link is `/add/<token>`. It works for 7 days.
   """
   token: String!
+}
+
+"""What a friend's presence looks like to the viewer (reciprocal)."""
+type FriendPresence {
+  """When they were last seen; null when hidden."""
+  lastSeenAt: DateTime
+  """The friend's id."""
+  memberId: ID!
+  """Whether they are online."""
+  online: Boolean!
 }
 
 """A pending friend request."""
@@ -887,6 +1003,16 @@ type GenerationVersion {
   translation: String
   """What writing it consumed: it counted as one message."""
   usage: GenerationUsage!
+}
+
+"""How long a ghost mode lasts."""
+enum GhostMode {
+  """Hidden for one hour."""
+  HOUR
+  """Not hidden."""
+  OFF
+  """Hidden until the member turns it off."""
+  UNTIL_OFF
 }
 
 """A CSS hsl() color, such as hsl(120, 100%, 50%)."""
@@ -1790,6 +1916,13 @@ type Mutation {
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  Deletes the member's own message (the row stays, its text and clip are removed). 409 `social.errors.not-editable`.
+  """
+  deleteDirectMessage(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
   """Deletes a generation from the history (softly). Answers its id."""
   deleteGeneration(id: ID! @constraint(maxLength: 64)): ID!
   """
@@ -1869,6 +2002,15 @@ type Mutation {
     """The persona's id."""
     id: ID! @constraint(maxLength: 64)
   ): Persona!
+  """
+  Edits the member's own text message. 409 `social.errors.not-editable`, 422 `social.errors.empty-message`.
+  """
+  editDirectMessage(
+    """The new text."""
+    body: String! @constraint(maxLength: 4000)
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
   """
   Edits a message of the member's: writes a sibling message (same parent, so
   a new branch) with `text` and starts the reply, as `sendMessage` does (the
@@ -1983,6 +2125,11 @@ type Mutation {
     """The conversation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """Marks the conversation read up to now."""
+  markDirectRead(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+  ): DirectConversation!
   """
   Opens the member's one conversation with a COMPANION persona: the existing
   thread, or a new one when there is none (its first run opens with the
@@ -1996,6 +2143,22 @@ type Mutation {
     """The companion persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  Opens (or creates) the conversation with a friend. 403 `social.errors.not-friends`, 400 `social.errors.self`, 409 `social.errors.profile-required`.
+  """
+  openDirectConversation(
+    """The friend's member id."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): DirectConversation!
+  """
+  Pins or unpins a message for both members, 20 at most. 409 `social.errors.pins-full`.
+  """
+  pinDirectMessage(
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+    """Pin or unpin."""
+    pinned: Boolean!
+  ): DirectMessage!
   """
   Pins or unpins a message (idempotent). 404
   `conversations.errors.message-not-found`.
@@ -2020,6 +2183,15 @@ type Mutation {
     """The message's id."""
     messageId: ID! @constraint(maxLength: 64)
   ): Message!
+  """
+  Reacts with an emoji of the set (the same emoji again removes it; null removes the member's reaction). 422 `social.errors.invalid-emoji`.
+  """
+  reactToDirectMessage(
+    """👍 ❤️ 😂 😮 😢 🙏, or null."""
+    emoji: String @constraint(maxLength: 16)
+    """The message's id."""
+    id: ID! @constraint(maxLength: 40)
+  ): DirectMessage!
   """
   Rewrites the latest version following an instruction and adds the result as a
   new version. Counts as one message, with the same refusals as `regenerateText`.
@@ -2216,6 +2388,30 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Invitation!
   """
+  Sends a text message, optionally an answer to another. 403 `social.errors.not-friends`, 404 `social.errors.not-found` or `social.errors.message-not-found`, 422 `social.errors.empty-message`.
+  """
+  sendDirectMessage(
+    """The text, up to 4000 characters."""
+    body: String! @constraint(maxLength: 4000)
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The message answered."""
+    replyToId: ID @constraint(maxLength: 40)
+  ): DirectMessage!
+  """
+  Sends a voice message from a `voice-clips` upload of the member (webm, ogg, mp4, mpeg or wav). The clip is given to the conversation so both read it. 422 `social.errors.voice-unavailable`.
+  """
+  sendDirectVoice(
+    """The media key the upload answered."""
+    clipKey: String! @constraint(maxLength: 64)
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """The message answered."""
+    replyToId: ID @constraint(maxLength: 40)
+    """Its length in seconds, up to 300."""
+    seconds: Int! @constraint(min: 0, max: 300)
+  ): DirectMessage!
+  """
   Sends a message and starts the run that answers it. 404
   `conversations.errors.not-found`; 400 `validation.errors.invalid-input` with
   `parentId` invalid (`conversations.errors.invalid-parent`) or an attachment id
@@ -2296,6 +2492,20 @@ type Mutation {
     """The default monthly budget, in USD."""
     monthlyUsd: Float! @constraint(min: 0, max: 100000)
   ): BudgetSettings!
+  """
+  Tells the other member the viewer is typing or stopped; nothing is stored. Answers true.
+  """
+  setDirectTyping(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """Started or stopped."""
+    on: Boolean!
+  ): Boolean!
+  """Turns ghost mode on (one hour or until turned off) or off."""
+  setGhostMode(
+    """The duration."""
+    mode: GhostMode!
+  ): PresenceSettings!
   """
   Turns a server on or off for the personas. Administrators only; no test is required first.
   """
@@ -2549,6 +2759,17 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
+  """
+  Changes the presence, typing and read-receipt choices; a missing one is left as is.
+  """
+  updatePresenceSettings(
+    """Show online status and last seen."""
+    showPresence: Boolean
+    """Show read receipts."""
+    showReceipts: Boolean
+    """Show the typing indicator."""
+    showTyping: Boolean
+  ): PresenceSettings!
   """
   Changes a project. 404 `projects.errors.not-found`; 409
   `projects.errors.version-conflict` when `version` is not the current one.
@@ -2991,6 +3212,24 @@ scalar PositiveFloat
 """An integer from 1 to 2147483647."""
 scalar PositiveInt
 
+"""The member's privacy choices for presence, typing and read receipts."""
+type PresenceSettings {
+  """
+  Whether ghost mode is on now (the three above are then off for the others).
+  """
+  ghost: Boolean!
+  """When ghost mode ends; null when it lasts until turned off or is off."""
+  ghostUntil: DateTime
+  """
+  Show online status and last seen (and see the others', when they show theirs).
+  """
+  showPresence: Boolean!
+  """Show read receipts (and see the others')."""
+  showReceipts: Boolean!
+  """Show the typing indicator (and see the others')."""
+  showTyping: Boolean!
+}
+
 """
 A member as the other members see them: name, pseudo and bio. The photo is the
 member's own (`Member.avatarKey`); a profile holds none.
@@ -3241,6 +3480,31 @@ type Query {
     first: Int = 20 @constraint(min: 1, max: 100)
   ): ConversationConnection!
   """
+  One direct conversation. 404 `social.errors.not-found` for one that is not the viewer's.
+  """
+  directConversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 80)
+  ): DirectConversation!
+  """
+  The member's direct conversations, the latest activity first, at most 200. A pair where one blocked the other is left out.
+  """
+  directConversations: [DirectConversation!]!
+  """A page of a thread, the oldest first. 404 `social.errors.not-found`."""
+  directMessages(
+    """The id of the oldest message already shown."""
+    before: ID @constraint(maxLength: 40)
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+    """How many messages, at most 100."""
+    first: Int = 30 @constraint(min: 1, max: 100)
+  ): DirectMessagePage!
+  """The pinned messages of a conversation, newest first, at most 20."""
+  directPinned(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 80)
+  ): [DirectMessage!]!
+  """
   Every API error message in a language (the request's language when none is
   given: `Accept-Language`, then `lang`, then the cookie, else French). Public:
   sign-in screens need it, so no viewer is asked for. Word
@@ -3273,6 +3537,10 @@ type Query {
     """How many friends to return, at most 100."""
     first: Int = 20 @constraint(min: 1, max: 100)
   ): ProfileConnection!
+  """
+  What the member sees of their friends' presence: only those who show it while the member does too.
+  """
+  friendsPresence: [FriendPresence!]!
   """
   One of the member's generations: 404 `generations.errors.not-found` for anything else.
   """
@@ -3404,6 +3672,8 @@ type Query {
     """The conversation's id."""
     conversationId: ID! @constraint(maxLength: 64)
   ): [Message!]!
+  """The member's own presence settings."""
+  presenceSettings: PresenceSettings!
   """
   A member by their pseudo. 404 `social.errors.not-found` for an unknown pseudo, and for a member who blocked the viewer or whom the viewer blocked.
   """

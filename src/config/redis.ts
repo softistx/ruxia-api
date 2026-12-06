@@ -8,6 +8,12 @@ import {
   redisStatuses,
   type StatusStore,
 } from "../modules/models/models.status";
+import {
+  type DirectEvents,
+  localDirectEvents,
+} from "../modules/social/direct.events";
+import * as channels from "./channels";
+import { redisDirectEvents } from "./direct-events";
 import { env } from "./env";
 import * as queues from "./queues";
 
@@ -34,6 +40,7 @@ export async function openAppRedis(
       limits,
       caches,
       queues,
+      channels,
       background: {
         onDown: () => log("redis unavailable: rate limits degraded"),
         onUp: () => log("redis is back"),
@@ -76,3 +83,10 @@ export const serverStatuses: StatusStore =
 // with the same definitions (`localQueues`: a job is lost on restart).
 export const serverQueues =
   redis === undefined ? localQueues({ queues }).queues : redis.queues;
+
+// The direct messages' live events: over Redis (every API instance), or, with
+// no `REDIS_URL` (development), in this process.
+export const serverDirectEvents: DirectEvents =
+  redis === undefined
+    ? localDirectEvents()
+    : redisDirectEvents(redis.channels.directEvents);

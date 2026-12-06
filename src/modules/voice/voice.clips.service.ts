@@ -28,13 +28,39 @@ export class VoiceClips {
   ) {}
 
   // Whether `ownerId` uploaded the clip `key`.
-  mayRead(ownerId: string, key: string) {
-    return this.mongo.db.voiceClips.exists({ key, ownerId });
+  async mayRead(ownerId: string, key: string) {
+    if (await this.mongo.db.voiceClips.exists({ key, ownerId })) return true;
+    // A clip a direct message adopted is readable by the conversation's two
+    // members.
+    const clip = await this.mongo.db.voiceClips.findFirst({
+      key,
+      directConversationId: { $exists: true },
+    });
+    if (clip?.directConversationId === undefined) return false;
+    return this.mongo.db.directConversations.exists({
+      _id: clip.directConversationId,
+      memberIds: ownerId,
+    });
+  }
+
+  // Gives a read clip to a direct conversation: it stays, readable by its two
+  // members, out of the sweeps and the quota.
+  async adopt(ownerId: string, key: string, conversationId: string) {
+    await this.mongo.db.voiceClips.raw.updateOne(
+      { key, ownerId },
+      {
+        $set: { directConversationId: conversationId },
+        $unset: { claimedAt: "" },
+      },
+    );
   }
 
   // How many clips `ownerId` holds.
   count(ownerId: string) {
-    return this.mongo.db.voiceClips.count({ ownerId });
+    return this.mongo.db.voiceClips.count({
+      ownerId,
+      directConversationId: { $exists: false },
+    });
   }
 
   // Remembers that `ownerId` uploaded a clip.
@@ -49,7 +75,11 @@ export class VoiceClips {
     const before = new Date(this.now().getTime() - CLIP_TTL_MS);
     const raw = this.mongo.db.voiceClips.raw;
     for (const clip of await raw
-      .find({ ownerId, createdAt: { $lt: before } })
+      .find({
+        ownerId,
+        createdAt: { $lt: before },
+        directConversationId: { $exists: false },
+      })
       .limit(MAX_CLIPS)
       .toArray()) {
       await this.forget(ownerId, clip.key);
@@ -61,7 +91,10 @@ export class VoiceClips {
   async sweepAll(limit: number) {
     const before = new Date(this.now().getTime() - CLIP_TTL_MS);
     const stale = await this.mongo.db.voiceClips.raw
-      .find({ createdAt: { $lt: before } })
+      .find({
+        createdAt: { $lt: before },
+        directConversationId: { $exists: false },
+      })
       .limit(limit)
       .toArray();
     for (const clip of stale) await this.forget(clip.ownerId, clip.key);

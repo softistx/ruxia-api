@@ -21,7 +21,12 @@ import { env } from "./config/env";
 import { serverMcp } from "./config/mcp";
 import { serverMedia } from "./config/media";
 import { serverModels } from "./config/models";
-import { redis, serverStatuses, serverThrottle } from "./config/redis";
+import {
+  redis,
+  serverDirectEvents,
+  serverStatuses,
+  serverThrottle,
+} from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
 import { serverVoice } from "./config/voice";
 import { serverWebSearch } from "./config/web-search";
@@ -51,6 +56,11 @@ import {
   type VectorIndex,
 } from "./modules/projects";
 import { avatarMaturity, type Services, services } from "./modules/services";
+import {
+  type DirectEvents,
+  directEventsRoute,
+  PRESENCE_TOUCH_MS,
+} from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
 import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
 
@@ -120,6 +130,8 @@ export type AppOptions = BaseOptions &
     voice?: VoicePorts;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
+    // The direct messages' live events: `serverDirectEvents` by default.
+    directEvents?: DirectEvents;
     // Clavix's signed events (a member's name or picture changed): the route
     // exists when `CLAVIX_WEBHOOK_SECRET_FILE` is set; a spec gives its own.
     clavixWebhooks?: ClavixWebhooks;
@@ -155,6 +167,7 @@ export function createApp(options: AppOptions = {}) {
   const { runtime, observers, heartbeatMs } = runTransport(options);
   const cataloguesReady = options.catalogues ?? cataloguesLoaded;
   const clavixUsers = options.clavixUsers ?? serverClavixUsers();
+  const directEvents = options.directEvents ?? serverDirectEvents;
   const servicesOf = servicesFactory({
     auth,
     throttle,
@@ -171,6 +184,7 @@ export function createApp(options: AppOptions = {}) {
     mcp,
     voice,
     clavixUsers,
+    directEvents,
     now,
   });
   const webhooks =
@@ -192,6 +206,14 @@ export function createApp(options: AppOptions = {}) {
       // The answers being written, beside /graphql: the same viewer and client
       // header, the events of a run a client follows and resumes.
       .plugin(runEvents(runtime, heartbeatMs))
+      // The live events of the direct messages (typing, presence, new
+      // messages), one stream per member, beside /graphql.
+      .plugin(
+        directEventsRoute((viewer, request, ip) => {
+          const social = servicesOf(viewer, request, ip);
+          return { presence: social.presence, events: social.directEvents };
+        }, PRESENCE_TOUCH_MS),
+      )
       // The audio of a message read aloud, beside /graphql too.
       .plugin(
         speechRoute(

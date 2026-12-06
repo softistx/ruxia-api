@@ -65,6 +65,13 @@ describe("social errors", () => {
       "social.errors.invalid-link",
       "social.errors.too-many-actions",
       "social.errors.invalid-cursor",
+      "social.errors.not-friends",
+      "social.errors.message-not-found",
+      "social.errors.empty-message",
+      "social.errors.invalid-emoji",
+      "social.errors.not-editable",
+      "social.errors.pins-full",
+      "social.errors.voice-unavailable",
     ]);
   });
 });

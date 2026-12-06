@@ -1,8 +1,15 @@
 import { appMongo } from "../src/config/db";
 import {
+  type DirectEvents,
+  localDirectEvents,
+} from "../src/modules/social/direct.events";
+import type { DirectPorts } from "../src/modules/social/direct.integrity";
+import {
   BlocksService,
+  DirectService,
   FriendLinksService,
   FriendsService,
+  PresenceService,
   ProfilesService,
   SocialGraph,
 } from "../src/modules/social/services";
@@ -28,6 +35,9 @@ export async function personOf(
     handle?: string | null;
     limit?: SocialPorts["limit"];
     now?: () => Date;
+    // Shared by the people of one spec, so that they hear each other.
+    events?: DirectEvents;
+    voice?: Partial<DirectPorts["voice"]>;
   } = {},
 ) {
   const { name = "Ada", handle = null } = options;
@@ -40,8 +50,39 @@ export async function personOf(
   };
   const graph = new SocialGraph(appMongo, ports);
   const friends = new FriendsService(appMongo, graph, ports, viewer);
+  const events = options.events ?? localDirectEvents();
+  const presence = new PresenceService(
+    appMongo,
+    { now: ports.now, events },
+    viewer,
+  );
+  const direct = new DirectService(
+    appMongo,
+    graph,
+    presence,
+    {
+      seal: (id, text) => `sealed:${id}:${text}`,
+      unseal: (id, sealed) =>
+        sealed.startsWith(`sealed:${id}:`)
+          ? sealed.slice(`sealed:${id}:`.length)
+          : null,
+      events,
+      voice: {
+        read: async () => ({ bytes: new Uint8Array([1]), type: "audio/webm" }),
+        adopt: async () => {},
+        release: async () => {},
+        transcribe: async () => "bonjour",
+        ...options.voice,
+      },
+      now: ports.now,
+    },
+    viewer,
+  );
   const person = {
     id: account.userId,
+    direct,
+    presence,
+    events,
     graph,
     friends,
     profiles: new ProfilesService(appMongo, graph, ports, viewer),
@@ -70,5 +111,8 @@ export async function clearSocial() {
     appMongo.db.friendships.raw.deleteMany({}),
     appMongo.db.blocks.raw.deleteMany({}),
     appMongo.db.friendLinks.raw.deleteMany({}),
+    appMongo.db.directConversations.raw.deleteMany({}),
+    appMongo.db.directMessages.raw.deleteMany({}),
+    appMongo.db.presenceSettings.raw.deleteMany({}),
   ]);
 }

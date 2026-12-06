@@ -57,7 +57,9 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
   search client). A gap is filed on softistx/ai and the slice waits.
 - **Transports**: `/graphql` is the entry point; `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
   `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) and
-  `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13) are the transports
+  `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13) and
+  `GET /direct/events` (the member's one live stream of direct messages, typing, presence and
+  read receipts; the owner asked for realtime over one SSE stream per member, social slice 2) are the transports
   beside it, through `@softistx/alxia-media`, `@softistx/ai-alxia` and `@softistx/alxia`. Any other route is
   asked about first.
 - **Writes by a model are proposed actions** confirmed by the user (MCP, memory). The one departure is the artifact tools (`create_artifact`, `update_artifact`): they write only the member's own conversation, as text the API never runs, so they run inside the run.
