@@ -1,7 +1,13 @@
 import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../shared/actors";
-import { MAX_PURGE_DAYS, MIN_PURGE_DAYS, PURGE_DAYS } from "./admin.rules";
+import {
+  DEFAULT_INVITATION_QUOTA,
+  MAX_INVITATION_QUOTA,
+  MAX_PURGE_DAYS,
+  MIN_PURGE_DAYS,
+  PURGE_DAYS,
+} from "./admin.rules";
 
 // The team's settings beyond the budget (docs/spec.md, section 4.15), one
 // document with the id `team`: the model a persona starts with and how long a
@@ -25,6 +31,13 @@ export const adminSettings = defineCollection({
       .min(MIN_PURGE_DAYS)
       .max(MAX_PURGE_DAYS)
       .default(PURGE_DAYS),
+    // How many people a member may invite by e-mail (pending or accepted).
+    invitationQuota: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_INVITATION_QUOTA)
+      .default(DEFAULT_INVITATION_QUOTA),
   }),
   timestamps: true,
   actors,

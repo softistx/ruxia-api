@@ -8,22 +8,16 @@ import type { ClientLimit } from "../../limits/ports";
 import { authCall, limited } from "../accounts";
 import type { MemberProfiler, MemberRenamer } from "../members";
 import { acceptOnce } from "./invitations.acceptance";
-import {
-  alreadyMember,
-  invalidCursor,
-  notFound,
-  notPending,
-} from "./invitations.errors";
+import { invalidCursor, notFound, notPending } from "./invitations.errors";
+import type { InvitationPorts } from "./invitations.integrity";
+import { issueInvitation } from "./invitations.issue";
 import {
   type InvitationStatusName,
   type InvitationView,
-  nameOfEmail,
   pageFilter,
   serialBy,
   viewOf,
 } from "./invitations.utils";
-
-const ORGANIZATION = "ruxia";
 
 // One acceptance at a time per `sub`, so two calls with the same token cannot
 // make and remove each other's account.
@@ -46,6 +40,8 @@ export class InvitationsService {
     private readonly now: () => Date,
     // The members module's write of a name (`memberRenamer`), never defaulted.
     private readonly rename: MemberRenamer,
+    // The other modules' ports, passed explicitly (never defaulted).
+    private readonly ports: InvitationPorts,
     // The profile Clavix keeps (`memberProfiler`); a spec may leave it out.
     private readonly profile?: MemberProfiler,
   ) {}
@@ -57,42 +53,21 @@ export class InvitationsService {
     return this.viewer;
   }
 
-  // Invites `email` with `role` and mails the link in the background. The
-  // address starts with the part before its @ as its name; the invitee sets
-  // their own on accepting.
-  async invite(rawEmail: string, role: Role): Promise<InvitationView> {
-    const email = rawEmail.trim().toLowerCase();
-    const inviter = this.actor;
-    if ((await this.mongo.db.members.count({ email })) > 0) {
-      throw alreadyMember();
-    }
-    const name = nameOfEmail(email);
-    const issued = await limited(this.limit, "mail", () =>
-      authCall(() =>
-        this.auth.accounts.invitations.issue({
-          scope: INVITATION_SCOPE,
-          email,
-          name,
-          role,
-          invitedBy: { id: inviter.id },
-        }),
-      ),
+  // Invites `email` with `role` and mails the link in the background (an
+  // administrator's invitation carries no quota reference).
+  invite(email: string, role: Role): Promise<InvitationView> {
+    return issueInvitation(
+      {
+        mongo: this.mongo,
+        auth: this.auth,
+        limit: this.limit,
+        now: this.now,
+      },
+      this.actor,
+      email,
+      role,
+      null,
     );
-    const link = this.auth.links.acceptInvitation(issued.code);
-    const { expiresAt } = issued.invitation;
-    this.auth.background.run("invitation mail", () =>
-      this.auth.mail.invitation(
-        { email, name },
-        {
-          inviter: inviter.name,
-          organization: ORGANIZATION,
-          role,
-          link,
-          expiresAt,
-        },
-      ),
-    );
-    return viewOf(issued.invitation, this.now());
   }
 
   // A page of invitations, newest first, optionally of one status.
@@ -114,8 +89,24 @@ export class InvitationsService {
         invitations.count(INVITATION_SCOPE, filter),
       ]);
       const now = this.now();
+      const names = await this.ports.names([
+        ...new Set(
+          page.items.flatMap((item) =>
+            item.invitedBy === null ? [] : [item.invitedBy],
+          ),
+        ),
+      ]);
+      const nameOf = new Map(names.map((n) => [n.id, n.name]));
       return {
-        edges: page.items.map((item) => ({ node: viewOf(item, now) })),
+        edges: page.items.map((item) => ({
+          node: {
+            ...viewOf(item, now),
+            invitedByName:
+              item.invitedBy === null
+                ? null
+                : nameOf.get(item.invitedBy) || null,
+          },
+        })),
         pageInfo: {
           startCursor: args.after ?? null,
           endCursor: page.nextCursor,
@@ -176,6 +167,7 @@ export class InvitationsService {
             auth: this.auth,
             clavixUsers: this.clavixUsers,
             rename: this.rename,
+            befriend: this.ports.befriend,
             profile: this.profile,
           },
           viewer,

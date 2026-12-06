@@ -18,6 +18,8 @@ export type InvitationView = {
   expiresAt: Date;
   createdAt: Date;
   invitedBy: string | null;
+  // The inviter's name, filled by the list the administrators read.
+  invitedByName?: string | null;
 };
 
 export function statusOf(

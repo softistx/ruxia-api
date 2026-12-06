@@ -1,0 +1,70 @@
+import { describe, expect, test } from "bun:test";
+import { Throttled } from "../../limits/ports";
+import {
+  alreadyFriends,
+  codes,
+  handleTaken,
+  handleTooSoon,
+  invalidCursor,
+  invalidLink,
+  limitedSocial,
+  notFound,
+  profileRequired,
+  self,
+  tooManyActions,
+} from "./social.errors";
+
+const statusOf = (error: { extensions: Record<string, unknown> }) =>
+  error.extensions["http"];
+
+describe("social errors", () => {
+  test("each refusal carries its code and status", () => {
+    const cases = [
+      [notFound(), "social.errors.not-found", 404],
+      [profileRequired(), "social.errors.profile-required", 409],
+      [handleTaken(), "social.errors.handle-taken", 409],
+      [alreadyFriends(), "social.errors.already-friends", 409],
+      [self(), "social.errors.self", 400],
+      [invalidLink(), "social.errors.invalid-link", 400],
+      [invalidCursor(), "social.errors.invalid-cursor", 400],
+    ] as const;
+    for (const [error, code, status] of cases) {
+      expect(error.extensions["code"]).toBe(code);
+      expect(statusOf(error)).toEqual({ status });
+    }
+  });
+
+  test("handle-too-soon carries the days and the field", () => {
+    const error = handleTooSoon(30);
+    expect(error.extensions["params"]).toEqual({ days: 30 });
+    expect(error.extensions["field"]).toBe("handle");
+  });
+
+  test("a throttled action is a 429 with its wait in minutes", async () => {
+    const error = tooManyActions(61);
+    expect(error.extensions["params"]).toEqual({ retryAfter: 61, minutes: 2 });
+    expect(statusOf(error)).toEqual({ status: 429 });
+    await expect(
+      limitedSocial(async () => {
+        throw new Throttled("social", 30);
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: "social.errors.too-many-actions" },
+    });
+    await limitedSocial(async () => {});
+  });
+
+  test("declares its codes", () => {
+    expect([...codes]).toEqual([
+      "social.errors.not-found",
+      "social.errors.profile-required",
+      "social.errors.handle-taken",
+      "social.errors.handle-too-soon",
+      "social.errors.already-friends",
+      "social.errors.self",
+      "social.errors.invalid-link",
+      "social.errors.too-many-actions",
+      "social.errors.invalid-cursor",
+    ]);
+  });
+});

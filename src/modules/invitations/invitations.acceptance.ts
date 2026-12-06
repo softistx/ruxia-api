@@ -15,6 +15,8 @@ export interface Acceptance {
   auth: Pick<Auth, "accounts" | "roles">;
   clavixUsers: ClavixUsers;
   rename: MemberRenamer;
+  // Makes the inviter and the invitee friends.
+  befriend: (inviterId: string, memberId: string) => Promise<void>;
   // The profile Clavix keeps, stored once the member exists (optional).
   profile?: MemberProfiler | undefined;
 }
@@ -45,6 +47,7 @@ export async function acceptOnce(
     rawName,
   );
   const { account, resuming } = await eligible(deps, viewer, email, preview);
+  let inviter: string | null = null;
   try {
     const accepted = await authCall(() =>
       deps.auth.accounts.invitations.accept({
@@ -53,12 +56,14 @@ export async function acceptOnce(
       }),
     );
     if (accepted.status === "signIn") throw alreadyMember();
+    inviter = accepted.invitation.invitedBy;
   } catch (error) {
     if (!resuming) await discard(deps, account.id);
     throw error;
   }
   const saved = await saveName(deps, account, name, preview);
   await saveProfile(deps, viewer.id, known, saved);
+  await befriendInviter(deps, inviter, account.id);
   return {
     ...viewer,
     email,
@@ -145,6 +150,21 @@ async function discard(deps: Acceptance, id: string) {
     await users.delete(await users.get(id));
   } catch (error) {
     console.error("invitation: the account made was not removed", error);
+  }
+}
+
+// The invitee and the member who invited them are friends from the start. The
+// invitation is accepted already, so a failure is logged, never thrown.
+async function befriendInviter(
+  deps: Acceptance,
+  inviter: string | null,
+  memberId: string,
+) {
+  if (inviter === null) return;
+  try {
+    await deps.befriend(inviter, memberId);
+  } catch (error) {
+    console.error("invitation accepted, friendship not made", error);
   }
 }
 

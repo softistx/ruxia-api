@@ -90,6 +90,17 @@ export const personaDrafts = defineRateLimit({
   burst: 8,
 });
 
+// What a member may do to others: friend requests and invitations by e-mail,
+// per account, counted before the request is written or the mail is made (30
+// an hour, a burst of 10).
+export const socialActions = defineRateLimit({
+  name: "social-actions",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 30,
+  per: hour,
+  burst: 10,
+});
+
 // What a member may have transcribed: per account, counted before the audio is
 // read (60 an hour, a burst of 20).
 export const voiceTranscriptions = defineRateLimit({

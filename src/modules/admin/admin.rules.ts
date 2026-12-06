@@ -6,6 +6,11 @@ export const PURGE_DAYS = 30;
 export const MIN_PURGE_DAYS = 7;
 export const MAX_PURGE_DAYS = 365;
 
+// How many people a member may invite by e-mail while the administrator has
+// set no quota, and the most an administrator may set.
+export const DEFAULT_INVITATION_QUOTA = 5;
+export const MAX_INVITATION_QUOTA = 100;
+
 // Every mutation an administrator alone may call, and what its audit entry
 // names as the target: an argument of the call, the id of its result, or
 // nothing. The registry wraps exactly these (`auditedResolvers`), and a spec

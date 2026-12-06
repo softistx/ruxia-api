@@ -1,0 +1,12 @@
+{
+  "social.errors.not-found": "This person cannot be found.",
+  "social.errors.profile-required": "Choose your username first to use contacts.",
+  "social.errors.handle-taken": "This username is already taken.",
+  "social.errors.handle-too-soon": "You changed your username recently: you can change it again in {days, plural, one {# day} other {# days}}.",
+  "social.errors.already-friends": "You are already friends.",
+  "social.errors.self": "You cannot do this with yourself.",
+  "social.errors.invalid-link": "This link is no longer valid.",
+  "social.errors.invalid-cursor": "The requested page is no longer valid: reload the list.",
+  "social.errors.too-many-actions": "You are sending too many friend requests or invitations: try again in {minutes, plural, one {# minute} other {# minutes}}.",
+  "invitations.errors.quota-reached": "You have used your {max, plural, one {# invitation} other {# invitations}}. Cancel a pending invitation to free one."
+}

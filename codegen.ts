@@ -50,6 +50,8 @@ const config: CodegenConfig = {
           ProposedAction:
             "@/modules/conversations/models#ProposedActionDocument",
           Attachment: "@/modules/attachments#AttachmentDocument",
+          Profile: "@/modules/social/social.utils#ProfileView",
+          FriendRequest: "@/modules/social/social.utils#FriendRequestView",
           Invitation: "@/modules/invitations#InvitationView",
           ErrorCatalogue: "@/modules/translations#CatalogueView",
           ErrorMessage: "@/modules/translations#ErrorMessageView",

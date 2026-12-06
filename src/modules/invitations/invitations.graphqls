@@ -10,7 +10,7 @@ enum InvitationStatus {
   EXPIRED
 }
 
-"An invitation to join, sent by an administrator. There is no public sign-up."
+"An invitation to join, sent by an administrator or by a member within their quota. There is no public sign-up."
 type Invitation {
   "The invitation's id."
   id: ID!
@@ -26,8 +26,22 @@ type Invitation {
   expiresAt: DateTime!
   "When it was sent."
   createdAt: DateTime!
-  "The administrator who sent it; null for the first administrator."
+  "Who sent it; null for the first administrator."
   invitedBy: ID
+  "The inviter's name, on the administrators' list; null elsewhere or when the inviter is gone."
+  invitedByName: String
+}
+
+"A member's own invitations and what is left of their quota."
+type MyInvitations {
+  "How many people the member may invite (the administrator's setting)."
+  quota: Int!
+  "Invitations pending or accepted, which count against the quota."
+  used: Int!
+  "Invitations still to send."
+  left: Int!
+  "The member's invitations, newest first, at most 100."
+  invitations: [Invitation!]!
 }
 
 "One invitation of a page."
@@ -69,6 +83,9 @@ extend type Query {
     after: String @constraint(maxLength: 500)
   ): InvitationConnection!
 
+  "The signed-in member's own invitations and quota."
+  myInvitations: MyInvitations!
+
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or
@@ -92,6 +109,21 @@ extend type Mutation {
     email: EmailAddress!
     "The role it gets on accepting."
     role: Role!
+  ): Invitation!
+
+  """
+  Invites an address as a member, within the member's quota (5 until the
+  administrator sets another), and mails it the link; once the invitee accepts,
+  both are friends. 409 `invitations.errors.quota-reached` past the quota,
+  `invitations.errors.already-member`, `invitations.errors.already-pending`; 429
+  `social.errors.too-many-actions`.
+  """
+  inviteFriend("The address to invite." email: EmailAddress!): Invitation!
+
+  "Cancels one of the member's own pending invitations, which frees a slot. 404 `invitations.errors.not-found` for any other, 409 `invitations.errors.not-pending`."
+  revokeMyInvitation(
+    "The invitation's id."
+    id: ID! @constraint(maxLength: 64)
   ): Invitation!
 
   "Cancels a pending invitation. Administrators only. 404 `invitations.errors.not-found`, 409 `invitations.errors.not-pending`."

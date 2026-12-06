@@ -24,6 +24,13 @@ tracking issue lists the v1 slices.
 
 - **Studio de génération** : les membres écrivent librement un texte (biographie, scénario, message d'accueil, prompt d'image en anglais traduit) avec un persona en contexte, le regénèrent ou l'affinent, retrouvent leur historique et appliquent le résultat à un persona.
 
+- **Human-to-human messaging**. Slice 1 (profiles, friends, invitations) is in progress. A member gets:
+  - a profile with a `@pseudo` and a bio;
+  - friends: requests by pseudo, a shareable link, accept, decline, remove and block;
+  - invitations to the team by e-mail, within a quota the admin sets (5 by default), the inviter becoming a friend.
+
+  Next slices: one-to-one conversations, then groups that mix members and personas.
+
 ## Next
 
 - **Companions**: companion personas (AI-companion style) in the same app, as a persona
@@ -47,7 +54,6 @@ tracking issue lists the v1 slices.
 
 ## Later
 
-- **v2: humans**: messaging between members and groups that mix members and personas.
 - Proactive messages from a persona (reminders, follow-ups).
 
 ## Not planned

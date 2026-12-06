@@ -38,6 +38,7 @@ const exceptions = new Set([
   "src/migrations/2026-12-18-persona-drafts-errors.migration.ts",
   "src/migrations/2026-12-21-invitations-email-mismatch.migration.ts",
   "src/migrations/2026-12-22-generation-templates.migration.ts",
+  "src/migrations/2026-12-28-social-errors.migration.ts",
   "src/migrations/2026-12-22-generations-errors.migration.ts",
   "src/migrations/2026-12-24-voice-no-speech.migration.ts",
   "src/migrations/2026-12-25-models-samplers.migration.ts",

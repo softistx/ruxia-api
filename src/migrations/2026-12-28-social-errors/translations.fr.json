@@ -1,0 +1,12 @@
+{
+  "social.errors.not-found": "Cette personne est introuvable.",
+  "social.errors.profile-required": "Choisissez d'abord votre pseudo pour utiliser les contacts.",
+  "social.errors.handle-taken": "Ce pseudo est déjà pris.",
+  "social.errors.handle-too-soon": "Vous avez changé de pseudo récemment : vous pourrez le changer de nouveau dans {days, plural, one {# jour} other {# jours}}.",
+  "social.errors.already-friends": "Vous êtes déjà amis.",
+  "social.errors.self": "Vous ne pouvez pas faire cela avec vous-même.",
+  "social.errors.invalid-link": "Ce lien n'est plus valide.",
+  "social.errors.invalid-cursor": "La page demandée n'est plus valide : rechargez la liste.",
+  "social.errors.too-many-actions": "Vous faites trop de demandes d'amis ou d'invitations : réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+  "invitations.errors.quota-reached": "Vous avez utilisé vos {max, plural, one {# invitation} other {# invitations}}. Annulez une invitation en attente pour en libérer une."
+}

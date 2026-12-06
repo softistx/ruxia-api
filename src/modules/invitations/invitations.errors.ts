@@ -15,6 +15,7 @@ export const codes = defineCodes("invitations", [
   "refused",
   "invalid-cursor",
   "email-mismatch",
+  "quota-reached",
 ]);
 
 export const notFound = () =>
@@ -34,3 +35,8 @@ export const invalidCursor = () =>
 // The signed-in Clavix viewer's verified address is not the invitation's.
 export const emailMismatch = () =>
   fail("invitations.errors.email-mismatch", { status: 403 });
+
+// A member who invited as many people as the administrator allows (pending or
+// accepted); revoking a pending invitation gives a slot back.
+export const quotaReached = (max: number) =>
+  fail("invitations.errors.quota-reached", { status: 409, params: { max } });
