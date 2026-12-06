@@ -12,9 +12,9 @@ import {
   ollamaId,
   oncePerMinute,
   priceOf,
+  realName,
   shortLabel,
   undiscovered,
-  realName,
   viewOf,
 } from "./models.utils";
 

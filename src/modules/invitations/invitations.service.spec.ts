@@ -10,11 +10,18 @@ import { sessionViewer } from "~/execute";
 import { noClavixUsers } from "../../config/clavix-users";
 import { appMongo } from "../../config/db";
 import { type MemberRenamer, memberRenamer } from "../members";
+import type { InvitationPorts } from "./invitations.integrity";
 import { InvitationsService } from "./invitations.service";
 
 const uuidv7 = () => Bun.randomUUIDv7();
 const refused = (code: string) => ({ extensions: { code } });
 const unlimited = async () => {};
+const ports: InvitationPorts = {
+  names: async () => [],
+  quota: async () => 5,
+  befriend: async () => {},
+  limit: () => async () => {},
+};
 
 async function adminService(kit: AuthApp) {
   const admin = await signedInAccount(kit, { role: "admin", name: "Root" });
@@ -27,6 +34,7 @@ async function adminService(kit: AuthApp) {
     noClavixUsers,
     () => kit.clock.now(),
     memberRenamer(appMongo),
+    ports,
   );
   return { admin, service };
 }
@@ -40,6 +48,7 @@ const anonymousService = (kit: AuthApp) =>
     noClavixUsers,
     () => kit.clock.now(),
     memberRenamer(appMongo),
+    ports,
   );
 
 // A Clavix user with no account yet: signed in, a member of nothing.
@@ -77,6 +86,7 @@ const inviteeService = (
     { user: async () => ({ email, emailVerified: verified, name: null }) },
     () => kit.clock.now(),
     rename,
+    ports,
   );
 
 describe("InvitationsService", () => {
@@ -286,6 +296,7 @@ describe("InvitationsService", () => {
         noClavixUsers,
         () => kit.clock.now(),
         memberRenamer(appMongo),
+        ports,
       ).accept(token, "Nora"),
     ).rejects.toMatchObject(refused("invitations.errors.already-member"));
   });

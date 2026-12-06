@@ -1,0 +1,195 @@
+"How the signed-in member stands with another member."
+enum FriendState {
+  "The member themselves."
+  SELF
+  "Nothing between the two."
+  NONE
+  "Friends."
+  FRIEND
+  "The member asked them and waits."
+  REQUEST_SENT
+  "They asked the member, who has not answered."
+  REQUEST_RECEIVED
+  "The member blocked them (only on the list of blocked members)."
+  BLOCKED
+}
+
+"Which friend requests to list."
+enum FriendRequestDirection {
+  "Requests the member received."
+  INCOMING
+  "Requests the member sent."
+  OUTGOING
+}
+
+"""
+A member as the other members see them: name, pseudo and bio. The photo is the
+member's own (`Member.avatarKey`); a profile holds none.
+"""
+type Profile {
+  "The member's id."
+  memberId: ID!
+  "The pseudo (`@handle`: lower case letters, digits and `_`, 3 to 20); null for a member who has not chosen one yet."
+  handle: String
+  "The member's display name."
+  name: String!
+  "A one-line bio, up to 160 characters; empty when none."
+  bio: String!
+  "How the signed-in member stands with this one."
+  relationship: FriendState!
+  "The pending request between the two, to accept, decline or cancel; null when none."
+  requestId: ID
+  "On the member's own profile only: when the pseudo may change again; null when it can change now."
+  handleChangeableAt: DateTime
+}
+
+"One friend of a page."
+type ProfileEdge {
+  "The friend."
+  node: Profile!
+}
+
+"A page of friends."
+type ProfileConnection {
+  "The friends of the page."
+  edges: [ProfileEdge!]!
+  "Where the page stands."
+  pageInfo: PageInfo!
+  "How many friends there are in all."
+  totalCount: Int!
+}
+
+"A pending friend request."
+type FriendRequest {
+  "The request's id, to answer or cancel it."
+  id: ID!
+  "Whether the member received it or sent it."
+  direction: FriendRequestDirection!
+  "When it was sent."
+  createdAt: DateTime!
+  "The member on the other side."
+  member: Profile!
+}
+
+"A link and code the member shares to be added as a friend."
+type FriendLink {
+  "The token, shown once: the link is `/add/<token>`. It works for 7 days."
+  token: String!
+  "When the link stops working."
+  expiresAt: DateTime!
+}
+
+extend type Viewer {
+  "The member's own profile; null until they chose a pseudo."
+  profile: Profile
+}
+
+extend type Query {
+  "A member by their pseudo. 404 `social.errors.not-found` for an unknown pseudo, and for a member who blocked the viewer or whom the viewer blocked."
+  profile(
+    "The pseudo, with or without the `@`."
+    handle: String! @constraint(maxLength: 40)
+  ): Profile!
+
+  "Whether a pseudo is valid and free (the member's own counts as free)."
+  handleAvailable(
+    "The pseudo to check."
+    handle: String! @constraint(maxLength: 40)
+  ): Boolean!
+
+  "A free pseudo made from the member's name."
+  suggestedHandle: String!
+
+  "The member's friends, the most recent first."
+  friends(
+    "How many friends to return, at most 100."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The cursor of the previous page's end."
+    after: String @constraint(maxLength: 500)
+  ): ProfileConnection!
+
+  "The pending friend requests the member received or sent, newest first, at most 100."
+  friendRequests(
+    "Received or sent."
+    direction: FriendRequestDirection!
+  ): [FriendRequest!]!
+
+  "The members the member blocked, the latest first, at most 100."
+  blockedMembers: [Profile!]!
+}
+
+extend type Mutation {
+  """
+  Chooses the member's pseudo and bio. The first pseudo is free; a change waits
+  30 days after the previous one. 409 `social.errors.handle-taken`,
+  `social.errors.handle-too-soon`; 422 for a pseudo that is not 3 to 20 lower
+  case letters, digits or `_`.
+  """
+  setProfile(
+    "The pseudo, with or without the `@`."
+    handle: String! @constraint(maxLength: 40)
+    "The bio, up to 160 characters."
+    bio: String @constraint(maxLength: 1000)
+  ): Profile!
+
+  """
+  Asks a member to be friends, by pseudo; when they already asked the member,
+  both are friends at once. Answers the member's card. 404
+  `social.errors.not-found` (unknown or blocked), 409
+  `social.errors.profile-required`, `social.errors.already-friends`, 400
+  `social.errors.self`, 429 `social.errors.too-many-actions`.
+  """
+  requestFriend(
+    "The pseudo of the member to ask."
+    handle: String! @constraint(maxLength: 40)
+  ): Profile!
+
+  "Accepts or declines a request the member received and answers the other member's card. 404 `social.errors.not-found` for any other request."
+  respondToFriendRequest(
+    "The request's id."
+    id: ID! @constraint(maxLength: 100)
+    "Accept (both become friends) or decline (the request is forgotten)."
+    accept: Boolean!
+  ): Profile!
+
+  "Withdraws a request the member sent and answers its id. 404 `social.errors.not-found`."
+  cancelFriendRequest(
+    "The request's id."
+    id: ID! @constraint(maxLength: 100)
+  ): ID!
+
+  "Ends a friendship and answers the friend's id. 404 `social.errors.not-found`."
+  removeFriend(
+    "The friend's member id."
+    memberId: ID! @constraint(maxLength: 64)
+  ): ID!
+
+  """
+  Blocks a member: the friendship and the pending requests between the two end,
+  and neither sees the other's profile or can ask again. Answers their card.
+  404 `social.errors.not-found`, 400 `social.errors.self`.
+  """
+  blockMember(
+    "The member's id."
+    memberId: ID! @constraint(maxLength: 64)
+  ): Profile!
+
+  "Unblocks a member and answers their id."
+  unblockMember(
+    "The member's id."
+    memberId: ID! @constraint(maxLength: 64)
+  ): ID!
+
+  "Makes a link and code to be added as a friend; it works for 7 days. 409 `social.errors.profile-required`, 429 `social.errors.too-many-actions`."
+  createFriendLink: FriendLink!
+
+  """
+  Uses a friend link: the member and the link's owner become friends. Answers
+  the owner's card. 400 `social.errors.invalid-link` (unknown, expired or
+  blocked), `social.errors.self`; 409 `social.errors.profile-required`.
+  """
+  acceptFriendLink(
+    "The link's token."
+    token: String! @constraint(maxLength: 200)
+  ): Profile!
+}

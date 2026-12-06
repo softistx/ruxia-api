@@ -122,6 +122,10 @@ type AdminSettings {
   """
   defaultMonthlyUsd: Float!
   """
+  How many people a member may invite by e-mail, pending or accepted invitations counted (0 to 100; 5 until set). Lowering it never removes an invitation.
+  """
+  invitationQuota: Int!
+  """
   The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model.
   """
   personaGeneratorModelId: String
@@ -137,6 +141,8 @@ input AdminSettingsInput {
   allowMaturePersonas: Boolean
   """An enabled model of the catalogue; null clears it."""
   defaultModelId: String @constraint(maxLength: 100)
+  """How many people a member may invite, 0 to 100."""
+  invitationQuota: Int @constraint(min: 0, max: 100)
   """
   An enabled model of the catalogue that writes persona drafts; null clears it.
   """
@@ -680,6 +686,52 @@ enum ExportFormat {
   MARKDOWN
 }
 
+"""A link and code the member shares to be added as a friend."""
+type FriendLink {
+  """When the link stops working."""
+  expiresAt: DateTime!
+  """
+  The token, shown once: the link is `/add/<token>`. It works for 7 days.
+  """
+  token: String!
+}
+
+"""A pending friend request."""
+type FriendRequest {
+  """When it was sent."""
+  createdAt: DateTime!
+  """Whether the member received it or sent it."""
+  direction: FriendRequestDirection!
+  """The request's id, to answer or cancel it."""
+  id: ID!
+  """The member on the other side."""
+  member: Profile!
+}
+
+"""Which friend requests to list."""
+enum FriendRequestDirection {
+  """Requests the member received."""
+  INCOMING
+  """Requests the member sent."""
+  OUTGOING
+}
+
+"""How the signed-in member stands with another member."""
+enum FriendState {
+  """The member blocked them (only on the list of blocked members)."""
+  BLOCKED
+  """Friends."""
+  FRIEND
+  """Nothing between the two."""
+  NONE
+  """They asked the member, who has not answered."""
+  REQUEST_RECEIVED
+  """The member asked them and waits."""
+  REQUEST_SENT
+  """The member themselves."""
+  SELF
+}
+
 """A GUID: 8-4-4-4-12 hexadecimal digits, with no version check."""
 scalar GUID
 
@@ -882,7 +934,7 @@ input ImprovePersonaDraftInput {
 }
 
 """
-An invitation to join, sent by an administrator. There is no public sign-up.
+An invitation to join, sent by an administrator or by a member within their quota. There is no public sign-up.
 """
 type Invitation {
   """When it was sent."""
@@ -893,8 +945,12 @@ type Invitation {
   expiresAt: DateTime!
   """The invitation's id."""
   id: ID!
-  """The administrator who sent it; null for the first administrator."""
+  """Who sent it; null for the first administrator."""
   invitedBy: ID
+  """
+  The inviter's name, on the administrators' list; null elsewhere or when the inviter is gone.
+  """
+  invitedByName: String
   """
   The name the invitee started with (the part of the address before the @).
   """
@@ -1556,6 +1612,15 @@ invitation (acceptInvitation).
 """
 type Mutation {
   """
+  Uses a friend link: the member and the link's owner become friends. Answers
+  the owner's card. 400 `social.errors.invalid-link` (unknown, expired or
+  blocked), `social.errors.self`; 409 `social.errors.profile-required`.
+  """
+  acceptFriendLink(
+    """The link's token."""
+    token: String! @constraint(maxLength: 200)
+  ): Profile!
+  """
   Accepts an invitation for the signed-in viewer, who signed up or in at Clavix
   first: makes their account with the invitation's role and answers the viewer,
   now a member. 401 `auth.errors.unauthenticated` when anonymous, 403
@@ -1612,6 +1677,22 @@ type Mutation {
   """
   applyGenerationToPersona(field: GenerationApplyField!, generationId: ID! @constraint(maxLength: 64), personaId: ID @constraint(maxLength: 64), versionIndex: Int! @constraint(min: 0, max: 29)): Persona!
   """
+  Blocks a member: the friendship and the pending requests between the two end,
+  and neither sees the other's profile or can ask again. Answers their card.
+  404 `social.errors.not-found`, 400 `social.errors.self`.
+  """
+  blockMember(
+    """The member's id."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): Profile!
+  """
+  Withdraws a request the member sent and answers its id. 404 `social.errors.not-found`.
+  """
+  cancelFriendRequest(
+    """The request's id."""
+    id: ID! @constraint(maxLength: 100)
+  ): ID!
+  """
   Deletes every entry, facts and moments, the member has for a persona and answers how many.
   """
   clearMemory(
@@ -1634,6 +1715,10 @@ type Mutation {
   settings.
   """
   confirmAdult: MemberSettings!
+  """
+  Makes a link and code to be added as a friend; it works for 7 days. 409 `social.errors.profile-required`, 429 `social.errors.too-many-actions`.
+  """
+  createFriendLink: FriendLink!
   """
   Keeps a template of the member's own (at most fifty): 409 `generations.errors.templates-full`.
   """
@@ -1858,6 +1943,17 @@ type Mutation {
     input: ImprovePersonaDraftInput!
   ): PersonaDraft!
   """
+  Invites an address as a member, within the member's quota (5 until the
+  administrator sets another), and mails it the link; once the invitee accepts,
+  both are friends. 409 `invitations.errors.quota-reached` past the quota,
+  `invitations.errors.already-member`, `invitations.errors.already-pending`; 429
+  `social.errors.too-many-actions`.
+  """
+  inviteFriend(
+    """The address to invite."""
+    email: EmailAddress!
+  ): Invitation!
+  """
   Invites an address with a role and mails it the link. Administrators only.
   409 `invitations.errors.already-member` for an address that has an account,
   `invitations.errors.already-pending` for one already invited (revoke first),
@@ -1967,6 +2063,13 @@ type Mutation {
     id: ID!
   ): ProposedAction!
   """
+  Ends a friendship and answers the friend's id. 404 `social.errors.not-found`.
+  """
+  removeFriend(
+    """The friend's member id."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): ID!
+  """
   Removes a picture from the gallery. A role (avatar, cover, chat background)
   that used it is cleared, never kept: set it again from another picture or a
   separate upload. The file is kept, as everywhere. 404
@@ -2007,6 +2110,17 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
+  Asks a member to be friends, by pseudo; when they already asked the member,
+  both are friends at once. Answers the member's card. 404
+  `social.errors.not-found` (unknown or blocked), 409
+  `social.errors.profile-required`, `social.errors.already-friends`, 400
+  `social.errors.self`, 429 `social.errors.too-many-actions`.
+  """
+  requestFriend(
+    """The pseudo of the member to ask."""
+    handle: String! @constraint(maxLength: 40)
+  ): Profile!
+  """
   Starts the companion's thread afresh, for good (there is no undo): erases its
   messages (every branch), attachments, artifacts and exports with their files,
   clears the member's memory of the persona, and puts the thread back to a new
@@ -2038,6 +2152,15 @@ type Mutation {
     """The conversation's id."""
     conversationId: ID! @constraint(maxLength: 64)
   ): Conversation!
+  """
+  Accepts or declines a request the member received and answers the other member's card. 404 `social.errors.not-found` for any other request.
+  """
+  respondToFriendRequest(
+    """Accept (both become friends) or decline (the request is forgotten)."""
+    accept: Boolean!
+    """The request's id."""
+    id: ID! @constraint(maxLength: 100)
+  ): Profile!
   """
   Brings back a conversation deleted within the purge delay (a live one is
   returned as it is). 404 `conversations.errors.not-found`; 409
@@ -2072,6 +2195,13 @@ type Mutation {
   Cancels a pending invitation. Administrators only. 404 `invitations.errors.not-found`, 409 `invitations.errors.not-pending`.
   """
   revokeInvitation(
+    """The invitation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Invitation!
+  """
+  Cancels one of the member's own pending invitations, which frees a slot. 404 `invitations.errors.not-found` for any other, 409 `invitations.errors.not-pending`.
+  """
+  revokeMyInvitation(
     """The invitation's id."""
     id: ID! @constraint(maxLength: 64)
   ): Invitation!
@@ -2266,6 +2396,18 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
+  Chooses the member's pseudo and bio. The first pseudo is free; a change waits
+  30 days after the previous one. 409 `social.errors.handle-taken`,
+  `social.errors.handle-too-soon`; 422 for a pseudo that is not 3 to 20 lower
+  case letters, digits or `_`.
+  """
+  setProfile(
+    """The bio, up to 160 characters."""
+    bio: String @constraint(maxLength: 1000)
+    """The pseudo, with or without the `@`."""
+    handle: String! @constraint(maxLength: 40)
+  ): Profile!
+  """
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
@@ -2309,6 +2451,11 @@ type Mutation {
     """The media key the upload answered."""
     mediaKey: String! @constraint(maxLength: 64)
   ): Transcription!
+  """Unblocks a member and answers their id."""
+  unblockMember(
+    """The member's id."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): ID!
   """
   Changes the team's default model, persona generator model, mature-persona switch and purge delay. A model must be enabled:
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
@@ -2402,6 +2549,18 @@ type Mutation {
     """What to change."""
     input: UpdateProjectInput!
   ): Project!
+}
+
+"""A member's own invitations and what is left of their quota."""
+type MyInvitations {
+  """The member's invitations, newest first, at most 100."""
+  invitations: [Invitation!]!
+  """Invitations still to send."""
+  left: Int!
+  """How many people the member may invite (the administrator's setting)."""
+  quota: Int!
+  """Invitations pending or accepted, which count against the quota."""
+  used: Int!
 }
 
 """A Nano ID: 21 characters of A-Z, a-z, 0-9, _ and -."""
@@ -2823,6 +2982,49 @@ scalar PositiveFloat
 scalar PositiveInt
 
 """
+A member as the other members see them: name, pseudo and bio. The photo is the
+member's own (`Member.avatarKey`); a profile holds none.
+"""
+type Profile {
+  """A one-line bio, up to 160 characters; empty when none."""
+  bio: String!
+  """
+  The pseudo (`@handle`: lower case letters, digits and `_`, 3 to 20); null for a member who has not chosen one yet.
+  """
+  handle: String
+  """
+  On the member's own profile only: when the pseudo may change again; null when it can change now.
+  """
+  handleChangeableAt: DateTime
+  """The member's id."""
+  memberId: ID!
+  """The member's display name."""
+  name: String!
+  """How the signed-in member stands with this one."""
+  relationship: FriendState!
+  """
+  The pending request between the two, to accept, decline or cancel; null when none.
+  """
+  requestId: ID
+}
+
+"""A page of friends."""
+type ProfileConnection {
+  """The friends of the page."""
+  edges: [ProfileEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many friends there are in all."""
+  totalCount: Int!
+}
+
+"""One friend of a page."""
+type ProfileEdge {
+  """The friend."""
+  node: Profile!
+}
+
+"""
 A member's project (spec 4.7): instructions the model reads in every run of
 the project, the documents it searches, and the personas bound to it. Only its
 owner reads it: another member gets `projects.errors.not-found`, and so does the
@@ -2981,6 +3183,8 @@ type Query {
     """How many entries to return, at most 100."""
     first: Int = 20 @constraint(min: 1, max: 100)
   ): AuditEntryConnection!
+  """The members the member blocked, the latest first, at most 100."""
+  blockedMembers: [Profile!]!
   """The team's budget settings. Administrators only."""
   budgetSettings: BudgetSettings!
   """
@@ -3046,6 +3250,20 @@ type Query {
     language: Language
   ): String!
   """
+  The pending friend requests the member received or sent, newest first, at most 100.
+  """
+  friendRequests(
+    """Received or sent."""
+    direction: FriendRequestDirection!
+  ): [FriendRequest!]!
+  """The member's friends, the most recent first."""
+  friends(
+    """The cursor of the previous page's end."""
+    after: String @constraint(maxLength: 500)
+    """How many friends to return, at most 100."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): ProfileConnection!
+  """
   One of the member's generations: 404 `generations.errors.not-found` for anything else.
   """
   generation(id: ID! @constraint(maxLength: 64)): Generation!
@@ -3061,6 +3279,11 @@ type Query {
     first: Int = 20 @constraint(min: 1, max: 100)
     search: String @constraint(maxLength: 80)
   ): GenerationConnection!
+  """Whether a pseudo is valid and free (the member's own counts as free)."""
+  handleAvailable(
+    """The pseudo to check."""
+    handle: String! @constraint(maxLength: 40)
+  ): Boolean!
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or
@@ -3130,6 +3353,8 @@ type Query {
     """Also list the models an administrator has not enabled."""
     includeDisabled: Boolean = false
   ): [Model!]!
+  """The signed-in member's own invitations and quota."""
+  myInvitations: MyInvitations!
   """
   The member's actions still waiting in a conversation, oldest first (the
   expired ones are left out). 404 `conversations.errors.not-found` for a
@@ -3170,6 +3395,13 @@ type Query {
     conversationId: ID! @constraint(maxLength: 64)
   ): [Message!]!
   """
+  A member by their pseudo. 404 `social.errors.not-found` for an unknown pseudo, and for a member who blocked the viewer or whom the viewer blocked.
+  """
+  profile(
+    """The pseudo, with or without the `@`."""
+    handle: String! @constraint(maxLength: 40)
+  ): Profile!
+  """
   One of the member's live projects. 404 `projects.errors.not-found` for an unknown, deleted or another member's one (the admin's too).
   """
   project(
@@ -3178,6 +3410,8 @@ type Query {
   ): Project!
   """The member's live projects, most recently changed first, at most 50."""
   projects: [Project!]!
+  """A free pseudo made from the member's name."""
+  suggestedHandle: String!
   """
   The team's usage per member and per model for a month. Administrators only: 403 `auth.errors.forbidden`.
   """
@@ -3622,6 +3856,8 @@ type Viewer {
   locale: Language!
   """Display name."""
   name: String!
+  """The member's own profile; null until they chose a pseudo."""
+  profile: Profile
   """
   The account's one role. An account with none is refused: 403 `auth.errors.forbidden`.
   """

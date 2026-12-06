@@ -19,6 +19,7 @@ import { memory } from "./memory/memory.resolver";
 import { models } from "./models/models.resolver";
 import { personas } from "./personas/resolvers/personas.resolver";
 import { projects } from "./projects/resolvers/projects.resolver";
+import { social } from "./social/resolvers";
 import { systemResolvers } from "./system/system.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
 import { voice } from "./voice/voice.resolver";
@@ -48,6 +49,7 @@ export const resolvers = auditedResolvers(
     personas,
     projects,
     runs,
+    social,
     systemResolvers,
     translationResolvers,
     voice,

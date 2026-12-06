@@ -1,7 +1,7 @@
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import type { SettingsBudgets, SettingsModels } from "./admin.integrity";
-import { PURGE_DAYS } from "./admin.rules";
+import { DEFAULT_INVITATION_QUOTA, PURGE_DAYS } from "./admin.rules";
 
 // What an administrator may change; a field left out stays.
 export type AdminSettingsPatch = {
@@ -9,6 +9,7 @@ export type AdminSettingsPatch = {
   personaGeneratorModelId?: string | null | undefined;
   allowMaturePersonas?: boolean | null | undefined;
   purgeDelayDays?: number | null | undefined;
+  invitationQuota?: number | null | undefined;
 };
 
 // The team's default settings (docs/spec.md, section 4.15), for one request:
@@ -36,6 +37,7 @@ export class AdminSettingsService {
       personaGeneratorModelId: saved?.personaGeneratorModelId ?? null,
       allowMaturePersonas: saved?.allowMaturePersonas ?? true,
       purgeDelayDays: saved?.purgeDelayDays ?? PURGE_DAYS,
+      invitationQuota: saved?.invitationQuota ?? DEFAULT_INVITATION_QUOTA,
     };
   }
 
@@ -60,6 +62,10 @@ export class AdminSettingsService {
       ...(patch.purgeDelayDays !== undefined &&
         patch.purgeDelayDays !== null && {
           purgeDelayDays: patch.purgeDelayDays,
+        }),
+      ...(patch.invitationQuota !== undefined &&
+        patch.invitationQuota !== null && {
+          invitationQuota: patch.invitationQuota,
         }),
     };
     await this.mongo

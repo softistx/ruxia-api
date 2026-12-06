@@ -11,6 +11,7 @@ import { codes as memory } from "../modules/memory/memory.errors";
 import { codes as models } from "../modules/models/models.errors";
 import { codes as personas } from "../modules/personas/personas.errors";
 import { codes as projects } from "../modules/projects/projects.errors";
+import { codes as social } from "../modules/social/social.errors";
 import { codes as voice } from "../modules/voice/voice.errors";
 import { codes as operator } from "../scripts/operator.errors";
 import { defineCodes } from "./define-codes";
@@ -69,6 +70,7 @@ export const errorCodes = [
   ...personas,
   ...mcpServers,
   ...projects,
+  ...social,
   ...voice,
   ...operator,
   ...validation,

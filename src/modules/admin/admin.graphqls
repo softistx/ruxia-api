@@ -16,6 +16,8 @@ type AdminSettings {
   allowMaturePersonas: Boolean!
   "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge."
   purgeDelayDays: Int!
+  "How many people a member may invite by e-mail, pending or accepted invitations counted (0 to 100; 5 until set). Lowering it never removes an invitation."
+  invitationQuota: Int!
 }
 
 "What `updateAdminSettings` changes; a field left out stays."
@@ -28,6 +30,8 @@ input AdminSettingsInput {
   allowMaturePersonas: Boolean
   "The days a deleted conversation or project is kept, 7 to 365."
   purgeDelayDays: Int @constraint(min: 7, max: 365)
+  "How many people a member may invite, 0 to 100."
+  invitationQuota: Int @constraint(min: 0, max: 100)
 }
 
 "One administrator action: who, what, when. Never a value, so never a secret or a content."

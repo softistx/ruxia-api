@@ -4,6 +4,7 @@ import {
   invalidCursor,
   notFound,
   notPending,
+  quotaReached,
 } from "./invitations.errors";
 
 describe("invitations errors", () => {
@@ -16,5 +17,12 @@ describe("invitations errors", () => {
     const error = make();
     expect(error.extensions["code"]).toBe(code);
     expect(error.extensions["http"]).toEqual({ status });
+  });
+
+  test("quotaReached carries the quota", () => {
+    const error = quotaReached(5);
+    expect(error.extensions["code"]).toBe("invitations.errors.quota-reached");
+    expect(error.extensions["http"]).toEqual({ status: 409 });
+    expect(error.extensions["params"]).toEqual({ max: 5 });
   });
 });

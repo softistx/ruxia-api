@@ -32,6 +32,15 @@ beforeEach(async () => {
 });
 
 describe("AdminSettingsService", () => {
+  test("sets the invitation quota, 5 by default", async () => {
+    const zoe = await memberOf(authApp(), { role: "admin" });
+    expect((await zoe.adminSettings.get()).invitationQuota).toBe(5);
+    expect(
+      await zoe.adminSettings.update({ invitationQuota: 0 }),
+    ).toMatchObject({ invitationQuota: 0 });
+    expect((await zoe.adminSettings.get()).invitationQuota).toBe(0);
+  });
+
   test("answers the defaults until set, the budget's included", async () => {
     const zoe = await memberOf(authApp(), { role: "admin" });
     expect(await zoe.adminSettings.get()).toEqual({
@@ -40,6 +49,7 @@ describe("AdminSettingsService", () => {
       personaGeneratorModelId: null,
       allowMaturePersonas: true,
       purgeDelayDays: 30,
+      invitationQuota: 5,
     });
     await zoe.budgets.setDefault(35);
     expect((await zoe.adminSettings.get()).defaultMonthlyUsd).toBe(35);

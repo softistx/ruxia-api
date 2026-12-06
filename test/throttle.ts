@@ -31,6 +31,7 @@ export function countingThrottle({
   let transcriptions = 0;
   let speeches = 0;
   let drafts = 0;
+  let social = 0;
   return {
     client: (ip) => {
       ips.push(ip);
@@ -68,6 +69,10 @@ export function countingThrottle({
     drafts: () => async () => {
       drafts += 1;
       if (drafts > after) throw new Throttled("drafts", retryAfter);
+    },
+    social: () => async () => {
+      social += 1;
+      if (social > after) throw new Throttled("social", retryAfter);
     },
     uploadCalls: () => uploads,
     sendCalls: () => sends,
