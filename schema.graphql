@@ -2413,7 +2413,7 @@ type Mutation {
   """
   setProfile(
     """The bio, up to 160 characters."""
-    bio: String @constraint(maxLength: 1000)
+    bio: String @constraint(maxLength: 160)
     """The pseudo, with or without the `@`."""
     handle: String! @constraint(maxLength: 40)
   ): Profile!
@@ -3866,14 +3866,14 @@ type Viewer {
   locale: Language!
   """Display name."""
   name: String!
-  """The member's own profile; null until they chose a pseudo."""
-  profile: Profile
   """
   Absolute URL of the member's picture at Clavix; null when there is none or
   the account is not a member yet. For the UI's server to fetch and serve from
   its own origin: a browser never loads it.
   """
   pictureUrl: String
+  """The member's own profile; null until they chose a pseudo."""
+  profile: Profile
   """
   The account's one role. An account with none is refused: 403 `auth.errors.forbidden`.
   """

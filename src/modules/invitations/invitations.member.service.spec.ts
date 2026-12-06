@@ -95,7 +95,17 @@ describe("MemberInvitationsService", () => {
       kit.auth,
       { ...viewer, id: sub, email: "", name: "", role: null },
       unlimited,
-      { user: async () => ({ email, emailVerified: true, name: null }) },
+      {
+        user: async () => ({
+          email,
+          emailVerified: true,
+          name: null,
+          givenName: null,
+          familyName: null,
+          locale: null,
+          picture: null,
+        }),
+      },
       () => kit.clock.now(),
       memberRenamer(appMongo),
       ports,
