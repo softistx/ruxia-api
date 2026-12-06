@@ -16,7 +16,7 @@ import {
   type DirectConversationView,
   type DirectMessagePage,
   type DirectMessageView,
-  reactionsOf,
+  messageViewOf,
 } from "../direct.utils";
 import type {
   DirectConversationDocument,
@@ -240,13 +240,10 @@ export class DirectService {
       : undefined;
     const allowed = readByOtherAllowed ?? (await this.receiptsShown(me, other));
     const otherRead = conv.reads[other];
-    return {
-      id: String(message._id),
-      conversationId: message.conversationId,
-      senderId: message.senderId,
-      mine: message.senderId === me,
-      kind: message.kind,
+    return messageViewOf(message, {
+      viewerId: me,
       text: this.text(message),
+      transcript: this.unsealTranscript(message),
       replyTo: reply
         ? {
             id: String(reply._id),
@@ -256,21 +253,12 @@ export class DirectService {
             deleted: reply.deletedAt !== null,
           }
         : null,
-      reactions: reactionsOf(message.reactions, me),
-      editedAt: message.editedAt,
-      deleted: message.deletedAt !== null,
-      pinned: message.pinned,
-      createdAt: message.createdAt,
-      voiceKey: message.deletedAt === null ? message.voiceKey : null,
-      voiceSeconds: message.voiceSeconds,
-      transcript:
-        message.deletedAt === null ? this.unsealTranscript(message) : null,
       readByOther:
         message.senderId === me &&
         allowed &&
         otherRead !== undefined &&
         otherRead.getTime() >= message.createdAt.getTime(),
-    };
+    });
   }
 
   private unsealTranscript(message: DirectMessageDocument) {

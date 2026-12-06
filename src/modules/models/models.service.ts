@@ -189,6 +189,23 @@ export class ModelsService {
     return found.sort(inCatalogueOrder)[0] ?? null;
   }
 
+  // The first enabled model that is not unfiltered, local ones first, in
+  // catalogue order: what a group's persona falls back to outside an 18+ group.
+  // Null when there is none.
+  async firstFiltered(): Promise<ModelDocument | null> {
+    const found = await this.mongo.db.models.findMany({
+      filter: { enabled: true },
+    });
+    const filtered = found.filter((model) => !isUnfiltered(model));
+    return (
+      filtered
+        .filter((model) => model.provider === "ollama")
+        .sort(inCatalogueOrder)[0] ??
+      filtered.sort(inCatalogueOrder)[0] ??
+      null
+    );
+  }
+
   // The model, or `not-found` for an id the catalogue lacks and `disabled` for
   // one an administrator has not enabled: what the team's default model must
   // be. Availability is not asked.

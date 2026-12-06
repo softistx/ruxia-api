@@ -20,7 +20,7 @@ import { models } from "./models/models.resolver";
 import { notifications } from "./notifications/notifications.resolver";
 import { personas } from "./personas/resolvers/personas.resolver";
 import { projects } from "./projects/resolvers/projects.resolver";
-import { direct, social } from "./social/resolvers";
+import { direct, groups, social } from "./social/resolvers";
 import { systemResolvers } from "./system/system.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
 import { voice } from "./voice/voice.resolver";
@@ -41,6 +41,7 @@ export const resolvers = auditedResolvers(
     budgets,
     conversations,
     direct,
+    groups,
     generations,
     invitations,
     mcpServers,

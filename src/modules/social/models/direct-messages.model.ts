@@ -27,6 +27,14 @@ export const directMessages = defineCollection({
     voiceKey: z.uuid().nullable().default(null),
     voiceSeconds: z.number().int().min(0).nullable().default(null),
     transcript: z.string().nullable().default(null),
+    // A group's messages (the same collection, `conversationId` is the group's
+    // id): the root a thread reply answers in thread, how many replies a root
+    // has, the ids (members, personas) the text names, and the invited persona
+    // that wrote it (`senderId` is then the member who invited it).
+    threadRootId: z.string().nullable().default(null),
+    threadReplies: z.number().int().min(0).default(0),
+    mentions: z.array(z.string().max(40)).default([]),
+    personaId: z.string().max(40).nullable().default(null),
   }),
   timestamps: true,
   actors,
@@ -34,6 +42,10 @@ export const directMessages = defineCollection({
     {
       key: { conversationId: 1, _id: -1 },
       name: "direct_messages_conversation",
+    },
+    {
+      key: { conversationId: 1, threadRootId: 1, _id: -1 },
+      name: "direct_messages_thread",
     },
   ],
 });

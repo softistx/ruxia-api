@@ -3,5 +3,7 @@ export * from "./direct-conversations.model";
 export * from "./direct-messages.model";
 export * from "./friend-links.model";
 export * from "./friendships.model";
+export * from "./group-memories.model";
+export * from "./groups.model";
 export * from "./presence-settings.model";
 export * from "./profiles.model";

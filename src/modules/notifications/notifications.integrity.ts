@@ -9,6 +9,12 @@ export type NoticeEvent =
       from: string;
       conversationId: string;
     }
+  | {
+      type: "group-message" | "group-mention";
+      to: string;
+      from: string;
+      conversationId: string;
+    }
   | { type: "friend-request"; to: string; from: string }
   | { type: "friend-accepted"; to: string; from: string }
   | { type: "invitation-accepted"; to: string; from: string };

@@ -74,6 +74,14 @@ type DirectMessage {
   transcript: String
   "On the viewer's own message: whether the other member read it, shown only when both show read receipts."
   readByOther: Boolean!
+  "In a group: the root message this one answers in thread; null for a main-list message and in a direct conversation."
+  threadRootId: ID
+  "In a group: how many replies in thread this message has."
+  threadReplies: Int!
+  "In a group: the ids of the members and personas the text names with @handle."
+  mentions: [ID!]!
+  "In a group: the invited persona that wrote it (the message is marked AI); null for a member's message."
+  personaId: ID
 }
 
 "A page of a thread."

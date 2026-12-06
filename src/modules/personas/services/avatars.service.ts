@@ -1,9 +1,11 @@
+import { ObjectId } from "mongodb";
 import type { AppMongo } from "../../../config/db";
 import type { AvatarClaims, AvatarMaturity } from "../personas.integrity";
 
 // The avatar files of the personas, for the media routes (`personas.media.ts`):
 // who uploaded a key, and who may read it. A key is read by its uploader, by
-// the owner of a persona that carries it, and by anyone for a TEAM persona
+// the owner of a persona that carries it, by a member of a group the persona
+// was invited into, and by anyone for a TEAM persona
 // that carries it, deleted or not, a mature one only for a viewer who may open mature personas (a conversation keeps showing the avatar).
 // Never an admin's privilege: a PRIVATE persona's avatar is its owner's.
 export class AvatarsService implements AvatarClaims {
@@ -43,6 +45,7 @@ export class AvatarsService implements AvatarClaims {
       if (!matureOpen) return false;
     }
     if (await this.uploadedBy(viewerId, key)) return true;
+    const invited = await this.invitedInGroupsOf(viewerId);
     return this.mongo.db.personas.exists(
       {
         // Two conditions, each an `$or`: the file is one of the persona's
@@ -62,12 +65,27 @@ export class AvatarsService implements AvatarClaims {
               { ownerId: viewerId },
               // A mature persona's files passed the gate above.
               { visibility: "team" },
+              // A persona invited into a group the viewer is in.
+              { _id: { $in: invited } },
             ],
           },
         ],
       },
       { withDeleted: true },
     );
+  }
+
+  // The personas invited into the groups the viewer belongs to: a member of
+  // the group reads their avatar (the mature gate above still applies).
+  private async invitedInGroupsOf(viewerId: string) {
+    const groups = await this.mongo.db.groups.findMany({
+      filter: { "members.memberId": viewerId, "personas.0": { $exists: true } },
+      limit: 200,
+    });
+    return groups
+      .flatMap((g) => g.personas.map((p) => p.personaId))
+      .filter((id) => ObjectId.isValid(id))
+      .map((id) => new ObjectId(id));
   }
 
   // Whether a mature persona carries the file (deleted or not).

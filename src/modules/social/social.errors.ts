@@ -2,6 +2,7 @@ import { defineCodes } from "../../i18n/define-codes";
 import { Throttled } from "../../limits/ports";
 import { fail, retryParams } from "../../shared/errors";
 import { PINS_MAX } from "./direct.rules";
+import { GROUP_MEMBERS_MAX } from "./groups.rules";
 
 // The module's refusals (CONTEXT.md lists their codes). `not-found` covers an
 // unknown pseudo, a member who blocked the viewer (or whom the viewer blocked)
@@ -23,6 +24,13 @@ export const codes = defineCodes("social", [
   "not-editable",
   "pins-full",
   "voice-unavailable",
+  "not-admin",
+  "group-full",
+  "last-admin",
+  "adults-only",
+  "invalid-invite",
+  "persona-not-allowed",
+  "empty-name",
 ]);
 
 export const notFound = () => fail("social.errors.not-found", { status: 404 });
@@ -99,3 +107,33 @@ export const pinsFull = () =>
 // A voice message whose clip is unknown, too long or not the viewer's.
 export const voiceUnavailable = () =>
   fail("social.errors.voice-unavailable", { status: 422 });
+
+// A group action only an admin may do.
+export const notAdmin = () => fail("social.errors.not-admin", { status: 403 });
+
+export const groupFull = () =>
+  fail("social.errors.group-full", {
+    status: 409,
+    params: { max: GROUP_MEMBERS_MAX },
+  });
+
+// The last admin leaves or steps down before handing the group over.
+export const lastAdmin = () =>
+  fail("social.errors.last-admin", { status: 409 });
+
+// An 18+ group, and a member who has not confirmed being an adult (to see it,
+// join it or be added to it).
+export const adultsOnly = () =>
+  fail("social.errors.adults-only", { status: 403 });
+
+// An unknown, expired or revoked group invitation: they look alike.
+export const invalidInvite = () =>
+  fail("social.errors.invalid-invite", { status: 400 });
+
+// A persona the viewer may not invite: not theirs, or a mature one for a group
+// that is not 18+.
+export const personaNotAllowed = () =>
+  fail("social.errors.persona-not-allowed", { status: 403 });
+
+export const emptyName = () =>
+  fail("social.errors.empty-name", { status: 422, field: "name" });

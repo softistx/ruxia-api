@@ -1,13 +1,20 @@
 import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
+import type { BudgetsService } from "../budgets";
+import { SpendRecorder } from "../conversations";
 import type { MembersService } from "../members";
+import type { ModelsService } from "../models";
 import type { NoticePort } from "../notifications";
 import {
+  type AfterGroupSend,
   BlocksService,
   DirectService,
   FriendLinksService,
   FriendsService,
+  GroupMessagesService,
+  GroupPersonasService,
+  GroupsService,
   PresenceService,
   ProfilesService,
   SocialGraph,
@@ -22,6 +29,8 @@ export function socialSide(
     members: MembersService;
     throttle: Throttle;
     notices: NoticePort;
+    modelCatalogue: ModelsService;
+    budgets: BudgetsService;
   },
 ) {
   const ports = {
@@ -75,8 +84,75 @@ export function socialSide(
     },
     deps.viewer,
   );
+  const directPorts = {
+    seal: directSealer.seal,
+    unseal: directSealer.unseal,
+    events: deps.directEvents,
+    voice: {
+      read: (ownerId: string, key: string) => clips.read(ownerId, key),
+      adopt: (ownerId: string, key: string, conversationId: string) =>
+        clips.adopt(ownerId, key, conversationId),
+      release: (ownerId: string, key: string) => clips.release(ownerId, key),
+      transcribe: async (audio: { bytes: Uint8Array; type: string }) =>
+        speech.transcribeAudio(audio).then(
+          (heard) => heard.text,
+          () => null,
+        ),
+    },
+    notices: shared.notices,
+    now: deps.now,
+  };
+  const groupPorts = {
+    ...directPorts,
+    names: ports.names,
+    limit: ports.limit,
+    adults: async (ids: readonly string[]) =>
+      new Set(
+        (
+          await appMongo.db.members.findMany({
+            filter: { _id: { $in: [...ids] }, adultConfirmedAt: { $ne: null } },
+          })
+        ).map((m) => m._id),
+      ),
+    background: deps.auth.background,
+  };
+  const warn = (message: string) => statusWarning("groups", message);
+  const recorder = new SpendRecorder(appMongo, warn, deps.now);
+  const groups = new GroupsService(appMongo, graph, groupPorts, deps.viewer);
+  // The persona service is made after the messages service it reacts to, and
+  // fills this hook.
+  const after: { run: AfterGroupSend } = { run: () => undefined };
+  const groupMessages = new GroupMessagesService(
+    appMongo,
+    groups,
+    groupPorts,
+    after,
+    deps.viewer,
+  );
+  const groupPersonas = new GroupPersonasService(
+    appMongo,
+    groups,
+    groupMessages,
+    groupPorts,
+    {
+      models: {
+        requireAvailable: (id) => shared.modelCatalogue.requireAvailable(id),
+        firstFiltered: () => shared.modelCatalogue.firstFiltered(),
+      },
+      adapters: deps.adapters,
+      spend: (ownerId, model, usage) => recorder.record(ownerId, model, usage),
+      withinBudget: (memberId, provider) =>
+        shared.budgets.withinBudget(memberId, provider),
+      warn,
+    },
+    deps.viewer,
+  );
+  after.run = (group, message) => groupPersonas.react(group, message);
   return {
     direct,
+    groups,
+    groupMessages,
+    groupPersonas,
     presence,
     directEvents: deps.directEvents,
     profiles: new ProfilesService(appMongo, graph, ports, deps.viewer),
