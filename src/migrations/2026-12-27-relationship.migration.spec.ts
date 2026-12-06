@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { migrate, rollback } from "@softistx/mongo/migrations";
 import type { Db } from "mongodb";
 import { appMongo } from "../config/db";
-import { modelsSamplers } from "./2026-12-25-models-samplers.migration";
+import { modelsVote } from "./2026-12-26-models-vote.migration";
 import en from "./2026-12-27-relationship/translations.en.json";
 import fr from "./2026-12-27-relationship/translations.fr.json";
 import { id, relationship } from "./2026-12-27-relationship.migration";
@@ -67,7 +67,7 @@ describe(id, () => {
     await migrate(db, migrations);
     await rollback(db, migrations, { to: id });
     const total = await rows().countDocuments();
-    await rollback(db, migrations, { to: modelsSamplers.id });
+    await rollback(db, migrations, { to: modelsVote.id });
     expect(await rows().countDocuments()).toBe(total - Object.keys(fr).length);
   });
 });

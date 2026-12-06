@@ -81,7 +81,7 @@ describe("conversations errors", () => {
   });
 
   test("the inventory names all twenty-five", () => {
-    expect(codes).toHaveLength(24);
+    expect(codes).toHaveLength(25);
     expect(codes).toContain("conversations.errors.invalid-parent");
     expect(codes).toContain("conversations.errors.not-a-companion");
     expect(codes).toContain("conversations.errors.companion-thread");
