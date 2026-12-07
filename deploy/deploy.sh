@@ -5,9 +5,44 @@
 #
 # Live voice (the `voice` compose profile: Wavix relay, agent and certificate)
 # starts only when the Cloudflare DNS token file exists, so a deploy without it
-# works as before. See README.md, "Live voice".
+# works as before.
+#
+# One-shot jobs that exit 0 (model pull, bucket init) do not fail the deploy;
+# a container that exited non-zero, or a service that is not healthy, does. See README.md, "Live voice".
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# `up -d --wait` exits 1 as soon as a container has exited, even with code 0,
+# and the one-shot jobs (ollama-pull, minio-init, wavix-models) always exit.
+# So after a failed `up --wait`, this decides whether the deploy really failed:
+# it passes only when every service that is still up is running and healthy (or
+# has no healthcheck) and every exited container exited with code 0. Anything
+# else is named on stderr. Arguments (e.g. --profile voice) go to `docker compose`.
+stack_ok() {
+  local bad=0 service state health code
+  # `|` separates the fields: Health is empty without a healthcheck.
+  while IFS='|' read -r service state health code; do
+    case "$state" in
+      running)
+        if [ -n "$health" ] && [ "$health" != healthy ]; then
+          echo "deploy: $service is running but $health" >&2
+          bad=1
+        fi
+        ;;
+      exited)
+        if [ "$code" != 0 ]; then
+          echo "deploy: $service exited with code $code" >&2
+          bad=1
+        fi
+        ;;
+      *)
+        echo "deploy: $service is $state" >&2
+        bad=1
+        ;;
+    esac
+  done < <(docker compose "$@" ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}')
+  return "$bad"
+}
 
 export WAVIX_SECRETS_DIR="${WAVIX_SECRETS_DIR:-$HOME/.config/secrets/ruxia-wavix}"
 export WAVIX_DNS_TOKEN_FILE="${WAVIX_DNS_TOKEN_FILE:-$WAVIX_SECRETS_DIR/cloudflare.ini}"
@@ -24,14 +59,14 @@ if [ -f "$WAVIX_DNS_TOKEN_FILE" ]; then
 fi
 
 docker compose build
-docker compose up -d --wait
+docker compose up -d --wait || stack_ok
 
 voice_status=0
 if [ "$voice" = 1 ]; then
   # A voice failure (certificate, a long Rust build) must not hide the rest of
   # the deploy: it is reported at the end.
   docker compose --profile voice build wavix-models wavix-relay wavix-agent &&
-    docker compose --profile voice up -d --wait || voice_status=1
+    { docker compose --profile voice up -d --wait || stack_ok --profile voice; } || voice_status=1
 fi
 
 docker image prune -f
