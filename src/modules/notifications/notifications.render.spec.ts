@@ -60,6 +60,8 @@ describe("render", () => {
   test("a notice opens its thread or the contacts", () => {
     expect(hrefOf("direct-message", "a b")).toBe("/d/a%20b");
     expect(hrefOf("friend-accepted", "x")).toBe("/contacts");
+    expect(hrefOf("friend-request", "m 1")).toBe("/contacts?from=m%201");
+    expect(hrefOf("friend-request", null)).toBe("/contacts");
     expect(hrefOf("group-message", "g 1")).toBe("/g/g%201");
   });
 });
