@@ -14,13 +14,13 @@ import {
   type InvitationStatusName,
   type InvitationView,
   pageFilter,
-  serialBy,
+  serialBySub,
   viewOf,
 } from "./invitations.utils";
 
 // One acceptance at a time per `sub`, so two calls with the same token cannot
-// make and remove each other's account.
-const serial = serialBy();
+// make and remove each other's account (and none runs beside a provisioning).
+const serial = serialBySub;
 
 // The invitations, for one request. The resolver ran the guard first (an
 // administrator for the management; none for the preview and the acceptance,

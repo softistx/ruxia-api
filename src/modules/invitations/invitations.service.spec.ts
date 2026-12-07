@@ -9,6 +9,7 @@ import {
 import { sessionViewer } from "~/execute";
 import { noClavixUsers } from "../../config/clavix-users";
 import { appMongo } from "../../config/db";
+import { memberJoiner } from "../members/members.joiner";
 import type { InvitationPorts } from "./invitations.integrity";
 import { InvitationsService } from "./invitations.service";
 
@@ -60,6 +61,7 @@ const inviteeService = (
     email: string;
     verified?: boolean;
   },
+  servicePorts: InvitationPorts = ports,
 ) =>
   new InvitationsService(
     appMongo,
@@ -90,7 +92,7 @@ const inviteeService = (
       }),
     },
     () => kit.clock.now(),
-    ports,
+    servicePorts,
   );
 
 describe("InvitationsService", () => {
@@ -209,6 +211,71 @@ describe("InvitationsService", () => {
       }).accept(token),
     ).rejects.toMatchObject(mismatch);
     expect(await anonymousService(kit).preview(token)).toMatchObject({ email });
+  });
+
+  test("a member provisioned at first sign-in still accepts their pending invitation", async () => {
+    const kit = authApp();
+    const { admin, service } = await adminService(kit);
+    const email = uniqueEmail("early");
+    await service.invite(email, "admin");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    // Signed in first: provisioned as an ordinary member.
+    const sub = uuidv7();
+    await kit.auth.accounts.user.create({ email, name: "Early" }, { id: sub });
+    await kit.auth.roles.setRole(sub, "member");
+    await memberJoiner(appMongo)({
+      userId: sub,
+      email,
+      name: "Early",
+      locale: "fr",
+    });
+    const friends: [string, string][] = [];
+    const invitee = inviteeService(
+      kit,
+      { sub, email },
+      {
+        ...ports,
+        befriend: async (inviter, member) => {
+          friends.push([inviter, member]);
+        },
+      },
+    );
+    const viewer = await invitee.accept(token);
+    expect(viewer).toMatchObject({ id: sub, role: "admin" });
+    expect(await appMongo.db.members.count({ _id: sub })).toBe(1);
+    expect(friends).toEqual([[admin.userId, sub]]);
+    expect(
+      (await service.list({ status: "ACCEPTED", first: 100 })).edges.map(
+        (edge) => edge.node.email,
+      ),
+    ).toContain(email);
+    // The token is spent: a retry is a clean already-member.
+    await expect(invitee.accept(token)).rejects.toMatchObject(
+      refused("invitations.errors.already-member"),
+    );
+  });
+
+  test("an administrator's own invitation as member never lowers them", async () => {
+    const kit = authApp();
+    const { service } = await adminService(kit);
+    const email = uniqueEmail("boss");
+    await service.invite(email, "member");
+    await kit.auth.background.settled();
+    const token = tokenSent(kit.mailer, email, "/auth/accept-invitation");
+    const sub = uuidv7();
+    await kit.auth.accounts.user.create({ email, name: "Boss" }, { id: sub });
+    await kit.auth.roles.setRole(sub, "admin");
+    await memberJoiner(appMongo)({
+      userId: sub,
+      email,
+      name: "Boss",
+      locale: "fr",
+    });
+    await expect(
+      inviteeService(kit, { sub, email }).accept(token),
+    ).rejects.toMatchObject(refused("invitations.errors.already-member"));
+    expect(await kit.auth.roles.roleOf(sub)).toBe("admin");
   });
 
   test("without a name the Clavix name stays", async () => {

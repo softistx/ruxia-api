@@ -57,9 +57,26 @@ Sign-in (and the `SignInPayload` type), sign-out, password reset, step-up, secon
 Clavix's now: the GraphQL operations are gone. Kept: `viewer`, the invitations, and the
 roles (keyed on `sub`).
 
+## First sign-in (just-in-time provisioning)
+
+Access is the Clavix tenant's: any user who presents a valid access token and has no
+account here gets one on the first request (`src/modules/invitations/invitations.provision.ts`,
+hooked in `clavixViewerOf`). It reads the user from Clavix (machine client) and requires
+`emailVerified`; it makes the janus account keyed on the `sub`, grants the ordinary `member`
+role (never `admin`) and records the member, as an accepted invitation does. One run per `sub`
+(the acceptance's queue), idempotent; an account with no role and no member is completed.
+An address held by another account, an unverified address or an unknown user is not
+provisioned: a warning is logged where an address is taken, and the viewer stays provisional
+(the UI shows its invitation-only page; the refusal is remembered 60 s). A Clavix that cannot
+answer leaves the viewer provisional and is retried on the next request.
+
+An invited person who signs in first is simply provisioned; accepting a still-pending
+invitation afterwards succeeds for that member (role of the invitation, inviter befriended),
+never lowers an administrator, and a spent token stays `already-member`.
+
 ## Invitations
 
-An account exists only through an invitation. The invitee signs up or in at Clavix first,
+An invitation grants a role (and friendship with the inviter). The invitee signs up or in at Clavix first,
 then the UI posts the mailed token with `acceptInvitation(token)`, which needs that
 signed-in viewer (401 otherwise). A Clavix user with no account yet has a provisional
 viewer (`role` null, no address: every member operation is 403, `viewer` is null). The

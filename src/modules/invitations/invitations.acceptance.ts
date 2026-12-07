@@ -32,8 +32,13 @@ export async function acceptOnce(
     _id: viewer.id,
     movedTo: { $exists: false },
   });
-  if (member > 0) throw alreadyMember();
-  const { email, name, preview } = await verified(deps, viewer, token);
+  const joined = member > 0;
+  // A member provisioned at their first sign-in may still hold a pending
+  // invitation: it is accepted for them (see `pendingOfMember`).
+  const known = joined
+    ? await pendingOfMember(deps, viewer, token)
+    : await verified(deps, viewer, token);
+  const { email, name, preview } = known;
   const { account, resuming } = await eligible(deps, viewer, email, preview);
   let inviter: string | null = null;
   try {
@@ -43,7 +48,7 @@ export async function acceptOnce(
         password: randomBytes(32).toString("base64url"),
       }),
     );
-    if (accepted.status === "signIn") throw alreadyMember();
+    if (accepted.status === "signIn" && !joined) throw alreadyMember();
     inviter = accepted.invitation.invitedBy;
   } catch (error) {
     if (!resuming) await discard(deps, account.id);
@@ -57,6 +62,30 @@ export async function acceptOnce(
     emailVerified: true,
     role: await deps.auth.roles.roleOf(account.id),
   };
+}
+
+// What a member's acceptance reads: the same as a new invitee's, for an
+// invitation still pending, addressed to the member's own verified address,
+// and that cannot lower an administrator. Anything else is `already-member`
+// (a retry, a spent or foreign token, a Clavix that cannot answer).
+async function pendingOfMember(
+  deps: Acceptance,
+  viewer: Viewer,
+  token: string,
+) {
+  try {
+    const found = await verified(deps, viewer, token);
+    const account = await deps.auth.accounts.findUser(viewer.id);
+    if (!account || !sameEmail(account.email, found.email)) {
+      throw alreadyMember();
+    }
+    if ((await deps.auth.roles.roleOf(account.id)) === "admin") {
+      throw alreadyMember();
+    }
+    return found;
+  } catch {
+    throw alreadyMember();
+  }
 }
 
 // The invitation of the token and the name to keep, once Clavix says the
@@ -104,7 +133,7 @@ async function eligible(
 }
 
 // Removes an account this call made: janus deletes its role tuples with it.
-async function discard(deps: Acceptance, id: string) {
+export async function discard(deps: Pick<Acceptance, "auth">, id: string) {
   try {
     const users = deps.auth.accounts.user;
     await users.delete(await users.get(id));

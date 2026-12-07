@@ -115,6 +115,44 @@ describe("clavixViewerOf", () => {
     expect((await of(principal({}, "new")))?.role).toBeNull();
   });
 
+  test("a user with no account is provisioned, then read as the member", async () => {
+    const users: Record<string, ReturnType<typeof account>> = {};
+    const roles: Record<string, string> = {};
+    const calls: string[] = [];
+    const of = clavixViewerOf(
+      {
+        accounts: { findUser: async (id: string) => users[id] ?? null },
+        roles: { roleOf: async (id: string) => roles[id] ?? null },
+      } as never,
+      async () => null,
+      async (sub) => {
+        calls.push(sub);
+        users[sub] = account({ id: sub });
+        roles[sub] = "member";
+        return true;
+      },
+    );
+    const viewer = await of(principal({}, "fresh"));
+    expect(calls).toEqual(["fresh"]);
+    expect(viewer).toMatchObject({ id: "fresh", role: "member" });
+  });
+
+  test("a provisioning that fails or refuses leaves the provisional viewer", async () => {
+    for (const provision of [
+      async () => false,
+      async () => {
+        throw new Error("clavix down");
+      },
+    ]) {
+      const viewer = await clavixViewerOf(
+        auth({}),
+        async () => null,
+        provision,
+      )(principal({}, "new"));
+      expect(viewer).toMatchObject({ id: "new", role: null });
+    }
+  });
+
   test("a re-keyed sub finds the janus account by its old id", async () => {
     const viewer = await clavixViewerOf(
       auth({ old: account({ id: "old" }) }),
