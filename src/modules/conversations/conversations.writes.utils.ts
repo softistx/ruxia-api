@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 import { monthOf } from "../../shared/months";
 import { joinedText } from "./conversations.utils";
+import type { StoredPart } from "./models";
 import type { Finish } from "./services/run-messages.service";
 
 // The conditional updates of a run's messages, as `{ filter, update }` pairs.
@@ -59,6 +60,34 @@ export const endMessage = (
     $set: {
       ...end,
       searchText: joinedText(end.parts),
+      ...stamp(actor, at),
+    },
+    ...bump,
+  },
+});
+
+// A stopped reply cut to the words the member heard: only while it is still
+// stopped, one text part's text replaced.
+export const heardMessage = (
+  message: { _id: ObjectId; parts: readonly StoredPart[] },
+  index: number,
+  heard: string,
+  actor: string,
+  at: Date,
+) => ({
+  filter: {
+    _id: message._id,
+    ownerId: actor,
+    status: "stopped" as const,
+  },
+  update: {
+    $set: {
+      [`parts.${index}.text`]: heard,
+      searchText: joinedText(
+        message.parts.map((part, at) =>
+          at === index ? { ...part, text: heard } : part,
+        ),
+      ),
       ...stamp(actor, at),
     },
     ...bump,

@@ -11,6 +11,7 @@ import { totp } from "../src/auth/totp";
 import { type ClavixUsers, noClavixUsers } from "../src/config/clavix-users";
 import { appMongo, databaseOf } from "../src/config/db";
 import { env } from "../src/config/env";
+import type { BrainCredential } from "../src/config/voice-brain";
 import { clientHeader } from "../src/http/csrf";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
 import {
@@ -22,7 +23,11 @@ import {
 import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
-import { noVoice, type VoicePorts } from "../src/modules/voice";
+import {
+  type BrainSessions,
+  noVoice,
+  type VoicePorts,
+} from "../src/modules/voice";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
@@ -64,6 +69,8 @@ export function authApp(
     mcp = noMcpConnector,
     voice = noVoice,
     clavixUsers = noClavixUsers,
+    brainCredential,
+    brainSessions,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -90,6 +97,10 @@ export function authApp(
     // The Whisper and Piper servers: unconfigured by default (no network).
     voice?: VoicePorts;
     clavixUsers?: ClavixUsers;
+    // The voice agent's brain: no credential by default (the route is 503),
+    // and any voice session.
+    brainCredential?: BrainCredential;
+    brainSessions?: BrainSessions;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -126,6 +137,8 @@ export function authApp(
     voice,
     clavixUsers,
     clavixProfiles: specProfiles,
+    ...(brainCredential && { brainCredential }),
+    ...(brainSessions && { brainSessions }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });

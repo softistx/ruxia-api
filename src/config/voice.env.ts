@@ -25,4 +25,13 @@ export const voiceEnv = {
     .transform((value) => value || undefined)
     .pipe(z.url({ protocol: /^https?$/ }).optional())
     .optional(),
+  // WAVIX_BRAIN_SECRET_FILE: the file (mode 0600) holding the bearer secret
+  // the Wavix voice agent presents to `POST /voice/brain`, which answers a
+  // spoken turn as the persona. Unset, the route answers
+  // `voice.errors.unavailable` (503). Never an environment value.
+  WAVIX_BRAIN_SECRET_FILE: z
+    .string()
+    .transform((value) => value || undefined)
+    .pipe(z.string().max(500).optional())
+    .optional(),
 };

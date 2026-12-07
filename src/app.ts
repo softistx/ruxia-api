@@ -35,6 +35,10 @@ import {
 } from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
 import { serverVoice } from "./config/voice";
+import {
+  type BrainCredential,
+  serverBrainCredential,
+} from "./config/voice-brain";
 import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
@@ -43,6 +47,7 @@ import { schema } from "./http/schema";
 import type { Throttle } from "./limits/throttle";
 import { AttachmentFiles } from "./modules/attachments";
 import {
+  conversationOwnerOf,
   ExportFiles,
   type ModelAdapters,
   type RunOptions,
@@ -68,7 +73,16 @@ import {
   PRESENCE_TOUCH_MS,
 } from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
-import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
+import {
+  anyBrainSession,
+  BrainService,
+  type BrainSessions,
+  brainRoute,
+  brainViewer,
+  clipsOf,
+  speechRoute,
+  type VoicePorts,
+} from "./modules/voice";
 
 // The largest body /graphql reads.
 export const BODY_LIMIT = 100 * 1024;
@@ -134,6 +148,11 @@ export type AppOptions = BaseOptions &
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
     voice?: VoicePorts;
+    // The Wavix voice agent's brain: `WAVIX_BRAIN_SECRET_FILE`'s credential
+    // by default (none: the route answers 503), and the check that a voice
+    // session was started for the conversation (any, for now).
+    brainCredential?: BrainCredential;
+    brainSessions?: BrainSessions;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
@@ -241,6 +260,25 @@ export function createApp(options: AppOptions = {}) {
     // A body past 100 KiB is refused (413) before it is read, for /graphql
     // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
     .bodyLimit(BODY_LIMIT)
+    // The voice agent's brain, beside /graphql: its own bearer secret.
+    .plugin(
+      brainRoute(
+        options.brainCredential ?? serverBrainCredential,
+        new BrainService({
+          owners: conversationOwnerOf(appMongo),
+          sessions: options.brainSessions ?? anyBrainSession,
+          runsOf: (ownerId) =>
+            servicesOf(
+              brainViewer(ownerId),
+              new Request("https://brain.invalid"),
+              undefined,
+            ).runs,
+          runtime,
+          heartbeatMs,
+          warn: (message) => console.warn(message),
+        }),
+      ),
+    )
     .plugin((app) => graphqlRoute(app, auth, servicesOf))
     .onStop(async () => {
       // The runs end first (FAILED `INTERRUPTED`, written before the

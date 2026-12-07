@@ -84,7 +84,7 @@ export interface RunStartDeps {
   messages: Pick<MessagesService, "path" | "context">;
   runMessages: Pick<
     RunMessagesService,
-    "insertExchange" | "finalise" | "ofRun" | "release"
+    "insertExchange" | "finalise" | "ofRun" | "release" | "keepHeard"
   >;
   titles: Pick<TitlesService, "name">;
   relationship: Pick<RelationshipService, "afterReply">;

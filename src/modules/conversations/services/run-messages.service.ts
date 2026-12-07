@@ -18,6 +18,7 @@ import {
   endMessage,
   failMessage,
   freeConversation,
+  heardMessage,
   spendIncrement,
   takeConversation,
 } from "../conversations.writes.utils";
@@ -54,6 +55,29 @@ export class RunMessagesService {
       ownerId: this.actor,
       role: "assistant",
     });
+  }
+
+  // Cuts a stopped reply to the words the member heard of it (a voice
+  // conversation's barge-in): its last text part becomes `heard` when `heard`
+  // is a non-empty strict start of it. False when nothing changed.
+  async keepHeard(runId: string, heard: string): Promise<boolean> {
+    const message = await this.ofRun(runId);
+    if (message?.status !== "stopped" || heard === "") return false;
+    const index = message.parts.findLastIndex((part) => part.type === "text");
+    const part = message.parts[index];
+    if (
+      part?.type !== "text" ||
+      part.text.length <= heard.length ||
+      !part.text.startsWith(heard)
+    ) {
+      return false;
+    }
+    const cut = heardMessage(message, index, heard, this.actor, this.now());
+    const written = await this.db.messages.raw.updateOne(
+      cut.filter,
+      cut.update,
+    );
+    return written.modifiedCount > 0;
   }
 
   // The user's message (DONE) and the assistant's (STREAMING, its id the run's
