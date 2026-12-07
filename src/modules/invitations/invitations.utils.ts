@@ -84,6 +84,10 @@ export function serialBy() {
   };
 }
 
+// The one queue of the account work per Clavix `sub`: an acceptance and a
+// first-sign-in provisioning of the same `sub` never interleave.
+export const serialBySub = serialBy();
+
 // Two addresses are the same one whatever their case.
 export const sameEmail = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase();

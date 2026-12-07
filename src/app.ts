@@ -56,8 +56,10 @@ import {
   runTransport,
   type WebSearchTools,
 } from "./modules/conversations";
+import { createProvisioner } from "./modules/invitations/invitations.provision";
 import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
+import { memberJoiner } from "./modules/members/members.joiner";
 import type { StatusStore } from "./modules/models";
 import type { NoticeType } from "./modules/notifications";
 import { AvatarsService } from "./modules/personas";
@@ -235,7 +237,17 @@ export function createApp(options: AppOptions = {}) {
           movedTo: { $exists: false },
         })) > 0,
     });
-  const built = createBase(withClavix(options, auth))
+  // Access is the Clavix tenant's: its users get an account and a member on
+  // their first request (src/modules/invitations/invitations.provision.ts).
+  const provision = createProvisioner({
+    mongo: appMongo,
+    auth,
+    clavixUsers,
+    joined: memberJoiner(appMongo),
+    warn: (message) => console.warn(message),
+    now,
+  });
+  const built = createBase(withClavix(options, auth, provision))
     .plugin(probes(cataloguesReady))
     // Clavix's signed profile events: its own signature, no access token.
     .plugin(clavixWebhookRoute(webhooks))

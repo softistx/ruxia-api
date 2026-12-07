@@ -45,8 +45,8 @@ export function secondFactorOf(principal: Pick<ClavixPrincipal, "claims">) {
   );
 }
 
-// A Clavix user with no account here yet (an invitee who signed up at Clavix
-// and has not accepted): signed in but a member of nothing (`role` null, so
+// A Clavix user who could not be provisioned (an unverified address, an
+// address held by another account, Clavix unreachable): signed in but a member of nothing (`role` null, so
 // every member operation is 403) and able to `acceptInvitation`. The access
 // token carries no address or name, so it has none (`email` is ""): the
 // acceptance reads them from Clavix through the machine client.
@@ -78,7 +78,20 @@ export const janusIdOf = (sub: string) =>
 export function clavixViewerOf(
   auth: Pick<Auth, "accounts" | "roles">,
   janusId: (sub: string) => Promise<string | null> = janusIdOf,
+  // Gives a user of the tenant who has no account (or an incomplete one) an
+  // account and a member on this first request: true when it did.
+  provision: (sub: string) => Promise<boolean> = async () => false,
 ) {
+  // A provisioning that cannot run (Clavix down) leaves the viewer as it was
+  // and is tried again on the next request.
+  const provisioned = async (sub: string) => {
+    try {
+      return await provision(sub);
+    } catch (error) {
+      console.warn("clavix provisioning failed", error);
+      return false;
+    }
+  };
   return async (principal: ClavixPrincipal): Promise<Viewer | null> => {
     // Temporary: alxia-clavix has no require-bound option yet
     // A token without a DPoP key (`cnf.jkt`) is refused: the API serves only
@@ -91,9 +104,17 @@ export function clavixViewerOf(
       const old = await janusId(sub);
       user = old === null ? null : await auth.accounts.findUser(old);
     }
+    if (!user && (await provisioned(sub))) {
+      user = await auth.accounts.findUser(sub);
+    }
     if (!user) return provisionalViewer(principal);
     if (user.active === false) return null;
-    const role = await auth.roles.roleOf(user.id);
+    let role = await auth.roles.roleOf(user.id);
+    // The account of this `sub` with no role: a leftover of a half-made
+    // provisioning is completed.
+    if (role === null && user.id === sub && (await provisioned(sub))) {
+      role = await auth.roles.roleOf(user.id);
+    }
     return viewerOf(
       {
         ...user,
@@ -117,7 +138,10 @@ export const clavixRoutes = (request: Request) => {
   return !["/health", "/ready", CLAVIX_WEBHOOK_PATH].includes(pathname);
 };
 
-export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {
+export function clavixViewer(
+  auth: Pick<Auth, "accounts" | "roles">,
+  provision?: (sub: string) => Promise<boolean>,
+) {
   const settings = clavixEnv({ resource: true });
   return clavixResource<Viewer>({
     issuer: settings.issuer,
@@ -129,7 +153,7 @@ export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {
       ? redisDpopReplayStore(redis.client, { name: "ruxia:dpop" })
       : memoryDpopReplayStore(),
     carries: clavixRoutes,
-    viewerOf: clavixViewerOf(auth),
+    viewerOf: clavixViewerOf(auth, janusIdOf, provision),
     onError: (error) => console.error("clavix viewer failed", error),
   });
 }
@@ -138,8 +162,13 @@ export function clavixViewer(auth: Pick<Auth, "accounts" | "roles">) {
 // takes no other token. A spec's own `resolveViewer` or `clavix` replaces it.
 export function withClavix<
   T extends { clavix?: ClavixResource<Viewer>; resolveViewer?: unknown },
->(options: T, auth: Pick<Auth, "accounts" | "roles">): T {
+>(
+  options: T,
+  auth: Pick<Auth, "accounts" | "roles">,
+  provision?: (sub: string) => Promise<boolean>,
+): T {
   const clavix =
-    options.clavix ?? (options.resolveViewer ? undefined : clavixViewer(auth));
+    options.clavix ??
+    (options.resolveViewer ? undefined : clavixViewer(auth, provision));
   return clavix ? { ...options, clavix } : options;
 }
