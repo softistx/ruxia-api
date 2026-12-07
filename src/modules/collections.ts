@@ -54,3 +54,4 @@ export {
 } from "./social/models";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";
+export { voiceSessions } from "./voice/voice.sessions.model";

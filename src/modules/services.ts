@@ -91,7 +91,7 @@ export function services(deps: ServiceDeps) {
     chat.conversations,
     deps.viewer,
   );
-  const { voice, speech } = voiceSide(deps, chat);
+  const { voice, speech, sessions } = voiceSide(deps, chat);
   return {
     members,
     teamDefaults,
@@ -132,6 +132,7 @@ export function services(deps: ServiceDeps) {
     directEvents: social.directEvents,
     artifacts,
     voice,
+    voiceSessions: sessions,
     speech,
     mcpServers,
     projects,

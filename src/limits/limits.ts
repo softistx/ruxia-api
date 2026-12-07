@@ -120,3 +120,13 @@ export const voiceSpeeches = defineRateLimit({
   per: hour,
   burst: 30,
 });
+
+// What a member may start as live voice sessions: per account, counted before
+// the agent is called (20 an hour, a burst of 6).
+export const voiceSessions = defineRateLimit({
+  name: "voice-sessions",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 20,
+  per: hour,
+  burst: 6,
+});

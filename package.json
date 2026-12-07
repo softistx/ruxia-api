@@ -62,6 +62,7 @@
     "@softistx/redis": "^0.24.2",
     "@softistx/s3": "^0.13.2",
     "@softistx/telemetry": "^0.5.1",
+    "@softistx/wavix-server": "^0.1.0",
     "dataloader": "^2.2.3",
     "graphql": "^17.1.0",
     "intl-messageformat": "^12.2.1",

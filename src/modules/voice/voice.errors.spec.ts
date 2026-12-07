@@ -4,6 +4,7 @@ import {
   clipNotFound,
   clipTooLong,
   codes,
+  limitedSession,
   limitedSpeech,
   limitedTranscription,
   messageNotReady,
@@ -34,7 +35,7 @@ describe("voice errors", () => {
     expect(messageTooLong().extensions["params"]).toEqual({ max: 5000 });
   });
 
-  test("declares its nine codes", () => {
+  test("declares its ten codes", () => {
     expect([...codes]).toEqual([
       "voice.errors.unavailable",
       "voice.errors.clip-not-found",
@@ -45,6 +46,7 @@ describe("voice errors", () => {
       "voice.errors.message-too-long",
       "voice.errors.too-many-transcriptions",
       "voice.errors.too-many-speeches",
+      "voice.errors.too-many-sessions",
     ]);
   });
 });
@@ -76,5 +78,24 @@ describe("noSpeech", () => {
     const error = noSpeech();
     expect(code(error)).toBe("voice.errors.no-speech");
     expect(status(error)).toEqual({ status: 422 });
+  });
+});
+
+describe("limitedSession", () => {
+  test("a refusal is the sessions' 429 with its wait, anything else passes through", async () => {
+    const error = await limitedSession(async () => {
+      throw new Throttled("voice-sessions", 90);
+    }).catch((e) => e);
+    expect([code(error), status(error)]).toEqual([
+      "voice.errors.too-many-sessions",
+      { status: 429 },
+    ]);
+    expect(error.extensions["params"]).toEqual({ retryAfter: 90, minutes: 2 });
+    await expect(
+      limitedSession(async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    await limitedSession(async () => {});
   });
 });

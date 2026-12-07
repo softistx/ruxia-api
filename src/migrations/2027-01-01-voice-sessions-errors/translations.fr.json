@@ -1,0 +1,3 @@
+{
+  "voice.errors.too-many-sessions": "Vous lancez des conversations vocales trop souvent : réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
+}

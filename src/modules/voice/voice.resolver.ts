@@ -17,5 +17,12 @@ export const voice: Resolvers = {
       ctx.timeout(TRANSCRIBE_TIMEOUT_SECONDS);
       return ctx.services.voice.transcribe(mediaKey);
     },
+    startVoiceSession: (_, { conversationId, reconnect }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.voiceSessions.start(
+        conversationId,
+        reconnect ?? false,
+      );
+    },
   },
 };

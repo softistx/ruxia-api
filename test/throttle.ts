@@ -30,6 +30,7 @@ export function countingThrottle({
   let resets = 0;
   let transcriptions = 0;
   let speeches = 0;
+  let voiceSessions = 0;
   let drafts = 0;
   let social = 0;
   return {
@@ -65,6 +66,11 @@ export function countingThrottle({
     speeches: () => async () => {
       speeches += 1;
       if (speeches > after) throw new Throttled("speeches", retryAfter);
+    },
+    voiceSessions: () => async () => {
+      voiceSessions += 1;
+      if (voiceSessions > after)
+        throw new Throttled("voice-sessions", retryAfter);
     },
     drafts: () => async () => {
       drafts += 1;

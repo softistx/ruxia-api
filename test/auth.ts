@@ -22,7 +22,12 @@ import {
 import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
-import { noVoice, type VoicePorts } from "../src/modules/voice";
+import {
+  noVoice,
+  noWavix,
+  type VoicePorts,
+  type WavixPorts,
+} from "../src/modules/voice";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
@@ -63,6 +68,7 @@ export function authApp(
     projects = projectPorts(),
     mcp = noMcpConnector,
     voice = noVoice,
+    wavix = noWavix,
     clavixUsers = noClavixUsers,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
@@ -89,6 +95,8 @@ export function authApp(
     mcp?: McpConnector;
     // The Whisper and Piper servers: unconfigured by default (no network).
     voice?: VoicePorts;
+    // The live voice agent: unconfigured by default (no network).
+    wavix?: WavixPorts;
     clavixUsers?: ClavixUsers;
   } = {},
 ) {
@@ -124,6 +132,7 @@ export function authApp(
     indexQueue: projects.queue,
     mcp,
     voice,
+    wavix,
     clavixUsers,
     clavixProfiles: specProfiles,
     ...(heartbeatMs !== undefined && { heartbeatMs }),
