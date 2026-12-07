@@ -2,7 +2,7 @@
 
 `deploy.sh` builds the image and runs `docker-compose.yaml` (mongo with its search
 component `mongot`, redis, minio, `ollama-embed`, `searxng`, `whisper`, `piper`, the API and its
-migration one-shot). Fill `deploy/.env` from `.env.example` first (mode 600).
+migration one-shot; the optional `voice` profile adds the Wavix relay, agent and certificate). Fill `deploy/.env` from `.env.example` first (mode 600).
 
 ## Pinned images and where the tags come from
 
@@ -124,6 +124,66 @@ documentation, not from a run.
    figures; time a one-minute clip with the small model.
 4. **Network.** `voice` is internal: only the API, `whisper` and `piper` are on it;
    `whisper-model` is on `egress` alone.
+
+## Live voice (Wavix, the `voice` profile)
+
+Four services behind the compose profile `voice`: `wavix-models` (the agent's
+models, fetched once), `wavix-cert` (the relay's certificate), `wavix-relay` and
+`wavix-agent`. Both Rust images are built from the public Wavix repository at the
+commit `WAVIX_REF` (no image is published yet; the first build takes a while).
+`deploy.sh` enables the profile only when the Cloudflare DNS token file exists,
+so a deploy without it works as before. The old `whisper` and `piper` stay until
+live voice is verified.
+
+**The owner's one action.** Create a Cloudflare API token with the single
+permission `Zone / DNS / Edit` on the one zone that holds the relay's name, and
+save it on the VPS as a certbot credentials file, mode 0600, owned by the deploy
+user:
+
+```
+# ~/.config/secrets/ruxia-wavix/cloudflare.ini (WAVIX_DNS_TOKEN_FILE)
+dns_cloudflare_api_token = <the token>
+```
+
+Also create the relay's DNS record (the `WAVIX_RELAY_HOSTNAME` of `.env`) as an
+A record to the VPS that is **DNS only** (not proxied): QUIC (UDP 443) does not
+pass through Cloudflare's proxy or tunnel. Open UDP 443 on the VPS firewall.
+
+**The secrets** are made on the VPS by `wavix/provision.sh` (deploy.sh runs it,
+or run it alone): an Ed25519 JWK for the session tokens and the agent's bearer
+secret, written by rename from a throwaway container, never printed, each file
+mode 0600 and owned by the uid of the container that reads it. Existing files are
+never replaced. The directory is `WAVIX_SECRETS_DIR` (default
+`~/.config/secrets/ruxia-wavix`):
+
+| File                     | Owner / mode | Read by                     |
+| ------------------------ | ------------ | --------------------------- |
+| `api/wavix-key.json`     | 1000, 0600   | the API (signs the tokens)  |
+| `api/wavix-agent-secret` | 1000, 0600   | the API (control, brain)    |
+| `agent/agent-secret`     | 10001, 0600  | the agent (same value)      |
+| `relay/jwks.json`        | root, 0644   | the relay (public key only) |
+| `cloudflare.ini`         | the owner's  | `wavix-cert`                |
+
+To rotate the key, add the new public key to `jwks.json`, change `WAVIX_KEY_ID`
+and the key file, and remove the old entry after a minute (see the Wavix docs).
+
+**Network.** The relay publishes UDP 443 (WebTransport). The WebSocket fallback is
+TCP 443 on the same hostname: traefik routes `Host(WAVIX_RELAY_HOSTNAME)` to the
+relay's plain HTTP port 8080 on the `proxy` network (no port published). Because
+the name is DNS only, traefik's TCP 443 on the VPS must be reachable for it, and
+traefik must hold a certificate for it (its usual resolver). The API and the UI
+get `WAVIX_RELAY_URL` / `VOICE_RELAY_URL` from the same hostname. The agent
+reaches the relay at the host's gateway address (`extra_hosts`) and the API at
+`http://ruxia-api:3000/voice/brain` on `voice`.
+
+**Healthchecks** use the images' own `health` subcommands (the relay's image has
+no shell, `wget` or `curl`), every 30 s.
+
+To check once deployed: `docker compose --profile voice ps` (all healthy);
+`docker logs ruxia-wavix-cert` (the certificate was issued, once per hostname:
+Let's Encrypt limits apply); that nothing else already binds UDP 443 on the host
+(traefik's HTTP/3 would); that the agent reaches the relay through the host
+gateway (otherwise drop `extra_hosts`); and a voice session from the UI.
 
 ## UI
 
