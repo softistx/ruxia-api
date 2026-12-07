@@ -7,7 +7,9 @@ import type { MessageDocument } from "../conversations/models";
 import { VoiceClips } from "./voice.clips.service";
 import type { VoicePorts } from "./voice.integrity";
 import { VoiceService } from "./voice.service";
+import { VoiceSessionsService } from "./voice.sessions.service";
 import { SpeechService } from "./voice.speech.service";
+import type { WavixPorts } from "./voice.wavix";
 
 // The clips of the media routes, the purge and `transcribe`: one place builds
 // them over the app's database and the private bucket.
@@ -54,11 +56,24 @@ export function voiceServices(deps: {
   throttle: Throttle;
   messages: { find(id: string): Promise<MessageDocument> };
   conversations: Pick<ConversationsService, "find" | "personaOf">;
+  wavix: WavixPorts;
+  now: () => Date;
   viewer: Viewer | null;
   signal: AbortSignal;
 }) {
   return {
     voice: speechToText(deps),
+    sessions: new VoiceSessionsService(
+      {
+        conversations: deps.conversations,
+        wavix: deps.wavix,
+        throttle: deps.throttle,
+        mongo: appMongo,
+        now: deps.now,
+      },
+      deps.viewer,
+      deps.signal,
+    ),
     speech: new SpeechService(
       {
         conversations: deps.conversations,

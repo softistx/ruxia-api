@@ -237,6 +237,7 @@ const MEMBER_MUTATIONS = [
   "setPersonaMediaRole",
   "setPersonaNickname",
   "startConversation",
+  "startVoiceSession",
   "stopRun",
   "transcribe",
   "updateMemberSettings",

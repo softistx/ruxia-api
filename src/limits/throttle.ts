@@ -22,6 +22,7 @@ export type BoundLimits = {
   companionResets: Bound<ViewerParams>;
   voiceTranscriptions: Bound<ViewerParams>;
   voiceSpeeches: Bound<ViewerParams>;
+  voiceSessions: Bound<ViewerParams>;
   personaDrafts: Bound<ViewerParams>;
   socialActions: Bound<ViewerParams>;
 };
@@ -201,9 +202,12 @@ function resetLimit(
 function voiceLimit(
   limits: BoundLimits,
   call: ReturnType<typeof guards>["call"],
-): Pick<Throttle, "transcriptions" | "speeches"> {
+): Pick<Throttle, "transcriptions" | "speeches" | "voiceSessions"> {
   const counted =
-    (name: "voiceTranscriptions" | "voiceSpeeches", kind: LimitKind) =>
+    (
+      name: "voiceTranscriptions" | "voiceSpeeches" | "voiceSessions",
+      kind: LimitKind,
+    ) =>
     (viewerId: string) =>
     async () => {
       let verdict: Verdict;
@@ -222,6 +226,7 @@ function voiceLimit(
   return {
     transcriptions: counted("voiceTranscriptions", "transcriptions"),
     speeches: counted("voiceSpeeches", "speeches"),
+    voiceSessions: counted("voiceSessions", "voice-sessions"),
   };
 }
 

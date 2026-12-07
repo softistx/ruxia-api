@@ -10,6 +10,7 @@ export type LimitKind =
   | "resets"
   | "transcriptions"
   | "speeches"
+  | "voice-sessions"
   | "drafts"
   | "social";
 
@@ -54,6 +55,9 @@ export type TranscriptionLimit = () => Promise<void>;
 // What a spoken message costs, counted before the voice server is called.
 // Fails open when the store is down.
 export type SpeechLimit = () => Promise<void>;
+// What a live voice session costs, counted before the agent is called. Fails
+// open when the store is down.
+export type VoiceSessionLimit = () => Promise<void>;
 // What a persona draft costs, counted before the model is called. Fails open
 // when the store is down.
 export type DraftLimit = () => Promise<void>;
@@ -69,6 +73,7 @@ export type Throttle = {
   resets: (viewerId: string) => ResetLimit;
   transcriptions: (viewerId: string) => TranscriptionLimit;
   speeches: (viewerId: string) => SpeechLimit;
+  voiceSessions: (viewerId: string) => VoiceSessionLimit;
   drafts: (viewerId: string) => DraftLimit;
   social: (viewerId: string) => SocialLimit;
 };
@@ -82,6 +87,7 @@ export const unthrottled: Throttle = {
   resets: () => async () => {},
   transcriptions: () => async () => {},
   speeches: () => async () => {},
+  voiceSessions: () => async () => {},
   drafts: () => async () => {},
   social: () => async () => {},
 };

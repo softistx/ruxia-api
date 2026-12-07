@@ -3529,6 +3529,23 @@ type Mutation {
     input: StartConversationInput!
   ): Conversation!
   """
+  Starts the live voice agent of one of the member's conversations, or keeps
+  the one already running when `reconnect` is true, and answers what the
+  browser dials with. A fresh start stops the agent the room had. Refusals: 404
+  `conversations.errors.not-found` (unknown, deleted or another member's, the
+  admin's included); 429 `voice.errors.too-many-sessions`; 503
+  `voice.errors.unavailable` (no relay, signing key or agent configured, or the
+  agent did not answer).
+  """
+  startVoiceSession(
+    """The member's conversation."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """
+    True after a dropped connection: keeps the running agent and mints new tokens only.
+    """
+    reconnect: Boolean = false
+  ): VoiceSession!
+  """
   Stops the run of an answer being written: the reply keeps what was written
   and becomes STOPPED. Stopping a run that already ended returns its message
   unchanged. 404 `conversations.errors.run-not-found` for an unknown run or
@@ -5638,6 +5655,40 @@ type Voice {
   The voice's quality tier (`low`, `medium`, `high`); null when not listed.
   """
   quality: String
+}
+
+"""
+What a browser needs to join a live voice conversation (Wavix): the relay
+address of the conversation's room, the tokens that admit it, and who it is in
+the room. The agent has already joined by then, speaking the member's language
+with the persona's voice.
+"""
+type VoiceSession {
+  """
+  When the session ends at the latest; the record the brain checks stops counting then.
+  """
+  expiresAt: DateTime!
+  """The room, one per conversation."""
+  room: String!
+  """One short-lived token per transport."""
+  token: VoiceSessionToken!
+  """The relay address to dial, without a token."""
+  url: String!
+  """The member's participant id in the room."""
+  user: String!
+}
+
+"""
+The tokens that admit a browser to a voice session's room, one per transport:
+the browser races WebTransport against a WebSocket and presents each one to
+its own transport. Each lives 60 seconds and is single use; ask again to
+reconnect.
+"""
+type VoiceSessionToken {
+  """The token for the WebSocket connection."""
+  websocket: String!
+  """The token for the WebTransport connection."""
+  webtransport: String!
 }
 
 """No value: always null."""

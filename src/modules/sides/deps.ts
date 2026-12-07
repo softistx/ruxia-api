@@ -19,7 +19,7 @@ import type { NoticeType } from "../notifications";
 import type { AvatarMaturity } from "../personas";
 import type { IndexQueue, ProjectEmbedder, VectorIndex } from "../projects";
 import type { DirectEvents } from "../social";
-import type { VoicePorts } from "../voice";
+import type { VoicePorts, WavixPorts } from "../voice";
 
 // One logger for every request: a down status store is said once a minute.
 export const statusWarning = oncePerMinute(
@@ -51,6 +51,8 @@ export type ServiceDeps = {
   mcp: McpConnector;
   // The voice servers (Whisper and Piper).
   voice: VoicePorts;
+  // The live voice agent: its relay, its signing key and its control API.
+  wavix: WavixPorts;
   // What Clavix says of a user (its address, proved or not, and its name).
   clavixUsers: ClavixUsers;
   // Members' names and photos, read live from Clavix (five minutes at most).

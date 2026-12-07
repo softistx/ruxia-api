@@ -11,6 +11,9 @@ import { CLIP_MAX_SECONDS, SPEECH_MAX_CHARS } from "./voice.rules";
 // voice message holds no words (silence, noise). `nothing-to-say`:
 // the message holds no text; `message-not-ready`: it is still being written;
 // `message-too-long`: it is past the longest text read aloud.
+// `too-many-sessions`: the member started too many live voice sessions (429);
+// `unavailable` also covers the live voice agent (no relay, key or agent, or
+// the agent did not answer).
 export const codes = defineCodes("voice", [
   "unavailable",
   "clip-not-found",
@@ -21,6 +24,7 @@ export const codes = defineCodes("voice", [
   "message-too-long",
   "too-many-transcriptions",
   "too-many-speeches",
+  "too-many-sessions",
 ]);
 
 export const voiceUnavailable = () =>
@@ -86,6 +90,25 @@ export async function limitedSpeech(limit: () => Promise<void>) {
     await limit();
   } catch (error) {
     if (error instanceof Throttled) throw tooManySpeeches(error.retryAfter);
+    throw error;
+  }
+}
+
+// Past the live voice sessions' limit: when to try again.
+export const tooManySessions = (retryAfter: number) => {
+  const params = retryParams(retryAfter);
+  return fail("voice.errors.too-many-sessions", {
+    status: 429,
+    params,
+    extensions: params,
+  });
+};
+
+export async function limitedSession(limit: () => Promise<void>) {
+  try {
+    await limit();
+  } catch (error) {
+    if (error instanceof Throttled) throw tooManySessions(error.retryAfter);
     throw error;
   }
 }

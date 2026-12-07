@@ -35,6 +35,7 @@ import {
 } from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
 import { serverVoice } from "./config/voice";
+import { serverWavix } from "./config/wavix";
 import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
@@ -68,7 +69,12 @@ import {
   PRESENCE_TOUCH_MS,
 } from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
-import { clipsOf, speechRoute, type VoicePorts } from "./modules/voice";
+import {
+  clipsOf,
+  speechRoute,
+  type VoicePorts,
+  type WavixPorts,
+} from "./modules/voice";
 
 // The largest body /graphql reads.
 export const BODY_LIMIT = 100 * 1024;
@@ -134,6 +140,8 @@ export type AppOptions = BaseOptions &
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
     voice?: VoicePorts;
+    // The live voice agent (Wavix): `WAVIX_*`'s by default, unavailable when unset.
+    wavix?: WavixPorts;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
@@ -171,6 +179,7 @@ export function createApp(options: AppOptions = {}) {
   const indexQueue = options.indexQueue ?? serverIndexQueue;
   const mcp = options.mcp ?? serverMcp;
   const voice = options.voice ?? serverVoice;
+  const wavix = options.wavix ?? serverWavix;
   const adapters = options.adapters ?? serverModels;
   const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
@@ -196,6 +205,7 @@ export function createApp(options: AppOptions = {}) {
     indexQueue,
     mcp,
     voice,
+    wavix,
     clavixUsers,
     clavixProfiles,
     directEvents,

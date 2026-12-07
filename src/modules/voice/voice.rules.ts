@@ -68,3 +68,14 @@ export const SLOW_SECONDS = 150;
 // How long a `transcribe` may hold a clip before another may claim it again
 // (a request that died without giving it back): past the Whisper deadline.
 export const CLAIM_TTL_MS = 3 * 60 * 1000;
+
+// How long a live voice session lasts at most, in seconds: the relay's own
+// default cap (2 h). Its record stops counting then.
+export const VOICE_SESSION_SECONDS = 2 * 60 * 60;
+
+// The room of a conversation's live voice session: one per conversation.
+export const roomOf = (conversationId: string) =>
+  `conversation-${conversationId}`;
+
+// The participant id of a member in a room (`u-<id>`).
+export const participantOf = (viewerId: string) => `u-${viewerId}`;

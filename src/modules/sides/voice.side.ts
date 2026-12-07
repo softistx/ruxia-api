@@ -14,6 +14,8 @@ export function voiceSide(
       deps.now,
     ),
     voice: deps.voice,
+    wavix: deps.wavix,
+    now: deps.now,
     throttle: deps.throttle,
     messages: chat.messages,
     conversations: chat.conversations,
