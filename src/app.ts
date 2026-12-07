@@ -39,6 +39,7 @@ import {
   type BrainCredential,
   serverBrainCredential,
 } from "./config/voice-brain";
+import { serverWavix } from "./config/wavix";
 import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
@@ -74,14 +75,14 @@ import {
 } from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
 import {
-  anyBrainSession,
   BrainService,
-  type BrainSessions,
   brainRoute,
+  brainSessionsOf,
   brainViewer,
   clipsOf,
   speechRoute,
   type VoicePorts,
+  type WavixPorts,
 } from "./modules/voice";
 
 // The largest body /graphql reads.
@@ -148,11 +149,11 @@ export type AppOptions = BaseOptions &
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
     voice?: VoicePorts;
-    // The Wavix voice agent's brain: `WAVIX_BRAIN_SECRET_FILE`'s credential
-    // by default (none: the route answers 503), and the check that a voice
-    // session was started for the conversation (any, for now).
+    // The live voice agent (Wavix): `WAVIX_*`'s by default, unavailable when unset.
+    wavix?: WavixPorts;
+    // What the agent presents to its brain route: `WAVIX_AGENT_SECRET_FILE`'s
+    // secret by default (none: the route answers 503).
     brainCredential?: BrainCredential;
-    brainSessions?: BrainSessions;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
@@ -190,6 +191,7 @@ export function createApp(options: AppOptions = {}) {
   const indexQueue = options.indexQueue ?? serverIndexQueue;
   const mcp = options.mcp ?? serverMcp;
   const voice = options.voice ?? serverVoice;
+  const wavix = options.wavix ?? serverWavix;
   const adapters = options.adapters ?? serverModels;
   const webSearch = options.webSearch ?? serverWebSearch;
   const now = options.now ?? (() => new Date());
@@ -215,6 +217,7 @@ export function createApp(options: AppOptions = {}) {
     indexQueue,
     mcp,
     voice,
+    wavix,
     clavixUsers,
     clavixProfiles,
     directEvents,
@@ -266,7 +269,7 @@ export function createApp(options: AppOptions = {}) {
         options.brainCredential ?? serverBrainCredential,
         new BrainService({
           owners: conversationOwnerOf(appMongo),
-          sessions: options.brainSessions ?? anyBrainSession,
+          sessions: brainSessionsOf(appMongo, now),
           runsOf: (ownerId) =>
             servicesOf(
               brainViewer(ownerId),

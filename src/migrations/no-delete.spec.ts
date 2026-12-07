@@ -42,6 +42,7 @@ const exceptions = new Set([
   "src/migrations/2026-12-29-direct-errors.migration.ts",
   "src/migrations/2026-12-30-notifications-errors.migration.ts",
   "src/migrations/2026-12-31-groups-errors.migration.ts",
+  "src/migrations/2026-12-06-voice-sessions-errors.migration.ts",
   "src/migrations/2026-12-06-cercles-errors.migration.ts",
   "src/migrations/2026-12-22-generations-errors.migration.ts",
   "src/migrations/2026-12-24-voice-no-speech.migration.ts",

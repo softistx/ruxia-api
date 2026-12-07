@@ -47,6 +47,12 @@ The auth header is sealed with `TOTP_KEYS`.
 http(s) URLs of the servers `deploy/docker-compose.yaml` starts). Unset or down, the
 API answers `voice.errors.unavailable` (503) and nothing else changes. See CONTEXT.md, "Voice".
 
+`startVoiceSession` (a live voice conversation) mints Wavix tokens and starts the agent: `WAVIX_KEY_FILE`
+(the signing key), `WAVIX_RELAY_URL`, `WAVIX_AGENT_URL` and `WAVIX_AGENT_SECRET_FILE` (all optional;
+the two files are mounted secrets, mode 0600, owned by the app's uid), and `WAVIX_KEY_ID`, `WAVIX_APP`,
+`WAVIX_BRAIN` (defaults `main`, `ruxia`, `main`). Any of the four unset: `voice.errors.unavailable`.
+`WAVIX_AGENT_SECRET_FILE` is also the bearer the agent presents to `POST /voice/brain` (its brain endpoint).
+
 ## Checks
 
 `bun run verify` runs generation, the schema check, Biome, `bun check` and the tests.

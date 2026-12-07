@@ -6,6 +6,7 @@ import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { framesOf } from "~/runs";
 import { appMongo } from "../../config/db";
+import { roomOf } from "./voice.rules";
 
 const secret = "a-long-random-secret-the-agent-presents-0123456789";
 const credential = { accepts: (bearer: string) => bearer === secret };
@@ -30,23 +31,37 @@ function spaced(model: ModelAdapter, gapMs: number): ModelAdapter {
   };
 }
 
+// Reads the body until `count` deltas arrived: the run is then writing.
+async function readUntil(
+  reader: ReadableStreamDefaultReader<Uint8Array> | undefined,
+  marker: string,
+  count: number,
+) {
+  let seen = "";
+  while (reader && seen.split(marker).length - 1 < count) {
+    const chunk = await reader.read();
+    if (chunk.done) return;
+    seen += new TextDecoder().decode(chunk.value);
+  }
+}
+
 // A member with a conversation, the app answering with `script`, and the
-// agent's POST of a turn (`room` the conversation's id by default).
+// agent's POST of a turn (`room` the conversation's room by default).
 async function setup(
   script: Parameters<typeof fakeModel>[0],
   options: {
     gap?: number;
-    credential?: typeof credential;
-    sessions?: (session: string, conversationId: string) => Promise<boolean>;
+    credential?: typeof credential | undefined;
+    expired?: boolean;
+    unstarted?: boolean;
   } = {},
 ) {
   const gap = options.gap ?? 0;
   const kit = authApp(undefined, {
     adapters: adaptersByModel({ [sonnet]: spaced(fakeModel(script), gap) }),
     ...("credential" in options
-      ? { brainCredential: options.credential }
+      ? options.credential && { brainCredential: options.credential }
       : { brainCredential: credential }),
-    ...(options.sessions && { brainSessions: options.sessions }),
   });
   const ada = await memberOf(kit);
   const sage = await ada.personas.create({
@@ -57,6 +72,24 @@ async function setup(
     personaId: String(sage._id),
   });
   const room = String(started._id);
+  const roomName = roomOf(room);
+  if (!options.unstarted) {
+    const now = Date.now();
+    const owner = String(started.ownerId);
+    await appMongo.as(owner).db.voiceSessions.upsert(
+      { room: roomName },
+      {
+        conversationId: room,
+        ownerId: owner,
+        room: roomName,
+        agentSessionId: "agent-1",
+        language: "fr",
+        voice: null,
+        startedAt: new Date(now - 60_000),
+        expiresAt: new Date(now + (options.expired ? -1_000 : 600_000)),
+      },
+    );
+  }
   const post = (
     body: Record<string, unknown> = {},
     init: { bearer?: string | null; signal?: AbortSignal } = {},
@@ -72,7 +105,7 @@ async function setup(
           },
           body: JSON.stringify({
             session: "s-1",
-            room,
+            room: roomName,
             turn: 1,
             language: "fr",
             text: "Bonjour",
@@ -126,7 +159,7 @@ describe("POST /voice/brain", () => {
     const controller = new AbortController();
     const response = await post({}, { signal: controller.signal });
     const reader = response.body?.getReader();
-    await reader?.read();
+    await readUntil(reader, "event: delta", 1);
     controller.abort();
     await reader?.cancel().catch(() => {});
     const { ObjectId } = await import("mongodb");
@@ -152,8 +185,7 @@ describe("POST /voice/brain", () => {
     const controller = new AbortController();
     const response = await post({}, { signal: controller.signal });
     const reader = response.body?.getReader();
-    await reader?.read();
-    await reader?.read();
+    await readUntil(reader, "event: delta", 2);
     controller.abort();
     await reader?.cancel().catch(() => {});
     const next = await post({
@@ -161,13 +193,12 @@ describe("POST /voice/brain", () => {
       text: "Stop",
       interrupted: { turn: 1, heardText: "Hello" },
     });
-    console.log("NEXT", next.status, await next.text());
+    await next.text();
     const { ObjectId } = await import("mongodb");
     const messages = await appMongo.db.messages.raw
       .find({ conversationId: new ObjectId(room), role: "assistant" })
       .sort({ _id: 1 })
       .toArray();
-    console.log("DBG", messages.map((m) => [String(m._id), m.status, JSON.stringify(m.parts), String(m.parentId)]));
     expect(messages[0]).toMatchObject({
       status: "stopped",
       parts: [{ type: "text", text: "Hello" }],
@@ -175,10 +206,8 @@ describe("POST /voice/brain", () => {
     await ada.runtime.settled(String(messages[1]?._id));
   });
 
-  test("refuses another conversation than the session's", async () => {
-    const { post, room } = await setup(answer, {
-      sessions: async (_session, conversationId) => conversationId !== room,
-    });
+  test("refuses a room no voice session was started for", async () => {
+    const { post } = await setup(answer, { unstarted: true });
     const response = await post();
     expect(response.status).toBe(404);
     expect((await response.json()).errors[0].extensions.code).toBe(
@@ -186,10 +215,15 @@ describe("POST /voice/brain", () => {
     );
   });
 
-  test("an unknown or malformed conversation is 404", async () => {
+  test("an expired voice session is refused", async () => {
+    const { post } = await setup(answer, { expired: true });
+    expect((await post()).status).toBe(404);
+  });
+
+  test("an unknown room is 404", async () => {
     const { post } = await setup(answer);
-    expect((await post({ room: "a".repeat(24) })).status).toBe(404);
-    expect((await post({ room: "not-an-id" })).status).toBe(404);
+    expect((await post({ room: roomOf("a".repeat(24)) })).status).toBe(404);
+    expect((await post({ room: "not-a-room" })).status).toBe(404);
   });
 
   test("a bearer that is not the secret is 401", async () => {

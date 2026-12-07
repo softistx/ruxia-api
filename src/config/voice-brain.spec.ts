@@ -27,13 +27,7 @@ describe("brainCredentialFrom", () => {
     expect(() => brainCredentialFrom(fileOf(secret, 0o644))).toThrow(/0600/);
   });
 
-  test("refuses a short secret, without naming it", () => {
-    const path = fileOf("short", 0o600);
-    expect(() => brainCredentialFrom(path)).toThrow(/fewer than 32/);
-    try {
-      brainCredentialFrom(path);
-    } catch (error) {
-      expect(String(error)).not.toContain("short");
-    }
+  test("refuses an empty secret", () => {
+    expect(() => brainCredentialFrom(fileOf("\n", 0o600))).toThrow(/empty/);
   });
 });

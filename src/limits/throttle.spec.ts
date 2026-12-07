@@ -44,6 +44,7 @@ function fakeLimits() {
     companionResets: bound("companionResets"),
     voiceTranscriptions: bound("voiceTranscriptions"),
     voiceSpeeches: bound("voiceSpeeches"),
+    voiceSessions: bound("voiceSessions"),
     personaDrafts: bound("personaDrafts"),
     socialActions: bound("socialActions"),
   };
@@ -249,6 +250,23 @@ describe("the voice limits", () => {
       new GuardError("TIMEOUT", "voice-speeches", "timed out"),
     );
     await throttle().speeches("viewer-1")();
+  });
+});
+
+describe("the voice sessions limit", () => {
+  test("counts one session per account, refuses with its own kind and fails open", async () => {
+    await throttle().voiceSessions("viewer-1")();
+    expect(fake.calls.map((call) => call.limit)).toEqual(["voiceSessions"]);
+    fake.answers["voiceSessions"] = 5_000;
+    expect(await refusal(throttle().voiceSessions("viewer-1")())).toMatchObject(
+      { limit: "voice-sessions", retryAfter: 5 },
+    );
+    fake.answers["voiceSessions"] = 0;
+    fake.broken.set(
+      "voiceSessions",
+      new GuardError("TIMEOUT", "voice-sessions", "timed out"),
+    );
+    await throttle().voiceSessions("viewer-1")();
   });
 });
 

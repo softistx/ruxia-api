@@ -9,15 +9,11 @@ import { notFound } from "../conversations";
 import { brainEvents, brainRequest } from "./voice.brain.rules";
 import { refusalCode } from "./voice.brain.utils";
 
-// Whether the voice session was started for this conversation.
-// Temporary: always true until the voice sessions are stored; the brain then
-// only checks that the conversation exists.
+// The live voice session of a room (not expired), or undefined: whose
+// conversation it was started for, and for which member.
 export type BrainSessions = (
-  session: string,
-  conversationId: string,
-) => Promise<boolean>;
-
-export const anyBrainSession: BrainSessions = async () => true;
+  room: string,
+) => Promise<{ conversationId: string; ownerId: string } | undefined>;
 
 export interface BrainDeps {
   owners: ConversationOwner;
@@ -25,7 +21,7 @@ export interface BrainDeps {
   // The runs of one member, as that member: the brain acts for the owner of
   // the conversation it was started for.
   runsOf: (ownerId: string) => Pick<RunsService, "send" | "stop" | "hear">;
-  runtime: Pick<ConversationsRuntime, "stream">;
+  runtime: Pick<ConversationsRuntime, "stream" | "settled">;
   heartbeatMs: number;
   warn: (message: string) => void;
 }
@@ -42,8 +38,8 @@ export class BrainService {
   constructor(private readonly deps: BrainDeps) {}
 
   // The checks and the start of the run. A body that is not a turn is
-  // `validation.errors.invalid-input`; a conversation that does not exist, is
-  // deleted or has no session started is `conversations.errors.not-found`. A
+  // `validation.errors.invalid-input`; a room with no live session, or whose
+  // conversation is deleted is `conversations.errors.not-found`. A
   // refusal of the send itself (a limit, a budget) is the answer's `error`
   // event, so it comes back as `refused`.
   async begin(
@@ -54,24 +50,28 @@ export class BrainService {
       throw invalidInput([{ path: "text", code: "validation.errors.invalid" }]);
     }
     const request = parsed.data;
-    const owner = await this.deps.owners(request.room);
-    if (
-      owner === undefined ||
-      !(await this.deps.sessions(request.session, request.room))
-    ) {
+    const session = await this.deps.sessions(request.room);
+    if (session === undefined) throw notFound();
+    const owner = await this.deps.owners(session.conversationId);
+    if (owner === undefined || owner.ownerId !== session.ownerId) {
       throw notFound();
     }
     const runs = this.deps.runsOf(owner.ownerId);
     // A new turn supersedes a reply still being written (the member talked
     // over it and the agent's abort has not landed yet).
-    if (owner.activeRunId !== null) await runs.stop(owner.activeRunId);
+    // (the agent's abort may already be stopping it: wait for the text to be
+    // written before the next turn starts on it).
+    if (owner.activeRunId !== null) {
+      await runs.stop(owner.activeRunId);
+      await this.deps.runtime.settled(owner.activeRunId);
+    }
     const previous = owner.activeRunId ?? owner.activeLeafId;
     if (request.interrupted !== undefined && previous !== null) {
       await runs.hear(previous, request.interrupted.heardText);
     }
     try {
       const sent = await runs.send({
-        conversationId: request.room,
+        conversationId: session.conversationId,
         text: request.text,
       });
       return { turn: { runId: sent.runId, ownerId: owner.ownerId } };

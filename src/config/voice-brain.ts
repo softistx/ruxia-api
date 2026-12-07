@@ -1,14 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { env } from "./env";
 
 // What the voice agent presents to the brain route: a bearer secret.
 export interface BrainCredential {
   accepts: (bearer: string) => boolean;
 }
-
-// The shortest secret taken (a random 32-byte value, hex or base64, is more).
-export const MIN_SECRET_LENGTH = 32;
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
@@ -20,21 +17,20 @@ export function brainCredentialFrom(file: string): BrainCredential {
   const mode = statSync(file).mode & 0o777;
   if ((mode & 0o077) !== 0) {
     throw new Error(
-      `WAVIX_BRAIN_SECRET_FILE must be mode 0600 (found ${mode.toString(8)})`,
+      `WAVIX_AGENT_SECRET_FILE must be mode 0600 (found ${mode.toString(8)})`,
     );
   }
   const secret = readFileSync(file, "utf8").trim();
-  if (secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(
-      `WAVIX_BRAIN_SECRET_FILE holds fewer than ${MIN_SECRET_LENGTH} characters`,
-    );
-  }
+  if (secret === "") throw new Error("WAVIX_AGENT_SECRET_FILE is empty");
   const expected = digest(secret);
   return { accepts: (bearer) => timingSafeEqual(digest(bearer), expected) };
 }
 
-// The server's: `WAVIX_BRAIN_SECRET_FILE`'s, or none (the route answers 503).
+// The server's: the secret the agent shares with the app
+// (`WAVIX_AGENT_SECRET_FILE`, the one that guards the agent's control API), or
+// none when it is unset or its file is absent (the route answers 503).
 export const serverBrainCredential: BrainCredential | undefined =
-  env.WAVIX_BRAIN_SECRET_FILE === undefined
+  env.WAVIX_AGENT_SECRET_FILE === undefined ||
+  !existsSync(env.WAVIX_AGENT_SECRET_FILE)
     ? undefined
-    : brainCredentialFrom(env.WAVIX_BRAIN_SECRET_FILE);
+    : brainCredentialFrom(env.WAVIX_AGENT_SECRET_FILE);

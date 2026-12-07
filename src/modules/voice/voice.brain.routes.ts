@@ -17,7 +17,7 @@ import { voiceUnavailable } from "./voice.errors";
 // or session, the agent's bearer secret instead. Refusals are the API's JSON,
 // `{ errors: [..] }`:
 //
-// 1. 503 `voice.errors.unavailable`: no `WAVIX_BRAIN_SECRET_FILE`;
+// 1. 503 `voice.errors.unavailable`: no `WAVIX_AGENT_SECRET_FILE`;
 // 2. 401 `auth.errors.unauthenticated`: no bearer, or not the secret;
 // 3. 400 `validation.errors.invalid-input`: not a turn;
 // 4. 404 `conversations.errors.not-found`: no such conversation, a deleted

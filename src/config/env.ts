@@ -1,6 +1,7 @@
 import { defineEnv } from "@softistx/alxia-env";
 import { z } from "zod";
 import { voiceEnv } from "./voice.env";
+import { wavixEnv } from "./wavix.env";
 
 const production = Bun.env.NODE_ENV === "production";
 
@@ -174,6 +175,7 @@ export const env = defineEnv(
       .pipe(z.url({ protocol: /^https?$/ }).optional())
       .optional(),
     ...voiceEnv,
+    ...wavixEnv,
     // MCP_ALLOWED_HOSTS: comma-separated hostnames an administrator may
     // register an MCP server on although they are private or plain http (a
     // server on the VPS network). Empty by default: https and a public host

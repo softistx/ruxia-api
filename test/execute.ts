@@ -8,7 +8,7 @@ import { conversationsRuntime } from "../src/modules/conversations";
 import { noStatuses } from "../src/modules/models";
 import { services } from "../src/modules/services";
 import { localDirectEvents } from "../src/modules/social";
-import { noVoice } from "../src/modules/voice";
+import { noVoice, noWavix } from "../src/modules/voice";
 import type { AuthApp } from "./auth";
 import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
@@ -51,6 +51,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         indexQueue: kit.projects.queue,
         mcp: noMcpConnector,
         voice: noVoice,
+        wavix: noWavix,
         clavixUsers: noClavixUsers,
         clavixProfiles: specProfiles,
         directEvents: localDirectEvents(),

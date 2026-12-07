@@ -24,9 +24,10 @@ import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
 import {
-  type BrainSessions,
   noVoice,
+  noWavix,
   type VoicePorts,
+  type WavixPorts,
 } from "../src/modules/voice";
 import { background } from "../src/shared/background";
 import { fakeAdapters } from "./conversations";
@@ -68,9 +69,9 @@ export function authApp(
     projects = projectPorts(),
     mcp = noMcpConnector,
     voice = noVoice,
+    wavix = noWavix,
     clavixUsers = noClavixUsers,
     brainCredential,
-    brainSessions,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -96,11 +97,12 @@ export function authApp(
     mcp?: McpConnector;
     // The Whisper and Piper servers: unconfigured by default (no network).
     voice?: VoicePorts;
+    // The live voice agent: unconfigured by default (no network).
+    wavix?: WavixPorts;
     clavixUsers?: ClavixUsers;
     // The voice agent's brain: no credential by default (the route is 503),
     // and any voice session.
     brainCredential?: BrainCredential;
-    brainSessions?: BrainSessions;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -135,10 +137,10 @@ export function authApp(
     indexQueue: projects.queue,
     mcp,
     voice,
+    wavix,
     clavixUsers,
     clavixProfiles: specProfiles,
     ...(brainCredential && { brainCredential }),
-    ...(brainSessions && { brainSessions }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });
