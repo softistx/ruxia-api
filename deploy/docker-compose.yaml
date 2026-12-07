@@ -475,7 +475,7 @@ services:
   wavix-models:
     profiles: [voice]
     build:
-      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-3b2e5f14576f05e2de143bc78ca9e885872cc1ef}
+      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-dcf0beb2df872683b3665f7be1e4e8f74b6f8c5c}
       dockerfile_inline: |
         FROM oven/bun:1.4.5-alpine
         COPY scripts/fetch-models.ts /fetch-models.ts
