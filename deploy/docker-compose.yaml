@@ -1,7 +1,8 @@
 # ruxia-api, production: mongo (a one-node replica set) with its search
 # component (mongot, for the projects' vector index), redis, minio, ollama-embed
 # (the documents' embeddings), searxng (the web search of the personas on Ollama
-# models), whisper and piper (the voice: speech to text and text to speech), the API and its migration one-shot. Run from this folder (deploy.sh does):
+# models), whisper and piper (the voice: speech to text and text to speech), the
+# `voice` profile (Wavix: relay, agent, certificate; see deploy/README.md), the API and its migration one-shot. Run from this folder (deploy.sh does):
 #
 #   cp .env.example .env     # fill every value, mode 600
 #   ./deploy.sh
@@ -40,6 +41,11 @@ volumes:
   mongot-data:
   ollama-data:
   whisper-data:
+  # The `voice` profile: the agent's models, the certbot state and the relay's
+  # certificate pair.
+  wavix-models:
+  wavix-acme:
+  wavix-tls:
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -55,6 +61,13 @@ x-api-env: &api-env
   WHISPER_URL: http://ruxia-whisper:8000
   WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
   PIPER_URL: http://ruxia-piper:5000
+  # Wavix, the live voice agent (the `voice` profile). The secret files are in
+  # WAVIX_SECRETS_DIR/api (made by wavix/provision.sh, 0600, uid 1000); with the
+  # hostname unset, or the files absent, live voice stays off.
+  WAVIX_KEY_FILE: /run/wavix/wavix-key.json
+  WAVIX_AGENT_SECRET_FILE: /run/wavix/wavix-agent-secret
+  WAVIX_AGENT_URL: http://ruxia-wavix-agent:7451
+  WAVIX_RELAY_URL: ${WAVIX_RELAY_HOSTNAME:+https://${WAVIX_RELAY_HOSTNAME}}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   TITLE_MODEL_ID: ${TITLE_MODEL_ID:-claude-haiku-5-5}
   UI_ORIGIN: ${UI_ORIGIN:?}
@@ -452,6 +465,181 @@ services:
           memory: 512M
           pids: 100
 
+  # ── live voice: Wavix (the `voice` profile) ─────────────────────────────────
+  # Enabled by deploy.sh only when the Cloudflare DNS token file exists (see
+  # README, "Live voice"). Both Rust images are built from the public Wavix
+  # repository at WAVIX_REF (a commit): no image is published yet.
+
+  # The agent's models (about 830 MB), fetched once and checked against pinned
+  # hashes by Wavix's own script; a no-op when they are there.
+  wavix-models:
+    profiles: [voice]
+    build:
+      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-3b2e5f14576f05e2de143bc78ca9e885872cc1ef}
+      dockerfile_inline: |
+        FROM oven/bun:1.4.5-alpine
+        COPY scripts/fetch-models.ts /fetch-models.ts
+    image: ruxia-wavix-models:local
+    container_name: ruxia-wavix-models
+    restart: "no"
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["bun", "/fetch-models.ts", "/models"]
+    environment:
+      HOME: /tmp
+    networks: [egress]
+    volumes:
+      - wavix-models:/models
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+          pids: 100
+
+  # The relay's TLS certificate (WebTransport needs a CA-trusted one), by the
+  # DNS-01 challenge with the one-zone Cloudflare token in WAVIX_DNS_TOKEN_FILE
+  # (certbot's cloudflare.ini, mode 0600). Healthy once the pair is in wavix-tls.
+  wavix-cert:
+    profiles: [voice]
+    image: certbot/dns-cloudflare:v5.10.0
+    container_name: ruxia-wavix-cert
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/bin/sh", "/cert.sh"]
+    environment:
+      WAVIX_RELAY_HOSTNAME: ${WAVIX_RELAY_HOSTNAME:-}
+      ACME_EMAIL: ${ACME_EMAIL:-${CONTACT_EMAIL:-}}
+      HOME: /tmp
+    networks: [egress]
+    volumes:
+      - ./wavix/cert.sh:/cert.sh:ro
+      - ${WAVIX_DNS_TOKEN_FILE:-${HOME}/.config/secrets/ruxia-wavix/cloudflare.ini}:/run/cloudflare.ini:ro
+      - wavix-acme:/le
+      - wavix-tls:/tls
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test:
+        ["CMD-SHELL", "test -s /tls/fullchain.pem && test -s /tls/privkey.pem"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 240s
+      start_interval: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+          pids: 100
+
+  # The relay: WebTransport on UDP 443, and the WebSocket fallback on TCP 443
+  # through traefik (plain HTTP on 8080 inside the `proxy` network, never
+  # published). It verifies the session tokens offline against the public key
+  # in WAVIX_SECRETS_DIR/relay/jwks.json (reloaded when it changes).
+  wavix-relay:
+    profiles: [voice]
+    build:
+      context: *wavix-source
+      dockerfile: crates/wavix-relay/Dockerfile
+    image: ruxia-wavix-relay:local
+    container_name: ruxia-wavix-relay
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      WAVIX_RELAY_JWKS: /etc/wavix/jwks.json
+      WAVIX_RELAY_AUDIENCE: https://${WAVIX_RELAY_HOSTNAME:-}
+      WAVIX_RELAY_TLS_CERT: /etc/wavix/tls/fullchain.pem
+      WAVIX_RELAY_TLS_KEY: /etc/wavix/tls/privkey.pem
+      # Traefik forwards the WebSocket sessions: they skip the per-address rate.
+      WAVIX_RELAY_TRUSTED_PROXIES: 172.16.0.0/12
+    ports:
+      - "443:4443/udp"
+    networks: [proxy]
+    volumes:
+      - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/relay/jwks.json:/etc/wavix/jwks.json:ro
+      - wavix-tls:/etc/wavix/tls:ro
+    depends_on:
+      wavix-cert:
+        condition: service_healthy
+    # The image has no shell or wget: the relay's own `health` subcommand.
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/wavix-relay", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ruxia-wavix-relay.rule=Host(`${WAVIX_RELAY_HOSTNAME:-}`)
+      - traefik.http.routers.ruxia-wavix-relay.entrypoints=${TRAEFIK_HTTP_ENTRYPOINTS:-websecure}
+      - traefik.http.routers.ruxia-wavix-relay.tls=${TRAEFIK_USE_TLS:-true}
+      - traefik.http.routers.ruxia-wavix-relay.service=ruxia-wavix-relay
+      - traefik.http.services.ruxia-wavix-relay.loadbalancer.server.port=8080
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # The voice agent (VAD, speech to text, text to speech on the CPU). Its control
+  # API (7451) answers the API on the internal `voice` network only; its brain is
+  # the API's POST /voice/brain. It joins the relay at the host's gateway
+  # address (the published UDP 443), over `egress`.
+  wavix-agent:
+    profiles: [voice]
+    build:
+      context: *wavix-source
+      dockerfile: crates/wavix-agent/Dockerfile
+    image: ruxia-wavix-agent:local
+    container_name: ruxia-wavix-agent
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      WAVIX_AGENT_SECRET_FILE: /run/wavix/agent-secret
+      WAVIX_AGENT_ALLOW_RELAY: ${WAVIX_RELAY_HOSTNAME:-}:443
+      WAVIX_AGENT_BRAINS: main=http://ruxia-api:3000/voice/brain
+      WAVIX_AGENT_BRAIN_SECRETS: main=/run/wavix/agent-secret
+    extra_hosts:
+      - "${WAVIX_RELAY_HOSTNAME:-relay.invalid}:host-gateway"
+    networks: [voice, egress]
+    volumes:
+      - wavix-models:/models:ro
+      - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/agent:/run/wavix:ro
+    depends_on:
+      wavix-models:
+        condition: service_completed_successfully
+      wavix-relay:
+        condition: service_healthy
+    # The image's own `health` subcommand: no shell, no second runtime.
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/wavix-agent", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+
   api-migrate:
     build:
       context: ..
@@ -490,6 +678,9 @@ services:
       - ruxia-webhook-secret
       - ruxia-push-vapid
     networks: [data, search, voice, embed, proxy]
+    volumes:
+      # The Wavix key and agent secret (read-only; absent files leave live voice off).
+      - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/api:/run/wavix:ro
     depends_on:
       api-migrate:
         condition: service_completed_successfully
@@ -558,6 +749,9 @@ services:
       CLAVIX_POST_LOGOUT_REDIRECT_URI: https://ruxia.softistx.com/
       # The DPoP proof's htu origin: must equal the API's CLAVIX_API_ORIGIN.
       API_PUBLIC_URL: https://ruxia.softistx.com
+      # The relay's origin, the same as the API's WAVIX_RELAY_URL (the CSP's
+      # connect-src); empty keeps live voice off.
+      VOICE_RELAY_URL: ${WAVIX_RELAY_HOSTNAME:+https://${WAVIX_RELAY_HOSTNAME}}
     secrets:
       - ruxia-client-secret
       - ruxia-session-secret
