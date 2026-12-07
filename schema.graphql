@@ -3830,7 +3830,7 @@ type Notice {
   """When it was made."""
   createdAt: DateTime!
   """
-  Where it opens, an app path (`/d/<id>`, `/contacts`); null when it opens nothing.
+  Where it opens, an app path (`/d/<id>`, `/contacts`; a friend request's is `/contacts?from=<memberId>`, its sender); null when it opens nothing.
   """
   href: String
   """The notice's id."""
