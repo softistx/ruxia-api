@@ -58,7 +58,7 @@ without a request viewer, writes only `budgetAlerts`, and mails the member throu
 - **AI through `@softistx/ai-*` only**: no provider SDK, no hand-made SSE writer, no
   app-side embeddings or search client (`$vectorSearch` of our own MongoDB is not a
   search client). A gap is filed on softistx/ai and the slice waits.
-- **Transports**: `/graphql` is the entry point; `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
+- **Transports**: `/graphql` is the entry point; `POST /voice/brain` (the Wavix voice agent's brain: an SSE of `delta`/`done`/`error` over the persona's runs, bearer `WAVIX_AGENT_SECRET_FILE`, scoped by a live `voiceSessions` record of the room); `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
   `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) and
   `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13) and
   `GET /direct/events` (the member's one live stream of direct and group messages, typing, presence and

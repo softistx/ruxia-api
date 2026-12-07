@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { migrate, rollback } from "@softistx/mongo/migrations";
 import type { Db } from "mongodb";
 import { appMongo } from "../config/db";
-import en from "./2027-01-01-voice-sessions-errors/translations.en.json";
-import fr from "./2027-01-01-voice-sessions-errors/translations.fr.json";
+import en from "./2026-12-06-voice-sessions-errors/translations.en.json";
+import fr from "./2026-12-06-voice-sessions-errors/translations.fr.json";
 import {
   id,
   voiceSessionsErrors,
-} from "./2027-01-01-voice-sessions-errors.migration";
+} from "./2026-12-06-voice-sessions-errors.migration";
 import { migrations } from "./index";
 
 const list = migrations.slice(0, migrations.indexOf(voiceSessionsErrors) + 1);

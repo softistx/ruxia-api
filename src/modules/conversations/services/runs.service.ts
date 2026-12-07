@@ -123,4 +123,10 @@ export class RunsService {
     if (runtime.cancel(runId, this.actor.id)) await runtime.settled(runId);
     return (await runMessages.ofRun(runId)) ?? message;
   }
+
+  // Cuts a stopped reply to the words the member heard of it (a voice
+  // conversation's barge-in); false when nothing changed.
+  hear(runId: string, heard: string) {
+    return this.deps.runMessages.keepHeard(runId, heard);
+  }
 }

@@ -11,6 +11,7 @@ import { totp } from "../src/auth/totp";
 import { type ClavixUsers, noClavixUsers } from "../src/config/clavix-users";
 import { appMongo, databaseOf } from "../src/config/db";
 import { env } from "../src/config/env";
+import type { BrainCredential } from "../src/config/voice-brain";
 import { clientHeader } from "../src/http/csrf";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
 import {
@@ -70,6 +71,7 @@ export function authApp(
     voice = noVoice,
     wavix = noWavix,
     clavixUsers = noClavixUsers,
+    brainCredential,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -98,6 +100,9 @@ export function authApp(
     // The live voice agent: unconfigured by default (no network).
     wavix?: WavixPorts;
     clavixUsers?: ClavixUsers;
+    // The voice agent's brain: no credential by default (the route is 503),
+    // and any voice session.
+    brainCredential?: BrainCredential;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -135,6 +140,7 @@ export function authApp(
     wavix,
     clavixUsers,
     clavixProfiles: specProfiles,
+    ...(brainCredential && { brainCredential }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),
   });

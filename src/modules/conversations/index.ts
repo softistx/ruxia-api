@@ -6,6 +6,7 @@ export * from "./conversations.events";
 export * from "./conversations.history.utils";
 export * from "./conversations.integrity";
 export * from "./conversations.media";
+export * from "./conversations.owner";
 export * from "./conversations.purge";
 export * from "./conversations.recorder";
 export * from "./conversations.registry";

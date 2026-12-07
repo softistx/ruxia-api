@@ -4,6 +4,7 @@ import {
   endMessage,
   failMessage,
   freeConversation,
+  heardMessage,
   spendIncrement,
   takeConversation,
 } from "./conversations.writes.utils";
@@ -98,4 +99,23 @@ test("spendIncrement keys the ledger by owner, Toronto month of creation and mod
   expect(unpriced?.filter.modelId).toBe("unknown");
   expect(unpriced?.update.$inc.costUsd).toBe(0);
   expect(spendIncrement(message, { usage: null, cost: null }, at)).toBeNull();
+});
+
+test("a heard cut holds only a stopped message of the owner and rewrites one text part", () => {
+  const { filter, update } = heardMessage(
+    {
+      _id: messageId,
+      parts: [{ type: "text", text: "Hello there, Ada" }] as never,
+    },
+    0,
+    "Hello",
+    "ada",
+    at,
+  );
+  expect(filter).toEqual({ _id: messageId, ownerId: "ada", status: "stopped" });
+  expect(update.$set).toMatchObject({
+    "parts.0.text": "Hello",
+    searchText: "Hello",
+    updatedBy: "ada",
+  });
 });

@@ -1,9 +1,9 @@
 import { defineMigration } from "@softistx/mongo/migrations";
-import en from "./2027-01-01-voice-sessions-errors/translations.en.json";
-import fr from "./2027-01-01-voice-sessions-errors/translations.fr.json";
+import en from "./2026-12-06-voice-sessions-errors/translations.en.json";
+import fr from "./2026-12-06-voice-sessions-errors/translations.fr.json";
 import { translationSeeds, upsertTranslations } from "./kit";
 
-export const id = "2027-01-01-voice-sessions-errors";
+export const id = "2026-12-06-voice-sessions-errors";
 
 // The message of the live voice sessions' limit (`voice.errors.too-many-sessions`), in French and English (the data is frozen JSON beside this file).
 const seeds = () => translationSeeds({ fr, en });

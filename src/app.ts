@@ -35,6 +35,10 @@ import {
 } from "./config/redis";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
 import { serverVoice } from "./config/voice";
+import {
+  type BrainCredential,
+  serverBrainCredential,
+} from "./config/voice-brain";
 import { serverWavix } from "./config/wavix";
 import { serverWebSearch } from "./config/web-search";
 import { type Base, type BaseOptions, createBase } from "./http/context";
@@ -44,6 +48,7 @@ import { schema } from "./http/schema";
 import type { Throttle } from "./limits/throttle";
 import { AttachmentFiles } from "./modules/attachments";
 import {
+  conversationOwnerOf,
   ExportFiles,
   type ModelAdapters,
   type RunOptions,
@@ -70,6 +75,10 @@ import {
 } from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
 import {
+  BrainService,
+  brainRoute,
+  brainSessionsOf,
+  brainViewer,
   clipsOf,
   speechRoute,
   type VoicePorts,
@@ -142,6 +151,9 @@ export type AppOptions = BaseOptions &
     voice?: VoicePorts;
     // The live voice agent (Wavix): `WAVIX_*`'s by default, unavailable when unset.
     wavix?: WavixPorts;
+    // What the agent presents to its brain route: `WAVIX_AGENT_SECRET_FILE`'s
+    // secret by default (none: the route answers 503).
+    brainCredential?: BrainCredential;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
@@ -251,6 +263,25 @@ export function createApp(options: AppOptions = {}) {
     // A body past 100 KiB is refused (413) before it is read, for /graphql
     // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
     .bodyLimit(BODY_LIMIT)
+    // The voice agent's brain, beside /graphql: its own bearer secret.
+    .plugin(
+      brainRoute(
+        options.brainCredential ?? serverBrainCredential,
+        new BrainService({
+          owners: conversationOwnerOf(appMongo),
+          sessions: brainSessionsOf(appMongo, now),
+          runsOf: (ownerId) =>
+            servicesOf(
+              brainViewer(ownerId),
+              new Request("https://brain.invalid"),
+              undefined,
+            ).runs,
+          runtime,
+          heartbeatMs,
+          warn: (message) => console.warn(message),
+        }),
+      ),
+    )
     .plugin((app) => graphqlRoute(app, auth, servicesOf))
     .onStop(async () => {
       // The runs end first (FAILED `INTERRUPTED`, written before the

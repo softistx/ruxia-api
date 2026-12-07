@@ -20,6 +20,7 @@ import { attachmentsPdfErrors } from "./2026-12-06-attachments-pdf-errors.migrat
 import { cerclesErrors } from "./2026-12-06-cercles-errors.migration";
 import { membersClavixProfile } from "./2026-12-06-members-clavix-profile.migration";
 import { socialExtrasErrors } from "./2026-12-06-social-extras-errors.migration";
+import { voiceSessionsErrors } from "./2026-12-06-voice-sessions-errors.migration";
 import { personasMatureErrors } from "./2026-12-07-personas-mature-errors.migration";
 import { messagesDeleteErrors } from "./2026-12-08-messages-delete-errors.migration";
 import { personasDescription } from "./2026-12-09-personas-description.migration";
@@ -48,7 +49,6 @@ import { socialErrors } from "./2026-12-28-social-errors.migration";
 import { directErrors } from "./2026-12-29-direct-errors.migration";
 import { notificationsErrors } from "./2026-12-30-notifications-errors.migration";
 import { groupsErrors } from "./2026-12-31-groups-errors.migration";
-import { voiceSessionsErrors } from "./2027-01-01-voice-sessions-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
