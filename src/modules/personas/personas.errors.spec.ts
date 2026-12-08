@@ -60,7 +60,7 @@ describe("personas errors", () => {
     expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all twenty", () => {
-    expect(codes).toHaveLength(20);
+  test("the inventory names all twenty-one", () => {
+    expect(codes).toHaveLength(21);
   });
 });

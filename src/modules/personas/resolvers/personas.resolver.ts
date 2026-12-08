@@ -187,6 +187,12 @@ export const personas: Resolvers = {
     // none.
     projectIds: (persona, _, ctx) =>
       persona.ownerId === ctx.viewer?.id ? persona.projectIds : [],
+    skillIds: (persona, _, ctx) =>
+      persona.ownerId === ctx.viewer?.id ? persona.skillIds : [],
+    skills: (persona, _, ctx) =>
+      persona.ownerId === ctx.viewer?.id
+        ? ctx.services.personas.attachedSkills(persona)
+        : [],
     tools: (persona, _, ctx) =>
       persona.ownerId === ctx.viewer?.id
         ? persona.tools

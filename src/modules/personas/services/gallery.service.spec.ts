@@ -7,6 +7,7 @@ import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
 import { PersonaConversationsService } from "../../conversations";
 import { ProjectsService } from "../../projects";
+import { SkillsService } from "../../skills";
 import { AvatarsService } from "./avatars.service";
 import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
@@ -38,6 +39,7 @@ async function member(confirmed = true) {
     avatars,
     projects,
     mcpServiceOf(viewer, noMcpConnector),
+    new SkillsService(appMongo, viewer),
     viewer,
     async (id) => ({ id, name: "Ada" }),
     async () => null,

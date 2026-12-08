@@ -35,6 +35,8 @@ export interface Started {
     user: string;
     start: RelationshipStage;
   } | null;
+  // The skills the member forced on the message (checked when sent).
+  forcedSkillIds?: readonly string[];
 }
 
 // What the end of a run needs.

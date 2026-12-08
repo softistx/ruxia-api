@@ -5,7 +5,7 @@ import { appMongo } from "../config/db";
 import {
   companionsRestore,
   revived,
-} from "./2027-01-03-companions-restore.migration";
+} from "./2027-01-05-companions-restore.migration";
 
 let db: Db;
 beforeEach(async () => {
@@ -20,7 +20,7 @@ const translation = (key: string) =>
       _id: key,
     });
 
-describe("2027-01-03-companions-restore", () => {
+describe("2027-01-05-companions-restore", () => {
   test("revives the retired companion texts, adds not-found, and keeps generations retired", async () => {
     const now = new Date();
     await db.collection<{ _id: string }>("translations").insertMany(

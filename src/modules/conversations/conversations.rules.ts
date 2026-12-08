@@ -100,11 +100,14 @@ export const systemOf = (input: {
   summary: string | null;
   memory: string | null;
   project: string | null;
+  // The skills chosen for this reply (see `skillsBlock`), already framed.
+  skills?: string | null;
 }): SystemBlock[] =>
   [
     input.systemPrompt.trim(),
     `Reply in ${languageName(input.locale)}.`,
     input.project ?? "",
+    input.skills ?? "",
     input.memory ?? "",
     input.summary === null
       ? ""

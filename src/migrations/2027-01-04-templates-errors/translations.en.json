@@ -1,0 +1,6 @@
+{
+  "templates.errors.minor-content": "A template cannot pair sexual content with a minor.",
+  "templates.errors.not-found": "This template does not exist, or you cannot read it.",
+  "templates.errors.not-owner": "Only the owner of a template can change or delete it.",
+  "templates.errors.version-conflict": "This template was changed in the meantime: reload it and try again."
+}

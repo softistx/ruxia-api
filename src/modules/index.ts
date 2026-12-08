@@ -20,6 +20,7 @@ import { models } from "./models/models.resolver";
 import { notifications } from "./notifications/notifications.resolver";
 import { personas } from "./personas/resolvers/personas.resolver";
 import { projects } from "./projects/resolvers/projects.resolver";
+import { skills } from "./skills/skills.resolver";
 import {
   ai,
   cercles,
@@ -29,6 +30,7 @@ import {
   social,
 } from "./social/resolvers";
 import { systemResolvers } from "./system/system.resolver";
+import { templates } from "./templates/templates.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
 import { voice } from "./voice/voice.resolver";
 
@@ -62,7 +64,9 @@ export const resolvers = auditedResolvers(
     personas,
     projects,
     runs,
+    skills,
     social,
+    templates,
     systemResolvers,
     translationResolvers,
     voice,

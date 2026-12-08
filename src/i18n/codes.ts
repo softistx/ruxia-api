@@ -12,7 +12,9 @@ import { codes as models } from "../modules/models/models.errors";
 import { codes as notifications } from "../modules/notifications/notifications.errors";
 import { codes as personas } from "../modules/personas/personas.errors";
 import { codes as projects } from "../modules/projects/projects.errors";
+import { codes as skills } from "../modules/skills/skills.errors";
 import { codes as social } from "../modules/social/social.errors";
+import { codes as templates } from "../modules/templates/templates.errors";
 import { codes as voice } from "../modules/voice/voice.errors";
 import { codes as operator } from "../scripts/operator.errors";
 import { defineCodes } from "./define-codes";
@@ -72,6 +74,8 @@ export const errorCodes = [
   ...personas,
   ...mcpServers,
   ...projects,
+  ...skills,
+  ...templates,
   ...social,
   ...voice,
   ...calls,

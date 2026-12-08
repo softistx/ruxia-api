@@ -1,14 +1,14 @@
 import { defineMigration } from "@softistx/mongo/migrations";
 import { retired as refocusRetired } from "./2027-01-02-refocus-delete.migration";
-import en from "./2027-01-03-companions-restore/translations.en.json";
-import fr from "./2027-01-03-companions-restore/translations.fr.json";
+import en from "./2027-01-05-companions-restore/translations.en.json";
+import fr from "./2027-01-05-companions-restore/translations.fr.json";
 import {
   reviveTranslations,
   translationSeeds,
   upsertTranslations,
 } from "./kit";
 
-export const id = "2027-01-03-companions-restore";
+export const id = "2027-01-05-companions-restore";
 
 // The error texts the refocus migration retired that the companions' return
 // uses again: all of them but the generations module's, which stays removed.

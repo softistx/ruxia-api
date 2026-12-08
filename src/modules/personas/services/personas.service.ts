@@ -13,11 +13,14 @@ import type {
 } from "../../../generated/graphql/resolvers";
 import { invalidInput } from "../../../shared/errors";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
+import type { PersonaSkills } from "../../skills/skills.integrity";
+import { MAX_ATTACHED } from "../../skills/skills.rules";
 import type { PersonaDocument } from "../models";
 import {
   invalidCursor,
   notFound,
   notOwner,
+  tooManySkills,
   versionConflict,
 } from "../personas.errors";
 import type {
@@ -74,6 +77,7 @@ export class PersonasService {
     avatars: AvatarClaims,
     projects: PersonaProjects,
     mcpServers: PersonaMcpServers,
+    private readonly skills: PersonaSkills,
     private readonly viewer: Viewer | null,
     // A member's id and name, batched per request (`PersonaOwner`).
     private readonly owners: (id: string) => Promise<PersonaOwner>,
@@ -406,6 +410,38 @@ export class PersonasService {
   // sexual content with a minor (`personas.errors.minor-content`).
   requireNoMinorContent(texts: readonly (string | null | undefined)[]) {
     this.checks.requireNoMinorContent(texts);
+  }
+
+  // Attaches a skill the viewer may read to their own persona (idempotent,
+  // at most 10). An unreadable skill is `invalid` on `skillId`.
+  async attachSkill(personaId: string, skillId: string) {
+    const persona = await this.owned(personaId);
+    const usable = await this.skills.usable([skillId]);
+    if (!usable.has(skillId)) {
+      throw invalidInput([
+        { path: "skillId", code: "skills.errors.not-found" },
+      ]);
+    }
+    if (persona.skillIds.includes(skillId)) return persona;
+    if (persona.skillIds.length >= MAX_ATTACHED) throw tooManySkills();
+    return this.personas.update(personaId, {
+      skillIds: [...persona.skillIds, skillId],
+    });
+  }
+
+  // Detaches a skill from the viewer's own persona (nothing happens when it
+  // was not attached).
+  async detachSkill(personaId: string, skillId: string) {
+    const persona = await this.owned(personaId);
+    if (!persona.skillIds.includes(skillId)) return persona;
+    return this.personas.update(personaId, {
+      skillIds: persona.skillIds.filter((id) => id !== skillId),
+    });
+  }
+
+  // The skills attached to a persona that the viewer may read.
+  attachedSkills(persona: Pick<PersonaDocument, "skillIds">) {
+    return this.skills.readable(persona.skillIds);
   }
 
   // The persona the viewer may edit: what an AI improvement of it asks.

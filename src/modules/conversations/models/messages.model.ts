@@ -156,6 +156,17 @@ export const messages = defineCollection({
     // (`GET /speech/:messageId`). Set when the reply is written, false on the
     // member's own messages and on older ones.
     spoken: z.boolean().default(false),
+    // The skills the reply applied (see `SkillUseService`): kept as the name
+    // they had, so a renamed or deleted skill still reads as it did.
+    skillsUsed: z
+      .array(
+        z.object({
+          skillId: z.string().min(1).max(64),
+          name: z.string().max(80),
+          forced: z.boolean(),
+        }),
+      )
+      .default([]),
     // The text a member may search: the text parts joined (never the model's
     // reasoning). Written with the message (a user's) or at the end of a run.
     searchText: z.string().default(""),

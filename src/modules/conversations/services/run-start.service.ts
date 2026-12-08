@@ -30,6 +30,7 @@ import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
 import { invalidInput, unavailable } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
+import { skillsBlock } from "../../skills/skills.rules";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import {
   cappedSearches,
@@ -76,6 +77,7 @@ import type { MessagesService } from "./messages.service";
 import type { RelationshipService } from "./relationship.service";
 import { RunEndService, type Started } from "./run-end.service";
 import type { RunMessagesService } from "./run-messages.service";
+import type { SkillsChosen, SkillUseService } from "./skill-use.service";
 import type { TitlesService } from "./titles.service";
 
 // What the runs need, every one passed by the registry (never defaulted).
@@ -88,6 +90,7 @@ export interface RunStartDeps {
   >;
   titles: Pick<TitlesService, "name">;
   relationship: Pick<RelationshipService, "afterReply">;
+  skillUse: Pick<SkillUseService, "choose" | "record" | "requireForced">;
   actions: Pick<ActionsService, "outcomes">;
   models: ConversationModels;
   budgets: ConversationBudgets;
@@ -162,6 +165,8 @@ export class RunStartService {
     conversation: ConversationDocument,
     write: Write,
     modelOverride?: string,
+    // The skills the member forces on this message (already checked).
+    forcedSkillIds: readonly string[] = [],
   ) {
     const { conversations, runMessages, models } = this.deps;
     const modelId = modelOverride ?? conversation.modelId;
@@ -232,6 +237,7 @@ export class RunStartService {
               start: persona.relationshipStart,
             }
           : null,
+        forcedSkillIds,
       };
       await this.launchOrFail(exchange, persona);
       return {
@@ -299,6 +305,14 @@ export class RunStartService {
       model,
     );
     const path = await messages.path(conversation, user._id);
+    // The skills this reply applies, recorded on the reply before it streams.
+    const chosen = await this.deps.skillUse.choose({
+      conversation,
+      persona,
+      text: user.searchText,
+      forcedIds: exchange.forcedSkillIds ?? [],
+    });
+    await this.deps.skillUse.record(assistant, chosen.used);
     const kit = await kitOf(this.deps, {
       conversation,
       persona,
@@ -308,7 +322,7 @@ export class RunStartService {
       locale: this.actor.locale,
     });
     try {
-      await this.run(exchange, persona, { adapter, path, kit });
+      await this.run(exchange, persona, { adapter, path, kit, chosen });
     } catch (error) {
       await kit.close();
       throw error;
@@ -322,6 +336,7 @@ export class RunStartService {
       adapter: ReturnType<ModelAdapters["adapterFor"]>;
       path: MessageDocument[];
       kit: RunKit;
+      chosen: SkillsChosen;
     },
   ) {
     const { messages, attachments, runtime, observers } = this.deps;
@@ -351,6 +366,7 @@ export class RunStartService {
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,
+      skills: skillsBlock(started.chosen.skills),
     };
     const blocks = systemOf({ ...base, summary: null });
     // A roleplay character does not see the member's ((thoughts)).

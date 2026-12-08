@@ -32,6 +32,7 @@ export {
   personas,
 } from "./personas/models";
 export { chunks, projectDocuments, projects } from "./projects/models";
+export { skills } from "./skills/skills.model";
 export {
   aiSettings,
   blocks,
@@ -52,6 +53,7 @@ export {
   reports,
   scheduledMessages,
 } from "./social/models";
+export { messageTemplates } from "./templates/templates.model";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";
 export { voiceSessions } from "./voice/voice.sessions.model";

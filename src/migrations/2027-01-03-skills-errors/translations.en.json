@@ -1,0 +1,7 @@
+{
+  "personas.errors.too-many-skills": "This assistant already carries {max, plural, one {# skill} other {# skills}}, the most it can hold. Detach one to attach another.",
+  "skills.errors.minor-content": "A skill cannot pair sexual content with a minor.",
+  "skills.errors.not-found": "This skill does not exist, or you cannot read it.",
+  "skills.errors.not-owner": "Only the owner of a skill can change or delete it.",
+  "skills.errors.version-conflict": "This skill was changed in the meantime: reload it and try again."
+}

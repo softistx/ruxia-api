@@ -9,6 +9,7 @@ import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
 import { AvatarsService, NicknamesService, PersonasService } from "../personas";
 import type { ProjectsService } from "../projects";
+import type { SkillsService } from "../skills";
 import { avatarMaturity, type ServiceDeps } from "./deps";
 
 type Owner = Awaited<ReturnType<MembersService["namesOf"]>>[number];
@@ -21,6 +22,7 @@ export type PersonasShared = {
   modelCatalogue: ModelsService;
   projects: ProjectsService;
   mcpServers: McpServersService;
+  skills: SkillsService;
 };
 
 // The personas and their nicknames, for a request.
@@ -40,6 +42,7 @@ export function personasSide(deps: ServiceDeps, shared: PersonasShared) {
     ),
     shared.projects,
     shared.mcpServers,
+    shared.skills,
     deps.viewer,
     (id) => shared.owners.load(id),
     () => shared.teamDefaults.defaultModelId(),

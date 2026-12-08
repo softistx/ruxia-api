@@ -1,0 +1,6 @@
+{
+  "templates.errors.minor-content": "Un modèle ne peut pas associer un contenu sexuel à un mineur.",
+  "templates.errors.not-found": "Ce modèle n'existe pas, ou vous ne pouvez pas le lire.",
+  "templates.errors.not-owner": "Seul le propriétaire d'un modèle peut le modifier ou le supprimer.",
+  "templates.errors.version-conflict": "Ce modèle a été modifié entre-temps : rechargez-le et réessayez."
+}
