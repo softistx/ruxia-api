@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../auth/guards";
+import { durationOf } from "./calls.rules";
 
 // Guards first; every operation is the signed-in member's own.
 export const calls: Resolvers = {
@@ -11,6 +12,10 @@ export const calls: Resolvers = {
     activeCall: (_, __, ctx) => {
       requireMember(ctx);
       return ctx.services.calls.active();
+    },
+    calls: (_, { first, after }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.history({ first, after: after ?? null });
     },
   },
   Mutation: {
@@ -38,5 +43,6 @@ export const calls: Resolvers = {
   Call: {
     id: (call) => String(call._id),
     peer: (call, _, ctx) => ctx.services.calls.peerOf(call),
+    durationSeconds: (call) => durationOf(call),
   },
 };

@@ -1,5 +1,6 @@
 import type { AppMongo } from "../../config/db";
 import type { Ticker } from "../models";
+import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import { RING_SECONDS } from "./calls.rules";
 import { markMissed } from "./calls.utils";
@@ -9,6 +10,7 @@ export const CALLS_SWEEP_INTERVAL_MS = 10_000;
 export interface CallsSweepPorts {
   mongo: Pick<AppMongo, "as" | "db">;
   events: DirectEvents;
+  notices: NoticePort;
   now: () => Date;
   ticker: Ticker;
   intervalMs: number;
@@ -18,7 +20,8 @@ export interface CallsSweepPorts {
 // Misses, every few seconds, the calls that rang their 30 seconds with no
 // reader (both parties closed the app). Started from src/server.ts only, never
 // in tests, which call `tick` themselves. A system job: it reads across
-// members and tells both parties of each call it ends.
+// members, tells both parties of each call it ends and gives the callee a
+// `call-missed` notice.
 export class CallsSweep {
   private stopTicking: (() => void) | undefined;
   private running = false;

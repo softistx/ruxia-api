@@ -25,6 +25,7 @@ export type BoundLimits = {
   voiceSessions: Bound<ViewerParams>;
   personaDrafts: Bound<ViewerParams>;
   socialActions: Bound<ViewerParams>;
+  callStarts: Bound<ViewerParams>;
 };
 
 const seconds = (ms: number) => Math.ceil(ms / 1000);
@@ -277,6 +278,29 @@ function socialLimit(
   };
 }
 
+// The member's call starts: one limit by account, failing open.
+function callLimit(
+  limits: BoundLimits,
+  call: ReturnType<typeof guards>["call"],
+): Pick<Throttle, "callStarts"> {
+  return {
+    callStarts: (viewerId) => async () => {
+      let verdict: Verdict;
+      try {
+        verdict = await call("callStarts", () =>
+          limits.callStarts.consume({ viewerId }, 1, deadline),
+        );
+      } catch (error) {
+        if (error instanceof LimitsUnavailable) return;
+        throw error;
+      }
+      if (!verdict.allowed) {
+        throw new Throttled("call-starts", seconds(verdict.retryAfter));
+      }
+    },
+  };
+}
+
 // The real Throttle, over the limits `openRedis` wired (`redis.limits`).
 export function redisThrottle(
   redis: { limits: BoundLimits },
@@ -293,5 +317,6 @@ export function redisThrottle(
     ...voiceLimit(limits, call),
     ...draftLimit(limits, call),
     ...socialLimit(limits, call),
+    ...callLimit(limits, call),
   };
 }

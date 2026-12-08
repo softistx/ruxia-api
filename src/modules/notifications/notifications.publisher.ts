@@ -35,7 +35,7 @@ export class NoticePublisher implements NoticePort {
       await this.deps.notify.notify(recipientOf(this.ports.iss, event.to), {
         type: event.type,
         ref: refOf(event),
-        data: { fromId: event.from },
+        data: dataOf(event),
       });
     } catch (error) {
       this.ports.log(`notice ${event.type} not sent: ${(error as Error).name}`);
@@ -96,9 +96,19 @@ const isThread = (
   event.type === "group-mention" ||
   event.type === "cercle-mention";
 
+// What a notice carries beside its reference: who caused it, and for a call
+// its kind (the text says audio or video).
+const dataOf = (event: NoticeEvent) =>
+  event.type === "call-incoming" || event.type === "call-missed"
+    ? { fromId: event.from, kind: event.kind }
+    : { fromId: event.from };
+
 // What a notice refers to: its thread (a channel's as `cercle/channel`), the
 // report, or the member who caused it.
 const refOf = (event: NoticeEvent) => {
+  if (event.type === "call-incoming" || event.type === "call-missed") {
+    return event.callId;
+  }
   if (event.type === "cercle-mention") {
     return `${event.cercleId}/${event.conversationId}`;
   }

@@ -1,6 +1,9 @@
-import { isObjectIdString } from "@softistx/mongo";
+import { InvalidCursorError, isObjectIdString } from "@softistx/mongo";
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
+import type { CallStartLimit } from "../../limits/ports";
+import { cursorScopeOf, toConnection } from "../../shared/pagination";
+import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import type { SocialGraph } from "../social/services/graph.service";
 import { pairKey } from "../social/social.rules";
@@ -10,9 +13,11 @@ import {
   callBusy,
   callEnded,
   callNotActive,
+  callsInvalidCursor,
   callNotFound,
   callNotRinging,
   callsUnavailable,
+  limitedStart,
 } from "./calls.errors";
 import type { CallDocument, CallKind } from "./calls.model";
 import {
@@ -28,6 +33,7 @@ import {
   type CallChange,
   markMissed,
   moveFrom,
+  noticeMissed,
   publishCall,
 } from "./calls.utils";
 
@@ -49,6 +55,9 @@ export type CallsPorts = {
   wavix: WavixPorts;
   graph: Pick<SocialGraph, "blocked" | "cards">;
   events: DirectEvents;
+  notices: NoticePort;
+  // Counts a call start against the member's limit (throws `Throttled`).
+  limit: (viewerId: string) => CallStartLimit;
   now: () => Date;
 };
 
@@ -77,6 +86,7 @@ export class CallsService {
   // ringing or active call); 503 `calls.errors.unavailable`.
   async start(memberId: string, kind: CallKind): Promise<CallJoinView> {
     const me = this.me;
+    await limitedStart(this.ports.limit(me));
     if (memberId === me) throw callNotFound();
     const friendship = await this.ports.mongo.db.friendships.findById(
       pairKey(me, memberId),
@@ -113,6 +123,13 @@ export class CallsService {
       throw error;
     }
     await this.emit(call, "ringing");
+    await this.ports.notices.publish({
+      type: "call-incoming",
+      to: memberId,
+      from: me,
+      callId: String(call._id),
+      kind,
+    });
     return join;
   }
 
@@ -171,6 +188,32 @@ export class CallsService {
     return this.expire(found);
   }
 
+  // The member's calls, as caller or callee, newest first (a ringing call that
+  // rang its time reads MISSED).
+  async history(args: { first?: number | null; after?: string | null }) {
+    const me = this.me;
+    await this.settle([me]);
+    const filter = { $or: [{ callerId: me }, { calleeId: me }] };
+    const { calls } = this.ports.mongo.db;
+    try {
+      const [page, total] = await Promise.all([
+        calls.paginateByCursor({
+          filter,
+          orderBy: "createdAt",
+          direction: "desc",
+          limit: args.first ?? 20,
+          after: args.after,
+          scope: cursorScopeOf("calls", [me]),
+        }),
+        calls.count(filter),
+      ]);
+      return toConnection(args.after, page, total);
+    } catch (error) {
+      if (error instanceof InvalidCursorError) throw callsInvalidCursor();
+      throw error;
+    }
+  }
+
   // The member's ringing or active call, or null.
   async active(): Promise<CallDocument | null> {
     const me = this.me;
@@ -213,6 +256,7 @@ export class CallsService {
     });
     if (!closed) return (await this.find(String(call._id))) ?? call;
     await this.emit(closed, change);
+    if (state === "CANCELLED") await noticeMissed(this.ports, closed);
     return closed;
   }
 

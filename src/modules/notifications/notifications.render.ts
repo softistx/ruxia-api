@@ -3,6 +3,8 @@ import type { NoticeType } from "./notifications.catalogue";
 
 type Locale = "fr" | "en";
 
+type CallKindWord = "AUDIO" | "VIDEO";
+
 // The words of each notice. `name` is the sender's name when the channel may
 // show it. A direct message never carries its text: the notice names the
 // sender at most (the thread holds the words, sealed at rest).
@@ -37,6 +39,16 @@ const words = {
       name === null
         ? "Un de vos personas a rejoint les Compagnons"
         : `${name} a rejoint les Compagnons`,
+    // A call's notices say its kind; the incoming one's generic title (a
+    // locked screen) names nobody.
+    "call-incoming": (name: string | null, kind: CallKindWord) =>
+      name === null
+        ? "Appel entrant"
+        : `Appel ${kind === "VIDEO" ? "vidéo" : "audio"} de ${name}`,
+    "call-missed": (name: string | null, kind: CallKindWord) =>
+      name === null
+        ? "Appel manqué"
+        : `Appel ${kind === "VIDEO" ? "vidéo" : "audio"} manqué de ${name}`,
   },
   en: {
     generic: "You have a notification",
@@ -65,6 +77,14 @@ const words = {
       name === null
         ? "One of your personas moved to Companions"
         : `${name} moved to Companions`,
+    "call-incoming": (name: string | null, kind: CallKindWord) =>
+      name === null
+        ? "Incoming call"
+        : `${kind === "VIDEO" ? "Video" : "Audio"} call from ${name}`,
+    "call-missed": (name: string | null, kind: CallKindWord) =>
+      name === null
+        ? "Missed call"
+        : `Missed ${kind === "VIDEO" ? "video" : "audio"} call from ${name}`,
   },
 } as const;
 
@@ -80,6 +100,11 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
     const [cercleId, channelId] = ref.split("/");
     return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
   }
+  // An incoming call opens the calls screen on that call; a missed one, the list.
+  if (type === "call-incoming" && ref) {
+    return `/calls?incoming=${encodeURIComponent(ref)}`;
+  }
+  if (type === "call-missed") return "/calls";
   if (type === "report-decided") return "/";
   if (type === "persona-moved") return "/compagnons";
   // A friend request names its sender, so the bell can answer it in place.
@@ -118,6 +143,7 @@ export const createRender =
           ? shownName
           : null;
     const href = hrefOf(notice.type, notice.ref);
+    const kind: CallKindWord = notice.data["kind"] === "VIDEO" ? "VIDEO" : "AUDIO";
     const shown = context.channel === "inApp" || context.preview;
     if (
       !shown &&
@@ -127,6 +153,9 @@ export const createRender =
         notice.type === "cercle-mention")
     ) {
       return { title: text[notice.type](null), href };
+    }
+    if (notice.type === "call-incoming" || notice.type === "call-missed") {
+      return { title: text[notice.type](shown ? name : null, kind), href };
     }
     if (!shown) return { title: text.generic, href };
     return { title: text[notice.type](name), href };

@@ -1,0 +1,4 @@
+{
+  "calls.errors.invalid-cursor": "This page cursor does not belong to this list: start again from the first page.",
+  "calls.errors.too-many-starts": "You are starting too many calls: try again in {minutes, plural, one {# minute} other {# minutes}}."
+}

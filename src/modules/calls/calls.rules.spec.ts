@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CALL_SECONDS,
   callEndsAt,
+  durationOf,
   isLive,
   isParty,
   participantsOf,
@@ -45,5 +46,17 @@ describe("calls rules", () => {
     expect(callEndsAt({ createdAt: t0, answeredAt: answered }).getTime()).toBe(
       answered.getTime() + CALL_SECONDS * 1000,
     );
+  });
+
+  test("the duration runs from the answer to the end", () => {
+    const answeredAt = new Date("2026-12-08T12:00:00Z");
+    expect(
+      durationOf({
+        answeredAt,
+        endedAt: new Date("2026-12-08T12:01:05.900Z"),
+      }),
+    ).toBe(65);
+    expect(durationOf({ answeredAt, endedAt: null })).toBeNull();
+    expect(durationOf({ answeredAt: null, endedAt: answeredAt })).toBeNull();
   });
 });

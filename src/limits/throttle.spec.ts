@@ -47,6 +47,7 @@ function fakeLimits() {
     voiceSessions: bound("voiceSessions"),
     personaDrafts: bound("personaDrafts"),
     socialActions: bound("socialActions"),
+    callStarts: bound("callStarts"),
   };
   return { limits, calls, answers, broken };
 }
@@ -303,5 +304,23 @@ describe("the social actions limit", () => {
       new GuardError("TIMEOUT", "social-actions", "timed out"),
     );
     await throttle().social("viewer-1")();
+  });
+});
+
+describe("the call starts limit", () => {
+  test("counts one start per account, refuses with its own kind and fails open", async () => {
+    await throttle().callStarts("viewer-1")();
+    expect(fake.calls.map((call) => call.limit)).toEqual(["callStarts"]);
+    fake.answers["callStarts"] = 12_000;
+    expect(await refusal(throttle().callStarts("viewer-1")())).toMatchObject({
+      limit: "call-starts",
+      retryAfter: 12,
+    });
+    fake.answers["callStarts"] = 0;
+    fake.broken.set(
+      "callStarts",
+      new GuardError("TIMEOUT", "call-starts", "timed out"),
+    );
+    await throttle().callStarts("viewer-1")();
   });
 });

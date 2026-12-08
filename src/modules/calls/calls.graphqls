@@ -61,6 +61,27 @@ type Call {
   answeredAt: DateTime
   "When it ended; null while it is RINGING or ACTIVE."
   endedAt: DateTime
+  """
+  How long it lasted, in whole seconds, from the answer to the end; null for a
+  call that was never answered or is still going.
+  """
+  durationSeconds: Int
+}
+
+"One call of the viewer's history."
+type CallEdge {
+  "The call."
+  node: Call!
+}
+
+"A page of the viewer's calls."
+type CallConnection {
+  "The calls of the page."
+  edges: [CallEdge!]!
+  "Where the page stands."
+  pageInfo: PageInfo!
+  "How many calls the viewer has in all."
+  totalCount: Int!
 }
 
 """
@@ -107,13 +128,26 @@ extend type Query {
 
   "The viewer's ringing or active call, or null."
   activeCall: Call
+
+  """
+  The viewer's calls, made and received, newest first. A ringing call that
+  rang its 30 seconds reads MISSED. 400 `calls.errors.invalid-cursor` for an
+  `after` that is not of this list.
+  """
+  calls(
+    "How many calls to read."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The `endCursor` of the previous page."
+    after: String @constraint(maxLength: 500)
+  ): CallConnection!
 }
 
 extend type Mutation {
   """
   Rings a friend. Answers the caller's tokens at once. Refusals: 404
   `calls.errors.not-found` (not a friend, a blocked pair, oneself); 409
-  `calls.errors.busy` (either party is in a ringing or active call); 503
+  `calls.errors.busy` (either party is in a ringing or active call); 429
+  `calls.errors.too-many-starts` (more than 10 calls started in a minute); 503
   `calls.errors.unavailable` (live media is not configured).
   """
   startCall(

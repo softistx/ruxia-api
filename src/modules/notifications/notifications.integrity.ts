@@ -25,7 +25,14 @@ export type NoticeEvent =
   | { type: "report-decided"; to: string; from: string; reportId: string }
   | { type: "friend-request"; to: string; from: string }
   | { type: "friend-accepted"; to: string; from: string }
-  | { type: "invitation-accepted"; to: string; from: string };
+  | { type: "invitation-accepted"; to: string; from: string }
+  | {
+      type: "call-incoming" | "call-missed";
+      to: string;
+      from: string;
+      callId: string;
+      kind: "AUDIO" | "VIDEO";
+    };
 
 export interface NoticePort {
   publish: (event: NoticeEvent) => Promise<void>;

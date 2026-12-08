@@ -47,3 +47,15 @@ export const callEndsAt = (
   call: Pick<CallDocument, "createdAt" | "answeredAt">,
 ) =>
   new Date((call.answeredAt ?? call.createdAt).getTime() + CALL_SECONDS * 1000);
+
+// How long an answered call lasted, in whole seconds, from the answer to the
+// end; null for a call never answered or still going.
+export const durationOf = (
+  call: Pick<CallDocument, "answeredAt" | "endedAt">,
+): number | null =>
+  call.answeredAt === null || call.endedAt === null
+    ? null
+    : Math.max(
+        0,
+        Math.floor((call.endedAt.getTime() - call.answeredAt.getTime()) / 1000),
+      );
