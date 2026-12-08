@@ -1,4 +1,5 @@
 import type { AppMongo } from "../../config/db";
+import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import type { CallDocument } from "./calls.model";
 
@@ -13,7 +14,23 @@ export type CallChange =
 export interface CallEventPorts {
   mongo: Pick<AppMongo, "as" | "db">;
   events: DirectEvents;
+  notices: NoticePort;
   now: () => Date;
+}
+
+// Tells the callee a call they did not answer is over: missed, or cancelled by
+// the caller while it rang. It never throws (the publisher logs its failure).
+export function noticeMissed(
+  ports: Pick<CallEventPorts, "notices">,
+  call: CallDocument,
+) {
+  return ports.notices.publish({
+    type: "call-missed",
+    to: call.calleeId,
+    from: call.callerId,
+    callId: String(call._id),
+    kind: call.kind,
+  });
 }
 
 // Tells both parties how a call moved: ids and the change, never more. The
@@ -64,5 +81,6 @@ export async function markMissed(ports: CallEventPorts, call: CallDocument) {
   });
   if (!missed) return (await ports.mongo.db.calls.findById(call._id)) ?? call;
   await publishCall(ports, missed, "missed", null);
+  await noticeMissed(ports, missed);
   return missed;
 }

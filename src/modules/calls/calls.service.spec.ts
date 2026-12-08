@@ -8,8 +8,11 @@ import {
   type WavixPorts,
   WavixUnavailable,
 } from "../voice/voice.wavix";
+import { Throttled } from "../../limits/ports";
+import type { NoticeEvent } from "../notifications";
 import { RING_SECONDS } from "./calls.rules";
 import { CallsService } from "./calls.service";
+import { CallsPurge } from "./calls.purge";
 import { CallsSweep } from "./calls.sweep";
 
 const t0 = new Date();
@@ -33,8 +36,11 @@ afterAll(async () => {
   });
 });
 
-function kit(options: { down?: boolean; blocked?: boolean } = {}) {
+function kit(
+  options: { down?: boolean; blocked?: boolean; limited?: boolean } = {},
+) {
   const events = localDirectEvents();
+  const notices: NoticeEvent[] = [];
   const minted: Record<string, unknown>[] = [];
   const wavix: WavixPorts = {
     ...noWavix,
@@ -62,7 +68,21 @@ function kit(options: { down?: boolean; blocked?: boolean } = {}) {
         handleChangeableAt: null,
       })),
   };
-  const ports = { mongo: appMongo, wavix, graph, events, now };
+  const ports = {
+    mongo: appMongo,
+    wavix,
+    graph,
+    events,
+    notices: {
+      publish: async (event: NoticeEvent) => {
+        notices.push(event);
+      },
+    },
+    limit: () => async () => {
+      if (options.limited) throw new Throttled("call-starts", 30);
+    },
+    now,
+  };
   const as = (id: string) =>
     new CallsService(ports, { id, locale: "fr" } as Viewer);
   const heard = (id: string) => {
@@ -74,7 +94,7 @@ function kit(options: { down?: boolean; blocked?: boolean } = {}) {
     })();
     return { seen, stop: () => stop.abort() };
   };
-  return { as, minted, events, ports, heard };
+  return { as, minted, events, ports, heard, notices };
 }
 
 async function friends(a: string, b: string) {
@@ -244,5 +264,115 @@ describe("CallsService", () => {
     expect(await code(as(member()).find("nope"))).toBe(
       "calls.errors.not-found",
     );
+  });
+
+  test("the callee gets a call-incoming notice, then call-missed when it is cancelled", async () => {
+    at(0);
+    const { as, notices } = kit();
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    const id = String((await as(a).start(b, "VIDEO")).call._id);
+    expect(notices).toEqual([
+      { type: "call-incoming", to: b, from: a, callId: id, kind: "VIDEO" },
+    ]);
+    await as(a).end(id);
+    expect(notices.at(-1)).toEqual({
+      type: "call-missed",
+      to: b,
+      from: a,
+      callId: id,
+      kind: "VIDEO",
+    });
+    const second = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(b).decline(second);
+    expect(notices.filter((n) => n.type === "call-missed")).toHaveLength(1);
+  });
+
+  test("a missed call (read or swept) notices the callee once", async () => {
+    at(0);
+    const { as, ports, notices } = kit();
+    const [a, b, c] = [member(), member(), member()];
+    await friends(a, b);
+    await friends(c, b);
+    const lazy = String((await as(a).start(b, "AUDIO")).call._id);
+    at(RING_SECONDS + 1);
+    await as(a).find(lazy);
+    await as(a).find(lazy);
+    expect(notices.filter((n) => n.type === "call-missed")).toEqual([
+      { type: "call-missed", to: b, from: a, callId: lazy, kind: "AUDIO" },
+    ]);
+    at(100);
+    const swept = String((await as(c).start(b, "VIDEO")).call._id);
+    at(100 + RING_SECONDS + 1);
+    await new CallsSweep({
+      ...ports,
+      ticker: () => () => {},
+      intervalMs: 1,
+      log: () => {},
+    }).tick();
+    expect(notices.at(-1)).toEqual({
+      type: "call-missed",
+      to: b,
+      from: c,
+      callId: swept,
+      kind: "VIDEO",
+    });
+  });
+
+  test("a start past the limit is refused 429 before anything is written", async () => {
+    at(0);
+    const { as, notices } = kit({ limited: true });
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    expect(await code(as(a).start(b, "AUDIO"))).toBe(
+      "calls.errors.too-many-starts",
+    );
+    expect(await as(a).active()).toBeNull();
+    expect(notices).toEqual([]);
+  });
+
+  test("the history lists the viewer's calls newest first, both sides, in pages", async () => {
+    const { as } = kit();
+    const [a, b, c] = [member(), member(), member()];
+    await friends(a, b);
+    await friends(c, a);
+    at(0);
+    const first = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(b).answer(first);
+    at(90);
+    await as(a).end(first);
+    at(100);
+    const second = String((await as(c).start(a, "VIDEO")).call._id);
+    at(100 + RING_SECONDS + 1);
+    const page = await as(a).history({ first: 1 });
+    expect(page.totalCount).toBe(2);
+    expect(page.edges.map((e) => String(e.node._id))).toEqual([second]);
+    expect(page.edges[0]?.node.state).toBe("MISSED");
+    expect(page.pageInfo.hasNextPage).toBe(true);
+    const next = await as(a).history({
+      first: 1,
+      after: page.pageInfo.endCursor,
+    });
+    expect(next.edges.map((e) => String(e.node._id))).toEqual([first]);
+    expect(next.edges[0]?.node).toMatchObject({ state: "ENDED" });
+    expect(next.pageInfo.hasNextPage).toBe(false);
+    expect((await as(b).history({})).totalCount).toBe(1);
+    expect(
+      await code(as(b).history({ after: page.pageInfo.endCursor }).then(() => 1)),
+    ).toBe("calls.errors.invalid-cursor");
+  });
+
+  test("the purge removes both sides of a member's calls, and only theirs", async () => {
+    at(0);
+    const { as } = kit();
+    const [a, b, c, d] = [member(), member(), member(), member()];
+    await friends(a, b);
+    await friends(c, d);
+    await as(a).start(b, "AUDIO");
+    await as(c).start(d, "AUDIO");
+    expect(await new CallsPurge(appMongo).ofMember(a)).toBe(1);
+    expect((await as(a).history({})).totalCount).toBe(0);
+    expect((await as(b).history({})).totalCount).toBe(0);
+    expect((await as(d).history({})).totalCount).toBe(1);
   });
 });

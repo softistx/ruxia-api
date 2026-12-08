@@ -101,6 +101,16 @@ export const socialActions = defineRateLimit({
   burst: 10,
 });
 
+// What a member may ring: calls started per account, counted before the call
+// is written (10 a minute, a burst of 10).
+export const callStarts = defineRateLimit({
+  name: "call-starts",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 10,
+  per: minute,
+  burst: 10,
+});
+
 // What a member may have transcribed: per account, counted before the audio is
 // read (60 an hour, a burst of 20).
 export const voiceTranscriptions = defineRateLimit({

@@ -10,7 +10,7 @@ import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
 import { serverMedia } from "./config/media";
 import { ollamaFetch } from "./config/models";
-import { notifyQueues, serverNotify } from "./config/notify";
+import { issuer, notifyQueues, serverNotify } from "./config/notify";
 import {
   redis,
   serverDirectEvents,
@@ -39,7 +39,7 @@ import {
   PROBE_INTERVAL_MS,
   PROBE_TIMEOUT_MS,
 } from "./modules/models";
-import { NoticesDigest } from "./modules/notifications";
+import { NoticePublisher, NoticesDigest } from "./modules/notifications";
 import {
   AVATAR_PURGE_INTERVAL_MS,
   AVATAR_UNLINKED_TTL_MS,
@@ -204,6 +204,10 @@ projectsPurge.start();
 const callsSweep = new CallsSweep({
   mongo: appMongo,
   events: serverDirectEvents,
+  notices: new NoticePublisher(
+    { notify: serverNotify, mongo: appMongo, db: databaseOf(appMongo) },
+    { iss: issuer, now: () => new Date(), log: (m) => console.warn(m) },
+  ),
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: CALLS_SWEEP_INTERVAL_MS,

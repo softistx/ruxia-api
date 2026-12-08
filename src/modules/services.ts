@@ -94,7 +94,7 @@ export function services(deps: ServiceDeps) {
   );
   const { voice, speech, sessions } = voiceSide(deps, chat);
   return {
-    calls: callsSide(deps, social.graph),
+    calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),
     members,
     teamDefaults,
     ...teamSide(deps, {

@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { Throttled } from "../../limits/ports";
 import {
   callBusy,
   callEnded,
   callNotActive,
   callNotFound,
   callNotRinging,
+  callsInvalidCursor,
   callsUnavailable,
+  codes,
+  limitedStart,
+  tooManyStarts,
 } from "./calls.errors";
 
 const code = (error: { extensions: Record<string, unknown> }) =>
@@ -22,6 +27,8 @@ describe("calls errors", () => {
         callNotRinging(),
         callNotActive(),
         callEnded(),
+        callsInvalidCursor(),
+        tooManyStarts(61),
         callsUnavailable(),
       ].map((error) => [code(error), status(error)]),
     ).toEqual([
@@ -30,7 +37,37 @@ describe("calls errors", () => {
       ["calls.errors.not-ringing", { status: 409 }],
       ["calls.errors.not-active", { status: 409 }],
       ["calls.errors.ended", { status: 410 }],
+      ["calls.errors.invalid-cursor", { status: 400 }],
+      ["calls.errors.too-many-starts", { status: 429 }],
       ["calls.errors.unavailable", { status: 503 }],
+    ]);
+  });
+
+  test("a throttled start is a 429 with its wait in minutes", async () => {
+    expect(tooManyStarts(61).extensions["params"]).toEqual({
+      retryAfter: 61,
+      minutes: 2,
+    });
+    await expect(
+      limitedStart(async () => {
+        throw new Throttled("call-starts", 30);
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: "calls.errors.too-many-starts" },
+    });
+    await limitedStart(async () => {});
+  });
+
+  test("declares its codes", () => {
+    expect([...codes]).toEqual([
+      "calls.errors.not-found",
+      "calls.errors.busy",
+      "calls.errors.not-ringing",
+      "calls.errors.not-active",
+      "calls.errors.ended",
+      "calls.errors.invalid-cursor",
+      "calls.errors.too-many-starts",
+      "calls.errors.unavailable",
     ]);
   });
 });

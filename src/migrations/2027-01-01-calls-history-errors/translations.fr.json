@@ -1,0 +1,4 @@
+{
+  "calls.errors.invalid-cursor": "Ce marqueur de page n'appartient pas à cette liste : repartez de la première page.",
+  "calls.errors.too-many-starts": "Vous lancez trop d'appels : réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
+}

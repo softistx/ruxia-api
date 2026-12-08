@@ -77,4 +77,36 @@ describe("render", () => {
     expect(en.title + (en.body ?? "")).toContain("Lea");
     expect(hrefOf("persona-moved", "p1")).toBe("/compagnons");
   });
+
+  test("a call's notices say its kind and open the calls screen", async () => {
+    const call = (type: string, kind: string) =>
+      ({
+        type,
+        ref: "c1",
+        data: { fromId: "a", kind },
+      }) as unknown as Input[0];
+    const incoming = await render(
+      call("call-incoming", "VIDEO"),
+      ctx("push", true),
+    );
+    expect(incoming).toMatchObject({
+      title: "Appel vidéo de Ada",
+      href: "/calls?incoming=c1",
+    });
+    expect(
+      await titleOf(call("call-incoming", "AUDIO"), ctx("push", true, "en")),
+    ).toBe("Audio call from Ada");
+    expect(
+      await titleOf(call("call-incoming", "AUDIO"), ctx("push", false)),
+    ).toBe("Appel entrant");
+    const missed = await render(call("call-missed", "AUDIO"), ctx("inApp", true));
+    expect(missed).toMatchObject({
+      title: "Appel audio manqué de Ada",
+      href: "/calls",
+    });
+    expect(
+      await titleOf(call("call-missed", "VIDEO"), ctx("push", true, "en")),
+    ).toBe("Missed video call from Ada");
+    expect(hrefOf("call-incoming", "a b")).toBe("/calls?incoming=a%20b");
+  });
 });
