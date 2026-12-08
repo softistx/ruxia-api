@@ -243,7 +243,6 @@ export class RunMessagesService {
         assistantId,
         parentId: user._id,
         modelId,
-        ...(input.spoken === undefined ? {} : { spoken: input.spoken }),
         at,
       }),
     );

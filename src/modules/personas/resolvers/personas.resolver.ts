@@ -1,19 +1,9 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAdmin, requireMember } from "../../../auth/guards";
 import type { Draft } from "../personas.draft.rules";
-import { heatOf } from "../personas.heat.rules";
 import { expandMacros, taglineOf } from "../personas.prompt";
 import { replyLengthOf } from "../personas.reply-length.rules";
-import {
-  evolvesOf,
-  mediaRolesOf,
-  shownHeat,
-  shownReplyLength,
-  shownStage,
-  shownType,
-  shownVisibility,
-  storedType,
-} from "../personas.utils";
+import { shownReplyLength, shownVisibility } from "../personas.utils";
 import { namesOf } from "./support";
 
 const creativityOf = (creativity: string | null | undefined) =>
@@ -26,7 +16,6 @@ const creativityOf = (creativity: string | null | undefined) =>
 // A draft as the schema names its enums.
 const shownDraft = (draft: Draft) => ({
   ...draft,
-  suggestedType: shownType(draft.suggestedType),
   suggestedReplyLength: shownReplyLength(draft.suggestedReplyLength),
 });
 
@@ -40,7 +29,7 @@ export const personas: Resolvers = {
     },
     persona: (_, { id }, ctx) => {
       requireMember(ctx);
-      return ctx.services.personas.view(id);
+      return ctx.services.personas.find(id);
     },
     catalogue: (_, args, ctx) => {
       requireMember(ctx);
@@ -61,8 +50,6 @@ export const personas: Resolvers = {
       return shownDraft(
         await ctx.services.drafts.generate({
           prompt: input.prompt,
-          type: storedType(input.type),
-          mature: input.mature,
           creativity: creativityOf(input.creativity),
           previousDraft: input.previousDraft ?? null,
           instruction: input.instruction ?? null,
@@ -91,26 +78,6 @@ export const personas: Resolvers = {
       requireMember(ctx);
       return ctx.services.personas.setNickname(personaId, nickname);
     },
-    addPersonaGalleryItems: (_, { personaId, items }, ctx) => {
-      requireMember(ctx);
-      return ctx.services.personas.gallery.add(personaId, items);
-    },
-    reorderPersonaGallery: (_, { personaId, ids }, ctx) => {
-      requireMember(ctx);
-      return ctx.services.personas.gallery.reorder(personaId, ids);
-    },
-    updatePersonaGalleryItem: (_, { personaId, itemId, input }, ctx) => {
-      requireMember(ctx);
-      return ctx.services.personas.gallery.update(personaId, itemId, input);
-    },
-    removePersonaGalleryItem: (_, { personaId, itemId }, ctx) => {
-      requireMember(ctx);
-      return ctx.services.personas.gallery.remove(personaId, itemId);
-    },
-    setPersonaMediaRole: (_, { personaId, role, itemId }, ctx) => {
-      requireMember(ctx);
-      return ctx.services.personas.gallery.setRole(personaId, role, itemId);
-    },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.personas.setFeatured(id, featured);
@@ -127,51 +94,14 @@ export const personas: Resolvers = {
       ctx.services.nicknames.of(String(persona._id)),
     // What the member reads: the macros replaced, never the raw text.
     greetingShown: async (persona, _, ctx) =>
-      persona.greeting && !(await ctx.services.personas.sealed(persona))
+      persona.greeting
         ? expandMacros(persona.greeting, await namesOf(persona, ctx))
         : null,
-    // A mature persona the viewer may not open keeps its name only: its
-    // profile texts and avatar are closed with its pictures.
-    greeting: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? null : persona.greeting,
-    description: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? "" : persona.description,
-    scenario: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? "" : persona.scenario,
-    avatarKey: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? null : persona.avatarKey,
-    // Its age goes with the rest of the profile: a mature persona is 18 or more.
-    age: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? null : persona.age,
-    // A mature persona the viewer may not open shows none of its pictures.
-    gallery: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona))
-        ? []
-        : persona.gallery.map((item, position) => ({ ...item, position })),
-    mediaRoles: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona))
-        ? {
-            avatarItemId: null,
-            coverItemId: null,
-            chatBackgroundItemId: null,
-          }
-        : mediaRolesOf(persona),
-    coverKey: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona)) ? null : persona.coverKey,
-    chatBackgroundKey: async (persona, _, ctx) =>
-      (await ctx.services.personas.sealed(persona))
-        ? null
-        : persona.chatBackgroundKey,
     mine: (persona, _, ctx) => persona.ownerId === ctx.viewer?.id,
     visibility: (persona) => shownVisibility(persona.visibility),
-    type: (persona) => shownType(persona.type),
     replyLength: (persona) => shownReplyLength(replyLengthOf(persona)),
-    heat: (persona) => shownHeat(heatOf(persona)),
-    relationshipStart: (persona) => shownStage(persona.relationshipStart),
-    relationshipEvolves: (persona) => evolvesOf(persona),
     // Its own tagline, else the first sentence of its description.
     tagline: async (persona, _, ctx) => {
-      if (await ctx.services.personas.sealed(persona)) return "";
       const names = await namesOf(persona, ctx);
       return taglineOf(
         expandMacros(persona.tagline, names),

@@ -51,7 +51,7 @@ async function uploaded(
   ada: Member,
   bucket: ReturnType<typeof memoryBucket>["bucket"],
   file: {
-    kind: "image" | "pdf" | "text" | "audio";
+    kind: "image" | "pdf" | "text";
     mime: string;
     name: string;
     body: Uint8Array;
@@ -567,127 +567,5 @@ describe("the model context", () => {
     });
     expect(summaries).toHaveLength(1);
     expect(context.messages.length).toBeLessThan(14);
-  });
-});
-
-describe("a send with a voice message", () => {
-  const voice = {
-    kind: "audio" as const,
-    mime: "audio/webm",
-    name: "voice.webm",
-    body: new Uint8Array([1, 2, 3]),
-  };
-
-  async function voiceMember() {
-    const { bucket } = memoryBucket();
-    const model = fakeModel([{ text: "Mm", usage }]);
-    const heard: string[] = [];
-    const ada = await memberOf(kit, {
-      media: bucket,
-      transcriber: async () => {
-        heard.push("heard");
-        return { text: "good morning", durationSeconds: 4 };
-      },
-      adapters: adaptersByModel({
-        [sonnet]: model,
-        [haiku]: fakeModel([{ object: { title: "T" } }]),
-      }),
-    });
-    return { bucket, ada, model, heard };
-  }
-
-  test("a companion hears the words, the message keeps the audio and the reply is spoken", async () => {
-    const { bucket, ada, model, heard } = await voiceMember();
-    const lia = await ada.personas.create({
-      name: "Lia",
-      type: "COMPANION",
-      defaultModelId: sonnet,
-    });
-    const conversation = await ada.conversations.start({
-      personaId: String(lia._id),
-      modelId: sonnet,
-    });
-    const file = await uploaded(ada, bucket, voice);
-    const sent = await ada.runs.send({
-      conversationId: String(conversation._id),
-      text: "Listen",
-      attachmentIds: [String(file._id)],
-    });
-    await ada.runtime.settled(sent.runId);
-    expect(heard).toEqual(["heard"]);
-    expect(sent.userMessage.parts).toContainEqual(
-      expect.objectContaining({
-        type: "attachment",
-        kind: "audio",
-        transcript: "good morning",
-        durationSeconds: 4,
-      }),
-    );
-    const request = model.requests[0];
-    expect(JSON.stringify(request?.messages)).toContain("good morning");
-    const replies = await appMongo.db.messages.findMany({
-      filter: { conversationId: conversation._id, role: "assistant" },
-    });
-    expect(replies.map((reply) => reply.spoken)).toEqual([true]);
-  });
-
-  test("an assistant's conversation refuses it and hears nothing", async () => {
-    const { bucket, ada, heard } = await voiceMember();
-    const id = await conversationOf(ada);
-    const file = await uploaded(ada, bucket, voice);
-    await expect(
-      ada.runs.send({
-        conversationId: id,
-        text: "Hi",
-        attachmentIds: [String(file._id)],
-      }),
-    ).rejects.toMatchObject({
-      extensions: { code: "validation.errors.invalid-input" },
-    });
-    expect(heard).toEqual([]);
-  });
-
-  test("the text may be empty or left out with a voice message, never without one", async () => {
-    const { bucket, ada, heard } = await voiceMember();
-    const lia = await ada.personas.create({
-      name: "Lia",
-      type: "COMPANION",
-      defaultModelId: sonnet,
-    });
-    const conversation = await ada.conversations.start({
-      personaId: String(lia._id),
-      modelId: sonnet,
-    });
-    const id = String(conversation._id);
-    const file = await uploaded(ada, bucket, voice);
-    const sent = await ada.runs.send({
-      conversationId: id,
-      attachmentIds: [String(file._id)],
-    });
-    await ada.runtime.settled(sent.runId);
-    expect(heard).toEqual(["heard"]);
-    expect(sent.userMessage.parts.map((part) => part.type)).toEqual([
-      "attachment",
-    ]);
-    const note = await uploaded(ada, bucket, notes);
-    for (const text of [undefined, null, ""]) {
-      await expect(
-        ada.runs.send({
-          conversationId: id,
-          ...(text !== undefined && { text }),
-          attachmentIds: [String(note._id)],
-        }),
-      ).rejects.toMatchObject({
-        extensions: {
-          code: "validation.errors.invalid-input",
-          fields: [{ path: "input.text", code: "validation.errors.too-short" }],
-        },
-      });
-    }
-    await expect(
-      ada.runs.send({ conversationId: id, text: "", attachmentIds: [] }),
-    ).rejects.toMatchObject({
-      extensions: { code: "validation.errors.invalid-input" },
-    });
   });
 });

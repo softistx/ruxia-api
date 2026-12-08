@@ -41,7 +41,7 @@ Calls raise two notices through the `NoticePort` (the way the social module does
 `call-incoming` (sensitive, push; `/calls?incoming=<callId>`) and `call-missed` (`/calls`);
 `startCall` is counted by `Throttle.callStarts` (10 a minute, fails open).
 
-- **Single-item deletes**: `deleteGeneration(id)` and `deleteGenerationTemplate(id)` answer the id of the one generation or template a member soft-deletes from their own history or list (a per-item action; no restore). `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
+- **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack
   skills: soft delete with a 30-day restore, one item at a time, the UI needs the
   entity for its undo). `deleteAttachment(id)` is single-item too: it is the UI's

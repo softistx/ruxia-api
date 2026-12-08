@@ -36,55 +36,6 @@ const installed = ollamaUp(["spec-on:1", "spec-off:1"]);
 const serviceOf = (status: OllamaStatus | undefined = installed) =>
   new ModelsService(appMongo, memoryStatuses(status), () => {});
 
-describe("ModelsService: usage", () => {
-  test("reads both until an administrator sets it, and filters the list", async () => {
-    const service = serviceOf();
-    expect(await service.usage("spec-svc:on")).toBe("both");
-    expect(await service.usage("nope")).toBe("both");
-    expect(await service.setUsage("spec-svc:on", "assistant")).toMatchObject({
-      usage: "ASSISTANT",
-    });
-    expect(await service.usage("spec-svc:on")).toBe("assistant");
-    const named = async (usage: "companion" | "assistant" | "both" | null) =>
-      (await service.list({ includeDisabled: true, usage }))
-        .map((model) => model.id)
-        .filter((id) => id.startsWith("spec-svc:"));
-    const assistants = await named("assistant");
-    expect(assistants).toContain("spec-svc:on");
-    expect(assistants).toContain("spec-svc:off");
-    const companions = await named("companion");
-    expect(companions).not.toContain("spec-svc:on");
-    expect(companions).toContain("spec-svc:off");
-    expect(await named(null)).toContain("spec-svc:on");
-    await service.setUsage("spec-svc:on", "both");
-    await expect(service.setUsage("nope", "both")).rejects.toMatchObject(
-      refused("models.errors.not-found"),
-    );
-  });
-});
-
-describe("ModelsService: unfiltered", () => {
-  test("is false until an administrator marks it, and marks it once", async () => {
-    const service = serviceOf();
-    expect(await service.unfiltered("spec-svc:on")).toBe(false);
-    expect(await service.unfiltered("nope")).toBe(false);
-    expect(await service.setUnfiltered("spec-svc:on", true)).toMatchObject({
-      unfiltered: true,
-      enabled: true,
-    });
-    expect(await service.unfiltered("spec-svc:on")).toBe(true);
-    expect((await service.setUnfiltered("spec-svc:on", true)).unfiltered).toBe(
-      true,
-    );
-    expect((await service.setUnfiltered("spec-svc:on", false)).unfiltered).toBe(
-      false,
-    );
-    await expect(service.setUnfiltered("nope", true)).rejects.toMatchObject(
-      refused("models.errors.not-found"),
-    );
-  });
-});
-
 describe("ModelsService", () => {
   test("lists the enabled models with their availability, Claude first", async () => {
     const list = await serviceOf().list({ includeDisabled: false });
@@ -310,10 +261,10 @@ describe("ModelsService: samplers", () => {
     const view = await service.updateSamplers(id, { temperature: 0.4 });
     expect(view.samplers?.temperature).toMatchObject({
       value: 0.4,
-      default: 0.9,
+      default: 0.7,
       isDefault: false,
     });
-    expect(view.samplers?.topP).toMatchObject({ value: 0.95, isDefault: true });
+    expect(view.samplers?.topP).toMatchObject({ value: 0.9, isDefault: true });
     const stored = await collection.findById(id);
     expect(stored?.samplers).toEqual({ temperature: 0.4 });
   });
@@ -380,28 +331,5 @@ describe("ModelsService: prompt note and Claude models", () => {
     expect(admin.find((m) => m.id === id)?.promptNote).toBe("Secret.");
     expect(member.find((m) => m.id === id)?.promptNote).toBeNull();
     await service.updateSamplers(id, { promptNote: null });
-  });
-
-  test("a Claude model is never unfiltered: marking it is refused and a stored flag is ignored", async () => {
-    const service = serviceOf();
-    await expect(
-      service.setUnfiltered("claude-sonnet-5-5", true),
-    ).rejects.toMatchObject(refused("models.errors.unfiltered-claude"));
-    await collection.raw.updateOne(
-      { _id: "claude-sonnet-5-5" },
-      { $set: { unfiltered: true } },
-    );
-    try {
-      expect(await service.unfiltered("claude-sonnet-5-5")).toBe(false);
-      const list = await service.list({ includeDisabled: true });
-      expect(list.find((m) => m.id === "claude-sonnet-5-5")?.unfiltered).toBe(
-        false,
-      );
-    } finally {
-      await collection.raw.updateOne(
-        { _id: "claude-sonnet-5-5" },
-        { $unset: { unfiltered: "" } },
-      );
-    }
   });
 });

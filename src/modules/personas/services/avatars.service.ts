@@ -1,18 +1,15 @@
 import { ObjectId } from "mongodb";
 import type { AppMongo } from "../../../config/db";
-import type { AvatarClaims, AvatarMaturity } from "../personas.integrity";
+import type { AvatarClaims } from "../personas.integrity";
 
 // The avatar files of the personas, for the media routes (`personas.media.ts`):
 // who uploaded a key, and who may read it. A key is read by its uploader, by
 // the owner of a persona that carries it, by a member of a group the persona
-// was invited into, and by anyone for a TEAM persona
-// that carries it, deleted or not, a mature one only for a viewer who may open mature personas (a conversation keeps showing the avatar).
+// was invited into, and by anyone for a TEAM persona that carries it, deleted
+// or not (a conversation keeps showing the avatar).
 // Never an admin's privilege: a PRIVATE persona's avatar is its owner's.
 export class AvatarsService implements AvatarClaims {
-  constructor(
-    private readonly mongo: Pick<AppMongo, "as" | "db">,
-    private readonly maturity: AvatarMaturity,
-  ) {}
+  constructor(private readonly mongo: Pick<AppMongo, "as" | "db">) {}
 
   // Remembers that `ownerId` uploaded `key`.
   async record(ownerId: string, key: string) {
@@ -33,37 +30,24 @@ export class AvatarsService implements AvatarClaims {
   }
 
   // The read right of `viewerId` on `key`.
-  // A mature persona's files (its owner's and uploader's included) are served
-  // only once the viewer confirmed being 18 or older, the team allows them and
-  // the request is not "mode Play".
-  async mayRead(viewerId: string, key: string, play: boolean) {
-    if (await this.carriedByMature(key)) {
-      const matureOpen =
-        !play &&
-        (await this.maturity.allowed()) &&
-        (await this.maturity.confirmedBy(viewerId));
-      if (!matureOpen) return false;
-    }
+  async mayRead(viewerId: string, key: string) {
     if (await this.uploadedBy(viewerId, key)) return true;
     const invited = await this.invitedInGroupsOf(viewerId);
     return this.mongo.db.personas.exists(
       {
         // Two conditions, each an `$or`: the file is one of the persona's
-        // (avatar, cover, chat background, gallery picture), and the viewer
-        // reads that persona.
+        // (avatar, cover, chat background), and the viewer reads that persona.
         $and: [
           {
             $or: [
               { avatarKey: key },
               { coverKey: key },
               { chatBackgroundKey: key },
-              { "gallery.key": key },
             ],
           },
           {
             $or: [
               { ownerId: viewerId },
-              // A mature persona's files passed the gate above.
               { visibility: "team" },
               // A persona invited into a group the viewer is in.
               { _id: { $in: invited } },
@@ -76,7 +60,7 @@ export class AvatarsService implements AvatarClaims {
   }
 
   // The personas invited into the groups the viewer belongs to: a member of
-  // the group reads their avatar (the mature gate above still applies).
+  // the group reads their avatar.
   private async invitedInGroupsOf(viewerId: string) {
     const groups = await this.mongo.db.groups.findMany({
       filter: { "members.memberId": viewerId, "personas.0": { $exists: true } },
@@ -100,21 +84,5 @@ export class AvatarsService implements AvatarClaims {
       .flatMap((g) => g.personas.map((p) => p.personaId))
       .filter((id) => ObjectId.isValid(id))
       .map((id) => new ObjectId(id));
-  }
-
-  // Whether a mature persona carries the file (deleted or not).
-  private carriedByMature(key: string) {
-    return this.mongo.db.personas.exists(
-      {
-        mature: true,
-        $or: [
-          { avatarKey: key },
-          { coverKey: key },
-          { chatBackgroundKey: key },
-          { "gallery.key": key },
-        ],
-      },
-      { withDeleted: true },
-    );
   }
 }

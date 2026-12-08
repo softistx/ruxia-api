@@ -18,7 +18,6 @@ import type { AttachmentDocument, AttachmentPart } from "../attachments.model";
 import { type PdfRefusal, type PdfText, pdfText } from "../attachments.pdf";
 import {
   FILE_MAX_BYTES,
-  MAX_AUDIO_PER_MESSAGE,
   MAX_IMAGES_PER_REQUEST,
   MAX_PAGES_PER_REQUEST,
   MAX_PER_MESSAGE,
@@ -38,14 +37,6 @@ import {
 // The bucket calls an attachment makes: reading and removing a stored file.
 export type AttachmentBucket = Pick<MediaBucket, "open" | "delete">;
 
-// The speech-to-text call a send makes on a voice message: the voice module's
-// (its throttle, its gate, its deadline), passed by the registry. It throws the
-// voice refusals (`unavailable`, `clip-too-long`, `no-speech`).
-export type AudioTranscriber = (audio: {
-  bytes: Uint8Array;
-  type: string;
-}) => Promise<{ text: string; durationSeconds: number }>;
-
 // What a part list holds: attachment references among the other parts.
 export type Expandable = readonly (AttachmentPart | { type: string })[];
 
@@ -58,7 +49,6 @@ export class AttachmentsService {
     private readonly bucket: AttachmentBucket,
     private readonly viewer: Viewer | null,
     private readonly warn: (message: string) => void,
-    private readonly transcriber: AudioTranscriber,
   ) {}
 
   private get actor() {
@@ -138,17 +128,13 @@ export class AttachmentsService {
     });
     const byId = new Map(found.map((file) => [String(file._id), file]));
     const seen = new Set<string>();
-    let voices = 0;
     const issues = ids.flatMap((id, index) => {
       const file = byId.get(id);
       const repeated = seen.has(id);
       seen.add(id);
-      // A message carries one voice message: the second is refused.
-      if (file?.kind === "audio") voices += 1;
       const sound =
         file !== undefined &&
         !repeated &&
-        (file.kind !== "audio" || voices <= MAX_AUDIO_PER_MESSAGE) &&
         (file.messageId === null ||
           String(file.conversationId) === String(conversationId));
       return sound ? [] : [notAttachable(index)];
@@ -304,27 +290,6 @@ export class AttachmentsService {
         });
       }),
     );
-  }
-
-  // The voice messages of `parts` with their words and length, heard once by
-  // the speech-to-text port before the send writes anything (one that is
-  // already transcribed, or another kind, is left as it is). A refusal of the
-  // port stops the send.
-  async transcribe(
-    parts: readonly AttachmentPart[],
-  ): Promise<AttachmentPart[]> {
-    return mapLimit(parts, 1, async (part) => {
-      if (part.kind !== "audio" || part.transcript !== undefined) return part;
-      const opened = await this.bucket.open(filePlace(part));
-      if (opened === undefined) throw attachmentNotFound();
-      const bytes = await new Response(opened.stream).bytes();
-      const heard = await this.transcriber({ bytes, type: part.mime });
-      return {
-        ...part,
-        transcript: heard.text,
-        durationSeconds: heard.durationSeconds,
-      };
-    });
   }
 
   // Gives the PDFs of older messages their text when the model cannot read

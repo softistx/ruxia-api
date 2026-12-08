@@ -5,9 +5,7 @@ import type { Auth } from "../../auth/auth";
 import type { Viewer } from "../../auth/viewer";
 import type { ClavixProfiles } from "../../config/clavix-profiles";
 import type { ClavixUsers } from "../../config/clavix-users";
-import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
-import { TeamDefaults } from "../admin";
 import type {
   ConversationsRuntime,
   ModelAdapters,
@@ -16,7 +14,6 @@ import type {
 import type { McpConnector } from "../mcp-servers";
 import { oncePerMinute, type StatusStore } from "../models";
 import type { NoticeType } from "../notifications";
-import type { AvatarMaturity } from "../personas";
 import type { IndexQueue, ProjectEmbedder, VectorIndex } from "../projects";
 import type { DirectEvents } from "../social";
 import type { VoicePorts, WavixPorts } from "../voice";
@@ -65,15 +62,3 @@ export type ServiceDeps = {
   noticeIss: string;
   now: () => Date;
 };
-
-// What the media routes ask about maturity, with no request viewer: the
-// team's switch, and a given member's confirmation.
-export function avatarMaturity(mongo: Pick<AppMongo, "db">): AvatarMaturity {
-  const team = new TeamDefaults(mongo);
-  return {
-    allowed: () => team.allowMaturePersonas(),
-    confirmedBy: async (viewerId) =>
-      (await mongo.db.members.findById(viewerId))?.adultConfirmedAt instanceof
-      Date,
-  };
-}

@@ -112,8 +112,6 @@ type Cercle {
   color: GroupColor!
   "Who finds and joins it."
   visibility: CercleVisibility!
-  "Whether only members who confirmed being 18 or older see and join it."
-  adultsOnly: Boolean!
   "How many members it has."
   memberCount: Int!
   "The viewer's role."
@@ -138,8 +136,6 @@ type CercleCard {
   description: String!
   "Its colour."
   color: GroupColor!
-  "Whether it is an 18+ Cercle."
-  adultsOnly: Boolean!
   "How many members it has."
   memberCount: Int!
   "Whether the viewer is already in it."
@@ -170,8 +166,6 @@ type CercleInvitePreview {
   description: String!
   "Its colour."
   color: GroupColor!
-  "Whether it is an 18+ Cercle."
-  adultsOnly: Boolean!
   "How many members it has."
   memberCount: Int!
   "Whether the viewer is already in it."
@@ -223,7 +217,7 @@ type ModerationReportPage {
 }
 
 extend type Query {
-  "The viewer's Cercles, the newest first. An 18+ Cercle of a viewer who has not confirmed being an adult is left out."
+  "The viewer's Cercles, the newest first."
   cercles: [Cercle!]!
 
   "One Cercle. 404 `social.errors.not-found` for one the viewer is not in."
@@ -257,7 +251,7 @@ extend type Query {
 }
 
 extend type Mutation {
-  "Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`, 403 `social.errors.adults-only`."
+  "Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`."
   createCercle(
     "The name, up to 40 characters."
     name: String! @constraint(maxLength: 40)
@@ -267,11 +261,9 @@ extend type Mutation {
     color: GroupColor
     "Public (default) or private."
     visibility: CercleVisibility
-    "Whether it is an 18+ Cercle (the viewer must have confirmed being an adult)."
-    adultsOnly: Boolean
   ): Cercle!
 
-  "Changes the Cercle (its owner); 18+ never turns off. 403 `social.errors.not-owner`."
+  "Changes the Cercle (its owner). 403 `social.errors.not-owner`."
   updateCercle(
     "The Cercle's id."
     id: ID! @constraint(maxLength: 40)
@@ -283,11 +275,9 @@ extend type Mutation {
     color: GroupColor
     "The new visibility."
     visibility: CercleVisibility
-    "Turn on 18+."
-    adultsOnly: Boolean
   ): Cercle!
 
-  "Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`, 403 `social.errors.adults-only`."
+  "Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`."
   joinCercle("The Cercle's id." id: ID! @constraint(maxLength: 40)): Cercle!
 
   "Joins through an invitation link. 404 `social.errors.invalid-invite`."

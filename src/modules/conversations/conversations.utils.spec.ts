@@ -250,8 +250,6 @@ describe("attachments in messages", () => {
         name: "doc.pdf",
         mime: "application/pdf",
         bytes: 10,
-        transcript: null,
-        durationSeconds: null,
       },
     ]);
   });

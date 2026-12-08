@@ -103,33 +103,25 @@ visibility: PRIVATE | TEAM, featured: Boolean, createdAt, updatedAt, version }`.
   snapshot of the persona's name and avatar, so a restored one still reads. Migration
   `2026-12-23-conversations-deleted-personas` applies it to the conversations of personas
   deleted before.
-- **v1 additions**: `type: ASSISTANT | COMPANION`, `mature` and `age`, one free
+- **v1 additions**: one free
   `description` (role, traits, interests, story, style, pronouns and instructions in one text;
   `{{char}}`/`{{persona}}` and `{{user}}` are macros replaced when the prompt is built, the text stored as written), an optional `scenario` (at most 2000 characters, its own
   section of the prompt), a `greeting`, an optional one-line `tagline` (at most 120; the catalogue
-  falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`, a `gallery` of at most 12).
-- **Gallery** (companions): up to 12 pictures `{ id, key, caption, sensitive }` in order, added several at once (all or nothing; the 13th is `gallery-full`), reordered (`reorderPersonaGallery`), captioned and flagged (`updatePersonaGalleryItem`, caption one line of at most 140 characters), removed (`removePersonaGalleryItem`); the avatar, the cover and the chat background are chosen from the gallery without copying the file (`setPersonaMediaRole`; `Persona.mediaRoles` says which picture holds each) or uploaded apart. Removing a picture clears the roles that used it. Only the owner changes the gallery; readers see it all, sensitive flag included. See CONTEXT.md, "Gallery".
-  A mature persona needs `age >= 18`, a team that allows it (`allowMaturePersonas`), a member who
-  called `confirmAdult` and a model an administrator marked `unfiltered`. The team allows them by
-  default (owner, 2026-12-02); an administrator may forbid them. "Mode Play" (header
-  `x-ruxia-mode: play`, the later Play Store app) refuses mature personas, their files and
-  unfiltered models. Sexual content involving a minor is refused whatever the flags (persona text,
-  member message, model output). See CONTEXT.md.
+  falls back to the description's first sentence) compiled into the system prompt, and media keys (`coverKey`, `chatBackgroundKey`).
+  Sexual content involving a minor is refused (persona text, member message, model output). See CONTEXT.md.
 - **Nickname**: a member sets how a persona calls them (`setPersonaNickname`, read as
   `Persona.myNickname`), per member and persona, also on a shared one: the value of `{{user}}`,
   else their display name. Trimmed, one line, at most 60 characters; blank clears it. The rows
   outlive a soft-deleted persona. The member never sees raw macros in shown text:
   `Persona.greetingShown` and the listing `tagline` are expanded (`greeting` and `description`
   stay raw for editing).
-- **One conversation per companion** (owner, 2026-12-02): a member has one thread with each COMPANION persona (`openCompanionConversation`, or `startConversation`, returns it); assistants keep several. `resetCompanionConversation(personaId, scenario?)` erases it for good (messages, attachments, memory of that persona, scene, pins) and starts it afresh; older companion threads stay stored but unlisted. See CONTEXT.md.
-- **Roleplay convention**: a COMPANION always, an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`roleplayBlock(adult)`, worded with `{{char}}`/`{{user}}`). Two styles only: speech is plain text (no quotation marks), and the narration goes between single asterisks (`*...*`): it tells the actions AND the inner thoughts (first person is fine inside it), with no other marker. Its register follows the persona's settings: for a mature persona on an unfiltered model (`roleplayBlock(true)`) the narration may be as explicit as the speech, within the persona's intimacy level; otherwise it stays within the persona's limits; never any sexual content involving a minor. Another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). **Several characters** (owner, 2026-12-03; no field, schema or flag): when a persona's name, description or scenario presents several characters (a duo, a trio…), a general rule of the block makes {{char}} all of them, for any number: one reply per turn in which any of them may act and speak, the model deciding who intervenes; each speech line starts with `**Name :** ` at the start of the reply and at each change of voice, the marker left out when the narration just before already names the speaker (`*Léa leans in.* Hi.`); each character keeps its own personality, temper, vocabulary, tone and short inner thoughts; a single-character persona keeps no marker for itself. The AI persona draft writes such a persona from a request that speaks of several characters (joint name, a description presenting each, a greeting in several voices). The member's `*...*` are seen by the model; only the legacy `((thoughts))` of older messages are still parsed and cut from the member messages sent to the model (stored messages are untouched); read-aloud keeps only speech (narration, thoughts and legacy `((...))` dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
-- **Creation is minimal**: name, type, optional avatar, a short description (the start of
-  `description`), the mature flag and age, and the model (prefilled server-side). Everything else
+- **Roleplay convention**: an ASSISTANT with `roleplay: true` (the "Jeu de role" switch of Comportement; default false, migration `2026-12-12-personas-roleplay` backfills false), ends its system prompt with one block (`roleplayBlock()`, worded with `{{char}}`/`{{user}}`). Two styles only: speech is plain text (no quotation marks), and the narration goes between single asterisks (`*...*`): it tells the actions AND the inner thoughts (first person is fine inside it), with no other marker. Never any sexual content involving a minor. Another character's line starts with its name in bold (`**Marc :** ...`, or `**Marc**: ...`). **Several characters** (owner, 2026-12-03; no field, schema or flag): when a persona's name, description or scenario presents several characters (a duo, a trio…), a general rule of the block makes {{char}} all of them, for any number: one reply per turn in which any of them may act and speak, the model deciding who intervenes; each speech line starts with `**Name :** ` at the start of the reply and at each change of voice, the marker left out when the narration just before already names the speaker (`*Léa leans in.* Hi.`); each character keeps its own personality, temper, vocabulary, tone and short inner thoughts; a single-character persona keeps no marker for itself. The AI persona draft writes such a persona from a request that speaks of several characters (joint name, a description presenting each, a greeting in several voices). The member's `*...*` are seen by the model; only the legacy `((thoughts))` of older messages are still parsed and cut from the member messages sent to the model (stored messages are untouched); read-aloud keeps only speech (narration, thoughts and legacy `((...))` dropped, other characters' lines kept in the persona's voice, the `**Name :**` marker removed). The one parser, shared with the UI, is `src/modules/personas/personas.roleplay.rules.ts` (`parseRoleplay`, `withoutThoughts`, `spokenText`).
+- **Creation is minimal**: name, optional avatar, a short description (the start of
+  `description`), and the model (prefilled server-side). Everything else
   is set through `updatePersona`. Migration `2026-12-09-personas-description` merged the old
   profile fields and `personality` into `description` as labelled paragraphs.
 - Errors: `personas.errors.not-found`, `.not-owner`, `.model-unavailable`, `.version-conflict`,
-  `.mature-age-required`, `.mature-not-allowed`, `.adult-not-confirmed`, `.mature-model-filtered`,
-  `.mature-play-mode`, `.minor-content`.
+  `.minor-content`.
 
 ### 4.4 `conversations`
 
@@ -177,9 +169,6 @@ TYPING | TOOL` is read from the live run's state in Redis.
 - Images go to the model as `image` parts (Claude; Ollama vision once upstream). PDF:
   sent whole to Claude; for a model without document input its text is extracted (bounded,
   cached on the attachment) and a PDF with no readable text is refused.
-- Voice messages (companions only): audio (webm, ogg, mp4, mp3, wav; ≤ 10 MB, ≤ 5 min) is
-  transcribed at send; the model reads the transcript as the member's words, the part keeps
-  `transcript` and `durationSeconds`, and a companion's reply to one is `Message.spoken`.
 - Per-user upload throttle; keys only in the schema.
 
 ### 4.7 `projects` and RAG
@@ -199,8 +188,8 @@ PENDING | INDEXED | FAILED`.
 ### 4.8 `memory` (long-term, per persona and user)
 
 - `MemoryItem { id, ownerId, personaId, text, source: MODEL | USER, kind: FACT | MOMENT, createdAt, updatedAt }`:
-  the relationship journal. A fact is lasting; a moment is something shared, shown to the
-  model with its date. No affinity gauge.
+  the memory journal. A fact is lasting; a moment is something shared, shown to the
+  model with its date.
 - Tools given to a run when the persona enables memory: `remember(text, kind)` (a proposed
   action shown to the user, auto-confirmed when the user set "remember without asking"),
   `forget(id)`. The persona's memory items are injected in the system prompt (capped,
@@ -259,7 +248,7 @@ PENDING | INDEXED | FAILED`.
   (faster-whisper HTTP, compose with limits).
 - **Text to speech**: `GET /speech/:messageId` streams audio from Piper on the VPS with
   the persona's `voiceId` (a list of installed Piper voices per language).
-- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments. A voice message sent in a conversation is an attachment instead (4.6), kept with the message.
+- Recordings are a `voice-clips` media kind (uploader-only, throttled, removed after transcription), not attachments.
 
 ### 4.14 Push
 
@@ -289,7 +278,7 @@ auto-play.
   through proposed actions; artifacts never run on the app origin.
 - Secrets: MCP auth headers encrypted with a key from the environment; never returned.
 - Rate limits through the Throttle port (Redis): sign-in, invitation, sends per minute,
-  uploads, transcriptions, companion resets (6 an hour, burst 3).
+  uploads, transcriptions.
 
 ## 6. Out of v1
 

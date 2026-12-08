@@ -5,7 +5,7 @@ import { invalid } from "../../../shared/errors";
 import type { ModelAdapters } from "../../conversations";
 import { textMessage } from "../../conversations/conversations.utils";
 import type { ModelDocument } from "../../models";
-import type { PersonaDocument, PersonaType } from "../models";
+import type { PersonaDocument } from "../models";
 import {
   draftRepairMessage,
   draftSystemPrompt,
@@ -37,8 +37,6 @@ import type { PersonaChecksService } from "./persona-checks.service";
 
 export type GenerateDraftInput = {
   prompt: string;
-  type: PersonaType;
-  mature: boolean;
   creativity: DraftCreativity;
   // The draft the member is refining, with what to change.
   previousDraft?: LooseDraft | null | undefined;
@@ -53,8 +51,6 @@ export type ImproveDraftInput = {
 
 // What a draft is run with: its fields and the gates it must pass.
 type Run = {
-  type: PersonaType;
-  mature: boolean;
   creativity: DraftCreativity;
   // The description length asked of the model, which sizes its token budget.
   descriptionAsk: number;
@@ -66,9 +62,9 @@ type Run = {
 // AI-assisted persona drafts: a model writes the fields of a persona from a
 // description, refines a draft, or improves an existing persona. Nothing is
 // saved: the member reads the draft and creates or updates the persona
-// themselves, so a draft never sets mature, visibility, model, tools or media.
+// themselves, so a draft never sets visibility, model, tools or media.
 // A draft counts as one message of the member's spend and against a per-member
-// limit, and a mature one passes the same gates as a mature persona.
+// limit.
 export class DraftsService {
   constructor(
     private readonly models: DraftModels,
@@ -79,12 +75,10 @@ export class DraftsService {
     private readonly adapters: ModelAdapters,
     private readonly checks: Pick<
       PersonaChecksService,
-      "requireOpenable" | "requireNoMinorContent"
+      "requireNoMinorContent"
     >,
     // The persona the viewer owns (the update guard), for an improvement.
     private readonly editable: (id: string) => Promise<PersonaDocument>,
-    // Mode Play: no unfiltered model.
-    private readonly play: boolean,
     private readonly viewer: Viewer | null,
     private readonly warn: (message: string) => void,
   ) {}
@@ -111,8 +105,6 @@ export class DraftsService {
     }
     const base = previous === null ? undefined : draftFields(previous);
     return this.run({
-      type: input.type,
-      mature: input.mature,
       creativity: input.creativity,
       descriptionAsk: descriptionAsk(base?.description.length ?? 0),
       user: draftUserMessage({
@@ -125,8 +117,7 @@ export class DraftsService {
     });
   }
 
-  // A draft that improves a persona the viewer owns, from an instruction. The
-  // persona's own mature flag decides the gates; it is never changed.
+  // A draft that improves a persona the viewer owns, from an instruction.
   async improve(input: ImproveDraftInput): Promise<Draft> {
     await limitedDraft(this.drafts(this.actor.id));
     const instruction = input.instruction.trim();
@@ -139,14 +130,11 @@ export class DraftsService {
     const fields: DraftFields = {
       name: persona.name,
       tagline: persona.tagline,
-      age: persona.age,
       description: persona.description,
       scenario: persona.scenario ?? "",
       greeting: persona.greeting ?? "",
     };
     return this.run({
-      type: persona.type,
-      mature: persona.mature,
       creativity: input.creativity,
       descriptionAsk: descriptionAsk(fields.description.length),
       user: draftUserMessage({
@@ -159,14 +147,10 @@ export class DraftsService {
   }
 
   private async run(run: Run): Promise<Draft> {
-    if (run.mature) await this.checks.requireOpenable({ mature: true });
     this.checks.requireNoMinorContent(run.texts);
     const model = await generatorFor(
       { models: this.models, settings: this.settings },
-      run.mature,
       this.warn,
-      null,
-      this.play,
     );
     await this.budget.requireWithin(model.provider);
     const draft = await this.ask(model, run);
@@ -182,8 +166,6 @@ export class DraftsService {
     const locale = this.actor.locale;
     const system = draftSystemPrompt({
       locale,
-      type: run.type,
-      mature: run.mature,
       creativity: run.creativity,
       descriptionAsk: run.descriptionAsk,
     });
@@ -212,7 +194,7 @@ export class DraftsService {
         const parsed =
           result.finishReason === "max-tokens"
             ? ({ ok: false, issue: DRAFT_TOO_LONG } as const)
-            : parseDraft(answerText(result.message), run);
+            : parseDraft(answerText(result.message));
         if (parsed.ok) {
           draft = parsed.draft;
         } else {

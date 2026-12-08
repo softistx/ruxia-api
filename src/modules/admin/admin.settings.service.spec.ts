@@ -3,7 +3,6 @@ import { authApp } from "~/auth";
 import { clearBudgets } from "~/budgets";
 import { memberOf } from "~/conversations";
 import { appMongo } from "../../config/db";
-import { TeamDefaults } from "./admin.defaults";
 
 const refused = (code: string) => ({ extensions: { code } });
 const ids = ["spec-admin:on", "spec-admin:off"];
@@ -47,7 +46,6 @@ describe("AdminSettingsService", () => {
       defaultMonthlyUsd: 20,
       defaultModelId: null,
       personaGeneratorModelId: null,
-      allowMaturePersonas: true,
       purgeDelayDays: 30,
       invitationQuota: 5,
       cercleQuota: 3,
@@ -70,21 +68,6 @@ describe("AdminSettingsService", () => {
     expect(await zoe.adminSettings.update({})).toMatchObject({
       purgeDelayDays: 90,
     });
-  });
-
-  test("the mature-persona switch is on until an administrator forbids it, and TeamDefaults reads it", async () => {
-    const zoe = await memberOf(authApp(), { role: "admin" });
-    expect((await zoe.adminSettings.get()).allowMaturePersonas).toBe(true);
-    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
-    // A first save of another setting keeps them allowed.
-    await zoe.adminSettings.update({ purgeDelayDays: 90 });
-    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
-    expect(
-      await zoe.adminSettings.update({ allowMaturePersonas: false }),
-    ).toMatchObject({ allowMaturePersonas: false, purgeDelayDays: 90 });
-    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(false);
-    await zoe.adminSettings.update({ allowMaturePersonas: true });
-    expect(await new TeamDefaults(appMongo).allowMaturePersonas()).toBe(true);
   });
 
   test("the default model is an enabled model of the catalogue", async () => {

@@ -116,12 +116,6 @@ type Message {
   text: String!
   "Its parts, in order."
   parts: [MessagePart!]!
-  """
-  Whether the client plays it aloud: true on a companion's reply to a message
-  that carried a voice message (voice answers voice), read at
-  `GET /speech/<message id>`. False on every other message.
-  """
-  spoken: Boolean!
   "The model that wrote it; null for a member's message."
   modelId: String
   "Where it stands."

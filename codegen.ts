@@ -38,7 +38,6 @@ const config: CodegenConfig = {
           Viewer: "@/auth/viewer#ViewerModel",
           Member: "@/modules/members#MemberDocument",
           Persona: "@/modules/personas/models#PersonaDocument",
-          Generation: "@/modules/generations/models#GenerationDocument",
           Project: "@/modules/projects/models#ProjectRecord",
           ProjectDocument: "@/modules/projects/models#FileRecord",
           Conversation: "@/modules/conversations/models#ConversationDocument",

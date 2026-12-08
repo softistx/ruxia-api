@@ -29,7 +29,6 @@ import { cleanName, type GroupColor } from "../groups.rules";
 import { hashToken, newInviteToken } from "../groups.utils";
 import type { CercleChannelDocument, CercleDocument } from "../models";
 import {
-  adultsOnly,
   cercleFull,
   cercleLimit,
   channelLimit,
@@ -49,8 +48,7 @@ const roleOf = (cercle: Pick<CercleDocument, "members">, memberId: string) =>
 
 // The viewer's Cercles, for one request: the resolver ran the member guard
 // first. A Cercle belongs to its members; a public one is also read in the
-// Explorer. Anyone else, a member who has not confirmed being an adult for an
-// 18+ Cercle, and every closed Cercle get `not-found`. The owner and the
+// Explorer. Anyone else, and every closed Cercle, get `not-found`. The owner and the
 // moderators moderate; the owner alone changes the Cercle and its roles.
 export class CerclesService {
   constructor(
@@ -72,19 +70,11 @@ export class CerclesService {
     return cercle;
   }
 
-  private async requireAdult(cercle: Pick<CercleDocument, "adultsOnly">) {
-    const me = this.actor;
-    if (cercle.adultsOnly && !(await this.ports.adults([me])).has(me)) {
-      throw notFound();
-    }
-  }
-
   // The Cercle, when the viewer is one of its members: what every operation
   // starts from.
   async require(id: string) {
     const cercle = await this.open(id);
     if (roleOf(cercle, this.actor) === null) throw notFound();
-    await this.requireAdult(cercle);
     return cercle;
   }
 
@@ -128,15 +118,12 @@ export class CerclesService {
     description?: string | null;
     color?: GroupColor | null;
     visibility?: CercleVisibility | null;
-    adultsOnly?: boolean | null;
   }): Promise<CercleView> {
     const me = this.actor;
     await this.graph.requireProfile(me);
     await limitedSocial(this.ports.limit(me));
     const name = cleanName(input.name);
     if (name === "") throw emptyName();
-    const adults = input.adultsOnly === true;
-    if (adults && !(await this.ports.adults([me])).has(me)) throw adultsOnly();
     const quota = await this.ports.quota();
     const owned = await this.mongo.db.cercles.count({
       ownerId: me,
@@ -150,7 +137,6 @@ export class CerclesService {
       description: cleanName(input.description ?? ""),
       color: input.color ?? "primary",
       visibility: input.visibility ?? "PUBLIC",
-      adultsOnly: adults,
       ownerId: me,
       members: [{ memberId: me, role: "OWNER", joinedAt: now }],
     });
@@ -177,10 +163,7 @@ export class CerclesService {
       sort: { _id: -1 },
       limit: 100,
     });
-    const adults = found.some((c) => c.adultsOnly)
-      ? await this.ports.adults([me])
-      : new Set<string>();
-    return this.views(found.filter((c) => !c.adultsOnly || adults.has(me)));
+    return this.views(found);
   }
 
   async view(id: string): Promise<CercleView> {
@@ -209,7 +192,6 @@ export class CerclesService {
         description: c.description,
         color: c.color,
         visibility: c.visibility,
-        adultsOnly: c.adultsOnly,
         memberCount: c.members.length,
         myRole: roleOf(c, me) ?? "MEMBER",
         unreadCount: mine.reduce(
@@ -233,8 +215,8 @@ export class CerclesService {
   }
 
   // The public Cercles, the newest first, filtered by a search of the name or
-  // the description. A Cercle the viewer was suspended from, a closed one, and
-  // an 18+ one (for a member who is not an adult) are left out.
+  // the description. A Cercle the viewer was suspended from and a closed one are
+  // left out.
   async explore(
     search: string | null | undefined,
     first: number | null | undefined,
@@ -242,7 +224,6 @@ export class CerclesService {
   ): Promise<CercleCardPageView> {
     const me = this.actor;
     const size = Math.min(Math.max(first ?? EXPLORE_PAGE, 1), EXPLORE_PAGE);
-    const adult = (await this.ports.adults([me])).has(me);
     const text = search?.trim() ?? "";
     const pattern =
       text === "" ? null : { $regex: escapeRegex(text), $options: "i" };
@@ -251,7 +232,6 @@ export class CerclesService {
         visibility: "PUBLIC",
         closedAt: null,
         bannedIds: { $ne: me },
-        ...(adult ? {} : { adultsOnly: false }),
         ...(pattern
           ? { $or: [{ name: pattern }, { description: pattern }] }
           : {}),
@@ -267,7 +247,6 @@ export class CerclesService {
         name: c.name,
         description: c.description,
         color: c.color,
-        adultsOnly: c.adultsOnly,
         memberCount: c.members.length,
         joined: roleOf(c, me) !== null,
       })),
@@ -298,9 +277,8 @@ export class CerclesService {
       );
   }
 
-  // The owner renames, describes or recolours the Cercle, changes its
-  // visibility, or turns on 18+ (only when every member confirmed being an
-  // adult; it never turns off).
+  // The owner renames, describes or recolours the Cercle, or changes its
+  // visibility.
   async update(
     id: string,
     input: {
@@ -308,15 +286,11 @@ export class CerclesService {
       description?: string | null;
       color?: GroupColor | null;
       visibility?: CercleVisibility | null;
-      adultsOnly?: boolean | null;
     },
   ) {
     const cercle = await this.requireOwner(id);
     const patch: Partial<
-      Pick<
-        CercleDocument,
-        "name" | "description" | "color" | "visibility" | "adultsOnly"
-      >
+      Pick<CercleDocument, "name" | "description" | "color" | "visibility">
     > = {};
     if (input.name != null) {
       const name = cleanName(input.name);
@@ -328,15 +302,6 @@ export class CerclesService {
     }
     if (input.color != null) patch.color = input.color;
     if (input.visibility != null) patch.visibility = input.visibility;
-    if (input.adultsOnly === true && !cercle.adultsOnly) {
-      const adults = await this.ports.adults(
-        cercle.members.map((m) => m.memberId),
-      );
-      if (cercle.members.some((m) => !adults.has(m.memberId))) {
-        throw adultsOnly();
-      }
-      patch.adultsOnly = true;
-    }
     const updated =
       Object.keys(patch).length === 0
         ? cercle
@@ -352,9 +317,6 @@ export class CerclesService {
     await this.graph.requireProfile(me);
     await limitedSocial(this.ports.limit(me));
     if (cercle.bannedIds.includes(me)) throw suspended();
-    if (cercle.adultsOnly && !(await this.ports.adults([me])).has(me)) {
-      throw adultsOnly();
-    }
     if (roleOf(cercle, me) !== null) return this.view(cercle._id);
     const now = this.ports.now();
     const done = await this.mongo.db.cercles.raw.updateOne(
@@ -409,14 +371,10 @@ export class CerclesService {
     const me = this.actor;
     const cercle = await this.byToken(token);
     if (cercle.bannedIds.includes(me)) throw suspended();
-    if (cercle.adultsOnly && !(await this.ports.adults([me])).has(me)) {
-      throw adultsOnly();
-    }
     return {
       name: cercle.name,
       description: cercle.description,
       color: cercle.color,
-      adultsOnly: cercle.adultsOnly,
       memberCount: cercle.members.length,
       alreadyMember: roleOf(cercle, me) !== null,
     };

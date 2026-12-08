@@ -8,18 +8,16 @@ import {
   promptNoteTooLong,
   samplerOutOfRange,
   samplersOllamaOnly,
-  unfilteredClaude,
 } from "./models.errors";
 import type { ModelDocument } from "./models.model";
 import {
   firstOutOfBounds,
+  PROMPT_NOTE_LIMIT,
   patchedSamplers,
   SAMPLER_BOUNDS,
   type SamplerField,
 } from "./models.samplers.rules";
 import type { StatusStore } from "./models.status";
-import { isUnfiltered, PROMPT_NOTE_LIMIT } from "./models.unfiltered.rules";
-import { type ModelUsage, matchesUsage, usageOf } from "./models.usage.rules";
 import {
   failureCode,
   inCatalogueOrder,
@@ -33,8 +31,6 @@ type SamplerInput = Partial<Record<SamplerField, number | null | undefined>> & {
 };
 type Patch =
   | { enabled: boolean }
-  | { unfiltered: boolean }
-  | { usage: ModelUsage }
   | { label: string }
   | {
       samplers: NonNullable<ModelDocument["samplers"]>;
@@ -63,7 +59,7 @@ export class ModelsService {
     }
   }
 
-  async list(options: { includeDisabled: boolean; usage?: ModelUsage | null }) {
+  async list(options: { includeDisabled: boolean }) {
     const [found, status] = await Promise.all([
       this.mongo.db.models.findMany(
         options.includeDisabled ? {} : { filter: { enabled: true } },
@@ -71,7 +67,6 @@ export class ModelsService {
       this.status(),
     ]);
     return found
-      .filter((model) => matchesUsage(model, options.usage))
       .sort(inCatalogueOrder)
       .map((model) => viewOf(model, status, options.includeDisabled));
   }
@@ -80,21 +75,6 @@ export class ModelsService {
   // A write that lost a race is read again and retried once.
   setEnabled(id: string, enabled: boolean) {
     return this.change(id, { enabled });
-  }
-
-  // Marks a model unfiltered or not, the same way.
-  setUnfiltered(id: string, unfiltered: boolean) {
-    return this.change(id, (model) => {
-      if (unfiltered && model.provider === "anthropic") {
-        throw unfilteredClaude(model);
-      }
-      return { unfiltered };
-    });
-  }
-
-  // Sets who the model is for (companions, assistants or both).
-  setUsage(id: string, usage: ModelUsage) {
-    return this.change(id, { usage });
   }
 
   // Renames a model: the label is trimmed and must keep 1 to 60 characters.
@@ -180,49 +160,24 @@ export class ModelsService {
     return model?.enabled === true;
   }
 
-  // Whether an administrator marked the model unfiltered (false for an id the
-  // catalogue lacks): what a mature persona needs.
-  async unfiltered(id: string): Promise<boolean> {
-    const model = await this.mongo.db.models.findById(id);
-    return isUnfiltered(model);
-  }
-
-  // Who the model is for (`both` for an id the catalogue lacks: the missing
-  // model is refused by `enabled`, not here): what a persona's type checks.
-  async usage(id: string): Promise<ModelUsage> {
-    return usageOf(await this.mongo.db.models.findById(id));
-  }
-
-  // The first enabled, unfiltered model that runs on the team's own server
-  // (Ollama), in catalogue order: the generator of persona drafts when no
-  // administrator chose one. Null when there is none.
-  async firstUnfiltered(): Promise<ModelDocument | null> {
-    const found = await this.mongo.db.models.findMany({
-      filter: { enabled: true, unfiltered: true, provider: "ollama" },
-    });
-    return found.sort(inCatalogueOrder)[0] ?? null;
-  }
-
-  // The first enabled model that is not unfiltered, local ones first, in
-  // catalogue order: what a group's persona falls back to outside an 18+ group.
-  // Null when there is none.
-  async firstFiltered(): Promise<ModelDocument | null> {
+  // The first enabled model, local ones first, in catalogue order: what a
+  // group's persona and the persona drafts fall back to. Null when there is
+  // none.
+  async firstEnabled(): Promise<ModelDocument | null> {
     const found = await this.mongo.db.models.findMany({
       filter: { enabled: true },
     });
-    const filtered = found.filter((model) => !isUnfiltered(model));
     return (
-      filtered
+      found
         .filter((model) => model.provider === "ollama")
         .sort(inCatalogueOrder)[0] ??
-      filtered.sort(inCatalogueOrder)[0] ??
+      found.sort(inCatalogueOrder)[0] ??
       null
     );
   }
 
   // The enabled models the AI helpers of the messaging may use: the ones on
   // the team's own server (Ollama), then Claude Haiku, each in catalogue order.
-  // The caller leaves Claude out for an 18+ space.
   async assistCandidates(): Promise<{
     local: ModelDocument[];
     claude: ModelDocument[];

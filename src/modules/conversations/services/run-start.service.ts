@@ -6,20 +6,10 @@ import {
 } from "@softistx/ai-core";
 import { summarizeWith } from "@softistx/ai-memory";
 import { ObjectId } from "mongodb";
+import { type AttachmentPart, readerOf } from "@/modules/attachments";
 import {
-  type AttachmentPart,
-  isVoice,
-  readerOf,
-  transcriptsOf,
-  voiceIssues,
-} from "@/modules/attachments";
-import {
-  effectiveHeat,
-  evolvesOf,
   expandMacros,
-  heatOf,
   isRoleplay,
-  matureModelFiltered,
   promptOf,
   replyLengthOf,
   roleplayReminder,
@@ -28,13 +18,12 @@ import type { PersonaDocument } from "@/modules/personas/models";
 import type { Viewer } from "../../../auth/viewer";
 import type { Throttle } from "../../../limits/throttle";
 import type { Background } from "../../../shared/background";
-import { invalidInput, unavailable } from "../../../shared/errors";
+import { unavailable } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
 import { PROPOSAL_TTL_MS } from "../conversations.actions.utils";
 import {
   cappedSearches,
   type ModelAdapters,
-  withoutThinking,
   withPromptNote,
   withReplyLength,
   withRoleplay,
@@ -43,7 +32,6 @@ import {
 import {
   limitedSend,
   minorContent,
-  modelPlayMode,
   personaUnavailable,
 } from "../conversations.errors";
 import { withoutMemberThoughts } from "../conversations.history.utils";
@@ -59,7 +47,6 @@ import type {
   ConversationProjects,
 } from "../conversations.integrity";
 import { recorder } from "../conversations.recorder";
-import { stageFor } from "../conversations.relationship.rules";
 import { searchesAtProvider, systemOf } from "../conversations.rules";
 import {
   type ConversationsRuntime,
@@ -73,7 +60,6 @@ import type { ActionsService } from "./actions.service";
 import type { ConversationsService } from "./conversations.service";
 import type { IdleService } from "./idle.service";
 import type { MessagesService } from "./messages.service";
-import type { RelationshipService } from "./relationship.service";
 import { RunEndService, type Started } from "./run-end.service";
 import type { RunMessagesService } from "./run-messages.service";
 import type { TitlesService } from "./titles.service";
@@ -87,7 +73,6 @@ export interface RunStartDeps {
     "insertExchange" | "finalise" | "ofRun" | "release" | "keepHeard"
   >;
   titles: Pick<TitlesService, "name">;
-  relationship: Pick<RelationshipService, "afterReply">;
   actions: Pick<ActionsService, "outcomes">;
   models: ConversationModels;
   budgets: ConversationBudgets;
@@ -95,10 +80,7 @@ export interface RunStartDeps {
   nicknames: ConversationNicknames;
   adapters: ModelAdapters;
   webSearch: WebSearchTools;
-  attachments: Pick<
-    ConversationAttachments,
-    "expand" | "prepare" | "transcribe"
-  >;
+  attachments: Pick<ConversationAttachments, "expand" | "prepare">;
   memory: ConversationMemory;
   artifacts: ConversationArtifacts;
   projects: ConversationProjects;
@@ -108,8 +90,6 @@ export interface RunStartDeps {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
-  // "Mode Play" (the Play Store app): no unfiltered model.
-  play: boolean;
   warn: (message: string) => void;
   now: () => Date;
 }
@@ -167,26 +147,12 @@ export class RunStartService {
     const modelId = modelOverride ?? conversation.modelId;
     const model = await models.requireAvailable(modelId);
     const persona = await this.persona(conversation);
-    // The team may have switched mature personas off since the conversation
-    // began, or the member never confirmed being an adult.
-    await this.deps.personas.requireOpenable(persona);
-    // An administrator may unmark the model after the persona was made: a
-    // mature persona never runs on a filtered one.
-    if (persona.mature && !(await models.unfiltered(modelId))) {
-      throw matureModelFiltered();
-    }
-    if (this.deps.play && (await models.unfiltered(modelId))) {
-      throw modelPlayMode();
-    }
-    // A voice message is heard before anything is claimed or written; its
-    // words are the member's text for the checks below.
-    const sent = await this.heard(persona, write);
+    const sent = write;
     // The legal floor: a message that pairs sexual content with a minor never
     // reaches a model, whatever the persona.
     if (
       anySexualMinorContent([
         ...("text" in sent ? [sent.text] : []),
-        ...("text" in sent ? transcriptsOf(sent.attachments ?? []) : []),
         persona.tagline,
         persona.description,
         persona.scenario,
@@ -212,7 +178,6 @@ export class RunStartService {
         conversation,
         modelId,
         assistantId,
-        spoken: this.spoken(persona, sent),
         ...sent,
       });
       const exchange = {
@@ -225,13 +190,6 @@ export class RunStartService {
           conversation.activeLeafId === null &&
           conversation.title === null,
         roleplay: isRoleplay(persona),
-        relationship: evolvesOf(persona)
-          ? {
-              char: persona.name,
-              user: await this.deps.nicknames.userNameFor(String(persona._id)),
-              start: persona.relationshipStart,
-            }
-          : null,
       };
       await this.launchOrFail(exchange, persona);
       return {
@@ -243,28 +201,6 @@ export class RunStartService {
     } finally {
       this.deps.runtime.unclaim(runId);
     }
-  }
-
-  // A voice message is for a companion's conversation: an assistant's refuses
-  // it (422 `attachments.errors.not-attachable`, on its id). Each one is given
-  // its words by the speech-to-text port; its refusals stop the send.
-  private async heard(persona: PersonaDocument, write: Write): Promise<Write> {
-    if ("user" in write) return write;
-    const files = write.attachments ?? [];
-    const issues = voiceIssues(files, persona.type === "companion");
-    if (issues.length > 0) throw invalidInput(issues);
-    return {
-      ...write,
-      attachments: await this.deps.attachments.transcribe(files),
-    };
-  }
-
-  // Whether the reply is read aloud: a companion's answer to a message that
-  // carried a voice message (voice answers voice).
-  private spoken(persona: PersonaDocument, write: Write) {
-    const parts =
-      "user" in write ? write.user.parts : (write.attachments ?? []);
-    return persona.type === "companion" && parts.some(isVoice);
   }
 
   // Launches the run; when that throws nothing is running, so the reply ends
@@ -332,22 +268,8 @@ export class RunStartService {
     const { adapter, path, kit } = started;
     const { tools } = kit;
     const userName = await this.deps.nicknames.userNameFor(String(persona._id));
-    const unfiltered = await this.deps.models.unfiltered(model.id);
-    // The stage the relationship stands at (null: it does not evolve) and
-    // the intimacy level it lets through (null: none, the stage block alone).
-    const stage = stageFor(conversation, persona);
-    const heat =
-      persona.mature === true && unfiltered
-        ? effectiveHeat(heatOf(persona), stage)
-        : null;
     const base = {
-      systemPrompt: promptOf(
-        persona,
-        userName,
-        conversation.scenario,
-        unfiltered,
-        { stage, now: this.deps.now() },
-      ),
+      systemPrompt: promptOf(persona, userName, conversation.scenario),
       locale: this.actor.locale,
       memory: kit.facts,
       project: kit.instructions,
@@ -373,13 +295,7 @@ export class RunStartService {
         ? withRoleplay(
             adapter,
             expandMacros(
-              roleplayReminder(
-                heat !== null,
-                replyLengthOf(persona),
-                heat,
-                model.promptNote,
-                stage,
-              ),
+              roleplayReminder(replyLengthOf(persona), model.promptNote),
               {
                 char: persona.name,
                 user: userName,
@@ -391,11 +307,7 @@ export class RunStartService {
       model.promptNote,
     );
     const run = runAgent({
-      model: withReplyLength(
-        // A companion's reply is short and fast: no thinking.
-        persona.type === "companion" ? withoutThinking(noted, model) : noted,
-        replyLengthOf(persona),
-      ),
+      model: withReplyLength(noted, replyLengthOf(persona)),
       system: systemOf({ ...base, summary: context.summary }),
       messages: context.messages,
       tools,

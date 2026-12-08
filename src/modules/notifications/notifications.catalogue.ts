@@ -18,9 +18,6 @@ export const catalogue = defineNotices({
     "friend-request": { defaults: { mail: true } },
     "friend-accepted": {},
     "invitation-accepted": {},
-    // A persona the Compagnons/Assistants split moved to Compagnons (its
-    // notice names the persona in `data.personaName`).
-    "persona-moved": {},
     // A friend is calling (sensitive: a locked screen shows a generic title)
     // and a call nobody answered (missed, or cancelled while it rang).
     "call-incoming": { sensitive: true },

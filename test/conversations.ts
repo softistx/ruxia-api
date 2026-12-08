@@ -26,22 +26,14 @@ import {
   TeamDefaults,
 } from "../src/modules/admin";
 import {
-  ArtifactsPurge,
   ArtifactsRunsService,
   ArtifactsService,
 } from "../src/modules/artifacts";
-import {
-  AttachmentsPurge,
-  AttachmentsService,
-  type AudioTranscriber,
-} from "../src/modules/attachments";
+import { AttachmentsService } from "../src/modules/attachments";
 import { type AlertHook, BudgetsService, noPush } from "../src/modules/budgets";
 import {
   ActionsService,
   BranchesService,
-  CompanionService,
-  ConversationEraser,
-  type ConversationErasure,
   type ConversationsRuntime,
   ConversationsService,
   combinedActionTools,
@@ -54,7 +46,6 @@ import {
   type ModelAdapters,
   PersonaConversationsService,
   ReactionsService,
-  RelationshipService,
   RunMessagesService,
   RunsService,
   SEARCH_CAP,
@@ -86,7 +77,6 @@ import { adaptersByModel } from "./ai";
 // conversations, messages and personas services of one viewer.
 import { type authApp, signedInAccount } from "./auth";
 import { sessionViewer } from "./execute";
-import { avatarMaturityOf, maturityOf } from "./maturity";
 import { mcpServiceOf, noMcpConnector } from "./mcp";
 import { memoryBucket } from "./media";
 import { specProfiles } from "./profiles";
@@ -105,9 +95,6 @@ type MemberOptions = {
   // The runs' host (the kit's by default: `kit.runtime`).
   runtime?: ConversationsRuntime;
   sends?: Throttle["sends"];
-  // What hears a voice message (nothing heard by default).
-  transcriber?: AudioTranscriber;
-  play?: boolean;
   // The cheap model that titles, a catalogue id.
   titleModelId?: string;
   observers?: readonly AgentObserver[];
@@ -115,16 +102,10 @@ type MemberOptions = {
   // The bucket the exports go to (a memory one by default).
   media?: ExportBucket | MediaBucket;
   exports?: Throttle["exports"];
-  resets?: Throttle["resets"];
-  // Wraps the companion reset's erasure: a spec runs a step between its
-  // write and its erasure.
-  erasure?: (real: ConversationErasure) => ConversationErasure;
   // The Ollama probe's cached answer (none: Ollama is offline).
   statuses?: StatusStore;
   // The MCP servers' connector (fail-closed by default: no tool).
   mcp?: McpConnector;
-  // The maturity answers, read at each call: a spec flips them mid-way.
-  maturity?: { allowed?: boolean; confirmed?: boolean };
 };
 
 type Kit = ReturnType<typeof authApp>;
@@ -151,13 +132,12 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
   const personas = new PersonasService(
     appMongo,
     models,
-    new AvatarsService(appMongo, avatarMaturityOf(options.maturity)),
+    new AvatarsService(appMongo),
     projects,
     mcpServers,
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
-    maturityOf(options.maturity),
     new NicknamesService(appMongo, viewer, async () => viewer.name),
     new PersonaConversationsService(appMongo, viewer, now),
   );
@@ -172,7 +152,6 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     { ...memoryBucket().bucket, ...options.media },
     viewer,
     options.warn ?? (() => {}),
-    options.transcriber ?? (async () => ({ text: "", durationSeconds: 0 })),
   );
   const runMessages = new RunMessagesService(
     appMongo,
@@ -256,20 +235,9 @@ function servicesOfMember(
     viewer,
   );
   const artifactRuns = new ArtifactsRunsService(appMongo, viewer, now);
-  const relationship = new RelationshipService(
-    appMongo,
-    conversations,
-    messages,
-    idle,
-    adapters,
-    warn,
-    viewer,
-    now,
-  );
   const deps = {
     conversations,
     budgets,
-    relationship,
     messages,
     runMessages: core.runMessages,
     titles,
@@ -297,7 +265,6 @@ function servicesOfMember(
     observers: options.observers ?? [],
     background: kit.auth.background,
     sends: options.sends ?? unthrottled.sends,
-    play: options.play ?? false,
     warn,
     now,
   };
@@ -340,7 +307,6 @@ function servicesOfMember(
     titles,
     runtime: core.runtime,
     deps,
-    relationship,
     runs: new RunsService(deps, viewer),
     search: new SearchService(appMongo, conversations, viewer, SEARCH_CAP),
     marks: new MarksService(appMongo, conversations, viewer, now),
@@ -367,29 +333,6 @@ function servicesOfMember(
       viewer,
       now,
       new TeamDefaults(appMongo).restoreWindowMs,
-    ),
-    companion: new CompanionService(
-      appMongo,
-      conversations,
-      core.personas,
-      core.models,
-      memory,
-      (options.erasure ?? ((real) => real))(
-        new ConversationEraser(
-          appMongo,
-          { ...memoryBucket().bucket, ...options.media },
-          new AttachmentsPurge(
-            appMongo,
-            { ...memoryBucket().bucket, ...options.media },
-            warn,
-          ),
-          new ArtifactsPurge(appMongo),
-        ),
-      ),
-      idle,
-      options.resets ?? unthrottled.resets,
-      viewer,
-      now,
     ),
     exports: new ExportsService(
       appMongo,

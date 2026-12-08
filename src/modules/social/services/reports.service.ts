@@ -175,7 +175,6 @@ export class ReportsService {
     if (!cercle || cercle.closedAt !== null) throw notFound();
     const member = cercle.members.some((m) => m.memberId === me);
     if (!member && cercle.visibility !== "PUBLIC") throw notFound();
-    if (cercle.adultsOnly && !(await this.adult(me))) throw notFound();
     return this.open({
       kind: "CERCLE",
       targetId: cercleId,
@@ -183,11 +182,6 @@ export class ReportsService {
       cercleId,
       reason,
     });
-  }
-
-  private async adult(id: string) {
-    const found = await this.mongo.db.members.findById(id);
-    return found?.adultConfirmedAt != null;
   }
 
   // ---- the administrators' queue

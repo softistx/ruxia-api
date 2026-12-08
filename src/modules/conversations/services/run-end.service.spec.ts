@@ -47,7 +47,6 @@ function started(first: boolean): Started {
     model,
     first,
     roleplay: false,
-    relationship: null,
   };
 }
 
@@ -92,7 +91,6 @@ function endWith(
       },
     },
     background,
-    relationship: { afterReply: async () => {} },
     warn: (message) => warnings.push(message),
   });
   return { service, finished, released, named, warnings, checked };

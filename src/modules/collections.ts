@@ -21,7 +21,6 @@ export {
   proposedActions,
   spend,
 } from "./conversations/models";
-export { generations, generationTemplates } from "./generations/models";
 export { mcpServers } from "./mcp-servers/mcp-servers.model";
 export { members } from "./members/members.model";
 export { memoryItems } from "./memory/memory.model";
