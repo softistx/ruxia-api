@@ -21,8 +21,8 @@ const words = {
       name === null ? "Vous avez été mentionné" : `${name} vous a mentionné`,
     "cercle-mention": (name: string | null) =>
       name === null
-        ? "Vous avez été mentionné dans un Cercle"
-        : `${name} vous a mentionné dans un Cercle`,
+        ? "Vous avez été mentionné dans une Communauté"
+        : `${name} vous a mentionné dans une Communauté`,
     "report-decided": () => "Votre signalement a été examiné",
     "friend-request": (name: string | null) =>
       name === null ? "Nouvelle demande d'ami" : `${name} veut être votre ami`,
@@ -60,8 +60,8 @@ const words = {
       name === null ? "You were mentioned" : `${name} mentioned you`,
     "cercle-mention": (name: string | null) =>
       name === null
-        ? "You were mentioned in a Cercle"
-        : `${name} mentioned you in a Cercle`,
+        ? "You were mentioned in a Community"
+        : `${name} mentioned you in a Community`,
     "report-decided": () => "Your report has been reviewed",
     "friend-request": (name: string | null) =>
       name === null ? "New friend request" : `${name} wants to be friends`,

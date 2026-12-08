@@ -1,0 +1,11 @@
+{
+  "social.errors.cercle-limit": "You have reached the limit of {max, plural, one {# Community created} other {# Communities created}}.",
+  "social.errors.not-moderator": "Only the Community's owner and moderators can do that.",
+  "social.errors.not-owner": "Only the Community's owner can do that.",
+  "social.errors.cercle-full": "This Community has reached {max, plural, one {# member} other {# members}}.",
+  "social.errors.suspended": "You have been suspended from this Community.",
+  "social.errors.channel-limit": "This Community has reached {max, plural, one {# channel} other {# channels}}.",
+  "social.errors.last-channel": "A Community keeps at least one channel.",
+  "social.errors.invalid-decision": "This decision does not fit this report.",
+  "social.errors.already-reported": "You already reported this: we are looking into it."
+}
