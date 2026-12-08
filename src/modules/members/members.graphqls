@@ -60,6 +60,8 @@ type MemberSettings {
   defaultPersonaId: ID
   "Whether the persona saves what it learns without asking first."
   rememberWithoutAsking: Boolean!
+  "When the member confirmed being 18 or older (`confirmAdult`); null until then. Opening a mature persona needs it."
+  adultConfirmedAt: DateTime
 }
 
 "The settings to change; a field left out is kept, `defaultPersonaId: null` clears it."
@@ -121,6 +123,13 @@ extend type Mutation {
 
   "Enables a disabled member again. Administrators only."
   enableMember("The member's id." id: ID! @constraint(maxLength: 64)): Member!
+
+  """
+  Records that the signed-in member is 18 or older, once: a mature persona
+  opens only after it. A second call keeps the first date. Answers the
+  settings.
+  """
+  confirmAdult: MemberSettings!
 
   "Changes the signed-in member's own settings and answers them."
   updateMemberSettings(

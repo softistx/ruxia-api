@@ -3,6 +3,7 @@ import type { ModelAdapter, ModelEvent } from "@softistx/ai-core";
 import {
   cappedSearches,
   serverAdapters,
+  withoutThinking,
   withPromptNote,
   withReplyLength,
   withRoleplay,
@@ -370,15 +371,15 @@ describe("withSamplers", () => {
     const { seen, adapter } = recording();
     await drain(withSamplers(adapter, { provider: "ollama" }));
     expect(seen[0]).toMatchObject({
-      temperature: 0.7,
+      temperature: 0.9,
       providerOptions: {
         options: {
-          top_p: 0.9,
+          top_p: 0.95,
           min_p: 0.05,
-          repeat_penalty: 1.05,
-          repeat_last_n: 64,
-          presence_penalty: 0,
-          frequency_penalty: 0,
+          repeat_penalty: 1.08,
+          repeat_last_n: 128,
+          presence_penalty: 0.15,
+          frequency_penalty: 0.25,
         },
       },
     });
@@ -394,7 +395,7 @@ describe("withSamplers", () => {
     );
     expect(seen[0]).toMatchObject({
       temperature: 0.3,
-      providerOptions: { options: { min_p: 0.2, top_p: 0.9 } },
+      providerOptions: { options: { min_p: 0.2, top_p: 0.95 } },
     });
   });
 
@@ -420,7 +421,7 @@ describe("withSamplers", () => {
   });
 });
 
-describe("withPromptNote and keep_alive", () => {
+describe("withPromptNote, withoutThinking and keep_alive", () => {
   const seen: Record<string, unknown>[] = [];
   const base: ModelAdapter = {
     provider: "ollama",
@@ -464,7 +465,24 @@ describe("withPromptNote and keep_alive", () => {
     expect(withPromptNote(base, "  ")).toBe(base);
   });
 
-  test("a Claude adapter is left as it is by withSamplers", () => {
+  test("an Ollama companion run sends think false and keeps the token ceiling", async () => {
+    const wrapped = withReplyLength(
+      withoutThinking(withSamplers(base, { provider: "ollama" }), {
+        provider: "ollama",
+      }),
+      "short",
+    );
+    const req = await drain(wrapped);
+    expect(req["providerOptions"]).toMatchObject({
+      think: false,
+      keep_alive: "10m",
+    });
+    expect(req["thinking"]).toBeUndefined();
+    expect(typeof req["maxTokens"]).toBe("number");
+  });
+
+  test("a Claude adapter is left as it is by withoutThinking and withSamplers", () => {
+    expect(withoutThinking(base, { provider: "anthropic" })).toBe(base);
     expect(withSamplers(base, { provider: "anthropic" })).toBe(base);
   });
 

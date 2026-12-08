@@ -1,6 +1,7 @@
 import { type AgentEvent, type AgentResult, AiError } from "@softistx/ai-core";
 import { ObjectId } from "mongodb";
 import type { Background } from "../../../shared/background";
+import type { RelationshipStage } from "../../personas";
 import { proposalsIn } from "../conversations.actions.utils";
 import type {
   ConversationBudgets,
@@ -11,6 +12,7 @@ import { FINALISE_FAILED, INTERRUPTED } from "../conversations.run-codes";
 import { ShutdownError } from "../conversations.runtime";
 import { joinedText, runErrorLine } from "../conversations.utils";
 import type { ConversationDocument, MessageDocument } from "../models";
+import type { RelationshipService } from "./relationship.service";
 import type { Finish, RunMessagesService } from "./run-messages.service";
 import type { TitlesService } from "./titles.service";
 
@@ -26,6 +28,13 @@ export interface Started {
   first: boolean;
   // A roleplay persona: the member's ((thoughts)) stay out of the title call.
   roleplay: boolean;
+  // A companion whose relationship evolves: the names the judge reads under
+  // and the stage a conversation without one starts at; null otherwise.
+  relationship: {
+    char: string;
+    user: string;
+    start: RelationshipStage;
+  } | null;
 }
 
 // What the end of a run needs.
@@ -33,6 +42,7 @@ export interface RunEndDeps {
   runMessages: Pick<RunMessagesService, "finalise" | "release">;
   titles: Pick<TitlesService, "name">;
   budgets: Pick<ConversationBudgets, "checkAlert">;
+  relationship: Pick<RelationshipService, "afterReply">;
   background: Background;
   warn: (message: string) => void;
 }
@@ -109,12 +119,15 @@ export class RunEndService {
   // unknown price, null, cannot raise it) and, after the first DONE exchange,
   // the conversation's title.
   private afterEnd(exchange: Started, finish: Finish) {
-    const { titles, budgets, background } = this.deps;
+    const { titles, budgets, relationship, background } = this.deps;
     if ((finish.cost ?? 0) > 0) {
       const { ownerId, createdAt } = exchange.assistant;
       background.run("budget alert", () =>
         budgets.checkAlert(ownerId, createdAt),
       );
+    }
+    if (exchange.relationship !== null && finish.status === "done") {
+      background.run("relationship", () => relationship.afterReply(exchange));
     }
     if (exchange.first && finish.status === "done") {
       const reply = joinedText(finish.parts);

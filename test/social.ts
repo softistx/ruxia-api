@@ -111,6 +111,14 @@ export async function personOf(
     now: ports.now,
     names: memberNames,
     limit: ports.limit,
+    adults: async (ids: readonly string[]) =>
+      new Set(
+        (
+          await appMongo.db.members.findMany({
+            filter: { _id: { $in: [...ids] }, adultConfirmedAt: { $ne: null } },
+          })
+        ).map((m) => m._id),
+      ),
     // A spec's background work runs at once and is awaited.
     background: { run: (_name: string, task: () => Promise<void>) => task() },
   };
@@ -160,6 +168,7 @@ export async function personOf(
     {
       unseal: groupPorts.unseal,
       names: memberNames,
+      adults: groupPorts.adults,
       now: ports.now,
     },
     viewer,

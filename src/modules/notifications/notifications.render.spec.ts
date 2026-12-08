@@ -65,6 +65,19 @@ describe("render", () => {
     expect(hrefOf("group-message", "g 1")).toBe("/g/g%201");
   });
 
+  test("a moved persona names itself and opens the companions", async () => {
+    const moved = {
+      type: "persona-moved",
+      ref: "p1",
+      data: { personaName: "Lea" },
+    } as unknown as Input[0];
+    const fr = await render(moved, ctx("inApp", true, "fr"));
+    const en = await render(moved, ctx("inApp", true, "en"));
+    expect(fr.title + (fr.body ?? "")).toContain("Lea");
+    expect(en.title + (en.body ?? "")).toContain("Lea");
+    expect(hrefOf("persona-moved", "p1")).toBe("/compagnons");
+  });
+
   test("a call's notices say its kind and open the calls screen", async () => {
     const call = (type: string, kind: string) =>
       ({
@@ -86,10 +99,7 @@ describe("render", () => {
     expect(
       await titleOf(call("call-incoming", "AUDIO"), ctx("push", false)),
     ).toBe("Appel entrant");
-    const missed = await render(
-      call("call-missed", "AUDIO"),
-      ctx("inApp", true),
-    );
+    const missed = await render(call("call-missed", "AUDIO"), ctx("inApp", true));
     expect(missed).toMatchObject({
       title: "Appel audio manqué de Ada",
       href: "/calls",
