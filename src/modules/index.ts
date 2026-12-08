@@ -30,6 +30,7 @@ import {
   social,
 } from "./social/resolvers";
 import { systemResolvers } from "./system/system.resolver";
+import { templates } from "./templates/templates.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
 import { voice } from "./voice/voice.resolver";
 
@@ -65,6 +66,7 @@ export const resolvers = auditedResolvers(
     runs,
     skills,
     social,
+    templates,
     systemResolvers,
     translationResolvers,
     voice,

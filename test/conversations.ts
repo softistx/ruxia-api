@@ -74,6 +74,7 @@ import {
   ProjectsService,
 } from "../src/modules/projects";
 import { SkillsService } from "../src/modules/skills";
+import { MessageTemplatesService } from "../src/modules/templates";
 import { adaptersByModel } from "./ai";
 // A member's conversation services for specs, over a real account: the
 // conversations, messages and personas services of one viewer.
@@ -310,6 +311,7 @@ function servicesOfMember(
     members,
     memory,
     skills: new SkillsService(appMongo, viewer),
+    templates: new MessageTemplatesService(appMongo, viewer),
     artifacts: new ArtifactsService(appMongo, conversations, viewer),
     artifactRuns,
     actions,

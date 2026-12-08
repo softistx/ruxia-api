@@ -804,6 +804,16 @@ input CreateMcpServerInput {
   url: String! @constraint(minLength: 1, maxLength: 2000)
 }
 
+"""What a new message template holds."""
+input CreateMessageTemplateInput {
+  """Its text with `{variable}` placeholders."""
+  body: String! @constraint(minLength: 1, maxLength: 8000)
+  """Its name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Who may see it; PRIVATE by default."""
+  visibility: MessageTemplateVisibility = PRIVATE
+}
+
 """The persona to create. The owner is the signed-in member."""
 input CreatePersonaInput {
   """An avatar key the member uploaded to `/media/persona-avatars`."""
@@ -1889,6 +1899,51 @@ enum MessageStatus {
   STREAMING
 }
 
+"""
+A message template: a named text whose `{variable}` placeholders a member
+fills in before sending. A variable name starts with a letter or an underscore,
+then letters, digits, underscores or hyphens (at most 40 characters); any
+other braces are plain text.
+"""
+type MessageTemplate {
+  """Its text with `{variable}` placeholders, up to 8000 characters."""
+  body: String!
+  """When it was created."""
+  createdAt: DateTime!
+  """The template's id."""
+  id: ID!
+  """Whether the signed-in member owns it (only the owner changes it)."""
+  mine: Boolean!
+  """Its name, up to 80 characters."""
+  name: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """The distinct variable names of the body, in order of first appearance."""
+  variables: [String!]!
+  """Its version: send it back with `updateMessageTemplate`."""
+  version: Int!
+  """Who may see it."""
+  visibility: MessageTemplateVisibility!
+}
+
+"""Which message templates a list shows."""
+enum MessageTemplateScope {
+  """Both: the member's own and the TEAM ones."""
+  ALL
+  """The member's own."""
+  MINE
+  """The TEAM ones, the member's own included."""
+  TEAM
+}
+
+"""Who may see a message template."""
+enum MessageTemplateVisibility {
+  """Only its owner."""
+  PRIVATE
+  """Every member reads and fills it; only its owner changes it."""
+  TEAM
+}
+
 """A piece of plain text of a message."""
 type MessageTextPart {
   """The text."""
@@ -2290,6 +2345,13 @@ type Mutation {
     input: CreateMcpServerInput!
   ): McpServer!
   """
+  Creates a message template owned by the member. 422 `templates.errors.minor-content` for a text that pairs sexual content with a minor.
+  """
+  createMessageTemplate(
+    """The template."""
+    input: CreateMessageTemplateInput!
+  ): MessageTemplate!
+  """
   Creates a persona owned by the signed-in member. 409
   `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
   model; `validation.errors.invalid` on `avatarKey` for a key the member did
@@ -2416,6 +2478,11 @@ type Mutation {
     """The message's id."""
     messageId: ID! @constraint(maxLength: 64)
   ): Message!
+  """Deletes the member's own template (soft); answers its id."""
+  deleteMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
   """
   Deletes the member's own persona (and unfeatures it): it leaves every list, and the conversations
   held with it stay readable. Answers its id. 404 `personas.errors.not-found`,
@@ -2829,6 +2896,20 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 40)
   ): [GroupPersona!]!
+  """
+  Fills a readable template: answers its body with each `{variable}` replaced
+  by its value (in one pass: a value holding `{x}` is not expanded again).
+  Every variable needs a value: a missing one is refused as
+  `validation.errors.invalid-input` with `validation.errors.required` on
+  `values.<name>`, a name given twice with `validation.errors.invalid` on
+  `values.<i>.name`. A value naming no variable is ignored. Nothing is stored.
+  """
+  renderMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+    """One value per variable."""
+    values: [RenderValueInput!]! @constraint(maxItems: 100)
+  ): String!
   """
   Puts the featured personas in this order: `ids` first, then the featured ones
   it leaves out, in their order. Administrators only: 403
@@ -3474,6 +3555,15 @@ type Mutation {
     """The new text; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
+  """
+  Changes the member's own template. 403 `templates.errors.not-owner` for a team one of someone else, 409 `templates.errors.version-conflict` when it changed since.
+  """
+  updateMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateMessageTemplateInput!
+  ): MessageTemplate!
   """
   Changes the generation settings of an Ollama model (a no-op when nothing
   changes). Each value keeps its bounds: temperature 0 to 2, `topP` and `minP`
@@ -4523,6 +4613,24 @@ type Query {
     personaId: ID!
   ): [MemoryItem!]!
   """
+  One message template the member may read. 404 `templates.errors.not-found` for anything else, another member's PRIVATE one included.
+  """
+  messageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): MessageTemplate!
+  """
+  The message templates the member may read, most recently changed first, at
+  most 200. `search` keeps those whose name or body holds the text (case
+  ignored).
+  """
+  messageTemplates(
+    """Which templates; ALL by default."""
+    scope: MessageTemplateScope = ALL
+    """Text to find in the name or the body."""
+    search: String @constraint(maxLength: 100)
+  ): [MessageTemplate!]!
+  """
   The models, Claude first, then by name. Members see the enabled ones;
   `includeDisabled: true` also lists the disabled and is for administrators
   only: 403 `auth.errors.forbidden`.
@@ -4680,6 +4788,14 @@ scalar RGB @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 
 """A CSS rgba() color, such as rgba(255, 0, 0, 0.5)."""
 scalar RGBA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
+
+"""The value of one variable of a template."""
+input RenderValueInput {
+  """The variable's name, as in `MessageTemplate.variables`."""
+  name: String! @constraint(minLength: 1, maxLength: 40)
+  """Its value, up to 8000 characters; may be empty."""
+  value: String! @constraint(maxLength: 8000)
+}
 
 """How long a persona's replies are."""
 enum ReplyLength {
@@ -5154,6 +5270,20 @@ input UpdateMcpServerInput {
   url: String @constraint(minLength: 1, maxLength: 2000)
   """The version the client read: another write since is a 409."""
   version: Int
+}
+
+"""What a message template update changes: only the fields given."""
+input UpdateMessageTemplateInput {
+  """A new text."""
+  body: String @constraint(minLength: 1, maxLength: 8000)
+  """A new name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """
+  The version read: another write since is `templates.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
+  """A new visibility."""
+  visibility: MessageTemplateVisibility
 }
 
 """

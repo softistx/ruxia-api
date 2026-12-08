@@ -54,6 +54,7 @@ import { groupsErrors } from "./2026-12-31-groups-errors.migration";
 import { callsHistoryErrors } from "./2027-01-01-calls-history-errors.migration";
 import { refocusDelete } from "./2027-01-02-refocus-delete.migration";
 import { skillsErrors } from "./2027-01-03-skills-errors.migration";
+import { templatesErrors } from "./2027-01-04-templates-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -113,4 +114,5 @@ export const migrations: Migration[] = [
   callsHistoryErrors,
   refocusDelete,
   skillsErrors,
+  templatesErrors,
 ];
