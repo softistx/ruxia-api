@@ -131,6 +131,24 @@ describe("languageName and systemOf", () => {
       }),
     ).toEqual([{ text: "Reply in English." }]);
   });
+
+  test("the skills block sits after the project and before the memory", () => {
+    const texts = systemOf({
+      systemPrompt: "Be Sage.",
+      locale: "en",
+      summary: null,
+      memory: "MEM",
+      project: "PROJ",
+      skills: "SKILLS",
+    }).map((block) => block.text);
+    expect(texts).toEqual([
+      "Be Sage.",
+      "Reply in English.",
+      "PROJ",
+      "SKILLS",
+      "MEM",
+    ]);
+  });
 });
 
 describe("finishOf", () => {

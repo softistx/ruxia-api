@@ -32,6 +32,7 @@ export {
   personas,
 } from "./personas/models";
 export { chunks, projectDocuments, projects } from "./projects/models";
+export { skills } from "./skills/skills.model";
 export {
   aiSettings,
   blocks,

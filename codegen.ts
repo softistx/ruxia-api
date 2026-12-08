@@ -44,6 +44,7 @@ const config: CodegenConfig = {
           Message: "@/modules/conversations/models#MessageDocument",
           Artifact: "@/modules/artifacts/artifacts.model#ArtifactDocument",
           MemoryItem: "@/modules/memory/memory.model#MemoryItemDocument",
+          Skill: "@/modules/skills/skills.model#SkillDocument",
           McpServer:
             "@/modules/mcp-servers/mcp-servers.model#McpServerDocument",
           ProposedAction:

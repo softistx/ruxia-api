@@ -128,6 +128,8 @@ type Message {
   cost: Float
   "Why it failed, when FAILED."
   errorCode: String
+  "The skills this reply applied, chosen from the assistant's attached skills or forced on the message; empty for a member's message."
+  skillsUsed: [SkillUse!]!
   "Where it stands among the messages that follow the same parent."
   siblings: Siblings!
   "The emojis the member reacted with, in order."

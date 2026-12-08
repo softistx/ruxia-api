@@ -7,6 +7,7 @@ import type { MemoryService } from "../memory";
 import type { ModelsService } from "../models";
 import type { NicknamesService, PersonasService } from "../personas";
 import type { ProjectSearchService, ProjectsService } from "../projects";
+import type { SkillsService } from "../skills";
 import type { ConversationDocument } from "./models";
 
 // What the conversations need of the other modules, as ports the registry
@@ -81,3 +82,7 @@ export interface ActionToolKit {
 export interface ConversationActionTools {
   toolsFor(conversation: ConversationDocument): Promise<ActionToolKit>;
 }
+
+// What a send takes of the skills: the ones the member forces and the attached
+// ones, read only when the viewer may read them. `SkillsService` implements it.
+export type ConversationSkills = Pick<SkillsService, "readable">;

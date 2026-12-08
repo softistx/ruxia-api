@@ -57,6 +57,9 @@ export const personas = defineCollection({
     defaultModelId: z.string().min(1).max(200),
     tools: personaTools.default(() => personaTools.parse({})),
     projectIds: z.array(z.string().min(1).max(64)).max(50).default([]),
+    // The skills attached to it (at most 10): the ones applied when the
+    // member's message matches their description. Read through `skills`.
+    skillIds: z.array(z.string().min(1).max(64)).max(10).default([]),
     voiceId: z.string().max(100).nullable().default(null),
     visibility: z.enum(personaVisibilities).default("private"),
     featured: z.boolean().default(false),

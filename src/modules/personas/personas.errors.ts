@@ -1,6 +1,7 @@
 import { defineCodes } from "../../i18n/define-codes";
 import { Throttled } from "../../limits/ports";
 import { fail, retryParams } from "../../shared/errors";
+import { MAX_ATTACHED as MAX_SKILLS } from "../skills/skills.rules";
 
 // The module's refusals (CONTEXT.md lists their codes). `not-found` covers a
 // persona that does not exist, is deleted, or is another member's PRIVATE one:
@@ -16,6 +17,7 @@ export const codes = defineCodes("personas", [
   "too-many-drafts",
   "draft-unavailable",
   "draft-failed",
+  "too-many-skills",
 ]);
 
 // An id that names no persona the viewer may read (or a malformed one).
@@ -74,3 +76,10 @@ export async function limitedDraft(limit: () => Promise<void>) {
     throw error;
   }
 }
+
+// The assistant already carries the most skills it may (10).
+export const tooManySkills = () =>
+  fail("personas.errors.too-many-skills", {
+    status: 409,
+    params: { max: MAX_SKILLS },
+  });

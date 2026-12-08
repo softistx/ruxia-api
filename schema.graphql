@@ -838,6 +838,20 @@ input CreateProjectInput {
   name: String! @constraint(minLength: 1, maxLength: 80)
 }
 
+"""What a new skill holds."""
+input CreateSkillInput {
+  """When to use it."""
+  description: String! @constraint(minLength: 1, maxLength: 500)
+  """Reference files, at most 5."""
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  """What the assistant follows."""
+  instructions: String! @constraint(minLength: 1, maxLength: 8000)
+  """Its name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Who may see it; PRIVATE by default."""
+  visibility: SkillVisibility = PRIVATE
+}
+
 """
 A cuid2: a lowercase letter, then lowercase letters and digits, 2 to 32 in all.
 """
@@ -1761,6 +1775,10 @@ type Message {
   runId: ID
   """Where it stands among the messages that follow the same parent."""
   siblings: Siblings!
+  """
+  The skills this reply applied, chosen from the assistant's attached skills or forced on the message; empty for a member's message.
+  """
+  skillsUsed: [SkillUse!]!
   """Where it stands."""
   status: MessageStatus!
   """Its text parts, joined."""
@@ -2133,6 +2151,16 @@ type Mutation {
   """
   answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
   """
+  Attaches a skill the member may read to one of their own assistants (at most
+  10; attaching twice does nothing). 409 `personas.errors.too-many-skills`.
+  """
+  attachSkill(
+    """The assistant."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The skill."""
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
   Blocks a member: the friendship and the pending requests between the two end,
   and neither sees the other's profile or can ask again. Answers their card.
   404 `social.errors.not-found`, 400 `social.errors.self`.
@@ -2301,6 +2329,13 @@ type Mutation {
     input: CreateProjectInput!
   ): Project!
   """
+  Creates a skill owned by the member. 422 `skills.errors.minor-content` for a text that pairs sexual content with a minor.
+  """
+  createSkill(
+    """The skill."""
+    input: CreateSkillInput!
+  ): Skill!
+  """
   Decides an open report (administrators); the reporter gets a notice. 409 `social.errors.invalid-decision` for a decision the report does not allow or one already decided.
   """
   decideReport(
@@ -2407,6 +2442,20 @@ type Mutation {
     """The document's id."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
+  """
+  Deletes the member's own skill (soft); answers its id. Assistants that name it skip it.
+  """
+  deleteSkill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """Detaches a skill from one of the member's own assistants."""
+  detachSkill(
+    """The assistant."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The skill."""
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """
   Disables a member: it is signed out and cannot sign in. The last active
   administrator cannot be disabled: 409 `members.errors.last-admin`.
@@ -3487,6 +3536,15 @@ type Mutation {
     input: UpdateProjectInput!
   ): Project!
   """
+  Changes the member's own skill. 403 `skills.errors.not-owner` for a team one of someone else, 409 `skills.errors.version-conflict` when it changed since.
+  """
+  updateSkill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateSkillInput!
+  ): Skill!
+  """
   Sets the viewer's vote (an empty list withdraws it). 409 `social.errors.poll-closed`, 422 `social.errors.invalid-poll`.
   """
   votePoll(
@@ -3730,6 +3788,14 @@ type Persona {
   system prompt carries it as a section of its own, apart from the description.
   """
   scenario: String!
+  """
+  Ids of the skills attached to it (at most 10). Empty for anyone but its owner.
+  """
+  skillIds: [ID!]!
+  """
+  The attached skills the member may read (a deleted one, or another member's PRIVATE one, is left out). Empty for anyone but its owner.
+  """
+  skills: [Skill!]!
   """
   One line that says who it is: its own tagline, else the first sentence of its
   description (at most 120 characters), macros replaced.
@@ -4559,6 +4625,20 @@ type Query {
     """What to look for, up to 100 characters."""
     query: String! @constraint(maxLength: 100)
   ): SearchResult!
+  """
+  One skill the member may read. 404 `skills.errors.not-found` for anything else, another member's PRIVATE one included.
+  """
+  skill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Skill!
+  """
+  The skills the member may read, most recently changed first, at most 200.
+  """
+  skills(
+    """Which skills; ALL by default."""
+    scope: SkillScope = ALL
+  ): [Skill!]!
   """A free pseudo made from the member's name."""
   suggestedHandle: String!
   """
@@ -4836,6 +4916,14 @@ input SendMessageInput {
   """
   parentId: ID @constraint(maxLength: 64)
   """
+  Skills to apply to this reply whether or not the assistant carries them (at
+  most 5, each a skill the member may read). They come on top of the attached
+  skills the assistant picks itself. 422 `validation.errors.invalid-input` on
+  `input.skillIds.<i>` with `skills.errors.not-found` for one the member cannot
+  read; nothing is written.
+  """
+  skillIds: [ID!] @constraint(maxItems: 5, maxLength: 64)
+  """
   What the member says. May be left out or empty only when a voice message
   (an AUDIO attachment) is sent: its words are then the message; otherwise
   at least one character is required.
@@ -4871,6 +4959,83 @@ type Siblings {
   ids: [ID!]!
   """This message's place in `ids`, from 0."""
   index: Int!
+}
+
+"""
+A skill: a way of working an assistant applies when the member's message
+matches `description`, or when the member forces it on a message. It has no
+tools of its own: the assistant's tools apply. A skill that is not readable by
+the member sending (another member's PRIVATE one, a deleted one) is skipped.
+"""
+type Skill {
+  """When it was created."""
+  createdAt: DateTime!
+  """When to use it, up to 500 characters: what the automatic choice reads."""
+  description: String!
+  """Reference files (at most 5, text only), read with the instructions."""
+  files: [SkillFile!]!
+  """The skill's id."""
+  id: ID!
+  """What the assistant follows when it applies, up to 8000 characters."""
+  instructions: String!
+  """Whether the signed-in member owns it (only the owner changes it)."""
+  mine: Boolean!
+  """Its name, up to 80 characters."""
+  name: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """Its version: send it back with `updateSkill`."""
+  version: Int!
+  """Who may see it."""
+  visibility: SkillVisibility!
+}
+
+"""
+A reference file of a skill: plain text read with its instructions (text only for now).
+"""
+type SkillFile {
+  """Its name, up to 80 characters."""
+  name: String!
+  """Its text, up to 20000 characters."""
+  text: String!
+}
+
+"""A reference file of a skill."""
+input SkillFileInput {
+  """Its name, up to 80 characters."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Its text, up to 20000 characters."""
+  text: String! @constraint(minLength: 1, maxLength: 20000)
+}
+
+"""Which skills a list shows."""
+enum SkillScope {
+  """Both: the member's own and the TEAM ones."""
+  ALL
+  """The member's own."""
+  MINE
+  """The TEAM ones, the member's own included."""
+  TEAM
+}
+
+"""A skill an assistant's reply applied."""
+type SkillUse {
+  """
+  True when the member forced it on the message, false when it was chosen from the assistant's attached skills.
+  """
+  forced: Boolean!
+  """Its name when it was applied."""
+  name: String!
+  """The skill's id."""
+  skillId: ID!
+}
+
+"""Who may see a skill."""
+enum SkillVisibility {
+  """Only its owner."""
+  PRIVATE
+  """Every member reads and applies it; only its owner changes it."""
+  TEAM
 }
 
 """Where a poll or a scheduled message goes."""
@@ -5064,6 +5229,20 @@ input UpdateProjectInput {
   The version the client read: another write since is 409 `projects.errors.version-conflict`.
   """
   version: Int
+}
+
+"""What a skill update changes: only the fields given."""
+input UpdateSkillInput {
+  description: String @constraint(minLength: 1, maxLength: 500)
+  """Replaces the reference files, at most 5."""
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  instructions: String @constraint(minLength: 1, maxLength: 8000)
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """
+  The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
+  visibility: SkillVisibility
 }
 
 """The signed-in member's usage for a month: figures only."""

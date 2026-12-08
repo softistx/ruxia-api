@@ -50,6 +50,7 @@ import {
   RunsService,
   SEARCH_CAP,
   SearchService,
+  SkillUseService,
   SpendService,
   TitlesService,
   type WebSearchTools,
@@ -72,6 +73,7 @@ import {
   ProjectSearchService,
   ProjectsService,
 } from "../src/modules/projects";
+import { SkillsService } from "../src/modules/skills";
 import { adaptersByModel } from "./ai";
 // A member's conversation services for specs, over a real account: the
 // conversations, messages and personas services of one viewer.
@@ -135,6 +137,7 @@ function coreOf(kit: Kit, options: MemberOptions, viewer: SessionViewer) {
     new AvatarsService(appMongo),
     projects,
     mcpServers,
+    new SkillsService(appMongo, viewer),
     viewer,
     async (id) => ({ id, name: options.name ?? "Ada" }),
     () => teamDefaults.defaultModelId(),
@@ -241,6 +244,15 @@ function servicesOfMember(
     messages,
     runMessages: core.runMessages,
     titles,
+    skillUse: new SkillUseService(
+      appMongo,
+      new SkillsService(appMongo, viewer),
+      core.models,
+      adapters,
+      options.titleModelId ?? "claude-haiku-5-5",
+      warn,
+      now,
+    ),
     actions,
     models: core.models,
     personas: core.personas,
@@ -297,6 +309,7 @@ function servicesOfMember(
     mcpServers: core.mcpServers,
     members,
     memory,
+    skills: new SkillsService(appMongo, viewer),
     artifacts: new ArtifactsService(appMongo, conversations, viewer),
     artifactRuns,
     actions,

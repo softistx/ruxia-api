@@ -7,6 +7,7 @@ import { noWebSearch } from "~/web-search";
 import { appMongo } from "../../config/db";
 import { unthrottled } from "../../limits/throttle";
 import { memoryActionTools } from "../memory";
+import { SkillsService } from "../skills";
 import { conversationsServices } from "./conversations.registry";
 
 test("builds the fourteen conversations services, wired to the viewer", async () => {
@@ -21,6 +22,7 @@ test("builds the fourteen conversations services, wired to the viewer", async ()
     nicknames: ada.deps.nicknames,
     attachments: ada.attachments,
     memory: ada.memory,
+    skills: new SkillsService(appMongo, ada.viewer),
     artifacts: ada.artifactRuns,
     projects: ada.deps.projects,
     projectLookup: ada.projects,

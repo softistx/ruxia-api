@@ -17,6 +17,7 @@ import type {
   ConversationPersonas,
   ConversationProjectLookup,
   ConversationProjects,
+  ConversationSkills,
 } from "./conversations.integrity";
 import type { ConversationsRuntime } from "./conversations.runtime";
 import type { WebSearchTools } from "./conversations.web-search";
@@ -32,6 +33,7 @@ import { ReactionsService } from "./services/reactions.service";
 import { RunMessagesService } from "./services/run-messages.service";
 import { RunsService } from "./services/runs.service";
 import { SEARCH_CAP, SearchService } from "./services/search.service";
+import { SkillUseService } from "./services/skill-use.service";
 import { TitlesService } from "./services/titles.service";
 
 // What the conversations' services are wired from (the registry passes every
@@ -45,6 +47,7 @@ export type ConversationsDeps = {
   nicknames: ConversationNicknames;
   attachments: ConversationAttachments;
   memory: ConversationMemory;
+  skills: ConversationSkills;
   artifacts: ConversationArtifacts;
   projects: ConversationProjects;
   mcp: ConversationMcp;
@@ -87,10 +90,20 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
     (message) => deps.warn("titles", message),
     now,
   );
+  const skillUse = new SkillUseService(
+    mongo,
+    deps.skills,
+    models,
+    deps.adapters,
+    deps.titleModelId,
+    (message) => deps.warn("skills", message),
+    now,
+  );
   const runs = new RunsService(
     {
       ...shared,
       titles,
+      skillUse,
       models,
       budgets: deps.budgets,
       personas,
