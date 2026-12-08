@@ -9,6 +9,7 @@ import { type MemoryService, memoryActionTools } from "../memory";
 import type { ModelsService } from "../models";
 import type { NicknamesService, PersonasService } from "../personas";
 import { ProjectSearchService, type ProjectsService } from "../projects";
+import type { SkillsService } from "../skills";
 import { type ServiceDeps, statusWarning } from "./deps";
 
 // The attachments and the conversations, which share them: the runs read the
@@ -22,6 +23,7 @@ export function chatSide(
   memory: MemoryService,
   mcpServers: McpServersService,
   projects: ProjectsService,
+  skills: SkillsService,
 ) {
   const attachments = new AttachmentsService(
     appMongo,
@@ -38,6 +40,7 @@ export function chatSide(
     nicknames,
     attachments,
     memory,
+    skills,
     artifacts: new ArtifactsRunsService(appMongo, deps.viewer, deps.now),
     projects: new ProjectSearchService(
       { mongo: appMongo, embedder: deps.embedder, vectors: deps.vectors },

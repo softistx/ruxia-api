@@ -26,6 +26,8 @@ export interface Started {
   first: boolean;
   // A roleplay persona: the member's ((thoughts)) stay out of the title call.
   roleplay: boolean;
+  // The skills the member forced on the message (checked when sent).
+  forcedSkillIds?: readonly string[];
 }
 
 // What the end of a run needs.

@@ -63,11 +63,13 @@ export class RunsService {
       input.text,
     );
     if (issues.length > 0) throw invalidInput(issues);
-    return this.start.exchange(conversation, {
-      parentId,
-      text: input.text ?? "",
-      attachments,
-    });
+    const forced = await this.deps.skillUse.requireForced(input.skillIds);
+    return this.start.exchange(
+      conversation,
+      { parentId, text: input.text ?? "", attachments },
+      undefined,
+      forced,
+    );
   }
 
   // Edits a message of the member's: a sibling message under the same parent

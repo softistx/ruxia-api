@@ -19,6 +19,7 @@ import { projectLoaders, projectsSide } from "./sides/projects.side";
 import { socialSide } from "./sides/social.side";
 import { teamSide } from "./sides/team.side";
 import { voiceSide } from "./sides/voice.side";
+import { SkillsService } from "./skills";
 import { loadedCatalogues, TranslationsService } from "./translations";
 
 export type { ServiceDeps };
@@ -52,6 +53,7 @@ export function services(deps: ServiceDeps) {
     deps.viewer,
     (message) => statusWarning("mcp", message),
   );
+  const skills = new SkillsService(appMongo, deps.viewer);
   const { personas, nicknames } = personasSide(deps, {
     members,
     teamDefaults,
@@ -59,6 +61,7 @@ export function services(deps: ServiceDeps) {
     modelCatalogue,
     projects,
     mcpServers,
+    skills,
   });
   const budgets = budgetsSide(deps, members);
   const writers = { modelCatalogue, teamDefaults, budgets, personas };
@@ -82,6 +85,7 @@ export function services(deps: ServiceDeps) {
     memory,
     mcpServers,
     projects,
+    skills,
   );
   // The artifacts' reads need the member's conversations, which the chat side
   // built with the artifacts' run service: two services, one collection.
@@ -109,6 +113,7 @@ export function services(deps: ServiceDeps) {
     drafts,
     nicknames,
     memory,
+    skills,
     profiles: social.profiles,
     friends: social.friends,
     blocks: social.blocks,

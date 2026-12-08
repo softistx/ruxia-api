@@ -1,0 +1,7 @@
+{
+  "personas.errors.too-many-skills": "Cet assistant porte déjà {max, plural, one {# compétence} other {# compétences}}, le maximum possible. Détachez-en une pour en attacher une autre.",
+  "skills.errors.minor-content": "Une compétence ne peut pas associer un contenu sexuel à un mineur.",
+  "skills.errors.not-found": "Cette compétence n'existe pas, ou vous ne pouvez pas la lire.",
+  "skills.errors.not-owner": "Seul le propriétaire d'une compétence peut la modifier ou la supprimer.",
+  "skills.errors.version-conflict": "Cette compétence a été modifiée entre-temps : rechargez-la et réessayez."
+}

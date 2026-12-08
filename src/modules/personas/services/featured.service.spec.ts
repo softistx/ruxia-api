@@ -9,6 +9,7 @@ import { appMongo } from "../../../config/db";
 import { PersonaConversationsService } from "../../conversations";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
+import { SkillsService } from "../../skills";
 import { AvatarsService } from "./avatars.service";
 import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
@@ -47,6 +48,7 @@ async function member(
       avatars,
       projects,
       mcp,
+      new SkillsService(appMongo, viewer),
       viewer,
       async (id) => ({
         id,
@@ -188,6 +190,7 @@ describe("PersonasService: the featured catalogue", () => {
       avatars,
       projectsOf(viewer),
       mcpServiceOf(viewer, noMcpConnector),
+      new SkillsService(appMongo, viewer),
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,
@@ -224,6 +227,7 @@ describe("PersonasService: the featured catalogue", () => {
       avatars,
       projectsOf(viewer),
       mcpServiceOf(viewer, noMcpConnector),
+      new SkillsService(appMongo, viewer),
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,

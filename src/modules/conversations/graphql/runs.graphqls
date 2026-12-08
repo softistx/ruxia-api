@@ -21,6 +21,14 @@ input SendMessageInput {
   on `attachmentIds.<i>`, and nothing is written.
   """
   attachmentIds: [ID!] @constraint(maxItems: 10, maxLength: 64)
+  """
+  Skills to apply to this reply whether or not the assistant carries them (at
+  most 5, each a skill the member may read). They come on top of the attached
+  skills the assistant picks itself. 422 `validation.errors.invalid-input` on
+  `input.skillIds.<i>` with `skills.errors.not-found` for one the member cannot
+  read; nothing is written.
+  """
+  skillIds: [ID!] @constraint(maxItems: 5, maxLength: 64)
 }
 
 """

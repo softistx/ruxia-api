@@ -113,6 +113,10 @@ type Persona {
   tools: PersonaTools!
   "Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects."
   projectIds: [String!]!
+  "Ids of the skills attached to it (at most 10). Empty for anyone but its owner."
+  skillIds: [ID!]!
+  "The attached skills the member may read (a deleted one, or another member's PRIVATE one, is left out). Empty for anyone but its owner."
+  skills: [Skill!]!
   "The voice it speaks with (stored as given, not looked up yet); null for none."
   voiceId: String
   "Who may see it."
