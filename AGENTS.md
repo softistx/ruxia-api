@@ -21,7 +21,7 @@ member owns them, but they never expose content: nothing they read is logged,
 returned or mailed beyond ids and counts. The purge takes each conversation by a
 conditional claim (`purgingAt`) that a restore cannot pass. It also hard-deletes the messages a member deleted past the restore window, in live conversations. The purge never touches
 `spend` (the figures ledger that budgets read).
-The voice module adds one more, the daily `VoiceClipsPurge` (same ticker port): it deletes the clips older than the retention across owners (raw, `voiceClips` only, no viewer), and logs and returns no content. The personas add the daily `PersonaAvatarsPurge` (same ticker port): it removes the `persona-avatars` uploads older than 24 h that no persona, conversation snapshot or member carries (the record claimed first, then its files; raw, no viewer, no content). The projects add two more system jobs, started from `server.ts` only: the
+The voice module adds one more, the daily `VoiceClipsPurge` (same ticker port): it deletes the clips older than the retention across owners (raw, `voiceClips` only, no viewer), and logs and returns no content. The personas add the daily `PersonaAvatarsPurge` (same ticker port): it removes the `persona-avatars` uploads older than 24 h that no persona, conversation snapshot or member carries (the record claimed first, then its files; raw, no viewer, no content). The studio adds the daily `StudioDraftsPurge` (same ticker port): it deletes the AI drafts last changed more than 30 days ago across owners (raw, `studioDrafts` only, no viewer), and logs and returns no content. The projects add two more system jobs, started from `server.ts` only: the
 `IndexingWorker` (the `indexing` queue of `@softistx/redis`, or `localQueues` in
 this process without `REDIS_URL`) and the daily `ProjectsPurge` (same ticker port
 and `purgingAt` claim as the conversations'). They read and write across owners
@@ -41,7 +41,7 @@ Calls raise two notices through the `NoticePort` (the way the social module does
 `call-incoming` (sensitive, push; `/calls?incoming=<callId>`) and `call-missed` (`/calls`);
 `startCall` is counted by `Throttle.callStarts` (10 a minute, fails open).
 
-- **Single-item deletes**: `deleteGeneration(id)` and `deleteGenerationTemplate(id)` answer the id of the one generation or template a member soft-deletes from their own history or list (a per-item action; no restore). `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
+- **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack
   skills: soft delete with a 30-day restore, one item at a time, the UI needs the
   entity for its undo). `deleteAttachment(id)` is single-item too: it is the UI's

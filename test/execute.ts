@@ -39,6 +39,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         viewer,
         throttle: unthrottled,
         clientIp: undefined,
+        superAdmins: (id) => (id === viewer?.id ? viewer.superAdmin : true),
         statuses: noStatuses,
         adapters: fakeAdapters(),
         webSearch: noWebSearch,

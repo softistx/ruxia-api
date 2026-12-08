@@ -99,7 +99,10 @@ describe("render", () => {
     expect(
       await titleOf(call("call-incoming", "AUDIO"), ctx("push", false)),
     ).toBe("Appel entrant");
-    const missed = await render(call("call-missed", "AUDIO"), ctx("inApp", true));
+    const missed = await render(
+      call("call-missed", "AUDIO"),
+      ctx("inApp", true),
+    );
     expect(missed).toMatchObject({
       title: "Appel audio manqué de Ada",
       href: "/calls",

@@ -21,7 +21,6 @@ export {
   proposedActions,
   spend,
 } from "./conversations/models";
-export { generations, generationTemplates } from "./generations/models";
 export { mcpServers } from "./mcp-servers/mcp-servers.model";
 export { members } from "./members/members.model";
 export { memoryItems } from "./memory/memory.model";
@@ -33,6 +32,7 @@ export {
   personas,
 } from "./personas/models";
 export { chunks, projectDocuments, projects } from "./projects/models";
+export { skills } from "./skills/skills.model";
 export {
   aiSettings,
   blocks,
@@ -53,6 +53,8 @@ export {
   reports,
   scheduledMessages,
 } from "./social/models";
+export { studioDrafts } from "./studio/studio.model";
+export { messageTemplates } from "./templates/templates.model";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";
 export { voiceSessions } from "./voice/voice.sessions.model";

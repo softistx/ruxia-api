@@ -36,7 +36,7 @@ const filtered = {
   provider: "anthropic",
   unfiltered: false,
 } as unknown as ModelDocument;
-const viewer = { id: "u1", locale: "en" } as Viewer;
+const viewer = { id: "u1", locale: "en", superAdmin: true } as Viewer;
 
 function setup(
   script: Parameters<typeof fakeModel>[0],
@@ -47,6 +47,7 @@ function setup(
     openable?: () => Promise<void>;
     persona?: Partial<PersonaDocument>;
     play?: boolean;
+    superAdmin?: boolean;
   } = {},
 ) {
   const model = fakeModel(script);
@@ -86,7 +87,7 @@ function setup(
         ...options.persona,
       }) as PersonaDocument,
     options.play ?? false,
-    viewer,
+    { ...viewer, superAdmin: options.superAdmin ?? true } as Viewer,
     (message) => warnings.push(message),
   );
   return { service, model, spent, stopped, warnings };
@@ -273,5 +274,17 @@ describe("DraftsService", () => {
     expect(request?.temperature).toBe(0.3);
     expect(JSON.stringify(request?.messages)).toContain("Old");
     expect(JSON.stringify(request?.messages)).toContain("warmer");
+  });
+});
+
+test("a companion or mature draft is not found for anyone but a super admin", async () => {
+  const run = setup([], { superAdmin: false });
+  await expect(run.service.generate(asked)).rejects.toMatchObject({
+    extensions: { code: "personas.errors.not-found" },
+  });
+  await expect(
+    run.service.generate({ ...asked, type: "assistant", mature: true }),
+  ).rejects.toMatchObject({
+    extensions: { code: "personas.errors.not-found" },
   });
 });

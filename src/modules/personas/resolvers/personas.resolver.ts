@@ -1,5 +1,9 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireAdmin, requireMember } from "../../../auth/guards";
+import {
+  requireAdmin,
+  requireMember,
+  requireSuperAdmin,
+} from "../../../auth/guards";
 import type { Draft } from "../personas.draft.rules";
 import { heatOf } from "../personas.heat.rules";
 import { expandMacros, taglineOf } from "../personas.prompt";
@@ -92,23 +96,23 @@ export const personas: Resolvers = {
       return ctx.services.personas.setNickname(personaId, nickname);
     },
     addPersonaGalleryItems: (_, { personaId, items }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.personas.gallery.add(personaId, items);
     },
     reorderPersonaGallery: (_, { personaId, ids }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.personas.gallery.reorder(personaId, ids);
     },
     updatePersonaGalleryItem: (_, { personaId, itemId, input }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.personas.gallery.update(personaId, itemId, input);
     },
     removePersonaGalleryItem: (_, { personaId, itemId }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.personas.gallery.remove(personaId, itemId);
     },
     setPersonaMediaRole: (_, { personaId, role, itemId }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.personas.gallery.setRole(personaId, role, itemId);
     },
     setPersonaFeatured: (_, { id, featured }, ctx) => {
@@ -183,6 +187,12 @@ export const personas: Resolvers = {
     // none.
     projectIds: (persona, _, ctx) =>
       persona.ownerId === ctx.viewer?.id ? persona.projectIds : [],
+    skillIds: (persona, _, ctx) =>
+      persona.ownerId === ctx.viewer?.id ? persona.skillIds : [],
+    skills: (persona, _, ctx) =>
+      persona.ownerId === ctx.viewer?.id
+        ? ctx.services.personas.attachedSkills(persona)
+        : [],
     tools: (persona, _, ctx) =>
       persona.ownerId === ctx.viewer?.id
         ? persona.tools

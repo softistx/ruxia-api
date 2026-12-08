@@ -16,3 +16,21 @@ export const isRole = (value: unknown): value is Role =>
 // The only place that asks whether a role is the administrator's; every other
 // file goes through `requireAdmin` (src/auth/guards.ts).
 export const isAdmin = (role: Role | null) => role === "admin";
+
+// The only place that asks whether a viewer is a super admin: one of the Clavix
+// subjects of `SUPER_ADMIN_SUBS` (src/config/env.ts), read when the viewer is
+// built. Distinct from the tenant `admin` role. Companions and the 18+ layer
+// are theirs alone; every other file goes through `requireSuperAdmin`
+// (src/auth/guards.ts).
+export const isSuperAdmin = <V extends { superAdmin: boolean }>(
+  viewer: V | null | undefined,
+): viewer is V => viewer?.superAdmin === true;
+
+// Whether a Clavix subject is a super admin: `SUPER_ADMIN_SUBS` at run time, a
+// spec's own rule in a spec.
+export type SuperAdmins = (sub: string) => boolean;
+
+export const superAdminsOf =
+  (subs: ReadonlySet<string>): SuperAdmins =>
+  (sub) =>
+    subs.has(sub);

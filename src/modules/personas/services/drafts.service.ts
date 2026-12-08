@@ -1,4 +1,5 @@
 import { addUsage, emptyUsage, generate, type Usage } from "@softistx/ai-core";
+import { isSuperAdmin } from "../../../auth/access";
 import type { Viewer } from "../../../auth/viewer";
 import type { DraftLimit } from "../../../limits/ports";
 import { invalid } from "../../../shared/errors";
@@ -25,7 +26,7 @@ import {
   type LooseDraft,
   parseDraft,
 } from "../personas.draft.rules";
-import { draftFailed, limitedDraft } from "../personas.errors";
+import { draftFailed, limitedDraft, notFound } from "../personas.errors";
 import { generatorFor } from "../personas.generator";
 import type {
   DraftBudget,
@@ -97,6 +98,13 @@ export class DraftsService {
   // A new draft from the member's description, or a refinement of the previous
   // draft with an instruction.
   async generate(input: GenerateDraftInput): Promise<Draft> {
+    // A companion draft, a mature one, is the super admin's alone.
+    if (
+      !isSuperAdmin(this.viewer) &&
+      (input.type === "companion" || input.mature)
+    ) {
+      throw notFound();
+    }
     await limitedDraft(this.drafts(this.actor.id));
     const prompt = input.prompt.trim();
     const instruction = input.instruction?.trim() ?? "";

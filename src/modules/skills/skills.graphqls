@@ -1,0 +1,141 @@
+"Who may see a skill."
+enum SkillVisibility {
+  "Only its owner."
+  PRIVATE
+  "Every member reads and applies it; only its owner changes it."
+  TEAM
+}
+
+"Which skills a list shows."
+enum SkillScope {
+  "The member's own."
+  MINE
+  "The TEAM ones, the member's own included."
+  TEAM
+  "Both: the member's own and the TEAM ones."
+  ALL
+}
+
+"A reference file of a skill: plain text read with its instructions (text only for now)."
+type SkillFile {
+  "Its name, up to 80 characters."
+  name: String!
+  "Its text, up to 20000 characters."
+  text: String!
+}
+
+"""
+A skill: a way of working an assistant applies when the member's message
+matches `description`, or when the member forces it on a message. It has no
+tools of its own: the assistant's tools apply. A skill that is not readable by
+the member sending (another member's PRIVATE one, a deleted one) is skipped.
+"""
+type Skill {
+  "The skill's id."
+  id: ID!
+  "Its name, up to 80 characters."
+  name: String!
+  "When to use it, up to 500 characters: what the automatic choice reads."
+  description: String!
+  "What the assistant follows when it applies, up to 8000 characters."
+  instructions: String!
+  "Reference files (at most 5, text only), read with the instructions."
+  files: [SkillFile!]!
+  "Who may see it."
+  visibility: SkillVisibility!
+  "Whether the signed-in member owns it (only the owner changes it)."
+  mine: Boolean!
+  "Its version: send it back with `updateSkill`."
+  version: Int!
+  "When it was created."
+  createdAt: DateTime!
+  "When it last changed."
+  updatedAt: DateTime!
+}
+
+"A skill an assistant's reply applied."
+type SkillUse {
+  "The skill's id."
+  skillId: ID!
+  "Its name when it was applied."
+  name: String!
+  "True when the member forced it on the message, false when it was chosen from the assistant's attached skills."
+  forced: Boolean!
+}
+
+"A reference file of a skill."
+input SkillFileInput {
+  "Its name, up to 80 characters."
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  "Its text, up to 20000 characters."
+  text: String! @constraint(minLength: 1, maxLength: 20000)
+}
+
+"What a new skill holds."
+input CreateSkillInput {
+  "Its name."
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  "When to use it."
+  description: String! @constraint(minLength: 1, maxLength: 500)
+  "What the assistant follows."
+  instructions: String! @constraint(minLength: 1, maxLength: 8000)
+  "Reference files, at most 5."
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  "Who may see it; PRIVATE by default."
+  visibility: SkillVisibility = PRIVATE
+}
+
+"What a skill update changes: only the fields given."
+input UpdateSkillInput {
+  "The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version."
+  version: Int
+  name: String @constraint(minLength: 1, maxLength: 80)
+  description: String @constraint(minLength: 1, maxLength: 500)
+  instructions: String @constraint(minLength: 1, maxLength: 8000)
+  "Replaces the reference files, at most 5."
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  visibility: SkillVisibility
+}
+
+extend type Query {
+  "The skills the member may read, most recently changed first, at most 200."
+  skills("Which skills; ALL by default." scope: SkillScope = ALL): [Skill!]!
+
+  "One skill the member may read. 404 `skills.errors.not-found` for anything else, another member's PRIVATE one included."
+  skill("The skill's id." id: ID! @constraint(maxLength: 64)): Skill!
+}
+
+extend type Mutation {
+  "Creates a skill owned by the member. 422 `skills.errors.minor-content` for a text that pairs sexual content with a minor."
+  createSkill("The skill." input: CreateSkillInput!): Skill!
+
+  "Changes the member's own skill. 403 `skills.errors.not-owner` for a team one of someone else, 409 `skills.errors.version-conflict` when it changed since."
+  updateSkill(
+    "The skill's id."
+    id: ID! @constraint(maxLength: 64)
+    "What changes."
+    input: UpdateSkillInput!
+  ): Skill!
+
+  "Deletes the member's own skill (soft); answers its id. Assistants that name it skip it."
+  deleteSkill("The skill's id." id: ID! @constraint(maxLength: 64)): ID!
+
+  """
+  Attaches a skill the member may read to one of their own assistants (at most
+  10; attaching twice does nothing). 409 `personas.errors.too-many-skills`.
+  """
+  attachSkill(
+    "The assistant."
+    personaId: ID! @constraint(maxLength: 64)
+    "The skill."
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
+
+  "Detaches a skill from one of the member's own assistants."
+  detachSkill(
+    "The assistant."
+    personaId: ID! @constraint(maxLength: 64)
+    "The skill."
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
+}

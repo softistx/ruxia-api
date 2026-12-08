@@ -60,6 +60,7 @@ import {
   SocialSweep,
 } from "./modules/social";
 import { MessageIndex } from "./modules/social/search.index";
+import { STUDIO_PURGE_INTERVAL_MS, StudioDraftsPurge } from "./modules/studio";
 import { bootCatalogues } from "./modules/translations";
 import {
   clipsOf,
@@ -249,6 +250,8 @@ const socialSweep = new SocialSweep({
       },
       undefined,
       null,
+      null,
+      env.SUPER_ADMIN_SUBS.has(member._id),
     );
     return app.servicesOf(viewer, new Request(env.UI_ORIGIN), undefined)
       .scheduled;
@@ -272,11 +275,21 @@ const avatarsPurge = new PersonaAvatarsPurge({
   log: (message) => console.warn(message),
 });
 avatarsPurge.start();
+// The daily purge of the studio drafts nobody changed for 30 days.
+const studioPurge = new StudioDraftsPurge({
+  mongo: appMongo,
+  ticker: intervalTicker,
+  now: () => new Date(),
+  intervalMs: STUDIO_PURGE_INTERVAL_MS,
+  log: (message) => console.warn(message),
+});
+studioPurge.start();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     voicePurge.stop();
     socialSweep.stop();
     avatarsPurge.stop();
+    studioPurge.stop();
     projectsPurge.stop();
     void indexing.stop();
   });

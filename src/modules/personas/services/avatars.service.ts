@@ -37,6 +37,13 @@ export class AvatarsService implements AvatarClaims {
   // only once the viewer confirmed being 18 or older, the team allows them and
   // the request is not "mode Play".
   async mayRead(viewerId: string, key: string, play: boolean) {
+    // A companion's files (mature or not) are the super admin's alone.
+    if (
+      !this.maturity.companionsOpen(viewerId) &&
+      (await this.carriedByCompanion(key))
+    ) {
+      return false;
+    }
     if (await this.carriedByMature(key)) {
       const matureOpen =
         !play &&
@@ -100,6 +107,22 @@ export class AvatarsService implements AvatarClaims {
       .flatMap((g) => g.personas.map((p) => p.personaId))
       .filter((id) => ObjectId.isValid(id))
       .map((id) => new ObjectId(id));
+  }
+
+  // Whether a companion persona carries the file (deleted or not).
+  private carriedByCompanion(key: string) {
+    return this.mongo.db.personas.exists(
+      {
+        type: "companion",
+        $or: [
+          { avatarKey: key },
+          { coverKey: key },
+          { chatBackgroundKey: key },
+          { "gallery.key": key },
+        ],
+      },
+      { withDeleted: true },
+    );
   }
 
   // Whether a mature persona carries the file (deleted or not).

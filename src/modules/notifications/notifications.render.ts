@@ -143,7 +143,8 @@ export const createRender =
           ? shownName
           : null;
     const href = hrefOf(notice.type, notice.ref);
-    const kind: CallKindWord = notice.data["kind"] === "VIDEO" ? "VIDEO" : "AUDIO";
+    const kind: CallKindWord =
+      notice.data["kind"] === "VIDEO" ? "VIDEO" : "AUDIO";
     const shown = context.channel === "inApp" || context.preview;
     if (
       !shown &&

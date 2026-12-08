@@ -100,11 +100,15 @@ export function socialSide(
     ...directPorts,
     names: ports.names,
     limit: ports.limit,
+    // Who may enter an 18+ space: a super admin who confirmed being an adult.
     adults: async (ids: readonly string[]) =>
       new Set(
         (
           await appMongo.db.members.findMany({
-            filter: { _id: { $in: [...ids] }, adultConfirmedAt: { $ne: null } },
+            filter: {
+              _id: { $in: ids.filter(deps.superAdmins) },
+              adultConfirmedAt: { $ne: null },
+            },
           })
         ).map((m) => m._id),
       ),

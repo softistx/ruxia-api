@@ -813,15 +813,6 @@ input ConversationFilter {
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
-"""What `createGenerationTemplate` keeps."""
-input CreateGenerationTemplateInput {
-  kind: GenerationKind = TEXT
-  """Its name."""
-  label: String! @constraint(minLength: 1, maxLength: 80)
-  """The text it prefills a request with."""
-  prompt: String! @constraint(minLength: 1, maxLength: 2000)
-}
-
 """A server to register."""
 input CreateMcpServerInput {
   """
@@ -842,6 +833,16 @@ input CreateMcpServerInput {
   The Streamable HTTP address: https, a public host, no user name or password.
   """
   url: String! @constraint(minLength: 1, maxLength: 2000)
+}
+
+"""What a new message template holds."""
+input CreateMessageTemplateInput {
+  """Its text with `{variable}` placeholders."""
+  body: String! @constraint(minLength: 1, maxLength: 8000)
+  """Its name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Who may see it; PRIVATE by default."""
+  visibility: MessageTemplateVisibility = PRIVATE
 }
 
 """The persona to create. The owner is the signed-in member."""
@@ -898,6 +899,20 @@ input CreateProjectInput {
   instructions: String @constraint(maxLength: 4100)
   """Its name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
+}
+
+"""What a new skill holds."""
+input CreateSkillInput {
+  """When to use it."""
+  description: String! @constraint(minLength: 1, maxLength: 500)
+  """Reference files, at most 5."""
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  """What the assistant follows."""
+  instructions: String! @constraint(minLength: 1, maxLength: 8000)
+  """Its name."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Who may see it; PRIVATE by default."""
+  visibility: SkillVisibility = PRIVATE
 }
 
 """
@@ -1246,138 +1261,6 @@ input GeneratePersonaDraftInput {
   prompt: String! @constraint(minLength: 1, maxLength: 4000)
   """What the persona is for."""
   type: PersonaType!
-}
-
-"""What `generateText` writes."""
-input GenerateTextInput {
-  """How closely the text follows the request; BALANCED by default."""
-  creativity: DraftCreativity = BALANCED
-  """What to write; told from the template, else from the request's words."""
-  kind: GenerationKind
-  """
-  Whether it is adult content: needs what a mature persona needs. The persona's own flag when absent, else false.
-  """
-  mature: Boolean
-  """The model to write with; the administrators' generator when absent."""
-  modelId: String @constraint(maxLength: 200)
-  """A persona the member may read: its profile feeds the writing."""
-  personaId: ID @constraint(maxLength: 64)
-  """What the member asks for, in their own words."""
-  request: String! @constraint(minLength: 1, maxLength: 4000)
-  """A template the request starts from: its kind is used."""
-  templateId: ID @constraint(maxLength: 64)
-}
-
-"""
-A request the member made to the studio, with every text written for it.
-Owned by one member: another member's is 404 `generations.errors.not-found`.
-"""
-type Generation {
-  createdAt: DateTime!
-  creativity: DraftCreativity!
-  id: ID!
-  kind: GenerationKind!
-  """Whether it was written as adult content."""
-  mature: Boolean!
-  """The model that wrote it, as the catalogue names it."""
-  modelId: String!
-  """
-  The persona whose profile the text was written with, when there was one.
-  """
-  personaId: ID
-  """What the member asked for."""
-  request: String!
-  """The template the request started from, when there was one."""
-  templateId: ID
-  """A short name, the request's first line until the member renames it."""
-  title: String!
-  """When it last changed: a version added, or a rename."""
-  updatedAt: DateTime!
-  """Every text written, oldest first; the last one is the current."""
-  versions: [GenerationVersion!]!
-}
-
-"""A persona field a generated text can be applied to."""
-enum GenerationApplyField {
-  DESCRIPTION
-  GREETING
-  SCENARIO
-  TAGLINE
-}
-
-"""A page of generations."""
-type GenerationConnection {
-  """The generations of the page."""
-  edges: [GenerationEdge!]!
-  """Where the page stands."""
-  pageInfo: PageInfo!
-  """How many generations match, in all."""
-  totalCount: Int!
-}
-
-"""One generation of a page."""
-type GenerationEdge {
-  """The generation."""
-  node: Generation!
-}
-
-"""What a generation is."""
-enum GenerationKind {
-  """
-  A prompt for an image generator, written in English; the version's `translation` reads it in the member's language. Copy only: it is never applied to a persona.
-  """
-  IMAGE_PROMPT
-  """A free text (a bio, a scenario, a story)."""
-  TEXT
-}
-
-"""A starting point for a request: a label and the text that prefills it."""
-type GenerationTemplate {
-  createdAt: DateTime!
-  id: ID!
-  """What the template is for."""
-  kind: GenerationKind!
-  """
-  Its name, in the member's language (a provided template is translated).
-  """
-  label: String!
-  """The starting text, in the member's language."""
-  prompt: String!
-  """
-  True for a template the studio provides; false for the member's own, which only they may delete.
-  """
-  provided: Boolean!
-}
-
-"""What writing one version consumed."""
-type GenerationUsage {
-  """Input tokens read from the cache."""
-  cacheReadTokens: Int!
-  """Input tokens written to the cache."""
-  cacheWriteTokens: Int!
-  """All input tokens, the cached ones included."""
-  inputTokens: Int!
-  outputTokens: Int!
-  """Web searches the model made."""
-  webSearches: Int!
-}
-
-"""One text the studio wrote for a generation."""
-type GenerationVersion {
-  """When it was written."""
-  createdAt: DateTime!
-  """Its place in `Generation.versions`, from 0 (the first one written)."""
-  index: Int!
-  """
-  What the member asked a refinement to change; null for the first text and a regeneration.
-  """
-  instruction: String
-  """The text."""
-  text: String!
-  """An image prompt's reading in the member's language; null for a text."""
-  translation: String
-  """What writing it consumed: it counted as one message."""
-  usage: GenerationUsage!
 }
 
 """How long a ghost mode lasts."""
@@ -1972,6 +1855,10 @@ type Message {
   """Where it stands among the messages that follow the same parent."""
   siblings: Siblings!
   """
+  The skills this reply applied, chosen from the assistant's attached skills or forced on the message; empty for a member's message.
+  """
+  skillsUsed: [SkillUse!]!
+  """
   Whether the client plays it aloud: true on a companion's reply to a message
   that carried a voice message (voice answers voice), read at
   `GET /speech/<message id>`. False on every other message.
@@ -2091,6 +1978,51 @@ enum MessageStatus {
   STOPPED
   """The answer is being written: its parts so far are partial."""
   STREAMING
+}
+
+"""
+A message template: a named text whose `{variable}` placeholders a member
+fills in before sending. A variable name starts with a letter or an underscore,
+then letters, digits, underscores or hyphens (at most 40 characters); any
+other braces are plain text.
+"""
+type MessageTemplate {
+  """Its text with `{variable}` placeholders, up to 8000 characters."""
+  body: String!
+  """When it was created."""
+  createdAt: DateTime!
+  """The template's id."""
+  id: ID!
+  """Whether the signed-in member owns it (only the owner changes it)."""
+  mine: Boolean!
+  """Its name, up to 80 characters."""
+  name: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """The distinct variable names of the body, in order of first appearance."""
+  variables: [String!]!
+  """Its version: send it back with `updateMessageTemplate`."""
+  version: Int!
+  """Who may see it."""
+  visibility: MessageTemplateVisibility!
+}
+
+"""Which message templates a list shows."""
+enum MessageTemplateScope {
+  """Both: the member's own and the TEAM ones."""
+  ALL
+  """The member's own."""
+  MINE
+  """The TEAM ones, the member's own included."""
+  TEAM
+}
+
+"""Who may see a message template."""
+enum MessageTemplateVisibility {
+  """Only its owner."""
+  PRIVATE
+  """Every member reads and fills it; only its owner changes it."""
+  TEAM
 }
 
 """A piece of plain text of a message."""
@@ -2388,14 +2320,15 @@ type Mutation {
   """
   answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
   """
-  Sets a persona field to the text of one version: the persona is the
-  generation's, or `personaId`. The persona's own rules hold: 404
-  `personas.errors.not-found`, 403 `personas.errors.not-owner` for a team
-  persona, 422 `personas.errors.minor-content`. A text too long for the field
-  is `validation.errors.too-long` on `field`; an image prompt is refused. 404
-  `generations.errors.version-not-found` on `versionIndex`. Answers the persona.
+  Attaches a skill the member may read to one of their own assistants (at most
+  10; attaching twice does nothing). 409 `personas.errors.too-many-skills`.
   """
-  applyGenerationToPersona(field: GenerationApplyField!, generationId: ID! @constraint(maxLength: 64), personaId: ID @constraint(maxLength: 64), versionIndex: Int! @constraint(min: 0, max: 29)): Persona!
+  attachSkill(
+    """The assistant."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The skill."""
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """
   Blocks a member: the friendship and the pending requests between the two end,
   and neither sees the other's profile or can ask again. Answers their card.
@@ -2507,10 +2440,6 @@ type Mutation {
   """
   createFriendLink: FriendLink!
   """
-  Keeps a template of the member's own (at most fifty): 409 `generations.errors.templates-full`.
-  """
-  createGenerationTemplate(input: CreateGenerationTemplateInput!): GenerationTemplate!
-  """
   Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`.
   """
   createGroup(
@@ -2543,6 +2472,13 @@ type Mutation {
     """The server."""
     input: CreateMcpServerInput!
   ): McpServer!
+  """
+  Creates a message template owned by the member. 422 `templates.errors.minor-content` for a text that pairs sexual content with a minor.
+  """
+  createMessageTemplate(
+    """The template."""
+    input: CreateMessageTemplateInput!
+  ): MessageTemplate!
   """
   Creates a persona owned by the signed-in member. 409
   `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
@@ -2587,6 +2523,27 @@ type Mutation {
     """Its name and instructions."""
     input: CreateProjectInput!
   ): Project!
+  """
+  Creates a skill owned by the member. 422 `skills.errors.minor-content` for a text that pairs sexual content with a minor.
+  """
+  createSkill(
+    """The skill."""
+    input: CreateSkillInput!
+  ): Skill!
+  """
+  Drafts an item of `kind` from a short request with the model, and keeps the
+  draft. 429 `studio.errors.too-many-drafts` past the drafts limit, 503
+  `studio.errors.unavailable` when no model can write, 502
+  `studio.errors.generation-failed` when the model gave nothing usable, 422
+  `studio.errors.minor-content` for a text that pairs sexual content with a
+  minor; the member's budget stop applies.
+  """
+  createStudioDraft(
+    """What the member wants, in their words."""
+    brief: String! @constraint(minLength: 1, maxLength: 2000)
+    """What to draft."""
+    kind: StudioDraftKind!
+  ): StudioDraft!
   """
   Decides an open report (administrators); the reporter gets a notice. 409 `social.errors.invalid-decision` for a decision the report does not allow or one already decided.
   """
@@ -2638,12 +2595,6 @@ type Mutation {
     """The message's id."""
     id: ID! @constraint(maxLength: 40)
   ): DirectMessage!
-  """Deletes a generation from the history (softly). Answers its id."""
-  deleteGeneration(id: ID! @constraint(maxLength: 64)): ID!
-  """
-  Deletes a template of the member's own; a provided one is 404 `generations.errors.template-not-found`. Answers its id.
-  """
-  deleteGenerationTemplate(id: ID! @constraint(maxLength: 64)): ID!
   """
   Deletes the member's own message, or one of an invited persona the member invited.
   """
@@ -2676,6 +2627,11 @@ type Mutation {
     """The message's id."""
     messageId: ID! @constraint(maxLength: 64)
   ): Message!
+  """Deletes the member's own template (soft); answers its id."""
+  deleteMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
   """
   Deletes the member's own persona (and unfeatures it): it leaves every list, and the conversations
   held with it stay readable. Answers its id. 404 `personas.errors.not-found`,
@@ -2702,6 +2658,25 @@ type Mutation {
     """The document's id."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
+  """
+  Deletes the member's own skill (soft); answers its id. Assistants that name it skip it.
+  """
+  deleteSkill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """Removes the member's draft; answers its id."""
+  deleteStudioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """Detaches a skill from one of the member's own assistants."""
+  detachSkill(
+    """The assistant."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The skill."""
+    skillId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """
   Disables a member: it is signed out and cannot sign in. The last active
   administrator cannot be disabled: 409 `members.errors.last-admin`.
@@ -2803,20 +2778,6 @@ type Mutation {
     """What to write."""
     input: GeneratePersonaDraftInput!
   ): PersonaDraft!
-  """
-  Writes a text from a request and saves it as a generation. One model call,
-  counted as one message in the member's usage, cost and budget, and limited
-  per hour with the persona drafts: 429 `personas.errors.too-many-drafts`. An
-  adult text needs what a mature persona needs: 403
-  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`,
-  403 `personas.errors.mature-play-mode`, 409 `personas.errors.mature-model-filtered`.
-  422 `personas.errors.minor-content` when a text pairs sexual content with a
-  minor. 404 `personas.errors.not-found` for a persona the member may not
-  read, 404 `generations.errors.template-not-found`. 503
-  `personas.errors.draft-unavailable` when no model can write it, 502
-  `personas.errors.draft-failed` when the model gave nothing usable.
-  """
-  generateText(input: GenerateTextInput!): Generation!
   """
   Writes an improved draft of the member's own persona, from its current
   fields and `instruction`. The persona is not changed: the member applies the
@@ -3045,16 +3006,6 @@ type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): DirectMessage!
   """
-  Rewrites the latest version following an instruction and adds the result as a
-  new version. Counts as one message, with the same refusals as `regenerateText`.
-  """
-  refineText(
-    creativity: DraftCreativity
-    id: ID! @constraint(maxLength: 64)
-    """What to change."""
-    instruction: String! @constraint(minLength: 1, maxLength: 2000)
-  ): Generation!
-  """
   Writes a new reply to the same member's message, as a new run and a new
   branch. `modelId` becomes the conversation's model. 404
   `conversations.errors.message-not-found`; 409
@@ -3069,15 +3020,19 @@ type Mutation {
     modelId: String @constraint(minLength: 1, maxLength: 200)
   ): SendMessagePayload!
   """
-  Writes the same request again and adds the text as a new version. Counts as
-  one message, with the same refusals as `generateText`, and 409
-  `generations.errors.versions-full` past thirty versions.
+  Writes the draft again with the model: every text, or only `field` (the
+  others stay as the member left them). `instruction` says what to change.
+  Same refusals as `createStudioDraft`; a `field` the kind does not have is
+  `validation.errors.invalid` on `field`.
   """
-  regenerateText(
-    """Another closeness for this version and the next ones."""
-    creativity: DraftCreativity
+  regenerateStudioDraft(
+    """The one text to rewrite; every text when left out."""
+    field: StudioDraftField
+    """The draft's id."""
     id: ID! @constraint(maxLength: 64)
-  ): Generation!
+    """What to change."""
+    instruction: String @constraint(maxLength: 1000)
+  ): StudioDraft!
   """
   Indexes a FAILED (or never started) document again and answers it PENDING. A
   PDF cannot be retried: 409 `projects.errors.document-not-retryable`, also for
@@ -3141,8 +3096,20 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
-  """Renames a generation (at most 120 characters)."""
-  renameGeneration(id: ID! @constraint(maxLength: 64), title: String! @constraint(minLength: 1, maxLength: 120)): Generation!
+  """
+  Fills a readable template: answers its body with each `{variable}` replaced
+  by its value (in one pass: a value holding `{x}` is not expanded again).
+  Every variable needs a value: a missing one is refused as
+  `validation.errors.invalid-input` with `validation.errors.required` on
+  `values.<name>`, a name given twice with `validation.errors.invalid` on
+  `values.<i>.name`. A value naming no variable is ignored. Nothing is stored.
+  """
+  renderMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+    """One value per variable."""
+    values: [RenderValueInput!]! @constraint(maxItems: 100)
+  ): String!
   """
   Puts the featured personas in this order: `ids` first, then the featured ones
   it leaves out, in their order. Administrators only: 403
@@ -3314,6 +3281,16 @@ type Mutation {
     """The tone to rewrite it in."""
     tone: RewriteTone!
   ): String!
+  """
+  Creates the real assistant, skill or message template from the draft, then
+  removes the draft; answers what was created. A required text left blank is
+  `validation.errors.required` on `fields.<name>`; the item's own refusals
+  apply (an assistant needs an enabled model: the administrators' default).
+  """
+  saveStudioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): StudioSaved!
   """
   Schedules a text message, between 1 minute and 30 days ahead, 50 waiting at most. 422 `social.errors.invalid-schedule`, 409 `social.errors.schedule-full`.
   """
@@ -3886,6 +3863,15 @@ type Mutation {
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
   """
+  Changes the member's own template. 403 `templates.errors.not-owner` for a team one of someone else, 409 `templates.errors.version-conflict` when it changed since.
+  """
+  updateMessageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateMessageTemplateInput!
+  ): MessageTemplate!
+  """
   Changes the generation settings of an Ollama model (a no-op when nothing
   changes). Each value keeps its bounds: temperature 0 to 2, `topP` and `minP`
   0 to 1, `repeatPenalty` 1 to 1.5, `repeatLastN` a whole number 0 to 512,
@@ -3964,6 +3950,24 @@ type Mutation {
     """What to change."""
     input: UpdateProjectInput!
   ): Project!
+  """
+  Changes the member's own skill. 403 `skills.errors.not-owner` for a team one of someone else, 409 `skills.errors.version-conflict` when it changed since.
+  """
+  updateSkill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateSkillInput!
+  ): Skill!
+  """
+  Edits the member's draft by hand. 409 `studio.errors.version-conflict` when it changed since.
+  """
+  updateStudioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateStudioDraftInput!
+  ): StudioDraft!
   """
   Sets the viewer's vote (an empty list withdraws it). 409 `social.errors.poll-closed`, 422 `social.errors.invalid-poll`.
   """
@@ -4238,6 +4242,14 @@ type Persona {
   system prompt carries it as a section of its own, apart from the description.
   """
   scenario: String!
+  """
+  Ids of the skills attached to it (at most 10). Empty for anyone but its owner.
+  """
+  skillIds: [ID!]!
+  """
+  The attached skills the member may read (a deleted one, or another member's PRIVATE one, is left out). Empty for anyone but its owner.
+  """
+  skills: [Skill!]!
   """
   One line that says who it is: its own tagline, else the first sentence of its
   description (at most 120 characters), macros replaced.
@@ -4959,22 +4971,6 @@ type Query {
   What the member sees of their friends' presence: only those who show it while the member does too.
   """
   friendsPresence: [FriendPresence!]!
-  """
-  One of the member's generations: 404 `generations.errors.not-found` for anything else.
-  """
-  generation(id: ID! @constraint(maxLength: 64)): Generation!
-  """The provided templates, then the member's own, in their language."""
-  generationTemplates: [GenerationTemplate!]!
-  """
-  The member's generations, most recently changed first; `search` keeps those whose title or request contains the text, ignoring case.
-  """
-  generations(
-    """The `endCursor` of the page before."""
-    after: String @constraint(maxLength: 500)
-    """Page size, 1 to 100."""
-    first: Int = 20 @constraint(min: 1, max: 100)
-    search: String @constraint(maxLength: 80)
-  ): GenerationConnection!
   """One group. 404 `social.errors.not-found` for one the viewer is not in."""
   group(
     """The group's id."""
@@ -5087,6 +5083,24 @@ type Query {
     personaId: ID!
   ): [MemoryItem!]!
   """
+  One message template the member may read. 404 `templates.errors.not-found` for anything else, another member's PRIVATE one included.
+  """
+  messageTemplate(
+    """The template's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): MessageTemplate!
+  """
+  The message templates the member may read, most recently changed first, at
+  most 200. `search` keeps those whose name or body holds the text (case
+  ignored).
+  """
+  messageTemplates(
+    """Which templates; ALL by default."""
+    scope: MessageTemplateScope = ALL
+    """Text to find in the name or the body."""
+    search: String @constraint(maxLength: 100)
+  ): [MessageTemplate!]!
+  """
   The models, Claude first, then by name. Members see the enabled ones;
   `includeDisabled: true` also lists the disabled and is for administrators
   only: 403 `auth.errors.forbidden`.
@@ -5195,6 +5209,34 @@ type Query {
     """What to look for, up to 100 characters."""
     query: String! @constraint(maxLength: 100)
   ): SearchResult!
+  """
+  One skill the member may read. 404 `skills.errors.not-found` for anything else, another member's PRIVATE one included.
+  """
+  skill(
+    """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): Skill!
+  """
+  The skills the member may read, most recently changed first, at most 200.
+  """
+  skills(
+    """Which skills; ALL by default."""
+    scope: SkillScope = ALL
+  ): [Skill!]!
+  """
+  One of the member's drafts. 404 `studio.errors.not-found` for anything else, another member's included.
+  """
+  studioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): StudioDraft!
+  """
+  The member's drafts, most recently changed first, at most 200; one kind only when `kind` is given.
+  """
+  studioDrafts(
+    """Only this kind."""
+    kind: StudioDraftKind
+  ): [StudioDraft!]!
   """A free pseudo made from the member's name."""
   suggestedHandle: String!
   """
@@ -5288,6 +5330,14 @@ enum RelationshipStage {
   Rencontre: polite to friendly and curious, at most a light compliment, no physical intimacy.
   """
   MEETING
+}
+
+"""The value of one variable of a template."""
+input RenderValueInput {
+  """The variable's name, as in `MessageTemplate.variables`."""
+  name: String! @constraint(minLength: 1, maxLength: 40)
+  """Its value, up to 8000 characters; may be empty."""
+  value: String! @constraint(maxLength: 8000)
 }
 
 """How long a persona's replies are."""
@@ -5525,6 +5575,14 @@ input SendMessageInput {
   """
   parentId: ID @constraint(maxLength: 64)
   """
+  Skills to apply to this reply whether or not the assistant carries them (at
+  most 5, each a skill the member may read). They come on top of the attached
+  skills the assistant picks itself. 422 `validation.errors.invalid-input` on
+  `input.skillIds.<i>` with `skills.errors.not-found` for one the member cannot
+  read; nothing is written.
+  """
+  skillIds: [ID!] @constraint(maxItems: 5, maxLength: 64)
+  """
   What the member says. May be left out or empty only when a voice message
   (an AUDIO attachment) is sent: its words are then the message; otherwise
   at least one character is required.
@@ -5562,6 +5620,83 @@ type Siblings {
   index: Int!
 }
 
+"""
+A skill: a way of working an assistant applies when the member's message
+matches `description`, or when the member forces it on a message. It has no
+tools of its own: the assistant's tools apply. A skill that is not readable by
+the member sending (another member's PRIVATE one, a deleted one) is skipped.
+"""
+type Skill {
+  """When it was created."""
+  createdAt: DateTime!
+  """When to use it, up to 500 characters: what the automatic choice reads."""
+  description: String!
+  """Reference files (at most 5, text only), read with the instructions."""
+  files: [SkillFile!]!
+  """The skill's id."""
+  id: ID!
+  """What the assistant follows when it applies, up to 8000 characters."""
+  instructions: String!
+  """Whether the signed-in member owns it (only the owner changes it)."""
+  mine: Boolean!
+  """Its name, up to 80 characters."""
+  name: String!
+  """When it last changed."""
+  updatedAt: DateTime!
+  """Its version: send it back with `updateSkill`."""
+  version: Int!
+  """Who may see it."""
+  visibility: SkillVisibility!
+}
+
+"""
+A reference file of a skill: plain text read with its instructions (text only for now).
+"""
+type SkillFile {
+  """Its name, up to 80 characters."""
+  name: String!
+  """Its text, up to 20000 characters."""
+  text: String!
+}
+
+"""A reference file of a skill."""
+input SkillFileInput {
+  """Its name, up to 80 characters."""
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  """Its text, up to 20000 characters."""
+  text: String! @constraint(minLength: 1, maxLength: 20000)
+}
+
+"""Which skills a list shows."""
+enum SkillScope {
+  """Both: the member's own and the TEAM ones."""
+  ALL
+  """The member's own."""
+  MINE
+  """The TEAM ones, the member's own included."""
+  TEAM
+}
+
+"""A skill an assistant's reply applied."""
+type SkillUse {
+  """
+  True when the member forced it on the message, false when it was chosen from the assistant's attached skills.
+  """
+  forced: Boolean!
+  """Its name when it was applied."""
+  name: String!
+  """The skill's id."""
+  skillId: ID!
+}
+
+"""Who may see a skill."""
+enum SkillVisibility {
+  """Only its owner."""
+  PRIVATE
+  """Every member reads and applies it; only its owner changes it."""
+  TEAM
+}
+
 """Where a poll or a scheduled message goes."""
 enum SocialTarget {
   """A one-to-one conversation (the target is its id)."""
@@ -5593,6 +5728,109 @@ input StartConversationInput {
   persona's scenario applies.
   """
   scenario: String @constraint(maxLength: 2000)
+}
+
+"""
+An AI draft of an assistant, a skill or a message template, kept until it is
+saved or purged 30 days after its last change. The member's own only.
+"""
+type StudioDraft {
+  """The member's request, up to 2000 characters."""
+  brief: String!
+  """When it was created."""
+  createdAt: DateTime!
+  """The generated texts, as edited."""
+  fields: StudioDraftFields!
+  """The draft's id."""
+  id: ID!
+  """What it becomes."""
+  kind: StudioDraftKind!
+  """When it last changed (the 30 days run from here)."""
+  updatedAt: DateTime!
+  """Its version: send it back with `updateStudioDraft`."""
+  version: Int!
+}
+
+"""
+A text of a draft. Each kind has its own: ASSISTANT has NAME, TAGLINE, DESCRIPTION, SCENARIO and GREETING; SKILL has NAME, DESCRIPTION and INSTRUCTIONS; TEMPLATE has NAME and BODY.
+"""
+enum StudioDraftField {
+  """The body."""
+  BODY
+  """The description."""
+  DESCRIPTION
+  """The greeting."""
+  GREETING
+  """The instructions."""
+  INSTRUCTIONS
+  """The name."""
+  NAME
+  """The scenario."""
+  SCENARIO
+  """The one-line tagline."""
+  TAGLINE
+}
+
+"""
+The generated texts of a draft: null for the ones its kind does not have, or that are empty.
+"""
+type StudioDraftFields {
+  """
+  The text with `{variable}` placeholders, up to 8000 characters (TEMPLATE).
+  """
+  body: String
+  """
+  ASSISTANT: who it is, up to 30000 characters; SKILL: when to use it, up to 500.
+  """
+  description: String
+  """What it says to open a conversation, up to 500 characters (ASSISTANT)."""
+  greeting: String
+  """What the assistant follows, up to 8000 characters (SKILL)."""
+  instructions: String
+  """The name, up to 80 characters (every kind)."""
+  name: String
+  """The setting of the conversation, up to 2000 characters (ASSISTANT)."""
+  scenario: String
+  """One line, up to 120 characters (ASSISTANT)."""
+  tagline: String
+}
+
+"""
+The texts to change: only the ones given. A required text (see `StudioDraftField`) given empty is refused; an optional one given empty is cleared.
+"""
+input StudioDraftFieldsInput {
+  """The body."""
+  body: String @constraint(maxLength: 8000)
+  """The description."""
+  description: String @constraint(maxLength: 30000)
+  """The greeting."""
+  greeting: String @constraint(maxLength: 500)
+  """The instructions."""
+  instructions: String @constraint(maxLength: 8000)
+  """The name."""
+  name: String @constraint(maxLength: 80)
+  """The scenario."""
+  scenario: String @constraint(maxLength: 2000)
+  """The tagline."""
+  tagline: String @constraint(maxLength: 120)
+}
+
+"""What a Studio draft becomes."""
+enum StudioDraftKind {
+  """An assistant (a persona)."""
+  ASSISTANT
+  """A skill."""
+  SKILL
+  """A message template."""
+  TEMPLATE
+}
+
+"""The item a saved draft created."""
+type StudioSaved {
+  """Its id: a persona, a skill or a message template."""
+  id: ID!
+  """What was created."""
+  kind: StudioDraftKind!
 }
 
 """The team's usage for a month: figures only, never content or titles."""
@@ -5678,6 +5916,20 @@ input UpdateMcpServerInput {
   url: String @constraint(minLength: 1, maxLength: 2000)
   """The version the client read: another write since is a 409."""
   version: Int
+}
+
+"""What a message template update changes: only the fields given."""
+input UpdateMessageTemplateInput {
+  """A new text."""
+  body: String @constraint(minLength: 1, maxLength: 8000)
+  """A new name."""
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """
+  The version read: another write since is `templates.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
+  """A new visibility."""
+  visibility: MessageTemplateVisibility
 }
 
 """
@@ -5777,6 +6029,32 @@ input UpdateProjectInput {
   version: Int
 }
 
+"""What a skill update changes: only the fields given."""
+input UpdateSkillInput {
+  description: String @constraint(minLength: 1, maxLength: 500)
+  """Replaces the reference files, at most 5."""
+  files: [SkillFileInput!] @constraint(maxItems: 5)
+  instructions: String @constraint(minLength: 1, maxLength: 8000)
+  name: String @constraint(minLength: 1, maxLength: 80)
+  """
+  The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
+  visibility: SkillVisibility
+}
+
+"""What a draft update changes: only the fields given."""
+input UpdateStudioDraftInput {
+  """A new request."""
+  brief: String @constraint(minLength: 1, maxLength: 2000)
+  """Texts to change."""
+  fields: StudioDraftFieldsInput
+  """
+  The version read: another write since is `studio.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
+}
+
 """The signed-in member's usage for a month: figures only."""
 type Usage {
   """The month's budget, in USD."""
@@ -5849,6 +6127,11 @@ type Viewer {
   sessionExpiresAt: DateTime
   """The member's own settings."""
   settings: MemberSettings!
+  """
+  Whether the account is a super admin (the server's `SUPER_ADMIN_SUBS`): the
+  only one who sees companions and the 18+ layer. Distinct from the `ADMIN` role.
+  """
+  superAdmin: Boolean!
 }
 
 """

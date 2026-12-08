@@ -1,0 +1,131 @@
+"Who may see a message template."
+enum MessageTemplateVisibility {
+  "Only its owner."
+  PRIVATE
+  "Every member reads and fills it; only its owner changes it."
+  TEAM
+}
+
+"Which message templates a list shows."
+enum MessageTemplateScope {
+  "The member's own."
+  MINE
+  "The TEAM ones, the member's own included."
+  TEAM
+  "Both: the member's own and the TEAM ones."
+  ALL
+}
+
+"""
+A message template: a named text whose `{variable}` placeholders a member
+fills in before sending. A variable name starts with a letter or an underscore,
+then letters, digits, underscores or hyphens (at most 40 characters); any
+other braces are plain text.
+"""
+type MessageTemplate {
+  "The template's id."
+  id: ID!
+  "Its name, up to 80 characters."
+  name: String!
+  "Its text with `{variable}` placeholders, up to 8000 characters."
+  body: String!
+  "The distinct variable names of the body, in order of first appearance."
+  variables: [String!]!
+  "Who may see it."
+  visibility: MessageTemplateVisibility!
+  "Whether the signed-in member owns it (only the owner changes it)."
+  mine: Boolean!
+  "Its version: send it back with `updateMessageTemplate`."
+  version: Int!
+  "When it was created."
+  createdAt: DateTime!
+  "When it last changed."
+  updatedAt: DateTime!
+}
+
+"What a new message template holds."
+input CreateMessageTemplateInput {
+  "Its name."
+  name: String! @constraint(minLength: 1, maxLength: 80)
+  "Its text with `{variable}` placeholders."
+  body: String! @constraint(minLength: 1, maxLength: 8000)
+  "Who may see it; PRIVATE by default."
+  visibility: MessageTemplateVisibility = PRIVATE
+}
+
+"What a message template update changes: only the fields given."
+input UpdateMessageTemplateInput {
+  "The version read: another write since is `templates.errors.version-conflict`. Left out, the change applies to the current version."
+  version: Int
+  "A new name."
+  name: String @constraint(minLength: 1, maxLength: 80)
+  "A new text."
+  body: String @constraint(minLength: 1, maxLength: 8000)
+  "A new visibility."
+  visibility: MessageTemplateVisibility
+}
+
+"The value of one variable of a template."
+input RenderValueInput {
+  "The variable's name, as in `MessageTemplate.variables`."
+  name: String! @constraint(minLength: 1, maxLength: 40)
+  "Its value, up to 8000 characters; may be empty."
+  value: String! @constraint(maxLength: 8000)
+}
+
+extend type Query {
+  """
+  The message templates the member may read, most recently changed first, at
+  most 200. `search` keeps those whose name or body holds the text (case
+  ignored).
+  """
+  messageTemplates(
+    "Which templates; ALL by default."
+    scope: MessageTemplateScope = ALL
+    "Text to find in the name or the body."
+    search: String @constraint(maxLength: 100)
+  ): [MessageTemplate!]!
+
+  "One message template the member may read. 404 `templates.errors.not-found` for anything else, another member's PRIVATE one included."
+  messageTemplate(
+    "The template's id."
+    id: ID! @constraint(maxLength: 64)
+  ): MessageTemplate!
+}
+
+extend type Mutation {
+  "Creates a message template owned by the member. 422 `templates.errors.minor-content` for a text that pairs sexual content with a minor."
+  createMessageTemplate(
+    "The template."
+    input: CreateMessageTemplateInput!
+  ): MessageTemplate!
+
+  "Changes the member's own template. 403 `templates.errors.not-owner` for a team one of someone else, 409 `templates.errors.version-conflict` when it changed since."
+  updateMessageTemplate(
+    "The template's id."
+    id: ID! @constraint(maxLength: 64)
+    "What changes."
+    input: UpdateMessageTemplateInput!
+  ): MessageTemplate!
+
+  "Deletes the member's own template (soft); answers its id."
+  deleteMessageTemplate(
+    "The template's id."
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+
+  """
+  Fills a readable template: answers its body with each `{variable}` replaced
+  by its value (in one pass: a value holding `{x}` is not expanded again).
+  Every variable needs a value: a missing one is refused as
+  `validation.errors.invalid-input` with `validation.errors.required` on
+  `values.<name>`, a name given twice with `validation.errors.invalid` on
+  `values.<i>.name`. A value naming no variable is ignored. Nothing is stored.
+  """
+  renderMessageTemplate(
+    "The template's id."
+    id: ID! @constraint(maxLength: 64)
+    "One value per variable."
+    values: [RenderValueInput!]! @constraint(maxItems: 100)
+  ): String!
+}

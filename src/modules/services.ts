@@ -13,13 +13,15 @@ import { callsSide } from "./sides/calls.side";
 import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
-import { generationsSide } from "./sides/generations.side";
 import { notificationsSide } from "./sides/notifications.side";
 import { personasSide } from "./sides/personas.side";
 import { projectLoaders, projectsSide } from "./sides/projects.side";
 import { socialSide } from "./sides/social.side";
+import { studioSide } from "./sides/studio.side";
 import { teamSide } from "./sides/team.side";
 import { voiceSide } from "./sides/voice.side";
+import { SkillsService } from "./skills";
+import { MessageTemplatesService } from "./templates";
 import { loadedCatalogues, TranslationsService } from "./translations";
 
 export { avatarMaturity, type ServiceDeps };
@@ -53,6 +55,8 @@ export function services(deps: ServiceDeps) {
     deps.viewer,
     (message) => statusWarning("mcp", message),
   );
+  const skills = new SkillsService(appMongo, deps.viewer);
+  const templates = new MessageTemplatesService(appMongo, deps.viewer);
   const { personas, nicknames } = personasSide(deps, {
     members,
     teamDefaults,
@@ -60,11 +64,12 @@ export function services(deps: ServiceDeps) {
     modelCatalogue,
     projects,
     mcpServers,
+    skills,
   });
   const budgets = budgetsSide(deps, members);
   const writers = { modelCatalogue, teamDefaults, budgets, personas };
   const drafts = draftsSide(deps, writers);
-  const { generations, generationTemplates } = generationsSide(deps, writers);
+  const studio = studioSide(deps, { ...writers, skills, templates });
   const { notices, notifications } = notificationsSide(deps);
   const social = socialSide(deps, {
     members,
@@ -84,6 +89,7 @@ export function services(deps: ServiceDeps) {
     memory,
     mcpServers,
     projects,
+    skills,
   );
   // The artifacts' reads need the member's conversations, which the chat side
   // built with the artifacts' run service: two services, one collection.
@@ -109,10 +115,11 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     drafts,
-    generations,
-    generationTemplates,
+    studio,
     nicknames,
     memory,
+    skills,
+    templates,
     profiles: social.profiles,
     friends: social.friends,
     blocks: social.blocks,

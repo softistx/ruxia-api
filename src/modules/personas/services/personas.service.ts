@@ -3,6 +3,7 @@ import {
   NotFoundError,
   OptimisticLockError,
 } from "@softistx/mongo";
+import { isSuperAdmin } from "../../../auth/access";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import type {
@@ -12,11 +13,14 @@ import type {
 } from "../../../generated/graphql/resolvers";
 import { invalidInput } from "../../../shared/errors";
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
+import type { PersonaSkills } from "../../skills/skills.integrity";
+import { MAX_ATTACHED } from "../../skills/skills.rules";
 import type { PersonaDocument } from "../models";
 import {
   invalidCursor,
   notFound,
   notOwner,
+  tooManySkills,
   versionConflict,
 } from "../personas.errors";
 import type {
@@ -73,6 +77,7 @@ export class PersonasService {
     avatars: AvatarClaims,
     projects: PersonaProjects,
     mcpServers: PersonaMcpServers,
+    private readonly skills: PersonaSkills,
     private readonly viewer: Viewer | null,
     // A member's id and name, batched per request (`PersonaOwner`).
     private readonly owners: (id: string) => Promise<PersonaOwner>,
@@ -118,13 +123,23 @@ export class PersonasService {
     return this.mongo.as(this.actor).db.personas;
   }
 
+  // Companions are the super admin's alone: to anyone else they do not exist.
+  private get companionsOpen() {
+    return isSuperAdmin(this.viewer);
+  }
+
+  // What a list leaves out for a viewer who may not see companions.
+  private get noCompanions() {
+    return this.companionsOpen ? {} : { type: { $ne: "companion" as const } };
+  }
+
   // The signed-in member's own personas, most recently changed first.
   async list(args: Page) {
     return this.page(args, {
       // Play hides the member's mature personas too.
       filter: this.checks.inPlay
-        ? { ownerId: this.actor, mature: { $ne: true } }
-        : { ownerId: this.actor },
+        ? { ownerId: this.actor, mature: { $ne: true }, ...this.noCompanions }
+        : { ownerId: this.actor, ...this.noCompanions },
       orderBy: "updatedAt",
       direction: "desc",
       scope: cursorScopeOf("personas", [this.actor]),
@@ -140,7 +155,7 @@ export class PersonasService {
       await this.checks.matureOpen(),
     );
     return this.page(args, {
-      filter,
+      filter: { ...filter, ...this.noCompanions },
       orderBy,
       scope,
       collation: { locale: "en", strength: 2 },
@@ -200,6 +215,7 @@ export class PersonasService {
     if (!isPersonaId(id)) throw notFound();
     const found = await this.personas.findById(id);
     if (!found || !readableBy(found, this.actor)) throw notFound();
+    if (found.type === "companion" && !this.companionsOpen) throw notFound();
     return found;
   }
 
@@ -211,11 +227,18 @@ export class PersonasService {
     if (!isPersonaId(id)) throw notFound();
     const found = await this.personas.findById(id, { withDeleted: true });
     if (!found || !readableBy(found, this.actor)) throw notFound();
+    if (found.type === "companion" && !this.companionsOpen) throw notFound();
     return found;
   }
 
   async create(input: CreatePersonaInput): Promise<PersonaDocument> {
     const profile = profileOf(input);
+    if (
+      !this.companionsOpen &&
+      (profile.type === "companion" || profile.mature)
+    ) {
+      throw notFound();
+    }
     const issues = [
       ...createIssues(input),
       ...assistantIssues(profile),
@@ -247,6 +270,9 @@ export class PersonasService {
   async update(id: string, input: UpdatePersonaInput) {
     const persona = await this.owned(id);
     const after = typedAfter(persona, input);
+    if (!this.companionsOpen && (after.type === "companion" || after.mature)) {
+      throw notFound();
+    }
     const issues = [
       ...updateIssues(input),
       ...assistantIssues(after),
@@ -386,6 +412,38 @@ export class PersonasService {
     this.checks.requireNoMinorContent(texts);
   }
 
+  // Attaches a skill the viewer may read to their own persona (idempotent,
+  // at most 10). An unreadable skill is `invalid` on `skillId`.
+  async attachSkill(personaId: string, skillId: string) {
+    const persona = await this.owned(personaId);
+    const usable = await this.skills.usable([skillId]);
+    if (!usable.has(skillId)) {
+      throw invalidInput([
+        { path: "skillId", code: "skills.errors.not-found" },
+      ]);
+    }
+    if (persona.skillIds.includes(skillId)) return persona;
+    if (persona.skillIds.length >= MAX_ATTACHED) throw tooManySkills();
+    return this.personas.update(personaId, {
+      skillIds: [...persona.skillIds, skillId],
+    });
+  }
+
+  // Detaches a skill from the viewer's own persona (nothing happens when it
+  // was not attached).
+  async detachSkill(personaId: string, skillId: string) {
+    const persona = await this.owned(personaId);
+    if (!persona.skillIds.includes(skillId)) return persona;
+    return this.personas.update(personaId, {
+      skillIds: persona.skillIds.filter((id) => id !== skillId),
+    });
+  }
+
+  // The skills attached to a persona that the viewer may read.
+  attachedSkills(persona: Pick<PersonaDocument, "skillIds">) {
+    return this.skills.readable(persona.skillIds);
+  }
+
   // The persona the viewer may edit: what an AI improvement of it asks.
   editable(id: string) {
     return this.owned(id);
@@ -406,7 +464,11 @@ export class PersonasService {
   // The same for several projects at once, for the loaders: one read.
   async boundToAll(projectIds: readonly string[]): Promise<string[][]> {
     const bound = await this.personas.findMany({
-      filter: { ownerId: this.actor, projectIds: { $in: [...projectIds] } },
+      filter: {
+        ownerId: this.actor,
+        projectIds: { $in: [...projectIds] },
+        ...this.noCompanions,
+      },
       sort: { updatedAt: -1, _id: -1 },
       limit: 500,
     });

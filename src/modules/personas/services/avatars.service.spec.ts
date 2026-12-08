@@ -7,6 +7,7 @@ let teamAllows = true;
 const avatars = new AvatarsService(appMongo, {
   allowed: async () => teamAllows,
   confirmedBy: async (id) => adults.has(id),
+  companionsOpen: () => true,
 });
 const owner = "0190b1c0-0000-7000-8000-000000000001";
 const other = "0190b1c0-0000-7000-8000-000000000002";

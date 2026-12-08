@@ -30,6 +30,9 @@ export interface PersonaMaturity {
 export interface AvatarMaturity {
   allowed(): Promise<boolean>;
   confirmedBy(viewerId: string): Promise<boolean>;
+  // Whether the member is a super admin: companions, mature or not, are theirs
+  // alone, so their files are served to no one else.
+  companionsOpen(viewerId: string): boolean;
 }
 
 // Who uploaded an avatar file, and who may use it: `AvatarsService`

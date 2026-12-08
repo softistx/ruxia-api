@@ -5,7 +5,7 @@ import { fixedClock, scryptHasher } from "@softistx/janus";
 import { simpleWebAuthnVerifier } from "@softistx/janus-passkeys";
 import { createMemoryMailer, type MemoryMailer } from "@softistx/mail";
 import { createApp } from "../src/app";
-import type { Role } from "../src/auth/access";
+import type { Role, SuperAdmins } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
 import { totp } from "../src/auth/totp";
 import { type ClavixUsers, noClavixUsers } from "../src/config/clavix-users";
@@ -72,6 +72,7 @@ export function authApp(
     wavix = noWavix,
     clavixUsers = noClavixUsers,
     brainCredential,
+    superAdmins = () => true,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -103,6 +104,8 @@ export function authApp(
     // The voice agent's brain: no credential by default (the route is 503),
     // and any voice session.
     brainCredential?: BrainCredential;
+    // Who is a super admin: everyone, unless the spec says otherwise.
+    superAdmins?: SuperAdmins;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -124,7 +127,8 @@ export function authApp(
   // here (the Clavix path is src/config/clavix.ts's, not these specs' subject).
   const app = createApp({
     auth,
-    resolveViewer: janusViewer(auth),
+    resolveViewer: janusViewer(auth, superAdmins),
+    superAdmins,
     throttle,
     statuses: statuses ?? noStatuses,
     media,

@@ -290,3 +290,16 @@ test("OLLAMA_ACCESS_CLIENT_ID and _SECRET are set together or not at all", async
   });
   expect(empty.env.OLLAMA_ACCESS_CLIENT_ID).toBeUndefined();
 });
+
+test("SUPER_ADMIN_SUBS is a set of subjects, empty by default", async () => {
+  const none = await load({ ...production, SUPER_ADMIN_SUBS: undefined });
+  expect([...none.env.SUPER_ADMIN_SUBS]).toEqual([]);
+  const some = await load({ ...production, SUPER_ADMIN_SUBS: " a-1 , b_2 ,," });
+  expect([...some.env.SUPER_ADMIN_SUBS].sort()).toEqual(["a-1", "b_2"]);
+});
+
+test("SUPER_ADMIN_SUBS refuses a malformed subject", async () => {
+  await expect(
+    load({ ...production, SUPER_ADMIN_SUBS: "ok,not ok!" }),
+  ).rejects.toThrow();
+});

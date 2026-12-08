@@ -5,6 +5,7 @@ import {
   NotFoundError,
 } from "@softistx/mongo";
 import type { ObjectId } from "mongodb";
+import { isSuperAdmin } from "../../../auth/access";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import type {
@@ -73,6 +74,12 @@ export class ConversationsService {
       throw new Error("conversations: an operation needs a viewer");
     }
     return this.viewer.id;
+  }
+
+  // Companion threads are the super admin's alone: for anyone else they are
+  // not there (never listed, never found).
+  private get companionsOpen() {
+    return isSuperAdmin(this.viewer);
   }
 
   private get conversations() {
@@ -151,6 +158,7 @@ export class ConversationsService {
     if (!isObjectIdString(id)) throw notFound();
     const found = await this.conversations.findById(id);
     if (!found || found.ownerId !== this.actor) throw notFound();
+    if (found.companion != null && !this.companionsOpen) throw notFound();
     return found;
   }
 
@@ -176,7 +184,8 @@ export class ConversationsService {
       ownerId: this.actor,
       $or: [{ activeLeafId: { $ne: null } }, { companion: "active" as const }],
       // A companion's older threads (kept by the migration) are unlisted.
-      companion: { $ne: "retired" as const },
+      // (Anyone but the super admin sees no companion thread at all.)
+      companion: this.companionsOpen ? { $ne: "retired" as const } : null,
       ...(trash && {
         deletedAt: {
           $gte: new Date(this.now().getTime() - (await this.restoreWindowMs())),

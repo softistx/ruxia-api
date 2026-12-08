@@ -5,6 +5,7 @@
 export { inSession, type KitContext } from "./context";
 export {
   retireTranslations,
+  reviveTranslations,
   translationSeeds,
   upsertTranslations,
 } from "./translations";

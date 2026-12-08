@@ -53,6 +53,16 @@ const exceptions = new Set([
   "src/migrations/2026-12-06-social-extras-errors.migration.ts",
   "src/migrations/2026-12-08-calls-errors.migration.ts",
   "src/migrations/2027-01-01-calls-history-errors.migration.ts",
+  "src/migrations/2027-01-03-skills-errors.migration.ts",
+  "src/migrations/2027-01-04-templates-errors.migration.ts",
+  "src/migrations/2027-01-06-studio-errors.migration.ts",
+]);
+
+// The one migration that deletes in its `up` (owner decision 2026-12-08, the
+// product refocus, issue #168, staging only: companions, the 18+ layer and
+// generations are removed with their data). It is checked by its own spec.
+const upDeletes = new Set([
+  "src/migrations/2027-01-02-refocus-delete.migration.ts",
 ]);
 
 const sources = async () => {
@@ -67,7 +77,7 @@ describe("migrations never delete", () => {
   test("no migration or kit file deletes or drops, but the listed down", async () => {
     const offenders: string[] = [];
     for (const path of await sources()) {
-      if (exceptions.has(path)) continue;
+      if (exceptions.has(path) || upDeletes.has(path)) continue;
       if (forbidden.test(await Bun.file(path).text())) offenders.push(path);
     }
     expect(offenders).toEqual([]);
@@ -85,10 +95,26 @@ describe("migrations never delete", () => {
     }
   });
 
+  test("the up-delete exception stays alone", () => {
+    expect([...upDeletes]).toEqual([
+      "src/migrations/2027-01-02-refocus-delete.migration.ts",
+    ]);
+  });
+
   test("no migration retires a translation a code uses", async () => {
     const codes = new Set<string>(errorCodes);
     const used: string[] = [];
     const checked: string[] = [];
+    // A later migration may bring retired keys back (`revived`): they are no
+    // longer retired, so a code may use them.
+    const revived = new Set<string>();
+    for (const path of await sources()) {
+      if (!path.endsWith(".migration.ts")) continue;
+      const mod = (await import(`../../${path}`)) as {
+        revived?: readonly string[];
+      };
+      for (const key of mod.revived ?? []) revived.add(key);
+    }
     for (const path of await sources()) {
       if (!path.endsWith(".migration.ts")) continue;
       const { retired } = (await import(`../../${path}`)) as {
@@ -97,7 +123,7 @@ describe("migrations never delete", () => {
       if (!retired) continue;
       checked.push(path);
       for (const key of retired)
-        if (codes.has(key)) used.push(`${path}: ${key}`);
+        if (codes.has(key) && !revived.has(key)) used.push(`${path}: ${key}`);
     }
     // `checked` fills as migrations that retire a translation arrive.
     expect(checked).toBeInstanceOf(Array);

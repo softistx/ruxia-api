@@ -1,5 +1,5 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireMember } from "../../../auth/guards";
+import { requireMember, requireSuperAdmin } from "../../../auth/guards";
 import { evolvesOf, shownStage } from "../../personas";
 import { isUnread } from "../conversations.list.utils";
 import { relationshipOf } from "../conversations.relationship.rules";
@@ -28,11 +28,11 @@ export const conversations: Resolvers = {
       return ctx.services.conversations.start(input);
     },
     openCompanionConversation: (_, { personaId }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.conversations.open(personaId);
     },
     resetCompanionConversation: (_, { personaId, scenario }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.companion.reset(personaId, scenario);
     },
     setConversationModel: (_, { id, modelId }, ctx) => {
@@ -64,7 +64,7 @@ export const conversations: Resolvers = {
       return ctx.services.conversations.restore(id);
     },
     resetRelationship: (_, { conversationId }, ctx) => {
-      requireMember(ctx);
+      requireSuperAdmin(ctx);
       return ctx.services.relationship.reset(conversationId);
     },
     exportConversation: (_, { id, format }, ctx) => {

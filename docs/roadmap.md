@@ -5,6 +5,9 @@ tracking issue lists the v1 slices.
 
 ## Now
 
+- **Studio** (integration branch `feat/refocus`). Members describe an assistant, a skill or a message template in a few words and get a draft written by the model, which they edit by hand, rewrite in whole or one text at a time, then save as the real item. Drafts are private to their author and expire 30 days after their last change. Generation is not streamed field by field yet.
+- **Skills** (integration branch `feat/refocus`). Members write skills (a name, a description, instructions and text reference files, private or shared with the team) and attach up to ten to an assistant. At each reply the assistant applies the attached skills that match the message, and the member can force any skill they can read for one message; the reply shows which skills it used. v1 skills are text only and have no tools of their own.
+- **Message templates** (integration branch `feat/refocus`). Members save messages with `{variable}` placeholders, private or shared with the team, search them, and fill one in with values to get the finished text. Only the owner edits or deletes a template; a missing value is refused rather than left blank.
 - **v1: chat with AI personas** (integration branch `feat/v1`). The team gets:
   - invited accounts with the admin and member roles, no public sign-up;
   - personas of their own, shared with the team, and a featured catalogue the admin curates;

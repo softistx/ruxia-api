@@ -12,8 +12,13 @@ export const maturityOf = (
 
 // The same for an avatar read: every member confirmed, unless told otherwise.
 export const avatarMaturityOf = (
-  answers: { allowed?: boolean; confirmed?: boolean } = {},
+  answers: {
+    allowed?: boolean;
+    confirmed?: boolean;
+    companionsOpen?: boolean;
+  } = {},
 ): AvatarMaturity => ({
   allowed: async () => answers.allowed ?? true,
   confirmedBy: async () => answers.confirmed ?? true,
+  companionsOpen: () => answers.companionsOpen ?? true,
 });

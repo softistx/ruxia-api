@@ -38,13 +38,16 @@ const config: CodegenConfig = {
           Viewer: "@/auth/viewer#ViewerModel",
           Member: "@/modules/members#MemberDocument",
           Persona: "@/modules/personas/models#PersonaDocument",
-          Generation: "@/modules/generations/models#GenerationDocument",
           Project: "@/modules/projects/models#ProjectRecord",
           ProjectDocument: "@/modules/projects/models#FileRecord",
           Conversation: "@/modules/conversations/models#ConversationDocument",
           Message: "@/modules/conversations/models#MessageDocument",
           Artifact: "@/modules/artifacts/artifacts.model#ArtifactDocument",
           MemoryItem: "@/modules/memory/memory.model#MemoryItemDocument",
+          Skill: "@/modules/skills/skills.model#SkillDocument",
+          StudioDraft: "@/modules/studio/studio.model#StudioDraftDocument",
+          MessageTemplate:
+            "@/modules/templates/templates.model#MessageTemplateDocument",
           McpServer:
             "@/modules/mcp-servers/mcp-servers.model#McpServerDocument",
           ProposedAction:

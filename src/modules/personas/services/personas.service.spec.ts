@@ -10,6 +10,7 @@ import { appMongo } from "../../../config/db";
 import { PersonaConversationsService } from "../../conversations";
 import { ModelsService, noStatuses } from "../../models";
 import { ProjectsService } from "../../projects";
+import { SkillsService } from "../../skills";
 import { AvatarsService } from "./avatars.service";
 import { NicknamesService } from "./nicknames.service";
 import { PersonasService } from "./personas.service";
@@ -83,6 +84,7 @@ async function member(
       avatars,
       projects,
       mcp,
+      new SkillsService(appMongo, viewer),
       viewer,
       async (id) => ({
         id,
@@ -749,6 +751,7 @@ describe("PersonasService: mature personas", () => {
       avatars,
       ada.projects,
       ada.mcp,
+      new SkillsService(appMongo, ada.viewer),
       ada.viewer,
       async (id) => ({ id, name: "Ada" }),
       async () => null,
@@ -927,5 +930,64 @@ describe("PersonasService.setNickname", () => {
         personaId: new ObjectId(id),
       }),
     ).toBe(0);
+  });
+});
+
+describe("PersonasService: attached skills", () => {
+  const skill = (name: string) => ({
+    name,
+    description: `When ${name}`,
+    instructions: `Do ${name}.`,
+  });
+
+  test("attaches a readable skill once, lists it and detaches it", async () => {
+    const ada = await member();
+    const persona = await create(ada.service, "Skilled");
+    const id = String(persona._id);
+    const doc = await new SkillsService(appMongo, ada.viewer).create(
+      skill("one"),
+    );
+    const skillId = String(doc._id);
+    await ada.service.attachSkill(id, skillId);
+    const twice = await ada.service.attachSkill(id, skillId);
+    expect(twice.skillIds).toEqual([skillId]);
+    expect(
+      (await ada.service.attachedSkills(twice)).map((s) => s.name),
+    ).toEqual(["one"]);
+    expect((await ada.service.detachSkill(id, skillId)).skillIds).toEqual([]);
+  });
+
+  test("another member's private skill cannot be attached, and the cap is ten", async () => {
+    const ada = await member();
+    const bea = await member();
+    const persona = await create(ada.service, "Capped");
+    const id = String(persona._id);
+    const secret = await new SkillsService(appMongo, bea.viewer).create(
+      skill("secret"),
+    );
+    await expect(
+      ada.service.attachSkill(id, String(secret._id)),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    const own = new SkillsService(appMongo, ada.viewer);
+    for (let i = 0; i < 10; i += 1) {
+      const doc = await own.create(skill(`s${i}`));
+      await ada.service.attachSkill(id, String(doc._id));
+    }
+    const eleventh = await own.create(skill("s10"));
+    await expect(
+      ada.service.attachSkill(id, String(eleventh._id)),
+    ).rejects.toMatchObject(refused("personas.errors.too-many-skills"));
+  });
+
+  test("only the owner attaches", async () => {
+    const ada = await member();
+    const bea = await member();
+    const persona = await create(ada.service, "Shared", { visibility: "TEAM" });
+    const doc = await new SkillsService(appMongo, bea.viewer).create(
+      skill("mine"),
+    );
+    await expect(
+      bea.service.attachSkill(String(persona._id), String(doc._id)),
+    ).rejects.toMatchObject(refused("personas.errors.not-owner"));
   });
 });

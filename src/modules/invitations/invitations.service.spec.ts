@@ -77,6 +77,7 @@ const inviteeService = (
       sessionExpiresAt: null,
       sessionId: null,
       sessionAuthenticatedAt: null,
+      superAdmin: false,
     },
     unlimited,
     // What Clavix says of the signed-in user.
