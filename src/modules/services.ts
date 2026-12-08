@@ -11,7 +11,7 @@ import { ModelsService } from "./models";
 import { budgetsSide } from "./sides/budgets.side";
 import { callsSide } from "./sides/calls.side";
 import { chatSide } from "./sides/chat.side";
-import { type ServiceDeps, statusWarning } from "./sides/deps";
+import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
 import { notificationsSide } from "./sides/notifications.side";
 import { personasSide } from "./sides/personas.side";
@@ -23,7 +23,7 @@ import { SkillsService } from "./skills";
 import { MessageTemplatesService } from "./templates";
 import { loadedCatalogues, TranslationsService } from "./translations";
 
-export type { ServiceDeps };
+export { avatarMaturity, type ServiceDeps };
 
 // What a request builds anew, so none is shared between requests: the
 // services over janus, with the request's own limit (bound to its client

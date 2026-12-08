@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { authApp, signedInAccount } from "~/auth";
 import { sessionViewer } from "~/execute";
+import { avatarMaturityOf, maturityOf } from "~/maturity";
 import { mcpServiceOf, noMcpConnector } from "~/mcp";
 import { makePersona } from "~/personas";
 import type { Viewer } from "../../../auth/viewer";
@@ -22,7 +23,7 @@ const projectsOf = (viewer: Viewer | null) =>
     () => new Date(),
     async () => 0,
   );
-const avatars = new AvatarsService(appMongo);
+const avatars = new AvatarsService(appMongo, avatarMaturityOf());
 const models = new ModelsService(appMongo, noStatuses, () => {});
 const model = "claude-sonnet-5-5";
 beforeAll(() => appMongo.db.personas.raw.deleteMany({}));
@@ -55,6 +56,7 @@ async function member(
         name: options.name ?? "Ada",
       }),
       async () => options.defaultModelId ?? null,
+      maturityOf(),
       new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     ),
@@ -194,6 +196,7 @@ describe("PersonasService: the featured catalogue", () => {
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,
+      maturityOf(),
       new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );
@@ -231,6 +234,7 @@ describe("PersonasService: the featured catalogue", () => {
       viewer,
       async (i) => ({ id: i, name: "x" }),
       async () => null,
+      maturityOf(),
       new NicknamesService(appMongo, viewer, async () => viewer?.name ?? ""),
       new PersonaConversationsService(appMongo, viewer, () => new Date()),
     );

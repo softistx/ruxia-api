@@ -7,6 +7,7 @@ import {
 import { clavixEnv } from "@softistx/alxia-clavix/env";
 import { CLAVIX_WEBHOOK_PATH } from "@softistx/alxia-clavix/webhooks";
 import { redisDpopReplayStore } from "@softistx/alxia-redis";
+import type { SuperAdmins } from "../auth/access";
 import type { Auth } from "../auth/auth";
 import { type Viewer, viewerOf } from "../auth/viewer";
 import { janusIdOfSub } from "../modules/members/members.janus";
@@ -50,7 +51,10 @@ export function secondFactorOf(principal: Pick<ClavixPrincipal, "claims">) {
 // every member operation is 403) and able to `acceptInvitation`. The access
 // token carries no address or name, so it has none (`email` is ""): the
 // acceptance reads them from Clavix through the machine client.
-export function provisionalViewer(principal: ClavixPrincipal): Viewer {
+export function provisionalViewer(
+  principal: ClavixPrincipal,
+  superAdmin = false,
+): Viewer {
   return viewerOf(
     {
       id: principal.subject,
@@ -62,6 +66,7 @@ export function provisionalViewer(principal: ClavixPrincipal): Viewer {
     undefined,
     null,
     authenticatedAtOf(principal),
+    superAdmin,
   );
 }
 
@@ -81,6 +86,9 @@ export function clavixViewerOf(
   // Gives a user of the tenant who has no account (or an incomplete one) an
   // account and a member on this first request: true when it did.
   provision: (sub: string) => Promise<boolean> = async () => false,
+  // The Clavix subjects that are super admins (`SUPER_ADMIN_SUBS`); nobody
+  // when empty.
+  superAdmins: SuperAdmins = () => false,
 ) {
   // A provisioning that cannot run (Clavix down) leaves the viewer as it was
   // and is tried again on the next request.
@@ -107,7 +115,7 @@ export function clavixViewerOf(
     if (!user && (await provisioned(sub))) {
       user = await auth.accounts.findUser(sub);
     }
-    if (!user) return provisionalViewer(principal);
+    if (!user) return provisionalViewer(principal, superAdmins(sub));
     if (user.active === false) return null;
     let role = await auth.roles.roleOf(user.id);
     // The account of this `sub` with no role: a leftover of a half-made
@@ -125,6 +133,7 @@ export function clavixViewerOf(
       undefined,
       role,
       authenticatedAtOf(principal),
+      superAdmins(sub),
     );
   };
 }
@@ -141,6 +150,7 @@ export const clavixRoutes = (request: Request) => {
 export function clavixViewer(
   auth: Pick<Auth, "accounts" | "roles">,
   provision?: (sub: string) => Promise<boolean>,
+  superAdmins?: SuperAdmins,
 ) {
   const settings = clavixEnv({ resource: true });
   return clavixResource<Viewer>({
@@ -153,7 +163,7 @@ export function clavixViewer(
       ? redisDpopReplayStore(redis.client, { name: "ruxia:dpop" })
       : memoryDpopReplayStore(),
     carries: clavixRoutes,
-    viewerOf: clavixViewerOf(auth, janusIdOf, provision),
+    viewerOf: clavixViewerOf(auth, janusIdOf, provision, superAdmins),
     onError: (error) => console.error("clavix viewer failed", error),
   });
 }
@@ -166,9 +176,12 @@ export function withClavix<
   options: T,
   auth: Pick<Auth, "accounts" | "roles">,
   provision?: (sub: string) => Promise<boolean>,
+  superAdmins?: SuperAdmins,
 ): T {
   const clavix =
     options.clavix ??
-    (options.resolveViewer ? undefined : clavixViewer(auth, provision));
+    (options.resolveViewer
+      ? undefined
+      : clavixViewer(auth, provision, superAdmins));
   return clavix ? { ...options, clavix } : options;
 }

@@ -11,9 +11,20 @@ export const codes = defineCodes("personas", [
   "not-found",
   "not-owner",
   "model-unavailable",
+  "model-usage-mismatch",
+  "assistant-not-adult",
+  "assistant-no-age",
+  "assistant-no-relationship",
   "version-conflict",
   "invalid-cursor",
+  "mature-age-required",
+  "mature-not-allowed",
+  "adult-not-confirmed",
+  "mature-model-filtered",
+  "mature-play-mode",
   "minor-content",
+  "gallery-full",
+  "gallery-item-not-found",
   "too-many-drafts",
   "draft-unavailable",
   "draft-failed",
@@ -44,6 +55,50 @@ export const versionConflict = () =>
 export const invalidCursor = () =>
   fail("personas.errors.invalid-cursor", { status: 400 });
 
+// A mature persona needs an age of 18 or more.
+export const matureAgeRequired = () =>
+  fail("personas.errors.mature-age-required", {
+    status: 422,
+    field: "age",
+  });
+
+// The team's administrators do not allow mature personas.
+export const matureNotAllowed = () =>
+  fail("personas.errors.mature-not-allowed", { status: 403 });
+
+// The member has not confirmed being 18 or older (`confirmAdult`).
+export const adultNotConfirmed = () =>
+  fail("personas.errors.adult-not-confirmed", { status: 403 });
+
+// The model an administrator set to the other space (a COMPANION model for an
+// assistant, an ASSISTANT model for a companion).
+export const modelUsageMismatch = () =>
+  fail("personas.errors.model-usage-mismatch", {
+    status: 409,
+    field: "defaultModelId",
+  });
+
+// A mature persona only accepts a model an administrator marked unfiltered.
+export const matureModelFiltered = () =>
+  fail("personas.errors.mature-model-filtered", {
+    status: 409,
+    field: "defaultModelId",
+  });
+
+// A gallery holds at most twelve pictures: adding the batch would pass it (none
+// of it is added).
+export const galleryFull = () =>
+  fail("personas.errors.gallery-full", { status: 409, field: "items" });
+
+// An id that names no picture of the persona's gallery.
+export const galleryItemNotFound = () =>
+  fail("personas.errors.gallery-item-not-found", { status: 404 });
+
+// "Mode Play" (the Play Store app, `x-ruxia-mode: play`) never opens, makes or
+// copies a mature persona.
+export const maturePlayMode = () =>
+  fail("personas.errors.mature-play-mode", { status: 403 });
+
 // A persona's text pairs sexual content with a minor: refused whatever the
 // persona's flags (the legal floor).
 export const minorContent = () =>
@@ -59,7 +114,7 @@ export const tooManyDrafts = (retryAfter: number) => {
   });
 };
 
-// No enabled model can write a draft (none set, none enabled).
+// No enabled model can write a draft (none set, none unfiltered and local).
 export const draftUnavailable = () =>
   fail("personas.errors.draft-unavailable", { status: 503 });
 

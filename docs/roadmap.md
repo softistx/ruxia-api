@@ -35,6 +35,20 @@ tracking issue lists the v1 slices.
 
 ## Next
 
+- **Companions**: companion personas (AI-companion style) in the same app, as a persona
+  type: Assistant or Compagnon. Starts after v1 reaches staging; the v1 data model
+  (ruxia-api#48) lands before. Tracking: [ruxia-api#49](https://github.com/softistx/ruxia-api/issues/49),
+  slices #50 to #58. A member gets:
+  - a structured profile compiled into the prompt;
+  - media: avatar, cover, a chat background with a veil, and a gallery whose sensitive
+    photos are blurred;
+  - an 18+ gate for mature personas, with an admin team policy and unfiltered models only;
+  - a relationship journal the member can edit;
+  - presence: typing, online status and a mood on each reply;
+  - photos sent by the model (`send_photo`) and voice messages;
+  - opt-in proactive messages through notify (at most one a day, with quiet hours);
+  - sharing with the team, and an admin catalogue.
+
 - **v1.1: persona groups**: a conversation with several personas, each answering in turn
   or when named, with its own model, tools and memory.
 
@@ -51,16 +65,11 @@ tracking issue lists the v1 slices.
 
 ## Shipped
 
-- **Refocus: assistants only** ([ruxia-api#168](https://github.com/softistx/ruxia-api/issues/168)). The app is
-  an assistant and messaging app: companion personas, the 18+ layer (mature personas,
-  unfiltered models, adult groups and Cercles, Play mode) and the generation studio are
-  removed, and a migration deletes their data. AI persona drafts, assistants, voice, calls
-  and social groups with persona guests stay.
-
 - **Persona page and media (v1 fix)**. A member gets:
   - a minimal persona creation, then the rest on the persona's own page;
   - one Description field, with a scenario and a tagline beside it;
   - `{{char}}` and `{{user}}` macros in the persona's texts, `{{user}}` being the nickname
     the member chose for that persona (their own, also on a shared persona), else their
     display name;
+  - gallery management for a persona's pictures;
   - a per-conversation scene (scenario) set when a conversation starts.

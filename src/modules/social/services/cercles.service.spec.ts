@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { appMongo } from "~/../src/config/db";
 import { authApp } from "~/auth";
 import { clearSocial, type Person, personOf, uniqueHandle } from "~/social";
 import { localDirectEvents } from "../direct.events";
@@ -16,6 +17,11 @@ const person = (options: { cercleQuota?: number } = {}) =>
     events: localDirectEvents(),
     now,
     ...options,
+  });
+
+const adult = (id: string) =>
+  appMongo.db.members.raw.updateOne({ _id: id } as never, {
+    $set: { adultConfirmedAt: new Date() },
   });
 
 describe("CerclesService", () => {
@@ -47,6 +53,22 @@ describe("CerclesService", () => {
     await bob.cercles.join(open.id);
     expect((await bob.cercles.list()).map((c) => c.id)).toEqual([open.id]);
     expect((await bob.cercles.view(open.id)).myRole).toBe("MEMBER");
+  });
+
+  test("an 18+ Cercle is hidden from members who are not adults", async () => {
+    const ada = await person();
+    const bob = await person();
+    await adult(ada.id);
+    const night = await ada.cercles.create({
+      name: "Nuit qwv",
+      adultsOnly: true,
+    });
+    expect((await bob.cercles.explore("qwv", null, null)).nodes).toEqual([]);
+    await expect(bob.cercles.join(night.id)).rejects.toBeDefined();
+    await adult(bob.id);
+    expect((await bob.cercles.explore("qwv", null, null)).nodes).toHaveLength(
+      1,
+    );
   });
 
   test("a private Cercle is joined by an invitation link", async () => {

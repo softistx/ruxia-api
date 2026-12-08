@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { HEAT_BLOCKS } from "./personas.heat.rules";
 import { expandMacros, promptOf, taglineOf } from "./personas.prompt";
 import { ROLEPLAY_BLOCK } from "./personas.roleplay.rules";
 
 const profile = {
   name: "Lea",
+  age: null,
   greeting: null,
   scenario: "",
   description: "  Be brief.  ",
@@ -19,6 +21,7 @@ describe("promptOf", () => {
     expect(
       promptOf({
         ...profile,
+        age: 28,
         description: "A sailor, kind and witty.",
         greeting: "Ahoy!",
         scenario: "  A rainy harbour at dusk.  ",
@@ -26,6 +29,7 @@ describe("promptOf", () => {
     ).toBe(
       [
         "You are Lea.",
+        "Age: 28",
         "A sailor, kind and witty.",
         "You open a conversation with this greeting: Ahoy!",
         "Scenario:",
@@ -38,7 +42,9 @@ describe("promptOf", () => {
     expect(promptOf({ ...profile, scenario: "A quay." })).toBe(
       "You are Lea.\nBe brief.\nScenario:\nA quay.",
     );
-    expect(promptOf({ ...profile, description: "" })).toBe("You are Lea.");
+    expect(promptOf({ ...profile, age: 30, description: "" })).toBe(
+      "You are Lea.\nAge: 30",
+    );
   });
 
   test("macros are replaced, the user defaulting to User", () => {
@@ -140,8 +146,11 @@ describe("promptOf, the roleplay convention", () => {
   const block = (user: string) =>
     ROLEPLAY_BLOCK.replaceAll("{{char}}", "Lea").replaceAll("{{user}}", user);
 
-  test("a roleplay persona ends with the block, macros expanded", () => {
-    const prompt = promptOf({ ...profile, roleplay: true }, "Sam");
+  test("a companion ends with the block, macros expanded", () => {
+    const prompt = promptOf(
+      { ...profile, type: "companion", roleplay: false },
+      "Sam",
+    );
     expect(prompt.endsWith(block("Sam"))).toBe(true);
     expect(prompt).not.toContain("{{");
     expect(prompt).toContain("*Lea smiles and sits down.");
@@ -149,24 +158,70 @@ describe("promptOf, the roleplay convention", () => {
     expect(prompt).toContain("presents several characters");
   });
 
-  test("a persona has it only with the switch", () => {
-    expect(promptOf({ ...profile, roleplay: true })).toContain(
-      "Roleplay convention.",
-    );
-    expect(promptOf({ ...profile, roleplay: false })).not.toContain(
-      "Roleplay convention.",
-    );
+  test("an assistant has it only with the switch", () => {
+    expect(
+      promptOf({ ...profile, type: "assistant", roleplay: true }),
+    ).toContain("Roleplay convention.");
+    expect(
+      promptOf({ ...profile, type: "assistant", roleplay: false }),
+    ).not.toContain("Roleplay convention.");
     expect(promptOf(profile)).not.toContain("Roleplay convention.");
   });
 
   test("it comes after the scenario", () => {
     const prompt = promptOf({
       ...profile,
-      roleplay: true,
+      type: "companion",
+      roleplay: false,
       scenario: "A quay.",
     });
     expect(prompt.indexOf("Scenario:")).toBeLessThan(
       prompt.indexOf("Roleplay convention."),
+    );
+  });
+});
+
+describe("promptOf, the narration's register", () => {
+  const companion = { ...profile, type: "companion" as const, mature: true };
+
+  test("explicit narration only for a mature persona on an unfiltered model", () => {
+    expect(promptOf(companion, "Ada", null, true)).toContain(
+      "explicit adult language",
+    );
+    expect(promptOf(companion, "Ada", null, false)).not.toContain(
+      "explicit adult language",
+    );
+    expect(
+      promptOf({ ...companion, mature: false }, "Ada", null, true),
+    ).not.toContain("explicit adult language");
+  });
+});
+
+describe("promptOf, the heat of a mature persona", () => {
+  const mature = { ...profile, mature: true };
+
+  test("a mature persona on an unfiltered model ends with its heat block, warm by default", () => {
+    const prompt = promptOf(mature, "Ada", null, true);
+    expect(prompt).toEndWith(
+      expandMacros(HEAT_BLOCKS.warm, { char: "Lea", user: "Ada" }),
+    );
+    expect(prompt).toContain("Lea is flirtatious");
+    expect(prompt).not.toContain("{{");
+    expect(promptOf({ ...mature, heat: "hot" }, "Ada", null, true)).toContain(
+      "Lea is passionate, bold",
+    );
+    expect(
+      promptOf({ ...mature, heat: "tender" }, "Ada", null, true),
+    ).toContain("Lea is affectionate");
+  });
+
+  test("no heat block for a non-mature persona or a filtered model", () => {
+    expect(promptOf({ ...profile, heat: "hot" }, "Ada", null, true)).toBe(
+      promptOf(profile),
+    );
+    expect(promptOf({ ...mature, heat: "hot" }, "Ada")).toBe(promptOf(profile));
+    expect(promptOf({ ...mature, heat: "hot" }, "Ada", null, false)).toBe(
+      promptOf(profile),
     );
   });
 });

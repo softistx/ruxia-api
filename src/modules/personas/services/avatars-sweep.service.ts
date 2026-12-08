@@ -25,6 +25,7 @@ export class AvatarsSweep {
             { avatarKey: key },
             { coverKey: key },
             { chatBackgroundKey: key },
+            { "gallery.key": key },
           ],
         },
         { withDeleted: true },

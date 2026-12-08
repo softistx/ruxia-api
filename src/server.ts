@@ -249,6 +249,8 @@ const socialSweep = new SocialSweep({
       },
       undefined,
       null,
+      null,
+      env.SUPER_ADMIN_SUBS.has(member._id),
     );
     return app.servicesOf(viewer, new Request(env.UI_ORIGIN), undefined)
       .scheduled;

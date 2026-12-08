@@ -10,6 +10,7 @@ import {
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
 import type { Notify } from "@softistx/notify";
+import { type SuperAdmins, superAdminsOf } from "./auth/access";
 import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
@@ -69,7 +70,7 @@ import {
   type ProjectEmbedder,
   type VectorIndex,
 } from "./modules/projects";
-import { type Services, services } from "./modules/services";
+import { avatarMaturity, type Services, services } from "./modules/services";
 import {
   type DirectEvents,
   directEventsRoute,
@@ -133,6 +134,8 @@ function graphqlRoute(
 export type AppOptions = BaseOptions &
   RunOptions & {
     auth?: Auth;
+    // The Clavix subjects that are super admins: `SUPER_ADMIN_SUBS` by default.
+    superAdmins?: SuperAdmins;
     throttle?: Throttle;
     statuses?: StatusStore;
     // The provider adapters conversations call: `serverModels` by default.
@@ -186,6 +189,8 @@ export type AppOptions = BaseOptions &
 export function createApp(options: AppOptions = {}) {
   const auth = options.auth ?? serverAuth();
   const throttle = options.throttle ?? serverThrottle;
+  const superAdmins =
+    options.superAdmins ?? superAdminsOf(env.SUPER_ADMIN_SUBS);
   const statuses = options.statuses ?? serverStatuses;
   const media = options.media ?? serverMedia;
   const embedder = options.embedder ?? serverEmbedder;
@@ -225,6 +230,7 @@ export function createApp(options: AppOptions = {}) {
     directEvents,
     notify: options.notify ?? serverNotify,
     noticeIss: issuer,
+    superAdmins,
     now,
   });
   const webhooks =
@@ -247,7 +253,7 @@ export function createApp(options: AppOptions = {}) {
     warn: (message) => console.warn(message),
     now,
   });
-  const built = createBase(withClavix(options, auth, provision))
+  const built = createBase(withClavix(options, auth, provision, superAdmins))
     .plugin(probes(cataloguesReady))
     // Clavix's signed profile events: its own signature, no access token.
     .plugin(clavixWebhookRoute(webhooks))
@@ -271,7 +277,7 @@ export function createApp(options: AppOptions = {}) {
     // The files, beside /graphql (the persona avatars and the exports of
     // conversations): the viewer is resolved above, the kinds' callbacks
     // read it. Mounted before the body limit, which is /graphql's.
-    .plugin(filesOf(throttle, media, indexQueue, now))
+    .plugin(filesOf(throttle, media, indexQueue, now, superAdmins))
     // A body past 100 KiB is refused (413) before it is read, for /graphql
     // below: a query is a few kilobytes (alxia's production guide, "Cap the body").
     .bodyLimit(BODY_LIMIT)
@@ -284,7 +290,7 @@ export function createApp(options: AppOptions = {}) {
           sessions: brainSessionsOf(appMongo, now),
           runsOf: (ownerId) =>
             servicesOf(
-              brainViewer(ownerId),
+              brainViewer(ownerId, superAdmins(ownerId)),
               new Request("https://brain.invalid"),
               undefined,
             ).runs,
@@ -326,10 +332,14 @@ function filesOf(
   media: MediaBucket,
   indexQueue: IndexQueue,
   now: () => Date,
+  superAdmins: SuperAdmins,
 ) {
   return appMedia(
     {
-      avatars: new AvatarsService(appMongo),
+      avatars: new AvatarsService(
+        appMongo,
+        avatarMaturity(appMongo, superAdmins),
+      ),
       exports: new ExportFiles(appMongo),
       attachments: new AttachmentFiles(appMongo),
       documents: new DocumentFiles(appMongo, indexQueue, (message) =>

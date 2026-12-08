@@ -164,6 +164,7 @@ describe("a member's conversations are private", () => {
     expect(adminRoots.sort()).toEqual([
       "conversation",
       "conversations",
+      "createMessageTemplate",
       "createPoll",
       "deleteConversation",
       "deleteDirectMessage",
@@ -181,7 +182,10 @@ describe("a member's conversations are private", () => {
       "groupThread",
       "markConversationRead",
       "markDirectRead",
+      "messageTemplate",
+      "messageTemplates",
       "muteDirectConversation",
+      "openCompanionConversation",
       "openDirectConversation",
       "openDirectViewOnce",
       "openGroupViewOnce",
@@ -193,6 +197,8 @@ describe("a member's conversations are private", () => {
       "reactToDirectMessage",
       "reactToGroupMessage",
       "regenerate",
+      "resetCompanionConversation",
+      "resetRelationship",
       "restoreConversation",
       "restoreMessage",
       "scheduleMessage",
@@ -210,6 +216,7 @@ describe("a member's conversations are private", () => {
       "setDirectEphemeral",
       "startConversation",
       "stopRun",
+      "updateMessageTemplate",
     ]);
   });
 

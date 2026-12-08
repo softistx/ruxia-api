@@ -6,6 +6,12 @@ enum AttachmentKind {
   PDF
   "A plain text, Markdown, CSV or JSON file, valid UTF-8 (20 MB at most)."
   TEXT
+  """
+  A voice message: WebM, Ogg, MP4/M4A, MP3 or WAV audio (10 MB and 5 minutes at
+  most), heard at send. Only a companion's conversation takes one, and a message
+  carries one.
+  """
+  AUDIO
 }
 
 """
@@ -48,6 +54,10 @@ type MessageAttachmentPart {
   mime: String!
   "Its size in bytes."
   bytes: Int!
+  "What was said in a voice message, as heard at send; null for any other kind."
+  transcript: String
+  "How long a voice message lasts, in seconds; null for any other kind."
+  durationSeconds: Float
 }
 
 extend type Query {

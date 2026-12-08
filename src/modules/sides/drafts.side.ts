@@ -1,4 +1,5 @@
 import { appMongo } from "../../config/db";
+import { isPlayMode } from "../../shared/play";
 import type { TeamDefaults } from "../admin";
 import type { BudgetsService } from "../budgets";
 import { SpendRecorder } from "../conversations";
@@ -33,6 +34,7 @@ export function draftsSide(
     deps.adapters,
     shared.personas,
     (id) => shared.personas.editable(id),
+    isPlayMode(deps.request),
     deps.viewer,
     warn,
   );

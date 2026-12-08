@@ -1,5 +1,9 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireAdmin, requireMember } from "../../auth/guards";
+import {
+  requireAdmin,
+  requireMember,
+  requireSuperAdmin,
+} from "../../auth/guards";
 import { fail } from "../../shared/errors";
 import { displayName, settingsView } from "./members.utils";
 
@@ -28,6 +32,10 @@ export const members: Resolvers = {
     enableMember: (_, { id }, ctx) => {
       requireAdmin(ctx);
       return ctx.services.members.enable(id);
+    },
+    confirmAdult: async (_, __, ctx) => {
+      requireSuperAdmin(ctx);
+      return settingsView(await ctx.services.members.confirmAdult());
     },
     updateMemberSettings: async (_, { input }, ctx) => {
       requireMember(ctx);

@@ -110,6 +110,10 @@ messages, attachments, memory or projects.
 """
 type AdminSettings {
   """
+  Whether members may make and open mature personas; true by default; an administrator may forbid them.
+  """
+  allowMaturePersonas: Boolean!
+  """
   How many Cercles a member may create (0 to 20; 3 until set). Lowering it never removes a Cercle.
   """
   cercleQuota: Int!
@@ -126,7 +130,7 @@ type AdminSettings {
   """
   invitationQuota: Int!
   """
-  The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled model.
+  The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model.
   """
   personaGeneratorModelId: String
   """
@@ -137,6 +141,8 @@ type AdminSettings {
 
 """What `updateAdminSettings` changes; a field left out stays."""
 input AdminSettingsInput {
+  """Whether members may make and open mature personas (true by default)."""
+  allowMaturePersonas: Boolean
   """How many Cercles a member may create, 0 to 20."""
   cercleQuota: Int @constraint(min: 0, max: 20)
   """An enabled model of the catalogue; null clears it."""
@@ -288,6 +294,12 @@ type Attachment {
 
 """What kind of file an attachment is."""
 enum AttachmentKind {
+  """
+  A voice message: WebM, Ogg, MP4/M4A, MP3 or WAV audio (10 MB and 5 minutes at
+  most), heard at send. Only a companion's conversation takes one, and a message
+  carries one.
+  """
+  AUDIO
   """A JPEG, PNG, WebP or GIF picture (10 MB at most)."""
   IMAGE
   """A PDF (20 MB at most)."""
@@ -521,6 +533,8 @@ enum CatchUpKind {
 A community of up to 500 members with text channels, in the member's list.
 """
 type Cercle {
+  """Whether only members who confirmed being 18 or older see and join it."""
+  adultsOnly: Boolean!
   """The channels, the oldest first."""
   channels: [CercleChannel!]!
   """Its colour (a Cercle has no photo)."""
@@ -547,6 +561,8 @@ type Cercle {
 
 """A public Cercle as the Explorer lists it."""
 type CercleCard {
+  """Whether it is an 18+ Cercle."""
+  adultsOnly: Boolean!
   """Its colour."""
   color: GroupColor!
   """What it is about."""
@@ -607,6 +623,8 @@ type CercleInvite {
 
 """What an invitation link shows before the viewer joins."""
 type CercleInvitePreview {
+  """Whether it is an 18+ Cercle."""
+  adultsOnly: Boolean!
   """Whether the viewer is already in it."""
   alreadyMember: Boolean!
   """Its colour."""
@@ -712,6 +730,13 @@ type Conversation {
   """
   purgeAt: DateTime
   """
+  The relationship with the persona: its stage and progress, from the
+  persona's start stage until it moves. Null when the persona's relationship
+  does not evolve (an ASSISTANT's, or a COMPANION with the switch off), where
+  nothing limits it but its own settings.
+  """
+  relationship: Relationship
+  """
   The conversation's own scenario (macros `{{char}}`, `{{persona}}` and
   `{{user}}` allowed, as stored), which replaces the persona's for this
   conversation only; null when the persona's scenario applies.
@@ -763,6 +788,12 @@ input ConversationFilter {
   deleted: Boolean
   """Only the conversations held with this persona."""
   personaId: ID @constraint(maxLength: 64)
+  """
+  Only the conversations held with a persona of this type: ASSISTANT lists the
+  Assistants space's threads, COMPANION the Compagnons space's. Left out lists
+  them all.
+  """
+  personaType: PersonaType
   """Only the conversations of this project."""
   projectId: ID @constraint(maxLength: 64)
   """
@@ -816,6 +847,10 @@ input CreateMessageTemplateInput {
 
 """The persona to create. The owner is the signed-in member."""
 input CreatePersonaInput {
+  """
+  Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`).
+  """
+  age: Int @constraint(min: 0, max: 150)
   """An avatar key the member uploaded to `/media/persona-avatars`."""
   avatarKey: String @constraint(maxLength: 64)
   """
@@ -826,8 +861,24 @@ input CreatePersonaInput {
   The start of `Persona.description` (at most 30000 characters); the rest is set with `updatePersona`.
   """
   description: String @constraint(maxLength: 30000)
+  """
+  How intimate it may be (see `Persona.heat`); left out, or null on an update, it follows the default (WARM).
+  """
+  heat: PersonaHeat
+  """
+  Whether it is an adult persona; false by default. See `Persona.mature`.
+  """
+  mature: Boolean
   """Display name."""
   name: String! @constraint(minLength: 1, maxLength: 80)
+  """
+  Whether the relationship evolves (see `Persona.relationshipEvolves`); true by default for a COMPANION, false otherwise.
+  """
+  relationshipEvolves: Boolean
+  """
+  Where the relationship starts (see `Persona.relationshipStart`); MEETING by default.
+  """
+  relationshipStart: RelationshipStage
   """
   How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """
@@ -836,6 +887,8 @@ input CreatePersonaInput {
   Whether it plays by the roleplay convention (see `Persona.roleplay`); false by default.
   """
   roleplay: Boolean
+  """What it is for; ASSISTANT by default."""
+  type: PersonaType
 }
 
 """The project to create."""
@@ -1196,12 +1249,18 @@ input GeneratePersonaDraftInput {
   What to change in `previousDraft` (required with it), or one more wish (at most 2000 characters).
   """
   instruction: String @constraint(maxLength: 2000)
+  """
+  Whether it is an adult persona: the draft is then written by an unfiltered model, and needs the same conditions as a mature persona.
+  """
+  mature: Boolean!
   """The draft to refine: the model rewrites it following `instruction`."""
   previousDraft: PersonaDraftInput
   """
   What the member asks for, in their own words (at most 4000 characters). Everything they say is kept.
   """
   prompt: String! @constraint(minLength: 1, maxLength: 4000)
+  """What the persona is for."""
+  type: PersonaType!
 }
 
 """How long a ghost mode lasts."""
@@ -1218,6 +1277,8 @@ enum GhostMode {
 A private group of up to 100 members, in the member's inbox beside the conversations.
 """
 type Group {
+  """Whether only members who confirmed being 18 or older see and join it."""
+  adultsOnly: Boolean!
   """Its colour (the group has no photo)."""
   color: GroupColor!
   """The disappearing-message timer applied to the new messages."""
@@ -1272,6 +1333,8 @@ type GroupInvite {
 
 """What an invitation link shows before the viewer joins."""
 type GroupInvitePreview {
+  """Whether it is an 18+ group."""
+  adultsOnly: Boolean!
   """Whether the viewer is already in it."""
   alreadyMember: Boolean!
   """Its colour."""
@@ -1312,6 +1375,8 @@ type GroupPersona {
   avatarKey: String
   """The member who invited it, who pays its answers."""
   invitedBy: ID!
+  """Whether it is a mature persona (only in an 18+ group)."""
+  mature: Boolean!
   """Whether the viewer may remove it or change its answering."""
   mayManage: Boolean!
   """Its name, read live."""
@@ -1666,6 +1731,10 @@ type MemberEdge {
 
 """A member's own settings (spec 4.16), visible to the member alone."""
 type MemberSettings {
+  """
+  When the member confirmed being 18 or older (`confirmAdult`); null until then. Opening a mature persona needs it.
+  """
+  adultConfirmedAt: DateTime
   """The persona a new conversation starts with; null until chosen."""
   defaultPersonaId: ID
   """The language of the app and of the mails."""
@@ -1789,6 +1858,12 @@ type Message {
   The skills this reply applied, chosen from the assistant's attached skills or forced on the message; empty for a member's message.
   """
   skillsUsed: [SkillUse!]!
+  """
+  Whether the client plays it aloud: true on a companion's reply to a message
+  that carried a voice message (voice answers voice), read at
+  `GET /speech/<message id>`. False on every other message.
+  """
+  spoken: Boolean!
   """Where it stands."""
   status: MessageStatus!
   """Its text parts, joined."""
@@ -1817,6 +1892,8 @@ type MessageArtifactPart {
 type MessageAttachmentPart {
   """Its size in bytes."""
   bytes: Int!
+  """How long a voice message lasts, in seconds; null for any other kind."""
+  durationSeconds: Float
   """The media key of the file."""
   key: String!
   """What kind of file it is."""
@@ -1825,6 +1902,10 @@ type MessageAttachmentPart {
   mime: String!
   """The name of the file."""
   name: String!
+  """
+  What was said in a voice message, as heard at send; null for any other kind.
+  """
+  transcript: String
 }
 
 """
@@ -2014,6 +2095,22 @@ type Model {
   Generation settings: only an Ollama model has them (null for a Claude model)
   """
   samplers: ModelSamplers
+  """
+  Whether an administrator marked it as answering adult content: a mature persona only accepts such a model. False until marked.
+  """
+  unfiltered: Boolean!
+  """Who it is for: companions, assistants or both (the default)."""
+  usage: ModelAudience!
+}
+
+"""Who a model is for, as an administrator set it."""
+enum ModelAudience {
+  """Only for assistant personas (the Assistants space)."""
+  ASSISTANT
+  """For both; what every model is until an administrator sets it."""
+  BOTH
+  """Only for companion personas (the Compagnons space)."""
+  COMPANION
 }
 
 """What a model can do in a conversation."""
@@ -2039,7 +2136,7 @@ enum ModelProvider {
 }
 
 """
-The generation settings of an Ollama model (the default profile unless set).
+The generation settings of an Ollama model (the companion profile unless set).
 """
 type ModelSamplers {
   frequencyPenalty: SamplerSetting!
@@ -2176,7 +2273,7 @@ type Mutation {
     text: String! @constraint(minLength: 1, maxLength: 500)
   ): [GroupMemory!]!
   """
-  Invites one of the viewer's own personas (an admin). 403 `social.errors.persona-not-allowed` for another's persona, a duplicate or a sixth.
+  Invites one of the viewer's own personas (an admin). 403 `social.errors.persona-not-allowed` for another's persona, a mature one outside an 18+ group, a duplicate or a sixth.
   """
   addGroupPersona(
     """The group's id."""
@@ -2198,6 +2295,23 @@ type Mutation {
     """The entry; at most 500 characters once trimmed."""
     text: String! @constraint(maxLength: 2000)
   ): MemoryItem!
+  """
+  Adds the pictures the member uploaded to `/media/persona-avatars` (one upload
+  each, a file up to 10 MiB) to the end of a persona's gallery, all or nothing.
+  Several at once: upload each file, then call this once with every key. The
+  owner only: 404 `personas.errors.not-found`, 403 `personas.errors.not-owner`.
+  409 `personas.errors.gallery-full` (on `items`) when the gallery would pass 12
+  pictures, 409 `personas.errors.version-conflict` when the persona changed
+  since it was read; `validation.errors.invalid` on `items.<i>.key` for a key
+  that is not the member's upload or is already in the gallery (or twice in the
+  batch), on `items.<i>.caption` for a line break. Files are kept.
+  """
+  addPersonaGalleryItems(
+    """The pictures, 1 to 12, in the order they are added."""
+    items: [PersonaGalleryNewItemInput!]! @constraint(minItems: 1, maxItems: 12)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """
   Answers a call that rings for the viewer: it becomes ACTIVE and the viewer
   gets their tokens. 404 `calls.errors.not-found` (not the callee); 409
@@ -2283,9 +2397,19 @@ type Mutation {
     id: ID!
   ): ProposedAction!
   """
-  Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`.
+  Records that the signed-in member is 18 or older, once: a mature persona
+  opens only after it. A second call keeps the first date. Answers the
+  settings.
+  """
+  confirmAdult: MemberSettings!
+  """
+  Makes a Cercle with one channel, `general`; the viewer is its owner. 409 `social.errors.cercle-limit` past the administrators' limit, 422 `social.errors.empty-name`, 403 `social.errors.adults-only`.
   """
   createCercle(
+    """
+    Whether it is an 18+ Cercle (the viewer must have confirmed being an adult).
+    """
+    adultsOnly: Boolean
     """The colour."""
     color: GroupColor
     """What it is about, up to 200 characters."""
@@ -2316,9 +2440,13 @@ type Mutation {
   """
   createFriendLink: FriendLink!
   """
-  Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`.
+  Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`.
   """
   createGroup(
+    """
+    Whether it is an 18+ group (the viewer and every member must have confirmed being an adult).
+    """
+    adultsOnly: Boolean
     """The colour."""
     color: GroupColor
     """The friends to add, at most 99."""
@@ -2356,7 +2484,12 @@ type Mutation {
   `personas.errors.model-unavailable` when `defaultModelId` is not an enabled
   model; `validation.errors.invalid` on `avatarKey` for a key the member did
   not upload.
-  `validation.errors.invalid` on `coverKey`,
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
   `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   createPersona(
@@ -2433,7 +2566,9 @@ type Mutation {
   Soft-deletes one of the member's conversations; it can be restored for 30
   days, then it is purged with its messages and exports. 404
   `conversations.errors.not-found`; 409 `conversations.errors.run-in-progress`
-  while an answer is being written (stop it first).
+  while an answer is being written (stop it first); 409
+  `conversations.errors.companion-thread` for a companion's thread (reset it
+  instead).
   """
   deleteConversation(
     """The conversation's id."""
@@ -2538,6 +2673,8 @@ type Mutation {
   MCP servers nor their projects. 404 `personas.errors.not-found` for a PRIVATE
   persona of someone else. The copy keeps the model even if it was disabled
   since: the member may change it, and a conversation refuses a disabled one.
+  A mature persona is copied only when its mature refusals above pass for the
+  viewer.
   """
   duplicatePersona(
     """The persona's id."""
@@ -2610,7 +2747,10 @@ type Mutation {
   Writes a persona draft from the member's prompt (or refines `previousDraft`
   with `instruction`). Nothing is saved: the member reviews the draft, then
   calls `createPersona`. Counts as one message in the member's usage and
-  budget, and is limited per hour: 429 `personas.errors.too-many-drafts`.
+  budget, and is limited per hour: 429 `personas.errors.too-many-drafts`. A
+  mature draft needs what a mature persona needs: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`,
+  403 `personas.errors.mature-play-mode`, 409 `personas.errors.mature-model-filtered`.
   422 `personas.errors.minor-content` when a text pairs sexual content with a
   minor. 503 `personas.errors.draft-unavailable` when no model can write it,
   502 `personas.errors.draft-failed` when the model gave no usable draft twice.
@@ -2624,7 +2764,8 @@ type Mutation {
   fields and `instruction`. The persona is not changed: the member applies the
   draft with `updatePersona`. The same refusals as `generatePersonaDraft`, and
   those of `updatePersona` for a persona that is not theirs (404
-  `personas.errors.not-found`, 403 `personas.errors.not-owner`).
+  `personas.errors.not-found`, 403 `personas.errors.not-owner`). A mature
+  persona is improved by an unfiltered model under the mature conditions.
   """
   improvePersonaDraft(
     """What to improve."""
@@ -2654,7 +2795,7 @@ type Mutation {
     role: Role!
   ): Invitation!
   """
-  Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`.
+  Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`, 403 `social.errors.adults-only`.
   """
   joinCercle(
     """The Cercle's id."""
@@ -2666,7 +2807,7 @@ type Mutation {
     token: String! @constraint(maxLength: 80)
   ): Cercle!
   """
-  Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 409 `social.errors.profile-required`.
+  Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`, 409 `social.errors.profile-required`.
   """
   joinGroup(
     """The token of the link."""
@@ -2755,6 +2896,19 @@ type Mutation {
     """Mute or unmute."""
     muted: Boolean!
   ): Group!
+  """
+  Opens the member's one conversation with a COMPANION persona: the existing
+  thread, or a new one when there is none (its first run opens with the
+  persona's greeting, shown before as `Persona.greetingShown`). Two calls at
+  once return the same thread. `startConversation` on a companion does the
+  same. An ASSISTANT has as many conversations as the member starts, so 409
+  `conversations.errors.not-a-companion` for one; 404 for an unknown or
+  unreadable persona.
+  """
+  openCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Conversation!
   """
   Opens (or creates) the conversation with a friend. 403 `social.errors.not-friends`, 400 `social.errors.self`, 409 `social.errors.profile-required`.
   """
@@ -2897,6 +3051,19 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 40)
   ): [GroupPersona!]!
   """
+  Removes a picture from the gallery. A role (avatar, cover, chat background)
+  that used it is cleared, never kept: set it again from another picture or a
+  separate upload. The file is kept, as everywhere. 404
+  `personas.errors.gallery-item-not-found`. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  removePersonaGalleryItem(
+    """The picture's id."""
+    itemId: ID! @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
   Fills a readable template: answers its body with each `{variable}` replaced
   by its value (in one pass: a value holding `{x}` is not expanded again).
   Every variable needs a value: a missing one is refused as
@@ -2923,6 +3090,18 @@ type Mutation {
     """
     ids: [ID!]! @constraint(maxItems: 100, maxLength: 64)
   ): [Persona!]!
+  """
+  Puts the gallery in this order. `ids` must be exactly the current pictures'
+  ids, each once (all or nothing): `validation.errors.invalid` on `ids.<i>` for
+  an unknown or repeated id, on `ids` for a missing one. The owner only, as
+  `addPersonaGalleryItems`.
+  """
+  reorderPersonaGallery(
+    """Every picture's id, in the wanted order."""
+    ids: [ID!]! @constraint(maxItems: 12, maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+  ): Persona!
   """Reports a Cercle the viewer is in or the Explorer shows."""
   reportCercle(
     """The Cercle's id."""
@@ -2965,6 +3144,38 @@ type Mutation {
     """The pseudo of the member to ask."""
     handle: String! @constraint(maxLength: 40)
   ): Profile!
+  """
+  Starts the companion's thread afresh, for good (there is no undo): erases its
+  messages (every branch), attachments, artifacts and exports with their files,
+  clears the member's memory of the persona, and puts the thread back to a new
+  one: no title, project or pin, the persona's default model, and the new scene
+  `scenario` when given (blank or absent follows the persona's own). It is the
+  same conversation, so the member still has exactly one. Only the member's
+  own data is touched. 409 `conversations.errors.not-a-companion` for an
+  assistant; 409 `conversations.errors.run-in-progress` while an answer is
+  being written (stop it first); 429 `conversations.errors.too-many-resets`
+  past 6 resets an hour (burst 3).
+  """
+  resetCompanionConversation(
+    """The companion persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+    """
+    The new scene (at most 2000 characters; macros allowed); blank or null follows the persona's scenario.
+    """
+    scenario: String @constraint(maxLength: 2000)
+  ): Conversation!
+  """
+  Starts the relationship of one of the member's conversations over: the
+  persona's start stage, no progress, no stage change kept. Owner only: 404
+  `conversations.errors.not-found` for anyone else's, 409
+  `conversations.errors.relationship-off` when the persona's relationship does
+  not evolve, 409 `conversations.errors.run-in-progress` while an answer is
+  being written.
+  """
+  resetRelationship(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): Conversation!
   """
   Accepts or declines a request the member received and answers the other member's card. 404 `social.errors.not-found` for any other request.
   """
@@ -3336,6 +3547,34 @@ type Mutation {
     label: String! @constraint(maxLength: 200)
   ): Model!
   """
+  Marks a model as unfiltered (or not): what a mature persona needs. A no-op
+  when it already is. Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model; 409
+  `models.errors.unfiltered-claude` to mark a Claude model (never unfiltered).
+  Recorded in the audit log.
+  """
+  setModelUnfiltered(
+    """The model's public id."""
+    id: ID! @constraint(maxLength: 200)
+    """Whether it answers adult content."""
+    unfiltered: Boolean!
+  ): Model!
+  """
+  Sets who a model is for: companions, assistants or both (a no-op when it
+  already is). A persona only accepts a model whose usage fits its type
+  (`personas.errors.model-usage-mismatch`); personas already on a model the new
+  usage no longer fits are left as they are until they are next saved.
+  Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model. Recorded in the
+  audit log.
+  """
+  setModelUsage(
+    """The model's public id."""
+    id: ID! @constraint(maxLength: 200)
+    """Who it is for."""
+    usage: ModelAudience!
+  ): Model!
+  """
   Features a TEAM persona in the catalogue, last in the order (or unfeatures
   it). Administrators only: 403 `auth.errors.forbidden`. 404
   `personas.errors.not-found` for a persona that is deleted or not TEAM (a
@@ -3346,6 +3585,20 @@ type Mutation {
     featured: Boolean!
     """The persona's id."""
     id: ID! @constraint(maxLength: 64)
+  ): Persona!
+  """
+  Makes a gallery picture the avatar, the cover or the chat background: the
+  role points at the picture's file, which is not copied. A null `itemId`
+  clears the role. 404 `personas.errors.gallery-item-not-found`. The owner
+  only, as `addPersonaGalleryItems`.
+  """
+  setPersonaMediaRole(
+    """The picture's id; null clears the role."""
+    itemId: ID @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
+    """The role to set."""
+    role: PersonaMediaRole!
   ): Persona!
   """
   Sets the signed-in member's nickname for a persona they may read (the value
@@ -3390,7 +3643,10 @@ type Mutation {
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
-  is unknown or not enabled (an offline Ollama model is accepted).
+  is unknown or not enabled (an offline Ollama model is accepted). For a
+  COMPANION persona the member has one thread: the existing one is returned
+  (the model and scenario only apply when it is created), see
+  `openCompanionConversation`.
   """
   startConversation(
     """The persona and the model."""
@@ -3482,7 +3738,7 @@ type Mutation {
     endpoint: String! @constraint(maxLength: 2000)
   ): Boolean!
   """
-  Changes the team's default model, persona generator model and purge delay. A model must be enabled:
+  Changes the team's default model, persona generator model, mature-persona switch and purge delay. A model must be enabled:
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
   only; recorded in the audit log.
   """
@@ -3499,8 +3755,12 @@ type Mutation {
     """A language tag such as fr or pt-BR."""
     language: String @constraint(maxLength: 12)
   ): AiSettings!
-  """Changes the Cercle (its owner). 403 `social.errors.not-owner`."""
+  """
+  Changes the Cercle (its owner); 18+ never turns off. 403 `social.errors.not-owner`.
+  """
   updateCercle(
+    """Turn on 18+."""
+    adultsOnly: Boolean
     """The new colour."""
     color: GroupColor
     """The new description."""
@@ -3521,8 +3781,12 @@ type Mutation {
     """The new topic."""
     topic: String @constraint(maxLength: 120)
   ): CercleChannel!
-  """Renames or recolours it (an admin). 403 `social.errors.not-admin`."""
+  """
+  Renames, recolours or turns on 18+ (an admin; 18+ never turns off). 403 `social.errors.not-admin`.
+  """
   updateGroup(
+    """Turn on 18+."""
+    adultsOnly: Boolean
     """The new colour."""
     color: GroupColor
     """The group's id."""
@@ -3595,7 +3859,12 @@ type Mutation {
   unknown or PRIVATE one of someone else, 403 `personas.errors.not-owner` for a
   TEAM one of someone else, 409 `personas.errors.version-conflict` for a stale
   `version`, 409 `personas.errors.model-unavailable` for a model not enabled.
-  `validation.errors.invalid` on `coverKey`,
+  A mature persona (the result of the call) is refused with 422
+  `personas.errors.mature-age-required` (`age` missing or under 18), 403
+  `personas.errors.mature-not-allowed` (the team forbids mature personas), 403
+  `personas.errors.adult-not-confirmed` (the member has not called
+  `confirmAdult`) or 409 `personas.errors.mature-model-filtered` (its model is
+  not unfiltered). `validation.errors.invalid` on `coverKey`,
   `chatBackgroundKey` for a key that is not a media key or that the member did not upload.
   """
   updatePersona(
@@ -3603,6 +3872,19 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
     """The changes."""
     input: UpdatePersonaInput!
+  ): Persona!
+  """
+  Changes a picture's caption or sensitive flag. 404
+  `personas.errors.gallery-item-not-found` for an id that is not in the gallery.
+  The owner only, as `addPersonaGalleryItems`.
+  """
+  updatePersonaGalleryItem(
+    """The changes."""
+    input: PersonaGalleryItemChanges!
+    """The picture's id."""
+    itemId: ID! @constraint(maxLength: 64)
+    """The persona's id."""
+    personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
   Changes the presence, typing and read-receipt choices; a missing one is left as is.
@@ -3805,6 +4087,10 @@ ones.
 """
 type Persona {
   """
+  Its age in years; null when none is given or when the persona is sealed to the viewer. At least 18 when `mature`.
+  """
+  age: Int
+  """
   Key of the avatar file (never a URL): the UI shows a size of it at
   `/media/persona-avatars/<key>/256` (or `/64`). Null until one is set.
   """
@@ -3832,6 +4118,10 @@ type Persona {
   """Its place among the featured, from 0; null while not featured."""
   featuredRank: Int
   """
+  Its pictures, at most 12, in order. Any member who reads the persona reads them all, `sensitive` included (the flag is the UI's to honour).
+  """
+  gallery: [PersonaGalleryItem!]!
+  """
   What it says to open a conversation, as written (macros included); null for none.
   """
   greeting: String
@@ -3841,8 +4131,22 @@ type Persona {
   name); null without a greeting. Show this, never `greeting`, in a chat.
   """
   greetingShown: String
+  """
+  How intimate it may be when it is `mature` and runs on an unfiltered model: what was chosen, else WARM.
+  """
+  heat: PersonaHeat!
   """The persona's id."""
   id: ID!
+  """
+  Whether it is an adult persona. It needs `age` of 18 or more, a team that allows
+  mature personas, a member who confirmed being 18 or older and an unfiltered
+  model. The UI hides it in a Play-mode shell.
+  """
+  mature: Boolean!
+  """
+  Which gallery picture holds the avatar, the cover and the chat background.
+  """
+  mediaRoles: PersonaMediaRoles!
   """Whether the signed-in member owns it (and so may edit and delete it)."""
   mine: Boolean!
   """
@@ -3863,13 +4167,21 @@ type Persona {
   Ids of the owner's projects it is bound to (each is the owner's own live project when it is set). Empty for anyone but its owner: a TEAM persona does not tell its owner's projects.
   """
   projectIds: [String!]!
+  """
+  Whether the relationship evolves through each conversation (stages that limit what it does, judged every few turns). Only a COMPANION's can; false behaves as before: no stage, `heat` applies.
+  """
+  relationshipEvolves: Boolean!
+  """
+  The stage a new conversation with it starts at: what the creator chose, else MEETING.
+  """
+  relationshipStart: RelationshipStage!
   """How long its replies are: what was chosen, else NORMAL."""
   replyLength: ReplyLength!
   """
   Whether it plays by the roleplay convention: plain speech, and the narration
   (actions and inner thoughts) between single asterisks, another character's line
-  starting with its name in bold (`**Marc :**`). It is the "Jeu de role" switch of
-  Comportement. Read-aloud
+  starting with its name in bold (`**Marc :**`). A COMPANION always does, whatever
+  this says; for an ASSISTANT it is the "Jeu de role" switch of Comportement. Read-aloud
   keeps only speech.
   """
   roleplay: Boolean!
@@ -3893,6 +4205,8 @@ type Persona {
   tagline: String!
   """What it may use. `mcpServerIds` is empty for anyone but its owner."""
   tools: PersonaTools!
+  """What it is for."""
+  type: PersonaType!
   """When it last changed."""
   updatedAt: DateTime!
   """Send it back as `version` in an update: a stale one is refused."""
@@ -3927,10 +4241,14 @@ type PersonaConnection {
 
 """
 A persona the model wrote for the member to review: never saved, never a
-persona. It carries no avatar, model, visibility or tools; the
+persona. It carries no avatar, model, visibility, tools or mature flag; the
 member chooses those when creating the persona from it.
 """
 type PersonaDraft {
+  """
+  Age in years, 0 to 150; at least 18 for a draft asked mature. Null when the model gave none.
+  """
+  age: Int
   """
   Who it is, in short sections (appearance, personality, backstory, speech style), at most 30000 characters.
   """
@@ -3949,12 +4267,16 @@ type PersonaDraft {
   Whether the draft fits the roleplay convention (actions between asterisks).
   """
   suggestedRoleplay: Boolean!
+  """The type that fits the draft; the member may pick another."""
+  suggestedType: PersonaType!
   """One line (no line break), at most 120 characters."""
   tagline: String!
 }
 
 """A draft as the member holds it, sent back to be refined."""
 input PersonaDraftInput {
+  """The age, in years."""
+  age: Int @constraint(min: 0, max: 150)
   """The description."""
   description: String @constraint(maxLength: 30000)
   """What the persona says to open the conversation."""
@@ -3973,6 +4295,86 @@ type PersonaEdge {
   node: Persona!
 }
 
+"""One picture of a persona's gallery."""
+type PersonaGalleryItem {
+  """
+  One line (at most 200 characters) saying what it shows; the model reads it when it sends the picture. Empty for none.
+  """
+  caption: String!
+  """The picture's id: what the gallery operations name."""
+  id: ID!
+  """
+  The picture's media key (never a URL): the UI shows it at
+  `/media/persona-avatars/<key>/256` (a square), `/64` or `/full` (the whole
+  picture, at most 1600 px on its longer side).
+  """
+  key: String!
+  """Its place in the gallery, from 0."""
+  position: Int!
+  """Whether the UI hides it until the member chooses to see it."""
+  sensitive: Boolean!
+}
+
+"""What `updatePersonaGalleryItem` may change; a field left out is kept."""
+input PersonaGalleryItemChanges {
+  """
+  One line saying what it shows, at most 200 characters (no line break); empty clears it.
+  """
+  caption: String @constraint(maxLength: 200)
+  """Whether the UI hides it until the member chooses to see it."""
+  sensitive: Boolean
+}
+
+"""A picture to add to a gallery."""
+input PersonaGalleryNewItemInput {
+  """
+  One line saying what it shows, at most 200 characters; empty by default.
+  """
+  caption: String @constraint(maxLength: 200)
+  """The key of a file the member uploaded to `/media/persona-avatars`."""
+  key: String! @constraint(maxLength: 64)
+  """
+  Whether the UI hides it until the member chooses to see it; false by default.
+  """
+  sensitive: Boolean
+}
+
+"""How intimate a mature persona may be, on an unfiltered model."""
+enum PersonaHeat {
+  """
+  Passionate and bold; intimate scenes are explicit when the moment calls for it.
+  """
+  HOT
+  """Affectionate and romantic; intimacy stays suggested, never graphic."""
+  TENDER
+  """
+  Flirtatious and sensual; intimate scenes may be explicit when the member leads. The default.
+  """
+  WARM
+}
+
+"""A place a picture of the gallery can take."""
+enum PersonaMediaRole {
+  """The avatar (`avatarKey`)."""
+  AVATAR
+  """The chat background (`chatBackgroundKey`)."""
+  CHAT_BACKGROUND
+  """The cover picture (`coverKey`)."""
+  COVER
+}
+
+"""
+Which picture of the gallery each role of a persona uses: the UI badges the tiles. Null for a role that is unset or that uses a separate upload.
+"""
+type PersonaMediaRoles {
+  """The gallery picture that is the avatar."""
+  avatarItemId: ID
+  """The gallery picture that is the chat background."""
+  chatBackgroundItemId: ID
+  """The gallery picture that is the cover."""
+  coverItemId: ID
+}
+
 """
 What a persona shows of its owner: the member's id and name, nothing else.
 """
@@ -3988,7 +4390,7 @@ What a conversation kept of its persona when it started, so it stays readable on
 """
 type PersonaSnapshot {
   """
-  The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
+  The persona's avatar key then; null when the persona is mature and sealed to the viewer (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`.
   """
   avatarKey: String
   """The persona's name then."""
@@ -4019,6 +4421,18 @@ input PersonaToolsInput {
   memory: Boolean
   """Whether it may search the web."""
   webSearch: Boolean
+}
+
+"""What a persona is for."""
+enum PersonaType {
+  """
+  A helper for tasks: the default, and what every persona was before the type existed.
+  """
+  ASSISTANT
+  """
+  A character a member chats with, with a free description, a scenario and pictures.
+  """
+  COMPANION
 }
 
 """Who may see a persona."""
@@ -4400,7 +4814,9 @@ type Query {
     """The token of the link."""
     token: String! @constraint(maxLength: 80)
   ): CercleInvitePreview!
-  """The viewer's Cercles, the newest first."""
+  """
+  The viewer's Cercles, the newest first. An 18+ Cercle of a viewer who has not confirmed being an adult is left out.
+  """
   cercles: [Cercle!]!
   """
   One of the member's conversations. 404 `conversations.errors.not-found` for
@@ -4545,7 +4961,9 @@ type Query {
     """The root message's id."""
     rootId: ID! @constraint(maxLength: 40)
   ): [DirectMessage!]!
-  """The viewer's groups, the latest activity first."""
+  """
+  The viewer's groups, the latest activity first. An 18+ group of a viewer who has not confirmed being an adult is left out.
+  """
   groups: [Group!]!
   """Whether a pseudo is valid and free (the member's own counts as free)."""
   handleAvailable(
@@ -4638,6 +5056,10 @@ type Query {
   models(
     """Also list the models an administrator has not enabled."""
     includeDisabled: Boolean = false
+    """
+    Only the models for this usage: the ones set to it and the ones set to BOTH. Left out lists them all.
+    """
+    usage: ModelAudience
   ): [Model!]!
   """The moderation queue, the newest first (administrators)."""
   moderationReports(
@@ -4673,7 +5095,9 @@ type Query {
   """
   One persona: the member's own, or a TEAM one. 404 `personas.errors.not-found`
   for anything else, another member's PRIVATE persona and a deleted one
-  included, for every role.
+  included, for every role. A mature persona is opened only when the team
+  allows them and the member confirmed being 18 or older: 403
+  `personas.errors.mature-not-allowed`, 403 `personas.errors.adult-not-confirmed`.
   """
   persona(
     """The persona's id."""
@@ -4789,6 +5213,59 @@ scalar RGB @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 """A CSS rgba() color, such as rgba(255, 0, 0, 0.5)."""
 scalar RGBA @specifiedBy(url: "https://www.w3.org/TR/css-color-4/#rgb-functions")
 
+"""
+Where the relationship between a COMPANION and the member stands in one
+conversation (see `Persona.relationshipEvolves`).
+"""
+type Relationship {
+  """The stage changes so far, oldest first (the latest 50)."""
+  changes: [RelationshipChange!]!
+  """
+  The progress within the stage, an integer from -3 to 3: +3 moves up one stage, -3 moves down one, and either restarts the progress at 0.
+  """
+  progress: Int!
+  """The stage it is at."""
+  stage: RelationshipStage!
+}
+
+"""
+A change of stage in a conversation's relationship, kept for the thread to show.
+"""
+type RelationshipChange {
+  """When it changed."""
+  at: DateTime!
+  """The stage it was at."""
+  from: RelationshipStage!
+  """
+  The stage it reached; a lower one than `from` means the relationship cooled.
+  """
+  to: RelationshipStage!
+}
+
+"""
+How far the relationship between a companion and the member has come, in order. Each stage limits what the companion does until the relationship has evolved.
+"""
+enum RelationshipStage {
+  """
+  Connaissance: friendly and curious, at most a light compliment, no physical intimacy.
+  """
+  ACQUAINTANCE
+  """
+  Attirance: open flirting, holding hands, a first kiss possible; the intimacy level is capped at TENDER.
+  """
+  ATTRACTION
+  """
+  Complicité: warm and teasing, confidences, light ambiguous flirting, no kissing.
+  """
+  CLOSENESS
+  """Intimité: the persona's own intimacy level (`heat`) applies fully."""
+  INTIMACY
+  """
+  Rencontre: polite to friendly and curious, at most a light compliment, no physical intimacy.
+  """
+  MEETING
+}
+
 """The value of one variable of a template."""
 input RenderValueInput {
   """The variable's name, as in `MessageTemplate.variables`."""
@@ -4903,7 +5380,7 @@ scalar SafeInt
 One generation setting: its effective value and the default it falls back to.
 """
 type SamplerSetting {
-  """The default."""
+  """The companion default."""
   default: Float!
   """Whether the value is the default (nothing is stored)."""
   isDefault: Boolean!
@@ -4972,7 +5449,7 @@ type SearchMessage {
 }
 
 """
-What a search found: only what the viewer may see. Ephemeral messages are never searched.
+What a search found: only what the viewer may see. Ephemeral messages and 18+ spaces (for a member not confirmed adult) are never searched.
 """
 type SearchResult {
   """Public Cercles, and the viewer's own."""
@@ -5288,10 +5765,14 @@ input UpdateMessageTemplateInput {
 
 """
 The changes to a persona. A field left out stays as it is; `avatarKey`,
-`voiceId`, `greeting`, `coverKey` and `chatBackgroundKey` given as null are cleared; any other field
+`voiceId`, `age`, `greeting`, `coverKey` and `chatBackgroundKey` given as null are cleared; any other field
 given as null is refused (`validation.errors.required` in `extensions.fields`).
 """
 input UpdatePersonaInput {
+  """
+  Its age in years, 0 to 150; at least 18 for a mature persona (`personas.errors.mature-age-required`).
+  """
+  age: Int @constraint(min: 0, max: 150)
   """
   An avatar key the member uploaded to `/media/persona-avatars`; null removes the avatar.
   """
@@ -5299,7 +5780,7 @@ input UpdatePersonaInput {
   """A media key for the chat background, as `coverKey`; null removes it."""
   chatBackgroundKey: String @constraint(maxLength: 64)
   """
-  A media key for its cover picture: a file the member uploaded to `/media/persona-avatars`; null removes it.
+  A media key for its cover picture: a file the member uploaded to `/media/persona-avatars` and that is not in the gallery (a gallery picture is set with `setPersonaMediaRole`); null removes it.
   """
   coverKey: String @constraint(maxLength: 64)
   """The model a new conversation starts on: an enabled model."""
@@ -5310,12 +5791,28 @@ input UpdatePersonaInput {
   description: String @constraint(maxLength: 30000)
   """What it says to open a conversation."""
   greeting: String @constraint(maxLength: 500)
+  """
+  How intimate it may be (see `Persona.heat`); left out, or null on an update, it follows the default (WARM).
+  """
+  heat: PersonaHeat
+  """
+  Whether it is an adult persona; false by default. See `Persona.mature`.
+  """
+  mature: Boolean
   """Display name."""
   name: String @constraint(minLength: 1, maxLength: 80)
   """
   The projects it may read, replacing the list (at most 50, each up to 64 characters).
   """
   projectIds: [String!] @constraint(maxItems: 50, minLength: 1, maxLength: 64)
+  """
+  Whether the relationship evolves (see `Persona.relationshipEvolves`); true by default for a COMPANION, false otherwise.
+  """
+  relationshipEvolves: Boolean
+  """
+  Where the relationship starts (see `Persona.relationshipStart`); MEETING by default.
+  """
+  relationshipStart: RelationshipStage
   """
   How long its replies are (see `Persona.replyLength`); left out, or null on an update, it follows the default (NORMAL).
   """
@@ -5334,6 +5831,8 @@ input UpdatePersonaInput {
   tagline: String @constraint(maxLength: 120)
   """What it may use; only the fields given change."""
   tools: PersonaToolsInput
+  """What it is for; ASSISTANT by default."""
+  type: PersonaType
   """
   The version read: another write since is refused (`personas.errors.version-conflict`). Left out, the change applies to the current version.
   """
@@ -5447,6 +5946,11 @@ type Viewer {
   sessionExpiresAt: DateTime
   """The member's own settings."""
   settings: MemberSettings!
+  """
+  Whether the account is a super admin (the server's `SUPER_ADMIN_SUBS`): the
+  only one who sees companions and the 18+ layer. Distinct from the `ADMIN` role.
+  """
+  superAdmin: Boolean!
 }
 
 """

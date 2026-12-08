@@ -1,3 +1,4 @@
+import { isSuperAdmin } from "../../../auth/access";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import { unreadFilter } from "../conversations.list.utils";
@@ -53,6 +54,7 @@ export class MarksService {
       ownerId: this.actor,
       deletedAt: null,
       activeLeafId: { $ne: null },
+      companion: isSuperAdmin(this.viewer) ? { $ne: "retired" } : null,
       ...unreadFilter,
     });
   }

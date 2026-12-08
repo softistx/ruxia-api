@@ -104,6 +104,16 @@ describe("migrations never delete", () => {
     const codes = new Set<string>(errorCodes);
     const used: string[] = [];
     const checked: string[] = [];
+    // A later migration may bring retired keys back (`revived`): they are no
+    // longer retired, so a code may use them.
+    const revived = new Set<string>();
+    for (const path of await sources()) {
+      if (!path.endsWith(".migration.ts")) continue;
+      const mod = (await import(`../../${path}`)) as {
+        revived?: readonly string[];
+      };
+      for (const key of mod.revived ?? []) revived.add(key);
+    }
     for (const path of await sources()) {
       if (!path.endsWith(".migration.ts")) continue;
       const { retired } = (await import(`../../${path}`)) as {
@@ -112,7 +122,7 @@ describe("migrations never delete", () => {
       if (!retired) continue;
       checked.push(path);
       for (const key of retired)
-        if (codes.has(key)) used.push(`${path}: ${key}`);
+        if (codes.has(key) && !revived.has(key)) used.push(`${path}: ${key}`);
     }
     // `checked` fills as migrations that retire a translation arrive.
     expect(checked).toBeInstanceOf(Array);

@@ -152,6 +152,10 @@ export const messages = defineCollection({
       .array(z.object({ userId: accountId, emoji: z.string().max(32) }))
       .default([]),
     pinned: z.boolean().default(false),
+    // A companion's reply to a voice message: the UI plays it
+    // (`GET /speech/:messageId`). Set when the reply is written, false on the
+    // member's own messages and on older ones.
+    spoken: z.boolean().default(false),
     // The skills the reply applied (see `SkillUseService`): kept as the name
     // they had, so a renamed or deleted skill still reads as it did.
     skillsUsed: z

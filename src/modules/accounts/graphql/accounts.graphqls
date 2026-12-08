@@ -32,6 +32,11 @@ type Viewer {
   `auth_time`.
   """
   sessionConfirmedUntil: DateTime
+  """
+  Whether the account is a super admin (the server's `SUPER_ADMIN_SUBS`): the
+  only one who sees companions and the 18+ layer. Distinct from the `ADMIN` role.
+  """
+  superAdmin: Boolean!
 }
 
 """

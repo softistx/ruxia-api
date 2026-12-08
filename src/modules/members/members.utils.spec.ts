@@ -38,10 +38,12 @@ describe("settingsView", () => {
   test("shows the locale as the language beside the settings", () => {
     const view = settingsView({
       locale: "en",
+      adultConfirmedAt: null,
       ...base,
     } as never);
     expect(view).toEqual({
       language: "EN",
+      adultConfirmedAt: null,
       ...base.settings,
     });
   });

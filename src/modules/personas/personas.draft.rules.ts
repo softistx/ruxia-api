@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ReplyLength } from "./models";
+import type { PersonaType, ReplyLength } from "./models";
 import { replyLengths } from "./models";
 import { TAGLINE_MAX } from "./personas.prompt";
 
@@ -90,6 +90,7 @@ export const DRAFT_TOO_LONG =
 export type DraftFields = {
   name: string;
   tagline: string;
+  age: number | null;
   description: string;
   scenario: string;
   greeting: string;
@@ -103,6 +104,7 @@ export type LooseDraft = {
 // A draft as the model wrote it, fitted to the caps: stored values, nothing
 // saved.
 export type Draft = DraftFields & {
+  suggestedType: PersonaType;
   suggestedReplyLength: ReplyLength;
   suggestedRoleplay: boolean;
 };
@@ -115,8 +117,8 @@ const text = (max: number) =>
     .transform((value) => cut(value, max));
 
 // The answer's shape. Lenient where the member can change it (the suggestions
-// fall back to defaults), strict on what makes a persona (a name).
-const answer = () =>
+// fall back to the asked type), strict on what makes a persona (a name).
+const answer = (type: PersonaType) =>
   z.object({
     name: z
       .string()
@@ -126,15 +128,28 @@ const answer = () =>
       .string()
       .nullish()
       .transform((value) => cut(oneLine(value ?? ""), DRAFT_CAPS.tagline)),
+    age: z
+      .number()
+      .nullish()
+      .transform((value) =>
+        typeof value === "number" && Number.isFinite(value)
+          ? Math.min(150, Math.max(0, Math.round(value)))
+          : null,
+      ),
     description: text(DRAFT_CAPS.description).pipe(z.string().min(1)),
     scenario: text(DRAFT_CAPS.scenario),
     greeting: text(DRAFT_CAPS.greeting),
+    suggestedType: z
+      .string()
+      .transform((value) => value.toLowerCase())
+      .pipe(z.enum(["assistant", "companion"]))
+      .catch(type),
     suggestedReplyLength: z
       .string()
       .transform((value) => value.toLowerCase())
       .pipe(z.enum(replyLengths))
       .catch("normal"),
-    suggestedRoleplay: z.boolean().catch(false),
+    suggestedRoleplay: z.boolean().catch(type === "companion"),
   });
 
 // A roleplay greeting's speech without quotation marks: the chat convention
@@ -194,14 +209,18 @@ export type ParsedDraft =
   | { ok: true; draft: Draft }
   | { ok: false; issue: string };
 
-// Reads a model's answer as a draft: JSON, then the schema, then the schema.
+// Reads a model's answer as a draft: JSON, then the schema, then the mature
+// floor (an adult persona is at least 18: a younger or missing age becomes 18).
 // A refusal carries a short issue the retry feeds back (never the answer).
-export function parseDraft(answerText: string): ParsedDraft {
+export function parseDraft(
+  answerText: string,
+  asked: { type: PersonaType; mature: boolean },
+): ParsedDraft {
   const json = jsonOf(answerText);
   if (typeof json !== "object" || json === null || Array.isArray(json)) {
     return { ok: false, issue: "the answer is not one JSON object" };
   }
-  const parsed = answer().safeParse(json);
+  const parsed = answer(asked.type).safeParse(json);
   if (!parsed.success) {
     const paths = parsed.error.issues.map((issue) => issue.path.join("."));
     return {
@@ -210,13 +229,14 @@ export function parseDraft(answerText: string): ParsedDraft {
     };
   }
   const draft = parsed.data;
+  const roleplay =
+    draft.suggestedType === "companion" || draft.suggestedRoleplay;
   return {
     ok: true,
     draft: {
       ...draft,
-      greeting: draft.suggestedRoleplay
-        ? unquoteSpeech(draft.greeting)
-        : draft.greeting,
+      greeting: roleplay ? unquoteSpeech(draft.greeting) : draft.greeting,
+      age: asked.mature ? Math.max(draft.age ?? 18, 18) : draft.age,
     },
   };
 }
@@ -248,6 +268,7 @@ export function draftFields(previous: LooseDraft): DraftFields {
   return {
     name: previous.name ?? "",
     tagline: previous.tagline ?? "",
+    age: previous.age ?? null,
     description: previous.description ?? "",
     scenario: previous.scenario ?? "",
     greeting: previous.greeting ?? "",

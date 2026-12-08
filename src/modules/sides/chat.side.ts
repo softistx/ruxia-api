@@ -1,15 +1,21 @@
 import { appMongo } from "../../config/db";
+import { isPlayMode } from "../../shared/play";
 import { TeamDefaults } from "../admin";
-import { ArtifactsRunsService } from "../artifacts";
-import { AttachmentsService } from "../attachments";
+import { ArtifactsPurge, ArtifactsRunsService } from "../artifacts";
+import { AttachmentsPurge, AttachmentsService } from "../attachments";
 import type { BudgetsService } from "../budgets";
-import { combinedActionTools, conversationsServices } from "../conversations";
+import {
+  ConversationEraser,
+  combinedActionTools,
+  conversationsServices,
+} from "../conversations";
 import { type McpServersService, mcpActionTools } from "../mcp-servers";
 import { type MemoryService, memoryActionTools } from "../memory";
 import type { ModelsService } from "../models";
 import type { NicknamesService, PersonasService } from "../personas";
 import { ProjectSearchService, type ProjectsService } from "../projects";
 import type { SkillsService } from "../skills";
+import { audioTranscriber, clipsOf } from "../voice";
 import { type ServiceDeps, statusWarning } from "./deps";
 
 // The attachments and the conversations, which share them: the runs read the
@@ -30,6 +36,17 @@ export function chatSide(
     deps.media,
     deps.viewer,
     (message) => statusWarning("attachments", message),
+    audioTranscriber({
+      clips: clipsOf(
+        deps.media,
+        (message) => statusWarning("voice", message),
+        deps.now,
+      ),
+      voice: deps.voice,
+      throttle: deps.throttle,
+      viewer: deps.viewer,
+      signal: deps.request.signal,
+    }),
   );
   const chat = conversationsServices({
     mongo: appMongo,
@@ -61,8 +78,18 @@ export function chatSide(
     observers: deps.observers,
     background: deps.auth.background,
     sends: deps.throttle.sends,
+    play: isPlayMode(deps.request),
     media: deps.media,
     exports: deps.throttle.exports,
+    resets: deps.throttle.resets,
+    erasure: new ConversationEraser(
+      appMongo,
+      deps.media,
+      new AttachmentsPurge(appMongo, deps.media, (message) =>
+        statusWarning("attachments", message),
+      ),
+      new ArtifactsPurge(appMongo),
+    ),
     warn: statusWarning,
     now: deps.now,
   });

@@ -27,6 +27,7 @@ export const auth = defineCodes("auth", [
   "client-header-required",
   "unauthenticated",
   "forbidden",
+  "not-found",
   "second-factor-state",
   "step-up-required",
   "invalid-code",

@@ -1,5 +1,5 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireMember } from "../../../auth/guards";
+import { requireMember, requireSuperAdmin } from "../../../auth/guards";
 import type { GroupView } from "../groups.utils";
 
 // Guards first; every operation is the signed-in member's own groups. A group
@@ -51,10 +51,13 @@ export const groups: Resolvers = {
   },
   Mutation: {
     createGroup: (_, args, ctx) => {
+      // An 18+ group is the super admin's alone, refused as if it were not there.
+      if (args.adultsOnly === true) requireSuperAdmin(ctx);
       requireMember(ctx);
       return ctx.services.groups.create(args);
     },
     updateGroup: (_, { id, ...input }, ctx) => {
+      if (input.adultsOnly === true) requireSuperAdmin(ctx);
       requireMember(ctx);
       return ctx.services.groups.update(id, input);
     },

@@ -1,5 +1,9 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireAdmin, requireMember } from "../../../auth/guards";
+import {
+  requireAdmin,
+  requireMember,
+  requireSuperAdmin,
+} from "../../../auth/guards";
 import type { CercleChannelView, CercleView } from "../cercles.utils";
 
 // Guards first; every operation is the signed-in member's own Cercles, or the
@@ -47,10 +51,12 @@ export const cercles: Resolvers = {
   },
   Mutation: {
     createCercle: (_, args, ctx) => {
+      if (args.adultsOnly === true) requireSuperAdmin(ctx);
       requireMember(ctx);
       return ctx.services.cercles.create(args);
     },
     updateCercle: (_, { id, ...input }, ctx) => {
+      if (input.adultsOnly === true) requireSuperAdmin(ctx);
       requireMember(ctx);
       return ctx.services.cercles.update(id, input);
     },

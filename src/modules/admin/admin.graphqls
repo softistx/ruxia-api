@@ -10,8 +10,10 @@ type AdminSettings {
   defaultMonthlyUsd: Float!
   "The model a new persona gets when it names none; null while none is chosen."
   defaultModelId: String
-  "The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled model."
+  "The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model."
   personaGeneratorModelId: String
+  "Whether members may make and open mature personas; true by default; an administrator may forbid them."
+  allowMaturePersonas: Boolean!
   "How many days a deleted conversation or project is kept before its purge (7 to 365; 30 until set). A shorter delay applies at once to what is already deleted: items past it can no longer be restored and go at the next daily purge."
   purgeDelayDays: Int!
   "How many people a member may invite by e-mail, pending or accepted invitations counted (0 to 100; 5 until set). Lowering it never removes an invitation."
@@ -26,6 +28,8 @@ input AdminSettingsInput {
   defaultModelId: String @constraint(maxLength: 100)
   "An enabled model of the catalogue that writes persona drafts; null clears it."
   personaGeneratorModelId: String @constraint(maxLength: 100)
+  "Whether members may make and open mature personas (true by default)."
+  allowMaturePersonas: Boolean
   "The days a deleted conversation or project is kept, 7 to 365."
   purgeDelayDays: Int @constraint(min: 7, max: 365)
   "How many people a member may invite, 0 to 100."
@@ -81,7 +85,7 @@ extend type Query {
 
 extend type Mutation {
   """
-  Changes the team's default model, persona generator model and purge delay. A model must be enabled:
+  Changes the team's default model, persona generator model, mature-persona switch and purge delay. A model must be enabled:
   404 `models.errors.not-found`, 409 `models.errors.disabled`. Administrators
   only; recorded in the audit log.
   """

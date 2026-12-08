@@ -176,6 +176,29 @@ export const env = defineEnv(
       .optional(),
     ...voiceEnv,
     ...wavixEnv,
+    // SUPER_ADMIN_SUBS: comma-separated Clavix subjects (`sub`) of the super
+    // admins, the only accounts that see companions and the 18+ layer. Empty
+    // (the default) means nobody. Each entry is checked at start-up; a malformed
+    // one fails the start. Distinct from the tenant `admin` role.
+    SUPER_ADMIN_SUBS: z
+      .string()
+      .default("")
+      .transform((list, ctx) => {
+        const subs = list
+          .split(",")
+          .map((sub) => sub.trim())
+          .filter(Boolean);
+        for (const sub of subs) {
+          if (!/^[A-Za-z0-9._:-]{1,128}$/.test(sub)) {
+            ctx.addIssue({
+              code: "custom",
+              message: "SUPER_ADMIN_SUBS holds a malformed subject",
+            });
+            return z.NEVER;
+          }
+        }
+        return new Set(subs) as ReadonlySet<string>;
+      }),
     // MCP_ALLOWED_HOSTS: comma-separated hostnames an administrator may
     // register an MCP server on although they are private or plain http (a
     // server on the VPS network). Empty by default: https and a public host

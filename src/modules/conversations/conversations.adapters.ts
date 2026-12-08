@@ -225,8 +225,32 @@ export function withPromptNote(
   };
 }
 
-// The adapter of an Ollama model with its sampler settings (the default
-// profile unless an administrator set some): the temperature, unless the
+// The adapter of a companion's run: no thinking. For Ollama that is
+// `think: false` in the request body (`providerOptions`, merged at the top
+// level by `@softistx/ai-ollama`; `req.thinking` stays unset so the reply
+// length's token ceiling still applies). A Claude call thinks only when the
+// request asks, so its adapter is returned as it is.
+export function withoutThinking(
+  adapter: ModelAdapter,
+  model: Pick<ModelDocument, "provider">,
+): ModelAdapter {
+  if (model.provider !== "ollama") return adapter;
+  return {
+    provider: adapter.provider,
+    model: adapter.model,
+    ...(adapter.countTokens && {
+      countTokens: adapter.countTokens.bind(adapter),
+    }),
+    stream: (req, signal) =>
+      adapter.stream(
+        { ...req, providerOptions: { ...req.providerOptions, think: false } },
+        signal,
+      ),
+  };
+}
+
+// The adapter of an Ollama model with its sampler settings (the companion
+// default unless an administrator set some): the temperature, unless the
 // request sets one, and `top_p`, `min_p`, the repeat and the presence and
 // frequency penalties in Ollama's `options`, under any `providerOptions` the
 // request already carries. A Claude model's adapter is returned as it is.

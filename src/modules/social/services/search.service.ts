@@ -44,6 +44,7 @@ export class SearchService {
       names: (
         ids: readonly string[],
       ) => Promise<{ id: string; name: string }[]>;
+      adults: (ids: readonly string[]) => Promise<Set<string>>;
       now: () => Date;
     },
     private readonly viewer: Viewer | null,
@@ -64,7 +65,8 @@ export class SearchService {
     const query = cleanQuery(input.query);
     if (query === null) return emptySearch();
     const me = this.actor;
-    const spaces = await this.reachable(me);
+    const adult = (await this.ports.adults([me])).has(me);
+    const spaces = await this.reachable(me, adult);
     const [people, cercles, messages] = await Promise.all([
       this.people(query, me),
       this.cerclesOf(query),
@@ -81,21 +83,25 @@ export class SearchService {
   }
 
   // Every conversation the viewer may open now, with its name.
-  private async reachable(me: string) {
+  private async reachable(me: string, adult: boolean) {
     const [direct, groups, memberships] = await Promise.all([
       this.mongo.db.directConversations.findMany({
         filter: { memberIds: me },
         limit: 500,
       }),
       this.mongo.db.groups.findMany({
-        filter: { "members.memberId": me },
+        filter: {
+          "members.memberId": me,
+          ...(adult ? {} : { adultsOnly: false }),
+        } as never,
         limit: 500,
       }),
       this.mongo.db.cercles.findMany({
         filter: {
           "members.memberId": me,
           closedAt: null,
-        },
+          ...(adult ? {} : { adultsOnly: false }),
+        } as never,
         limit: 200,
       }),
     ]);
@@ -201,6 +207,7 @@ export class SearchService {
           name: c.name,
           description: c.description,
           color: c.color,
+          adultsOnly: c.adultsOnly,
           memberCount: c.memberCount,
           joined: true,
         })),
