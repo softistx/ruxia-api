@@ -1,0 +1,8 @@
+{
+  "calls.errors.not-found": "Cet appel est introuvable, ou cette personne n'est pas un ami que vous pouvez appeler.",
+  "calls.errors.busy": "Vous ou cette personne êtes déjà en appel.",
+  "calls.errors.not-ringing": "Cet appel ne sonne plus.",
+  "calls.errors.not-active": "Cet appel n'est pas encore en cours.",
+  "calls.errors.ended": "Cet appel est terminé.",
+  "calls.errors.unavailable": "Les appels ne sont pas disponibles pour le moment : réessayez plus tard."
+}

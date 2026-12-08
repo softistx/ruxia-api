@@ -9,6 +9,7 @@ import { MembersService } from "./members";
 import { MemoryService } from "./memory";
 import { ModelsService } from "./models";
 import { budgetsSide } from "./sides/budgets.side";
+import { callsSide } from "./sides/calls.side";
 import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
@@ -93,6 +94,7 @@ export function services(deps: ServiceDeps) {
   );
   const { voice, speech, sessions } = voiceSide(deps, chat);
   return {
+    calls: callsSide(deps, social.graph),
     members,
     teamDefaults,
     ...teamSide(deps, {

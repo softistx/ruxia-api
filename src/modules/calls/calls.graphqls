@@ -1,0 +1,152 @@
+"What a call carries."
+enum CallKind {
+  "Voice only."
+  AUDIO
+  "Voice and camera."
+  VIDEO
+}
+
+"Where a call stands."
+enum CallState {
+  "The callee's phone rings (30 seconds at most)."
+  RINGING
+  "Answered and in progress."
+  ACTIVE
+  "Over after it was answered."
+  ENDED
+  "The callee refused it."
+  DECLINED
+  "Nobody answered in 30 seconds."
+  MISSED
+  "The caller gave up while it rang."
+  CANCELLED
+}
+
+"Why a call is over."
+enum CallEndReason {
+  "A party hung up an answered call."
+  HANGUP
+  "The callee refused it."
+  DECLINED
+  "The caller gave up while it rang."
+  CANCELLED
+  "Nobody answered in time."
+  MISSED
+}
+
+"""
+A call between two friends: who rang whom, the kind, how it went. The media
+runs through the Wavix relay (see `CallJoin`); this is the signalling. Both
+parties hear of every change on their live stream (`GET /direct/events`, an
+event `type: "call"` with `callId` and `change`).
+"""
+type Call {
+  "The call's id."
+  id: ID!
+  "The member who rang."
+  callerId: ID!
+  "The member who was rung."
+  calleeId: ID!
+  "The other party, as the viewer sees them."
+  peer: Profile!
+  "Audio or video."
+  kind: CallKind!
+  "Where it stands."
+  state: CallState!
+  "Why it is over; null while it is RINGING or ACTIVE."
+  endReason: CallEndReason
+  "When it started ringing."
+  createdAt: DateTime!
+  "When the callee answered; null until then."
+  answeredAt: DateTime
+  "When it ended; null while it is RINGING or ACTIVE."
+  endedAt: DateTime
+}
+
+"""
+One short-lived token per transport (WebTransport and WebSocket race). Each
+lives 60 seconds and is single use; call `callToken` to reconnect.
+"""
+type CallToken {
+  "The token for the WebTransport connection."
+  webtransport: String!
+  "The token for the WebSocket connection."
+  websocket: String!
+}
+
+"""
+What a party needs to join a call's media room (Wavix): the relay address
+without a token, the tokens that admit them, who they and the other party are
+in the room (publish your own broadcast `user`, subscribe to `peerUser`).
+"""
+type CallJoin {
+  "The call."
+  call: Call!
+  "The relay room, `c-<call id>`."
+  room: String!
+  "The relay address to dial, without a token."
+  url: String!
+  "The viewer's participant id in the room."
+  user: String!
+  "The other party's participant id in the room."
+  peerUser: String!
+  "The other party, as the viewer sees them."
+  peer: Profile!
+  "One short-lived token per transport."
+  token: CallToken!
+  "When the relay session ends at the latest."
+  expiresAt: DateTime!
+}
+
+extend type Query {
+  """
+  One of the viewer's calls, as caller or callee. A ringing call that rang its
+  30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
+  """
+  call(id: ID! @constraint(maxLength: 64)): Call!
+
+  "The viewer's ringing or active call, or null."
+  activeCall: Call
+}
+
+extend type Mutation {
+  """
+  Rings a friend. Answers the caller's tokens at once. Refusals: 404
+  `calls.errors.not-found` (not a friend, a blocked pair, oneself); 409
+  `calls.errors.busy` (either party is in a ringing or active call); 503
+  `calls.errors.unavailable` (live media is not configured).
+  """
+  startCall(
+    "The friend to call."
+    memberId: ID! @constraint(maxLength: 64)
+    kind: CallKind!
+  ): CallJoin!
+
+  """
+  Answers a call that rings for the viewer: it becomes ACTIVE and the viewer
+  gets their tokens. 404 `calls.errors.not-found` (not the callee); 409
+  `calls.errors.not-ringing` (answered, ended or missed already); 503
+  `calls.errors.unavailable`.
+  """
+  answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
+
+  """
+  Refuses a call that rings for the viewer (DECLINED). 404 for a call the
+  viewer did not receive; 409 `calls.errors.not-ringing`.
+  """
+  declineCall(callId: ID! @constraint(maxLength: 64)): Call!
+
+  """
+  Hangs up. The caller ending a ringing call cancels it (CANCELLED), the callee
+  ending it declines it, ending an active call ends it (ENDED). A call that is
+  already over is returned as it is. 404 for a call that is not the viewer's.
+  """
+  endCall(callId: ID! @constraint(maxLength: 64)): Call!
+
+  """
+  Fresh tokens to reconnect to an active call (or, for the caller, to a call
+  still ringing). 409 `calls.errors.not-active` (the callee of a ringing call:
+  use `answerCall`); 410 `calls.errors.ended`; 404 for another's call.
+  """
+  callToken(callId: ID! @constraint(maxLength: 64)): CallJoin!
+}

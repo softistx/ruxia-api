@@ -227,6 +227,7 @@ export function socialSide(
     aiAssist,
     presence,
     directEvents: deps.directEvents,
+    graph,
     profiles: new ProfilesService(appMongo, graph, ports, deps.viewer),
     friends,
     blocks: new BlocksService(appMongo, graph, ports, deps.viewer),

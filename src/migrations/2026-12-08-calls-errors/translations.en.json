@@ -1,0 +1,8 @@
+{
+  "calls.errors.not-found": "This call was not found, or this person is not a friend you can call.",
+  "calls.errors.busy": "You or this person are already in a call.",
+  "calls.errors.not-ringing": "This call is no longer ringing.",
+  "calls.errors.not-active": "This call is not in progress yet.",
+  "calls.errors.ended": "This call has ended.",
+  "calls.errors.unavailable": "Calls are not available right now: try again later."
+}
