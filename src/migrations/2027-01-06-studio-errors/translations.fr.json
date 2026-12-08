@@ -1,0 +1,8 @@
+{
+  "studio.errors.generation-failed": "Le modèle n'a pas pu écrire de brouillon utilisable. Réessayez.",
+  "studio.errors.minor-content": "Un brouillon ne peut pas associer un contenu sexuel à un mineur.",
+  "studio.errors.not-found": "Ce brouillon n'existe pas.",
+  "studio.errors.too-many-drafts": "Vous avez demandé trop de brouillons. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+  "studio.errors.unavailable": "Aucun modèle n'est disponible pour écrire un brouillon pour le moment.",
+  "studio.errors.version-conflict": "Ce brouillon a été modifié entre-temps : rechargez-le et réessayez."
+}

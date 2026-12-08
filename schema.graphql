@@ -2531,6 +2531,20 @@ type Mutation {
     input: CreateSkillInput!
   ): Skill!
   """
+  Drafts an item of `kind` from a short request with the model, and keeps the
+  draft. 429 `studio.errors.too-many-drafts` past the drafts limit, 503
+  `studio.errors.unavailable` when no model can write, 502
+  `studio.errors.generation-failed` when the model gave nothing usable, 422
+  `studio.errors.minor-content` for a text that pairs sexual content with a
+  minor; the member's budget stop applies.
+  """
+  createStudioDraft(
+    """What the member wants, in their words."""
+    brief: String! @constraint(minLength: 1, maxLength: 2000)
+    """What to draft."""
+    kind: StudioDraftKind!
+  ): StudioDraft!
+  """
   Decides an open report (administrators); the reporter gets a notice. 409 `social.errors.invalid-decision` for a decision the report does not allow or one already decided.
   """
   decideReport(
@@ -2649,6 +2663,11 @@ type Mutation {
   """
   deleteSkill(
     """The skill's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): ID!
+  """Removes the member's draft; answers its id."""
+  deleteStudioDraft(
+    """The draft's id."""
     id: ID! @constraint(maxLength: 64)
   ): ID!
   """Detaches a skill from one of the member's own assistants."""
@@ -3001,6 +3020,20 @@ type Mutation {
     modelId: String @constraint(minLength: 1, maxLength: 200)
   ): SendMessagePayload!
   """
+  Writes the draft again with the model: every text, or only `field` (the
+  others stay as the member left them). `instruction` says what to change.
+  Same refusals as `createStudioDraft`; a `field` the kind does not have is
+  `validation.errors.invalid` on `field`.
+  """
+  regenerateStudioDraft(
+    """The one text to rewrite; every text when left out."""
+    field: StudioDraftField
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What to change."""
+    instruction: String @constraint(maxLength: 1000)
+  ): StudioDraft!
+  """
   Indexes a FAILED (or never started) document again and answers it PENDING. A
   PDF cannot be retried: 409 `projects.errors.document-not-retryable`, also for
   an INDEXED one. 404 `projects.errors.document-not-found`.
@@ -3248,6 +3281,16 @@ type Mutation {
     """The tone to rewrite it in."""
     tone: RewriteTone!
   ): String!
+  """
+  Creates the real assistant, skill or message template from the draft, then
+  removes the draft; answers what was created. A required text left blank is
+  `validation.errors.required` on `fields.<name>`; the item's own refusals
+  apply (an assistant needs an enabled model: the administrators' default).
+  """
+  saveStudioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): StudioSaved!
   """
   Schedules a text message, between 1 minute and 30 days ahead, 50 waiting at most. 422 `social.errors.invalid-schedule`, 409 `social.errors.schedule-full`.
   """
@@ -3916,6 +3959,15 @@ type Mutation {
     """What changes."""
     input: UpdateSkillInput!
   ): Skill!
+  """
+  Edits the member's draft by hand. 409 `studio.errors.version-conflict` when it changed since.
+  """
+  updateStudioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+    """What changes."""
+    input: UpdateStudioDraftInput!
+  ): StudioDraft!
   """
   Sets the viewer's vote (an empty list withdraws it). 409 `social.errors.poll-closed`, 422 `social.errors.invalid-poll`.
   """
@@ -5171,6 +5223,20 @@ type Query {
     """Which skills; ALL by default."""
     scope: SkillScope = ALL
   ): [Skill!]!
+  """
+  One of the member's drafts. 404 `studio.errors.not-found` for anything else, another member's included.
+  """
+  studioDraft(
+    """The draft's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): StudioDraft!
+  """
+  The member's drafts, most recently changed first, at most 200; one kind only when `kind` is given.
+  """
+  studioDrafts(
+    """Only this kind."""
+    kind: StudioDraftKind
+  ): [StudioDraft!]!
   """A free pseudo made from the member's name."""
   suggestedHandle: String!
   """
@@ -5664,6 +5730,109 @@ input StartConversationInput {
   scenario: String @constraint(maxLength: 2000)
 }
 
+"""
+An AI draft of an assistant, a skill or a message template, kept until it is
+saved or purged 30 days after its last change. The member's own only.
+"""
+type StudioDraft {
+  """The member's request, up to 2000 characters."""
+  brief: String!
+  """When it was created."""
+  createdAt: DateTime!
+  """The generated texts, as edited."""
+  fields: StudioDraftFields!
+  """The draft's id."""
+  id: ID!
+  """What it becomes."""
+  kind: StudioDraftKind!
+  """When it last changed (the 30 days run from here)."""
+  updatedAt: DateTime!
+  """Its version: send it back with `updateStudioDraft`."""
+  version: Int!
+}
+
+"""
+A text of a draft. Each kind has its own: ASSISTANT has NAME, TAGLINE, DESCRIPTION, SCENARIO and GREETING; SKILL has NAME, DESCRIPTION and INSTRUCTIONS; TEMPLATE has NAME and BODY.
+"""
+enum StudioDraftField {
+  """The body."""
+  BODY
+  """The description."""
+  DESCRIPTION
+  """The greeting."""
+  GREETING
+  """The instructions."""
+  INSTRUCTIONS
+  """The name."""
+  NAME
+  """The scenario."""
+  SCENARIO
+  """The one-line tagline."""
+  TAGLINE
+}
+
+"""
+The generated texts of a draft: null for the ones its kind does not have, or that are empty.
+"""
+type StudioDraftFields {
+  """
+  The text with `{variable}` placeholders, up to 8000 characters (TEMPLATE).
+  """
+  body: String
+  """
+  ASSISTANT: who it is, up to 30000 characters; SKILL: when to use it, up to 500.
+  """
+  description: String
+  """What it says to open a conversation, up to 500 characters (ASSISTANT)."""
+  greeting: String
+  """What the assistant follows, up to 8000 characters (SKILL)."""
+  instructions: String
+  """The name, up to 80 characters (every kind)."""
+  name: String
+  """The setting of the conversation, up to 2000 characters (ASSISTANT)."""
+  scenario: String
+  """One line, up to 120 characters (ASSISTANT)."""
+  tagline: String
+}
+
+"""
+The texts to change: only the ones given. A required text (see `StudioDraftField`) given empty is refused; an optional one given empty is cleared.
+"""
+input StudioDraftFieldsInput {
+  """The body."""
+  body: String @constraint(maxLength: 8000)
+  """The description."""
+  description: String @constraint(maxLength: 30000)
+  """The greeting."""
+  greeting: String @constraint(maxLength: 500)
+  """The instructions."""
+  instructions: String @constraint(maxLength: 8000)
+  """The name."""
+  name: String @constraint(maxLength: 80)
+  """The scenario."""
+  scenario: String @constraint(maxLength: 2000)
+  """The tagline."""
+  tagline: String @constraint(maxLength: 120)
+}
+
+"""What a Studio draft becomes."""
+enum StudioDraftKind {
+  """An assistant (a persona)."""
+  ASSISTANT
+  """A skill."""
+  SKILL
+  """A message template."""
+  TEMPLATE
+}
+
+"""The item a saved draft created."""
+type StudioSaved {
+  """Its id: a persona, a skill or a message template."""
+  id: ID!
+  """What was created."""
+  kind: StudioDraftKind!
+}
+
 """The team's usage for a month: figures only, never content or titles."""
 type TeamUsage {
   """The default monthly budget, in USD."""
@@ -5872,6 +6041,18 @@ input UpdateSkillInput {
   """
   version: Int
   visibility: SkillVisibility
+}
+
+"""What a draft update changes: only the fields given."""
+input UpdateStudioDraftInput {
+  """A new request."""
+  brief: String @constraint(minLength: 1, maxLength: 2000)
+  """Texts to change."""
+  fields: StudioDraftFieldsInput
+  """
+  The version read: another write since is `studio.errors.version-conflict`. Left out, the change applies to the current version.
+  """
+  version: Int
 }
 
 """The signed-in member's usage for a month: figures only."""
