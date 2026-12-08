@@ -10,6 +10,16 @@ export const social: Resolvers = {
       return ctx.services.profiles.mine();
     },
   },
+  Profile: {
+    online: async (profile, _, ctx) =>
+      ctx.viewer
+        ? (await ctx.services.presence.of(profile.memberId)).online
+        : false,
+    lastSeenAt: async (profile, _, ctx) =>
+      ctx.viewer
+        ? (await ctx.services.presence.of(profile.memberId)).lastSeenAt
+        : null,
+  },
   Query: {
     profile: (_, { handle }, ctx) => {
       requireMember(ctx);

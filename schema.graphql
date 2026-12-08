@@ -4582,10 +4582,18 @@ type Profile {
   On the member's own profile only: when the pseudo may change again; null when it can change now.
   """
   handleChangeableAt: DateTime
+  """
+  When the member was last seen: only for a friend, under the same rules as `online`; null otherwise.
+  """
+  lastSeenAt: DateTime
   """The member's id."""
   memberId: ID!
   """The member's display name."""
   name: String!
+  """
+  Whether the member is online: only for a friend, when they and the viewer both show their presence (not in ghost mode); false otherwise.
+  """
+  online: Boolean!
   """
   The member's picture at Clavix (an absolute URL, to be read through the BFF): only for the member's own profile, their friends and the other side of a direct conversation; null otherwise.
   """

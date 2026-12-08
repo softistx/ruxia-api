@@ -43,6 +43,10 @@ type Profile {
   requestId: ID
   "On the member's own profile only: when the pseudo may change again; null when it can change now."
   handleChangeableAt: DateTime
+  "Whether the member is online: only for a friend, when they and the viewer both show their presence (not in ghost mode); false otherwise."
+  online: Boolean!
+  "When the member was last seen: only for a friend, under the same rules as `online`; null otherwise."
+  lastSeenAt: DateTime
 }
 
 "One friend of a page."
