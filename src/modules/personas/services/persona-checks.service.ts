@@ -1,20 +1,9 @@
 import type { Viewer } from "../../../auth/viewer";
 import type { FieldIssue } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
-import { usageAllows } from "../../models/models.usage.rules";
-import {
-  adultNotConfirmed,
-  matureAgeRequired,
-  matureModelFiltered,
-  matureNotAllowed,
-  maturePlayMode,
-  minorContent,
-  modelUnavailable,
-  modelUsageMismatch,
-} from "../personas.errors";
+import { minorContent, modelUnavailable } from "../personas.errors";
 import type {
   AvatarClaims,
-  PersonaMaturity,
   PersonaMcpServers,
   PersonaModels,
   PersonaProjects,
@@ -30,15 +19,7 @@ export class PersonaChecksService {
     private readonly projects: PersonaProjects,
     private readonly mcpServers: PersonaMcpServers,
     private readonly viewer: Viewer | null,
-    private readonly maturity: PersonaMaturity,
   ) {}
-
-  private open: Promise<boolean> | undefined;
-
-  // Mode Play: mature personas are closed, the owner's included.
-  get inPlay() {
-    return this.maturity.play;
-  }
 
   private get actor() {
     if (!this.viewer) throw new Error("personas: an operation needs a viewer");
@@ -50,51 +31,6 @@ export class PersonaChecksService {
     if (!(await this.models.enabled(id))) throw modelUnavailable();
   }
 
-  // The model must be meant for the persona's space: a companion needs a
-  // COMPANION or BOTH model, an assistant an ASSISTANT or BOTH one.
-  async requireModelUsage(id: string, type: "assistant" | "companion") {
-    if (!usageAllows(await this.models.usage(id), type)) {
-      throw modelUsageMismatch();
-    }
-  }
-
-  // Opening a mature persona: the team allows them and the viewer confirmed
-  // being 18 or older.
-  async requireOpenable(persona: { mature: boolean }) {
-    if (!persona.mature) return;
-    if (this.maturity.play) throw maturePlayMode();
-    if (!(await this.maturity.allowed())) throw matureNotAllowed();
-    if (!(await this.maturity.confirmed())) throw adultNotConfirmed();
-  }
-
-  // Whether the viewer may open a mature persona: the team allows them and
-  // the viewer confirmed being 18 or older.
-  // Asked once per request: `sealed()` runs it for every sealed field of
-  // every persona.
-  matureOpen(): Promise<boolean> {
-    this.open ??= (async () =>
-      !this.maturity.play &&
-      (await this.maturity.allowed()) &&
-      (await this.maturity.confirmed()))();
-    return this.open;
-  }
-
-  // Making or keeping a persona mature: an age of 18 or more, a team that
-  // allows it, a viewer who confirmed being an adult and an unfiltered model.
-  // The first refusal wins, in that order.
-  async requireMature(persona: {
-    mature: boolean;
-    age: number | null;
-    modelId: string;
-  }) {
-    if (!persona.mature) return;
-    if (persona.age === null || persona.age < 18) throw matureAgeRequired();
-    await this.requireOpenable(persona);
-    if (!(await this.models.unfiltered(persona.modelId))) {
-      throw matureModelFiltered();
-    }
-  }
-
   // The legal floor, whatever the persona's flags: its texts never pair sexual
   // content with a minor.
   requireNoMinorContent(texts: readonly (string | null | undefined)[]) {
@@ -102,7 +38,7 @@ export class PersonaChecksService {
   }
 
   // An avatar, cover or chat background key is the viewer's to link when they
-  // uploaded it (a gallery picture's file is set with `setPersonaMediaRole`).
+  // uploaded it.
   async linkIssues(input: {
     avatarKey?: string | null | undefined;
     coverKey?: string | null | undefined;

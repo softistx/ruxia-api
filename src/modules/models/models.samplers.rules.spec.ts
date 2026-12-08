@@ -9,15 +9,15 @@ import {
 } from "./models.samplers.rules";
 
 describe("samplersOf", () => {
-  test("is the companion default when nothing is stored", () => {
+  test("is the default when nothing is stored", () => {
     expect(samplersOf({})).toEqual({
-      temperature: 0.9,
-      topP: 0.95,
+      temperature: 0.7,
+      topP: 0.9,
       minP: 0.05,
-      repeatPenalty: 1.08,
-      repeatLastN: 128,
-      presencePenalty: 0.15,
-      frequencyPenalty: 0.25,
+      repeatPenalty: 1.05,
+      repeatLastN: 64,
+      presencePenalty: 0,
+      frequencyPenalty: 0,
     });
   });
 
@@ -67,11 +67,11 @@ describe("patchedSamplers", () => {
 
 test("ollamaOptionsOf names Ollama's keys", () => {
   expect(ollamaOptionsOf(SAMPLER_DEFAULTS)).toEqual({
-    top_p: 0.95,
+    top_p: 0.9,
     min_p: 0.05,
-    repeat_penalty: 1.08,
-    repeat_last_n: 128,
-    presence_penalty: 0.15,
-    frequency_penalty: 0.25,
+    repeat_penalty: 1.05,
+    repeat_last_n: 64,
+    presence_penalty: 0,
+    frequency_penalty: 0,
   });
 });

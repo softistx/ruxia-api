@@ -17,8 +17,6 @@ describe("TeamDefaults", () => {
   test("answers the defaults while nothing was saved", async () => {
     expect(await defaults.defaultModelId()).toBeNull();
     expect(await defaults.restoreWindowMs()).toBe(30 * day);
-    // Mature personas are allowed until an administrator forbids them.
-    expect(await defaults.allowMaturePersonas()).toBe(true);
   });
 
   test("answers what the administrators saved, read again each time", async () => {

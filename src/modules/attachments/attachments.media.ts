@@ -11,13 +11,10 @@ import type { Viewer } from "../../auth/viewer";
 import type { Throttle } from "../../limits/throttle";
 import { uploadThrottle } from "../../limits/uploads";
 import { boundedUtf8, cleanName } from "../../shared/text";
-import { inspectClip } from "../voice/voice.audio";
-import { CLIP_MAX_SECONDS } from "../voice/voice.rules";
 import type { AttachmentKind } from "./attachments.model";
 import {
   acceptedTypes,
   attachmentQuota,
-  audioTypes,
   FILE_MAX_BYTES,
   GIF_MAX_SIDE,
   gifSize,
@@ -57,9 +54,8 @@ export type AttachmentPorts = {
   throttle: Pick<Throttle, "uploads">;
 };
 
-// The files a member sends with a message: images, PDFs, text files and voice
-// messages, up to 10 MiB for an image or a voice message and 20 MiB for the
-// others. The media package checks the
+// The files a member sends with a message: images, PDFs and text files, up to
+// 10 MiB for an image and 20 MiB for the others. The media package checks the
 // first bytes of an image and a PDF against their type (`sniff: 'known'`); a
 // text file has no signature, so the upload hook checks its bytes are UTF-8.
 // Read by the uploader alone, and only while the conversation it was sent in
@@ -91,7 +87,7 @@ export function attachmentKind(ports: AttachmentPorts) {
     // provider's per-image limit and its EXIF and GPS data are dropped. It is read at `/media/attachments/<key>/full`
     // (the bare key of an image is 404). PDFs and text files are kept as sent,
     // and so is a GIF (@softistx/image decodes no GIF), held to 5 MiB.
-    keepOriginal: [pdfType, gifType, ...textTypes, ...audioTypes],
+    keepOriginal: [pdfType, gifType, ...textTypes],
     ...withImageRendition({
       full: { fit: "inside", maxSide: IMAGE_MAX_SIDE },
       format: "webp",
@@ -122,26 +118,6 @@ async function pagesOf(bucket: Pick<MediaBucket, "open">, key: string) {
     throw new MediaRefusal("too_large", { params: { pages: MAX_PDF_PAGES } });
   }
   return pages;
-}
-
-// A voice message is held to five minutes: its header is read (a recording
-// with none is bounded by its size) and a longer one is refused 413 (the file
-// is removed).
-async function requireAudioWithin(
-  bucket: Pick<MediaBucket, "open">,
-  upload: MediaUploaded,
-) {
-  const opened = await bucket.open(attachmentPlace(upload.key));
-  if (opened === undefined) throw new Error("an upload is not in the bucket");
-  const bytes = await new Response(opened.stream).bytes();
-  const checked = inspectClip(bytes, upload.contentType);
-  if (checked.ok) return;
-  if (checked.reason === "long") {
-    throw new MediaRefusal("too_large", {
-      params: { max: Math.round(CLIP_MAX_SECONDS / 60) },
-    });
-  }
-  throw new MediaRefusal("unsupported_type", { reason: "audio" });
 }
 
 // A GIF is stored as sent, so its sides are read from its header and held to
@@ -203,7 +179,6 @@ export async function attachmentUploaded(
   if (upload.contentType === gifType) {
     await requireGifWithin(ports.bucket, upload.key);
   }
-  if (kind === "audio") await requireAudioWithin(ports.bucket, upload);
   const pages =
     kind === "pdf" ? await pagesOf(ports.bucket, upload.key) : undefined;
   const stored = isRendered(upload.contentType)

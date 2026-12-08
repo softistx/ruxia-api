@@ -14,12 +14,6 @@ type Member = Awaited<ReturnType<typeof memberOf>>;
 
 const assistant = (ada: Member) =>
   makePersona(ada.personas, { name: "Sage", defaultModelId: sonnet });
-const companion = (ada: Member) =>
-  makePersona(ada.personas, {
-    name: "Lia",
-    type: "COMPANION",
-    defaultModelId: sonnet,
-  });
 
 describe("the minors floor on a conversation's scenario", () => {
   test("setScenario refuses it and keeps the old one", async () => {
@@ -37,29 +31,12 @@ describe("the minors floor on a conversation's scenario", () => {
     );
   });
 
-  test("start refuses it for an assistant and for a companion", async () => {
+  test("start refuses it", async () => {
     const ada = await memberOf(kit);
-    const sage = String((await assistant(ada))._id);
-    const lia = String((await companion(ada))._id);
-    for (const personaId of [sage, lia]) {
-      await expect(
-        ada.conversations.start({ personaId, scenario: bad }),
-      ).rejects.toMatchObject(minorConversation);
-    }
-  });
-
-  test("a companion's reset refuses it before erasing anything", async () => {
-    const ada = await memberOf(kit, { adapters: scripted("Hi") });
-    const personaId = String((await companion(ada))._id);
-    const thread = await ada.conversations.open(personaId);
-    await ada.memory.add(personaId, "Likes tea", "user");
-    await expect(ada.companion.reset(personaId, bad)).rejects.toMatchObject(
-      minorConversation,
-    );
-    expect(await ada.memory.list(personaId)).toHaveLength(1);
-    expect(String((await ada.conversations.open(personaId))._id)).toBe(
-      String(thread._id),
-    );
+    const personaId = String((await assistant(ada))._id);
+    await expect(
+      ada.conversations.start({ personaId, scenario: bad }),
+    ).rejects.toMatchObject(minorConversation);
   });
 
   test("a scenario already stored never reaches a model", async () => {

@@ -17,7 +17,6 @@ export type CercleView = {
   description: string;
   color: GroupColor;
   visibility: CercleVisibility;
-  adultsOnly: boolean;
   memberCount: number;
   myRole: CercleRole;
   unreadCount: number;
@@ -30,7 +29,6 @@ export type CercleCardView = {
   name: string;
   description: string;
   color: GroupColor;
-  adultsOnly: boolean;
   memberCount: number;
   joined: boolean;
 };
@@ -65,7 +63,6 @@ export type CercleInvitePreviewView = {
   name: string;
   description: string;
   color: GroupColor;
-  adultsOnly: boolean;
   memberCount: number;
   alreadyMember: boolean;
 };

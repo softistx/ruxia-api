@@ -2,8 +2,8 @@ import type { Ticker } from "../models";
 import type { AvatarsSweep } from "./services/avatars-sweep.service";
 
 export const AVATAR_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
-// How long an upload may wait for its persona to link it (a gallery batch, an
-// open form) before the sweep may take it.
+// How long an upload may wait for its persona to link it (an open
+// form) before the sweep may take it.
 export const AVATAR_UNLINKED_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface AvatarPurgePorts {

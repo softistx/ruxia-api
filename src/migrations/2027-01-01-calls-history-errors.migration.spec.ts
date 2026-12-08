@@ -4,7 +4,10 @@ import type { Db } from "mongodb";
 import { appMongo } from "../config/db";
 import en from "./2027-01-01-calls-history-errors/translations.en.json";
 import fr from "./2027-01-01-calls-history-errors/translations.fr.json";
-import { callsHistoryErrors, id } from "./2027-01-01-calls-history-errors.migration";
+import {
+  callsHistoryErrors,
+  id,
+} from "./2027-01-01-calls-history-errors.migration";
 import { migrations } from "./index";
 
 const list = migrations.slice(0, migrations.indexOf(callsHistoryErrors) + 1);

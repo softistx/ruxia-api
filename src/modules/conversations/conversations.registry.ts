@@ -5,7 +5,6 @@ import type { Throttle } from "../../limits/throttle";
 import type { Background } from "../../shared/background";
 import type { RestoreWindow } from "../../shared/retention";
 import type { ModelAdapters } from "./conversations.adapters";
-import type { ConversationErasure } from "./conversations.erase";
 import type {
   ConversationActionTools,
   ConversationArtifacts,
@@ -23,7 +22,6 @@ import type { ConversationsRuntime } from "./conversations.runtime";
 import type { WebSearchTools } from "./conversations.web-search";
 import { ActionsService } from "./services/actions.service";
 import { BranchesService } from "./services/branches.service";
-import { CompanionService } from "./services/companion.service";
 import { ConversationsService } from "./services/conversations.service";
 import { type ExportBucket, ExportsService } from "./services/exports.service";
 import { IdleService } from "./services/idle.service";
@@ -31,7 +29,6 @@ import { MarksService } from "./services/marks.service";
 import { MessageDeletionService } from "./services/message-deletion.service";
 import { MessagesService } from "./services/messages.service";
 import { ReactionsService } from "./services/reactions.service";
-import { RelationshipService } from "./services/relationship.service";
 import { RunMessagesService } from "./services/run-messages.service";
 import { RunsService } from "./services/runs.service";
 import { SEARCH_CAP, SearchService } from "./services/search.service";
@@ -63,14 +60,9 @@ export type ConversationsDeps = {
   observers: readonly AgentObserver[];
   background: Background;
   sends: Throttle["sends"];
-  // "Mode Play" (the Play Store app): no unfiltered model.
-  play: boolean;
   // The private bucket the exports are stored in.
   media: ExportBucket;
   exports: Throttle["exports"];
-  // A companion reset: its limit, and what erases a conversation's content.
-  resets: Throttle["resets"];
-  erasure: ConversationErasure;
   warn: (name: string, message: string) => void;
   now: () => Date;
 };
@@ -95,21 +87,10 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
     (message) => deps.warn("titles", message),
     now,
   );
-  const relationship = new RelationshipService(
-    mongo,
-    shared.conversations,
-    shared.messages,
-    shared.idle,
-    deps.adapters,
-    (message) => deps.warn("relationship", message),
-    viewer,
-    now,
-  );
   const runs = new RunsService(
     {
       ...shared,
       titles,
-      relationship,
       models,
       budgets: deps.budgets,
       personas,
@@ -125,13 +106,12 @@ function runServices(deps: ConversationsDeps, shared: Shared) {
       observers: deps.observers,
       background: deps.background,
       sends: deps.sends,
-      play: deps.play,
       warn: (message) => deps.warn("runs", message),
       now,
     },
     viewer,
   );
-  return { titles, runs, relationship };
+  return { titles, runs };
 }
 
 // The conversations' services for one request, wired to each other.
@@ -194,18 +174,6 @@ export function conversationsServices(deps: ConversationsDeps) {
       viewer,
       now,
       deps.restoreWindowMs,
-    ),
-    companion: new CompanionService(
-      mongo,
-      conversations,
-      personas,
-      models,
-      deps.memory,
-      deps.erasure,
-      idle,
-      deps.resets,
-      viewer,
-      now,
     ),
     exports: new ExportsService(
       mongo,

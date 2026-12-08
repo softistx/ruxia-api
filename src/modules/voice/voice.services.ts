@@ -41,13 +41,6 @@ export function speechToText(deps: {
   );
 }
 
-// What a send hears a voice message with (the attachments' `AudioTranscriber`).
-export function audioTranscriber(deps: Parameters<typeof speechToText>[0]) {
-  const voice = speechToText(deps);
-  return (clip: { bytes: Uint8Array; type: string }) =>
-    voice.transcribeAudio(clip);
-}
-
 // The voice services of one request: speech to text and text to speech. The
 // message is read through the conversations' own `find`.
 export function voiceServices(deps: {

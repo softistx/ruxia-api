@@ -40,8 +40,6 @@ type GroupPersona {
   name: String!
   "Its avatar key in `persona-avatars` (read through `/media/persona-avatars/<key>`); null when none."
   avatarKey: String
-  "Whether it is a mature persona (only in an 18+ group)."
-  mature: Boolean!
   "The member who invited it, who pays its answers."
   invitedBy: ID!
   "Whether it answers every message (a group of at most 6 people) and not only when named."
@@ -74,8 +72,6 @@ type GroupInvitePreview {
   name: String!
   "Its colour."
   color: GroupColor!
-  "Whether it is an 18+ group."
-  adultsOnly: Boolean!
   "How many members it has."
   memberCount: Int!
   "Whether the viewer is already in it."
@@ -90,8 +86,6 @@ type Group {
   name: String!
   "Its colour (the group has no photo)."
   color: GroupColor!
-  "Whether only members who confirmed being 18 or older see and join it."
-  adultsOnly: Boolean!
   "How many members it has."
   memberCount: Int!
   "The viewer's role."
@@ -113,7 +107,7 @@ type Group {
 }
 
 extend type Query {
-  "The viewer's groups, the latest activity first. An 18+ group of a viewer who has not confirmed being an adult is left out."
+  "The viewer's groups, the latest activity first."
   groups: [Group!]!
 
   "One group. 404 `social.errors.not-found` for one the viewer is not in."
@@ -157,19 +151,17 @@ extend type Query {
 }
 
 extend type Mutation {
-  "Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`."
+  "Makes a group with friends as members; the viewer is its first admin. 422 `social.errors.empty-name`, 409 `social.errors.group-full`."
   createGroup(
     "The name, up to 60 characters."
     name: String! @constraint(maxLength: 60)
     "The colour."
     color: GroupColor
-    "Whether it is an 18+ group (the viewer and every member must have confirmed being an adult)."
-    adultsOnly: Boolean
     "The friends to add, at most 99."
     memberIds: [ID!]! @constraint(maxItems: 99, maxLength: 64)
   ): Group!
 
-  "Renames, recolours or turns on 18+ (an admin; 18+ never turns off). 403 `social.errors.not-admin`."
+  "Renames or recolours it (an admin). 403 `social.errors.not-admin`."
   updateGroup(
     "The group's id."
     id: ID! @constraint(maxLength: 40)
@@ -177,8 +169,6 @@ extend type Mutation {
     name: String @constraint(maxLength: 60)
     "The new colour."
     color: GroupColor
-    "Turn on 18+."
-    adultsOnly: Boolean
   ): Group!
 
   "Adds friends (an admin). 403 `social.errors.not-admin`, 409 `social.errors.group-full`."
@@ -222,7 +212,7 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
 
-  "Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 403 `social.errors.adults-only`, 409 `social.errors.profile-required`."
+  "Joins through a link. 404 `social.errors.invalid-invite`, 409 `social.errors.group-full`, 409 `social.errors.profile-required`."
   joinGroup(
     "The token of the link."
     token: String! @constraint(maxLength: 80)
@@ -307,7 +297,7 @@ extend type Mutation {
     on: Boolean!
   ): Boolean!
 
-  "Invites one of the viewer's own personas (an admin). 403 `social.errors.persona-not-allowed` for another's persona, a mature one outside an 18+ group, a duplicate or a sixth."
+  "Invites one of the viewer's own personas (an admin). 403 `social.errors.persona-not-allowed` for another's persona, a duplicate or a sixth."
   addGroupPersona(
     "The group's id."
     groupId: ID! @constraint(maxLength: 40)

@@ -27,12 +27,7 @@ export const codes = defineCodes("conversations", [
   "too-many-exports",
   "action-not-found",
   "action-expired",
-  "not-a-companion",
-  "companion-thread",
-  "too-many-resets",
-  "model-play-mode",
   "minor-content",
-  "relationship-off",
 ]);
 
 // An id that names no conversation of the viewer (or a malformed one).
@@ -142,54 +137,6 @@ export const actionNotFound = () =>
 // The action's time to be answered has passed: nothing ran.
 export const actionExpired = () =>
   fail("conversations.errors.action-expired", { status: 409 });
-
-// The conversation's persona does not let its relationship evolve (or is not
-// a companion): there is nothing to start over.
-export const relationshipOff = () =>
-  fail("conversations.errors.relationship-off", {
-    status: 409,
-    field: "id",
-  });
-
-// The persona is an assistant: only a companion has one thread and a reset.
-export const notACompanion = () =>
-  fail("conversations.errors.not-a-companion", {
-    status: 409,
-    field: "personaId",
-  });
-
-// A companion's thread is never deleted (it is the only one): reset it
-// instead, which starts it afresh.
-export const companionThread = () =>
-  fail("conversations.errors.companion-thread", { status: 409 });
-
-// Past the resets' limit: when to try again, in seconds and minutes.
-export const tooManyResets = (retryAfter: number) => {
-  const params = retryParams(retryAfter);
-  return fail("conversations.errors.too-many-resets", {
-    status: 429,
-    params,
-    extensions: params,
-  });
-};
-
-// Counts a reset against the account's limit; a refusal is 429.
-export async function limitedReset(limit: () => Promise<void>) {
-  try {
-    await limit();
-  } catch (error) {
-    if (error instanceof Throttled) throw tooManyResets(error.retryAfter);
-    throw error;
-  }
-}
-
-// "Mode Play" (the Play Store app) never runs on a model an administrator
-// marked unfiltered.
-export const modelPlayMode = () =>
-  fail("conversations.errors.model-play-mode", {
-    status: 403,
-    field: "modelId",
-  });
 
 // A member's message pairs sexual content with a minor: refused before
 // anything is written, whatever the persona.

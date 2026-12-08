@@ -31,11 +31,6 @@ async function circle(count: number) {
   return people as Circle;
 }
 
-const adult = (id: string) =>
-  appMongo.db.members.raw.updateOne({ _id: id } as never, {
-    $set: { adultConfirmedAt: new Date() },
-  });
-
 describe("GroupsService", () => {
   test("creates a group, its members read it; a non-member gets not-found", async () => {
     const [ada, bob, cy] = await circle(3);
@@ -108,28 +103,6 @@ describe("GroupsService", () => {
     await expect(ada.groups.join("nope")).rejects.toMatchObject(
       refused("social.errors.invalid-invite"),
     );
-  });
-
-  test("an 18+ group is hidden from and refused to members who are not adults", async () => {
-    const [ada, bob] = await circle(2);
-    await expect(
-      ada.groups.create({ name: "X", adultsOnly: true, memberIds: [] }),
-    ).rejects.toMatchObject(refused("social.errors.adults-only"));
-    await adult(ada.id);
-    const group = await ada.groups.create({
-      name: "X",
-      adultsOnly: true,
-      memberIds: [],
-    });
-    await expect(
-      ada.groups.addMembers(group.id, [bob.id]),
-    ).rejects.toMatchObject(refused("social.errors.adults-only"));
-    const link = await ada.groups.createInvite(group.id);
-    await expect(bob.groups.join(link.token)).rejects.toMatchObject(
-      refused("social.errors.adults-only"),
-    );
-    await adult(bob.id);
-    expect((await bob.groups.join(link.token)).adultsOnly).toBe(true);
   });
 
   test("a group holds 100 members at most", async () => {

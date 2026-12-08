@@ -11,7 +11,6 @@ import {
 export type AdminSettingsPatch = {
   defaultModelId?: string | null | undefined;
   personaGeneratorModelId?: string | null | undefined;
-  allowMaturePersonas?: boolean | null | undefined;
   purgeDelayDays?: number | null | undefined;
   invitationQuota?: number | null | undefined;
   cercleQuota?: number | null | undefined;
@@ -40,7 +39,6 @@ export class AdminSettingsService {
       defaultMonthlyUsd: await this.budgets.defaultBudget(),
       defaultModelId: saved?.defaultModelId ?? null,
       personaGeneratorModelId: saved?.personaGeneratorModelId ?? null,
-      allowMaturePersonas: saved?.allowMaturePersonas ?? true,
       purgeDelayDays: saved?.purgeDelayDays ?? PURGE_DAYS,
       invitationQuota: saved?.invitationQuota ?? DEFAULT_INVITATION_QUOTA,
       cercleQuota: saved?.cercleQuota ?? DEFAULT_CERCLE_QUOTA,
@@ -61,10 +59,6 @@ export class AdminSettingsService {
       ...(patch.personaGeneratorModelId !== undefined && {
         personaGeneratorModelId: patch.personaGeneratorModelId,
       }),
-      ...(patch.allowMaturePersonas !== undefined &&
-        patch.allowMaturePersonas !== null && {
-          allowMaturePersonas: patch.allowMaturePersonas,
-        }),
       ...(patch.purgeDelayDays !== undefined &&
         patch.purgeDelayDays !== null && {
           purgeDelayDays: patch.purgeDelayDays,

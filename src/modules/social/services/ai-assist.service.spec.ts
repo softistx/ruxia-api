@@ -24,7 +24,6 @@ const model = (provider: "ollama" | "anthropic", id: string) =>
     _id: id,
     provider,
     providerModel: id,
-    unfiltered: false,
   }) as never;
 
 interface Options {
@@ -88,23 +87,15 @@ function assistOf(person: Person, options: Options = {}) {
   return { service, settings, used, spent, calls: () => adapter.requests };
 }
 
-async function setup(adultsOnly = false) {
+async function setup() {
   const handle = uniqueHandle();
   const ada = await personOf(kit, { name: "Ada", handle: uniqueHandle() });
   const bob = await personOf(kit, { name: "Bob", handle });
   await ada.friends.request(handle);
   const [request] = await bob.friends.requests("INCOMING");
   await bob.friends.respond(request?.id ?? "", true);
-  if (adultsOnly) {
-    for (const p of [ada, bob]) {
-      await appMongo.db.members.raw.updateOne({ _id: p.id } as never, {
-        $set: { adultConfirmedAt: new Date() },
-      });
-    }
-  }
   const group = await ada.groups.create({
     name: "G",
-    adultsOnly,
     memberIds: [bob.id],
   });
   const first = await bob.groupMessages.send({
@@ -229,13 +220,7 @@ describe("AiAssistService translation", () => {
 });
 
 describe("AiAssistService routing and the co-pilot", () => {
-  test("an 18+ space never reaches Claude; any other falls back to it", async () => {
-    const adult = await setup(true);
-    const only = assistOf(adult.ada, { local: false, claude: true });
-    await expect(
-      only.service.catchUp(adult.group.id, "en"),
-    ).rejects.toMatchObject(refused("social.errors.ai-unavailable"));
-    expect(only.used).toEqual([]);
+  test("a space without a local model falls back to Claude", async () => {
     const plain = await setup();
     const fallback = assistOf(plain.ada, {
       local: false,

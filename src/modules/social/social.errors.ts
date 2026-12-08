@@ -30,7 +30,6 @@ export const codes = defineCodes("social", [
   "not-admin",
   "group-full",
   "last-admin",
-  "adults-only",
   "invalid-invite",
   "persona-not-allowed",
   "empty-name",
@@ -141,17 +140,11 @@ export const groupFull = () =>
 export const lastAdmin = () =>
   fail("social.errors.last-admin", { status: 409 });
 
-// An 18+ group, and a member who has not confirmed being an adult (to see it,
-// join it or be added to it).
-export const adultsOnly = () =>
-  fail("social.errors.adults-only", { status: 403 });
-
 // An unknown, expired or revoked group invitation: they look alike.
 export const invalidInvite = () =>
   fail("social.errors.invalid-invite", { status: 400 });
 
-// A persona the viewer may not invite: not theirs, or a mature one for a group
-// that is not 18+.
+// A persona the viewer may not invite: not theirs.
 export const personaNotAllowed = () =>
   fail("social.errors.persona-not-allowed", { status: 403 });
 

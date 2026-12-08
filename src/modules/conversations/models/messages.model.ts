@@ -152,10 +152,6 @@ export const messages = defineCollection({
       .array(z.object({ userId: accountId, emoji: z.string().max(32) }))
       .default([]),
     pinned: z.boolean().default(false),
-    // A companion's reply to a voice message: the UI plays it
-    // (`GET /speech/:messageId`). Set when the reply is written, false on the
-    // member's own messages and on older ones.
-    spoken: z.boolean().default(false),
     // The text a member may search: the text parts joined (never the model's
     // reasoning). Written with the message (a user's) or at the end of a run.
     searchText: z.string().default(""),
