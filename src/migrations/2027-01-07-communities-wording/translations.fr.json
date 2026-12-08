@@ -1,0 +1,11 @@
+{
+  "social.errors.cercle-limit": "Vous avez atteint la limite de {max, plural, one {# Communauté créée} other {# Communautés créées}}.",
+  "social.errors.not-moderator": "Seuls le propriétaire et les modérateurs de la Communauté peuvent faire cela.",
+  "social.errors.not-owner": "Seul le propriétaire de la Communauté peut faire cela.",
+  "social.errors.cercle-full": "Cette Communauté a atteint {max, plural, one {# membre} other {# membres}}.",
+  "social.errors.suspended": "Vous avez été suspendu de cette Communauté.",
+  "social.errors.channel-limit": "Cette Communauté a atteint {max, plural, one {# canal} other {# canaux}}.",
+  "social.errors.last-channel": "Une Communauté garde au moins un canal.",
+  "social.errors.invalid-decision": "Cette décision ne convient pas à ce signalement.",
+  "social.errors.already-reported": "Vous avez déjà signalé cet élément : nous l'examinons."
+}
