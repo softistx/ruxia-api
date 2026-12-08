@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  assistantIssues,
   createIssues,
   newItemsIssues,
   nicknameIssues,
@@ -124,5 +125,44 @@ describe("nicknames", () => {
     expect(nicknameOf("  Sam ")).toBe("Sam");
     expect(nicknameOf("   ")).toBeNull();
     expect(nicknameOf(undefined)).toBeNull();
+  });
+});
+
+describe("assistant rules", () => {
+  test("an assistant is never adult, has no age and no evolving relationship", () => {
+    expect(
+      assistantIssues({
+        type: "assistant",
+        mature: true,
+        age: 30,
+        relationshipEvolves: true,
+      }),
+    ).toEqual([
+      { path: "mature", code: "personas.errors.assistant-not-adult" },
+      { path: "age", code: "personas.errors.assistant-no-age" },
+      {
+        path: "relationshipEvolves",
+        code: "personas.errors.assistant-no-relationship",
+      },
+    ]);
+    expect(
+      assistantIssues({
+        type: "assistant",
+        mature: false,
+        age: null,
+        relationshipEvolves: false,
+      }),
+    ).toEqual([]);
+  });
+
+  test("a companion keeps its fields", () => {
+    expect(
+      assistantIssues({
+        type: "companion",
+        mature: true,
+        age: 30,
+        relationshipEvolves: true,
+      }),
+    ).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ import { membersClavixProfile } from "./2026-12-06-members-clavix-profile.migrat
 import { socialExtrasErrors } from "./2026-12-06-social-extras-errors.migration";
 import { voiceSessionsErrors } from "./2026-12-06-voice-sessions-errors.migration";
 import { personasMatureErrors } from "./2026-12-07-personas-mature-errors.migration";
+import { splitPersonas } from "./2026-12-07-split-personas.migration";
 import { messagesDeleteErrors } from "./2026-12-08-messages-delete-errors.migration";
 import { personasDescription } from "./2026-12-09-personas-description.migration";
 import { personasGallery } from "./2026-12-10-personas-gallery.migration";
@@ -103,4 +104,5 @@ export const migrations: Migration[] = [
   socialExtrasErrors,
   membersClavixProfile,
   voiceSessionsErrors,
+  splitPersonas,
 ];

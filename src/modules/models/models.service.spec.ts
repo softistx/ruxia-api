@@ -36,6 +36,33 @@ const installed = ollamaUp(["spec-on:1", "spec-off:1"]);
 const serviceOf = (status: OllamaStatus | undefined = installed) =>
   new ModelsService(appMongo, memoryStatuses(status), () => {});
 
+describe("ModelsService: usage", () => {
+  test("reads both until an administrator sets it, and filters the list", async () => {
+    const service = serviceOf();
+    expect(await service.usage("spec-svc:on")).toBe("both");
+    expect(await service.usage("nope")).toBe("both");
+    expect(await service.setUsage("spec-svc:on", "assistant")).toMatchObject({
+      usage: "ASSISTANT",
+    });
+    expect(await service.usage("spec-svc:on")).toBe("assistant");
+    const named = async (usage: "companion" | "assistant" | "both" | null) =>
+      (await service.list({ includeDisabled: true, usage }))
+        .map((model) => model.id)
+        .filter((id) => id.startsWith("spec-svc:"));
+    const assistants = await named("assistant");
+    expect(assistants).toContain("spec-svc:on");
+    expect(assistants).toContain("spec-svc:off");
+    const companions = await named("companion");
+    expect(companions).not.toContain("spec-svc:on");
+    expect(companions).toContain("spec-svc:off");
+    expect(await named(null)).toContain("spec-svc:on");
+    await service.setUsage("spec-svc:on", "both");
+    await expect(service.setUsage("nope", "both")).rejects.toMatchObject(
+      refused("models.errors.not-found"),
+    );
+  });
+});
+
 describe("ModelsService: unfiltered", () => {
   test("is false until an administrator marks it, and marks it once", async () => {
     const service = serviceOf();

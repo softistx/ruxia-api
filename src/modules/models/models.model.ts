@@ -55,6 +55,10 @@ export const models = defineCollection({
     // (an administrator marks it). Absent on a row seeded before the field
     // existed: read as false (the seed migration is frozen).
     unfiltered: z.boolean().optional(),
+    // Who the model is for: the Compagnons space, the Assistants space or
+    // both. Absent on a row stored before the field existed: read as `both`
+    // (the seed migration is frozen), see models.usage.rules.ts.
+    usage: z.enum(["companion", "assistant", "both"]).optional(),
     samplers: modelSamplers.optional(),
     // An administrator's note for this model, added to its runs' prompt.
     promptNote: z.string().max(1000).optional(),

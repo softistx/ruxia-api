@@ -19,6 +19,7 @@ import {
 } from "./models.samplers.rules";
 import type { StatusStore } from "./models.status";
 import { isUnfiltered, PROMPT_NOTE_LIMIT } from "./models.unfiltered.rules";
+import { type ModelUsage, matchesUsage, usageOf } from "./models.usage.rules";
 import {
   failureCode,
   inCatalogueOrder,
@@ -33,6 +34,7 @@ type SamplerInput = Partial<Record<SamplerField, number | null | undefined>> & {
 type Patch =
   | { enabled: boolean }
   | { unfiltered: boolean }
+  | { usage: ModelUsage }
   | { label: string }
   | {
       samplers: NonNullable<ModelDocument["samplers"]>;
@@ -61,7 +63,7 @@ export class ModelsService {
     }
   }
 
-  async list(options: { includeDisabled: boolean }) {
+  async list(options: { includeDisabled: boolean; usage?: ModelUsage | null }) {
     const [found, status] = await Promise.all([
       this.mongo.db.models.findMany(
         options.includeDisabled ? {} : { filter: { enabled: true } },
@@ -69,6 +71,7 @@ export class ModelsService {
       this.status(),
     ]);
     return found
+      .filter((model) => matchesUsage(model, options.usage))
       .sort(inCatalogueOrder)
       .map((model) => viewOf(model, status, options.includeDisabled));
   }
@@ -87,6 +90,11 @@ export class ModelsService {
       }
       return { unfiltered };
     });
+  }
+
+  // Sets who the model is for (companions, assistants or both).
+  setUsage(id: string, usage: ModelUsage) {
+    return this.change(id, { usage });
   }
 
   // Renames a model: the label is trimmed and must keep 1 to 60 characters.
@@ -177,6 +185,12 @@ export class ModelsService {
   async unfiltered(id: string): Promise<boolean> {
     const model = await this.mongo.db.models.findById(id);
     return isUnfiltered(model);
+  }
+
+  // Who the model is for (`both` for an id the catalogue lacks: the missing
+  // model is refused by `enabled`, not here): what a persona's type checks.
+  async usage(id: string): Promise<ModelUsage> {
+    return usageOf(await this.mongo.db.models.findById(id));
   }
 
   // The first enabled, unfiltered model that runs on the team's own server

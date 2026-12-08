@@ -139,6 +139,12 @@ input ConversationFilter {
   "Only the conversations of this project."
   projectId: ID @constraint(maxLength: 64)
   """
+  Only the conversations held with a persona of this type: ASSISTANT lists the
+  Assistants space's threads, COMPANION the Compagnons space's. Left out lists
+  them all.
+  """
+  personaType: PersonaType
+  """
   Only the conversations whose title or messages contain every word, in the same title or message (full-text,
   case and accents ignored, whole words). Operators are never interpreted; the
   text is cut at 100 characters and 8 words; nothing searchable left means no

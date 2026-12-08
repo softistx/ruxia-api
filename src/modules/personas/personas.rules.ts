@@ -22,6 +22,38 @@ const keptFields = [
   "relationshipEvolves",
 ] as const;
 
+// What decides the kind of a persona: its type and the three fields an
+// assistant leaves empty.
+export interface TypedState {
+  type: "assistant" | "companion";
+  mature: boolean;
+  age: number | null;
+  relationshipEvolves: boolean;
+}
+
+// An ASSISTANT is never adult, has no age and no relationship: each field it
+// breaks is an issue on its path. A COMPANION keeps all of them.
+export function assistantIssues(state: TypedState): FieldIssue[] {
+  if (state.type !== "assistant") return [];
+  const issues: FieldIssue[] = [];
+  if (state.mature) {
+    issues.push({
+      path: "mature",
+      code: "personas.errors.assistant-not-adult",
+    });
+  }
+  if (state.age !== null) {
+    issues.push({ path: "age", code: "personas.errors.assistant-no-age" });
+  }
+  if (state.relationshipEvolves) {
+    issues.push({
+      path: "relationshipEvolves",
+      code: "personas.errors.assistant-no-relationship",
+    });
+  }
+  return issues;
+}
+
 // The media keys of an input, by path: the avatar, the cover and the chat
 // background (the gallery has its own operations).
 function mediaKeys(input: {

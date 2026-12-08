@@ -10,6 +10,10 @@ export const codes = defineCodes("personas", [
   "not-found",
   "not-owner",
   "model-unavailable",
+  "model-usage-mismatch",
+  "assistant-not-adult",
+  "assistant-no-age",
+  "assistant-no-relationship",
   "version-conflict",
   "invalid-cursor",
   "mature-age-required",
@@ -63,6 +67,14 @@ export const matureNotAllowed = () =>
 // The member has not confirmed being 18 or older (`confirmAdult`).
 export const adultNotConfirmed = () =>
   fail("personas.errors.adult-not-confirmed", { status: 403 });
+
+// The model an administrator set to the other space (a COMPANION model for an
+// assistant, an ASSISTANT model for a companion).
+export const modelUsageMismatch = () =>
+  fail("personas.errors.model-usage-mismatch", {
+    status: 409,
+    field: "defaultModelId",
+  });
 
 // A mature persona only accepts a model an administrator marked unfiltered.
 export const matureModelFiltered = () =>

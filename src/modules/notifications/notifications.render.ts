@@ -32,6 +32,11 @@ const words = {
       name === null
         ? "Une invitation a été acceptée"
         : `${name} a rejoint Ruxia grâce à vous`,
+    // `name` is the persona's name here, not a sender's.
+    "persona-moved": (name: string | null) =>
+      name === null
+        ? "Un de vos personas a rejoint les Compagnons"
+        : `${name} a rejoint les Compagnons`,
   },
   en: {
     generic: "You have a notification",
@@ -56,6 +61,10 @@ const words = {
       name === null
         ? "An invitation was accepted"
         : `${name} joined Ruxia through you`,
+    "persona-moved": (name: string | null) =>
+      name === null
+        ? "One of your personas moved to Companions"
+        : `${name} moved to Companions`,
   },
 } as const;
 
@@ -72,6 +81,7 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
     return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
   }
   if (type === "report-decided") return "/";
+  if (type === "persona-moved") return "/companions";
   // A friend request names its sender, so the bell can answer it in place.
   if (type === "friend-request" && ref) {
     return `/contacts?from=${encodeURIComponent(ref)}`;
@@ -97,7 +107,16 @@ export const createRender =
       typeof from === "string" && from !== ""
         ? ((await names([from]))[0]?.name ?? "")
         : "";
-    const name = shownName !== "" ? shownName : null;
+    // A persona's move names the persona, not a sender.
+    const persona = notice.data["personaName"];
+    const name =
+      notice.type === "persona-moved"
+        ? typeof persona === "string" && persona !== ""
+          ? persona
+          : null
+        : shownName !== ""
+          ? shownName
+          : null;
     const href = hrefOf(notice.type, notice.ref);
     const shown = context.channel === "inApp" || context.preview;
     if (

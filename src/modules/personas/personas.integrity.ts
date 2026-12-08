@@ -10,6 +10,8 @@ export interface PersonaModels {
   // Whether an administrator marked the model unfiltered: what a mature
   // persona needs.
   unfiltered(id: string): Promise<boolean>;
+  // Who the model is for, as an administrator set it (`both` when never set).
+  usage(id: string): Promise<"companion" | "assistant" | "both">;
 }
 
 // What a mature persona asks of the team and of the viewer: whether the team's

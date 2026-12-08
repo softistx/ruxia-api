@@ -28,7 +28,7 @@ import type {
   PersonaOwner,
   PersonaProjects,
 } from "../personas.integrity";
-import { createIssues, updateIssues } from "../personas.rules";
+import { assistantIssues, createIssues, updateIssues } from "../personas.rules";
 import {
   catalogueQuery,
   changed,
@@ -38,6 +38,7 @@ import {
   ownedBy,
   profileOf,
   readableBy,
+  typedAfter,
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
@@ -214,8 +215,10 @@ export class PersonasService {
   }
 
   async create(input: CreatePersonaInput): Promise<PersonaDocument> {
+    const profile = profileOf(input);
     const issues = [
       ...createIssues(input),
+      ...assistantIssues(profile),
       ...(await this.checks.linkIssues(input)),
     ];
     if (issues.length > 0) throw invalidInput(issues);
@@ -227,8 +230,8 @@ export class PersonasService {
       ]);
     }
     await this.checks.requireModel(defaultModelId);
+    await this.checks.requireModelUsage(defaultModelId, profile.type);
     this.checks.requireNoMinorContent([input.name, input.description]);
-    const profile = profileOf(input);
     await this.checks.requireMature({ ...profile, modelId: defaultModelId });
     return this.personas.create({
       ...profile,
@@ -243,8 +246,10 @@ export class PersonasService {
   // names the one the client read: another write since is a conflict.
   async update(id: string, input: UpdatePersonaInput) {
     const persona = await this.owned(id);
+    const after = typedAfter(persona, input);
     const issues = [
       ...updateIssues(input),
+      ...assistantIssues(after),
       ...(await this.checks.linkIssues({
         avatarKey: changed(input.avatarKey, persona.avatarKey),
         coverKey: changed(input.coverKey, persona.coverKey),
@@ -272,6 +277,12 @@ export class PersonasService {
       input.defaultModelId !== persona.defaultModelId
     ) {
       await this.checks.requireModel(input.defaultModelId);
+    }
+    if (input.type != null || input.defaultModelId != null) {
+      await this.checks.requireModelUsage(
+        input.defaultModelId ?? persona.defaultModelId,
+        after.type,
+      );
     }
     // Only an edit of the flag, the age or the model re-checks: a rename of a
     // mature persona still works once the team switched mature personas off.

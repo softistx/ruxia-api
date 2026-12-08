@@ -18,6 +18,9 @@ export const catalogue = defineNotices({
     "friend-request": { defaults: { mail: true } },
     "friend-accepted": {},
     "invitation-accepted": {},
+    // A persona the Compagnons/Assistants split moved to Compagnons (its
+    // notice names the persona in `data.personaName`).
+    "persona-moved": {},
   },
 });
 
