@@ -1,6 +1,6 @@
 // The sampler settings of a model (pure rules). Only Ollama models carry them:
 // a Claude model is left to the provider's own defaults. A stored value
-// overrides the default; an absent one means "the default".
+// overrides the companion default; an absent one means "the default".
 
 export const samplerFields = [
   "temperature",
@@ -17,15 +17,15 @@ export type Samplers = Record<SamplerField, number>;
 // What a model document stores: only the values an administrator set.
 export type StoredSamplers = { [K in SamplerField]?: number | undefined };
 
-// The default profile: balanced, with a light push against repeats.
+// The companion profile: warm and varied, with a light push against repeats.
 export const SAMPLER_DEFAULTS: Samplers = {
-  temperature: 0.7,
-  topP: 0.9,
+  temperature: 0.9,
+  topP: 0.95,
   minP: 0.05,
-  repeatPenalty: 1.05,
-  repeatLastN: 64,
-  presencePenalty: 0,
-  frequencyPenalty: 0,
+  repeatPenalty: 1.08,
+  repeatLastN: 128,
+  presencePenalty: 0.15,
+  frequencyPenalty: 0.25,
 };
 
 export const SAMPLER_BOUNDS: Record<
@@ -97,6 +97,3 @@ export function ollamaOptionsOf(samplers: Samplers) {
     frequency_penalty: samplers.frequencyPenalty,
   };
 }
-
-// The longest per-model prompt note.
-export const PROMPT_NOTE_LIMIT = 1000;

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { HEAT_REMINDERS } from "./personas.heat.rules";
 import { REPLY_LENGTH_PLANS } from "./personas.reply-length.rules";
 import {
   isRoleplay,
@@ -290,9 +291,10 @@ describe("spokenText", () => {
 });
 
 describe("isRoleplay and the block", () => {
-  test("only a persona with the switch", () => {
-    expect(isRoleplay({ roleplay: true })).toBe(true);
-    expect(isRoleplay({ roleplay: false })).toBe(false);
+  test("a companion, or an assistant with the switch", () => {
+    expect(isRoleplay({ type: "companion", roleplay: false })).toBe(true);
+    expect(isRoleplay({ type: "assistant", roleplay: true })).toBe(true);
+    expect(isRoleplay({ type: "assistant", roleplay: false })).toBe(false);
     expect(isRoleplay({})).toBe(false);
   });
 
@@ -313,8 +315,8 @@ describe("isRoleplay and the block", () => {
     expect(ROLEPLAY_BLOCK).toContain(
       "Speech still addresses {{user}} directly",
     );
-    expect(roleplayReminder()).toContain("never tu or vous");
-    expect(roleplayReminder()).toContain(
+    expect(roleplayReminder(false)).toContain("never tu or vous");
+    expect(roleplayReminder(false)).toContain(
       '{{user}} in the third person, never "you"',
     );
   });
@@ -359,47 +361,68 @@ describe("isRoleplay and the block", () => {
     ]);
   });
 
-  test("the narration stays within the persona's limits; minors never", () => {
-    expect(roleplayBlock()).toContain("settings and limits");
-    expect(roleplayBlock()).not.toContain("explicit adult language");
-    expect(roleplayBlock()).toContain("now and then");
-    expect(roleplayBlock()).toContain(
+  test("the narration may be explicit only for an adult persona; minors never", () => {
+    expect(roleplayBlock(false)).toContain("settings and limits");
+    expect(roleplayBlock(false)).not.toContain("explicit adult language");
+    expect(roleplayBlock(true)).toContain("explicit adult language");
+    expect(roleplayReminder(true)).toContain(
+      "the thoughts may be as explicit and unfiltered as the speech",
+    );
+    expect(roleplayBlock(true)).toContain(
+      "inner thoughts may use the same explicit adult language",
+    );
+    expect(roleplayBlock(false)).toContain("now and then");
+    expect(roleplayBlock(false)).toContain(
       "follows logically from the previous messages",
     );
-    expect(roleplayReminder()).toContain(
+    expect(roleplayReminder(false)).toContain(
       "Follow logically and concretely from the previous messages",
     );
-    expect(roleplayReminder()).toContain("settings and limits");
-    expect(roleplayBlock()).toContain("involving a minor");
-    expect(roleplayReminder()).toContain("involving a minor");
+    expect(roleplayReminder(false)).toContain("settings and limits");
+    for (const adult of [false, true]) {
+      expect(roleplayBlock(adult)).toContain("involving a minor");
+      expect(roleplayReminder(adult)).toContain("involving a minor");
+    }
   });
 
   test("the reminder restates the reply length, none for long", () => {
-    expect(roleplayReminder("concise")).toContain(
+    expect(roleplayReminder(false, "concise")).toContain(
       REPLY_LENGTH_PLANS.concise.instruction as string,
     );
-    expect(roleplayReminder("long")).not.toContain("Reply in");
-    expect(roleplayReminder("long")).not.toContain("paragraphs at most");
-    expect(roleplayReminder("long")).not.toContain("null");
+    expect(roleplayReminder(false, "long")).not.toContain("Reply in");
+    expect(roleplayReminder(false, "long")).not.toContain("paragraphs at most");
     expect(ROLEPLAY_REMINDER).toContain(
       REPLY_LENGTH_PLANS.normal.instruction as string,
     );
   });
 
+  test("the reminder restates the heat only for an adult run", () => {
+    expect(roleplayReminder(true, "normal", "hot")).toContain(
+      HEAT_REMINDERS.hot,
+    );
+    expect(roleplayReminder(true, "normal", "tender")).toContain(
+      HEAT_REMINDERS.tender,
+    );
+    expect(roleplayReminder(false, "normal", "hot")).not.toContain(
+      "Intimacy level",
+    );
+    expect(ROLEPLAY_REMINDER).not.toContain("Intimacy level");
+  });
+
   test("nothing asks for as rich or as detailed as the first replies", () => {
-    expect(roleplayReminder("short")).not.toContain(
+    expect(roleplayReminder(true, "short", "hot")).not.toContain(
       "as richly as the first ones",
     );
-    expect(roleplayBlock()).not.toContain("as vivid and detailed");
-    expect(roleplayBlock()).toContain("within the reply length");
+    expect(roleplayBlock(true)).not.toContain("as vivid and detailed");
+    expect(roleplayBlock(true)).toContain("within the reply length");
   });
 });
 
 describe("roleplayReminder: model note", () => {
   test("restates the model's note last, and adds nothing without one", () => {
-    expect(roleplayReminder("normal", " No lists. ")).toEndWith(
+    expect(roleplayReminder(false, "normal", "warm", " No lists. ")).toEndWith(
       " Model note: No lists.]",
     );
-    expect(roleplayReminder()).not.toContain("Model note");
+    expect(roleplayReminder(false)).not.toContain("Model note");
   });
 });

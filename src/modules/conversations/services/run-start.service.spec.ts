@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { adaptersByModel, stallingModel } from "~/ai";
 import { authApp } from "~/auth";
 import { ask, memberOf, scripted, sonnet, startedBy } from "~/conversations";
+import { memoryStatuses, ollamaUp } from "~/statuses";
 import { appMongo } from "../../../config/db";
 import { Throttled } from "../../../limits/ports";
 
@@ -119,7 +120,105 @@ describe("the start path", () => {
   });
 });
 
-describe("the legal floor on a send", () => {
+describe("the mature gate on a send", () => {
+  const matureConversation = async (
+    ada: Awaited<ReturnType<typeof memberOf>>,
+    ownerId: string,
+  ) => {
+    const persona = await appMongo.db.personas.create({
+      ownerId,
+      name: "Lea",
+      defaultModelId: sonnet,
+      mature: true,
+      age: 30,
+    });
+    const conversation = await ada.conversations.start({
+      personaId: String(persona._id),
+    });
+    return String(conversation._id);
+  };
+
+  test("refuses a send once the team forbids mature personas, or the member is not confirmed", async () => {
+    const answers = { allowed: true, confirmed: true };
+    const ada = await memberOf(kit, {
+      adapters: scripted("one", "two"),
+      maturity: answers,
+    });
+    const id = await matureConversation(ada, ada.id);
+    answers.allowed = false;
+    await expect(
+      ada.runs.send({ conversationId: id, text: "again" }),
+    ).rejects.toMatchObject(refused("personas.errors.mature-not-allowed"));
+    answers.allowed = true;
+    answers.confirmed = false;
+    await expect(
+      ada.runs.send({ conversationId: id, text: "again" }),
+    ).rejects.toMatchObject(refused("personas.errors.adult-not-confirmed"));
+  });
+});
+
+describe("mode Play and the legal floor on a send", () => {
+  const ollamaId = "spec-play:ollama";
+  const statuses = memoryStatuses(ollamaUp(["play:1"]));
+  beforeAll(() =>
+    appMongo.db.models.createMany([
+      {
+        _id: ollamaId,
+        provider: "ollama" as const,
+        providerModel: "play:1",
+        label: "Play",
+        capabilities: ["tools" as const],
+        contextWindow: 32_768,
+        enabled: true,
+      },
+    ]),
+  );
+  afterAll(() => appMongo.db.models.raw.deleteMany({ _id: ollamaId }));
+  const unfilter = (value: boolean, model: string = ollamaId) =>
+    appMongo.db.models.raw.updateOne(
+      { _id: model as never },
+      { $set: { unfiltered: value } },
+    );
+
+  test("mode Play refuses an unfiltered model, and only that", async () => {
+    const playing = await memberOf(kit, {
+      adapters: scripted("one"),
+      play: true,
+      statuses,
+    });
+    const id = await startedBy(playing);
+    await appMongo.db.conversations.raw.updateOne(
+      { _id: (await playing.conversations.find(id))._id },
+      { $set: { modelId: ollamaId } },
+    );
+    await unfilter(true);
+    try {
+      await expect(
+        playing.runs.send({ conversationId: id, text: "Hi" }),
+      ).rejects.toMatchObject(refused("conversations.errors.model-play-mode"));
+      expect((await playing.conversations.find(id)).activeLeafId).toBeNull();
+    } finally {
+      await unfilter(false);
+    }
+    const sent = await playing.runs.send({ conversationId: id, text: "Hi" });
+    await playing.runtime.settled(sent.runId);
+  });
+
+  test("a Claude model flagged unfiltered in the database is not one: Play lets it through", async () => {
+    const playing = await memberOf(kit, {
+      adapters: scripted("one"),
+      play: true,
+    });
+    const id = await startedBy(playing);
+    await unfilter(true, sonnet);
+    try {
+      const sent = await playing.runs.send({ conversationId: id, text: "Hi" });
+      await playing.runtime.settled(sent.runId);
+    } finally {
+      await unfilter(false, sonnet);
+    }
+  });
+
   test("a message pairing sexual content with a minor is refused before anything is written", async () => {
     const ada = await memberOf(kit, { adapters: scripted("one") });
     const id = await startedBy(ada);

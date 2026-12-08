@@ -37,7 +37,7 @@ An administrator registers MCP servers (`createMcpServer`), tests them
 (`testMcpServer`) and a persona enables them. Requests go through an SSRF guard (https
 only, no private address after DNS, no redirect, a 4 MiB body cap); the one window it
 leaves is the gap between its DNS check and the connection's own (over https a rebound address still fails the certificate check). `MCP_ALLOWED_HOSTS` (a
-comma list of exact hostnames, empty by default) lets a host be plain http or private.
+comma list of exact hostnames, empty by default) lets a host be plain http or private. `SUPER_ADMIN_SUBS` (a comma list of Clavix subjects, empty by default: nobody) names the super admins, the only people who reach companions and the 18+ layer; it is not the tenant `admin` role.
 The auth header is sealed with `TOTP_KEYS`.
 
 ## Voice

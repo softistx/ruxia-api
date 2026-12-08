@@ -26,6 +26,9 @@ export interface Viewer {
   // which renewal never moves; null when no session was read. Sensitive
   // operations read it.
   sessionAuthenticatedAt: Date | null;
+  // Whether the account is a super admin (`SUPER_ADMIN_SUBS`): the only one who
+  // sees companions and the 18+ layer. Never read outside src/auth.
+  superAdmin: boolean;
 }
 
 // The viewer as the GraphQL type `Viewer` is mapped to (codegen.ts): the
@@ -46,6 +49,7 @@ export const viewerOf = (
   role: Role | null = null,
   // The sign-in time when there is no janus session (a Clavix token's `auth_time`).
   authenticatedAt: Date | null = null,
+  superAdmin = false,
 ): Viewer => ({
   id: user.id,
   email: user.email,
@@ -57,6 +61,7 @@ export const viewerOf = (
   sessionExpiresAt: session?.expiresAt ?? null,
   sessionId: session?.id ?? null,
   sessionAuthenticatedAt: session?.authenticatedAt ?? authenticatedAt,
+  superAdmin,
 });
 
 // How the request's viewer is read: null for an anonymous request. A store

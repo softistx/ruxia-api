@@ -23,6 +23,8 @@ export const groups = defineCollection({
     _id: z.string().min(1).max(40),
     name: z.string().trim().min(1).max(GROUP_NAME_MAX),
     color: z.enum(GROUP_COLORS).default("primary"),
+    // Only members who confirmed being 18 or older see or join it.
+    adultsOnly: z.boolean().default(false),
     members: z
       .array(
         z.object({

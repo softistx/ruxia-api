@@ -78,3 +78,20 @@ export async function retireTranslations(
       inSession(ctx),
     );
 }
+
+// Brings retired translations back into service (their texts are untouched):
+// the way a feature that returns takes its error texts with it. A key that is
+// not retired, or does not exist, stays as it is.
+export async function reviveTranslations(
+  ctx: KitContext,
+  keys: readonly string[],
+): Promise<void> {
+  const now = new Date();
+  await ctx.db
+    .collection<{ _id: string }>("translations")
+    .updateMany(
+      { _id: { $in: [...keys] }, retiredAt: { $ne: null } },
+      { $set: { retiredAt: null, retiredBy: null, updatedAt: now } },
+      inSession(ctx),
+    );
+}

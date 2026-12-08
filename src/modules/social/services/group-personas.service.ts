@@ -2,6 +2,7 @@ import type { Message } from "@softistx/ai-core";
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
+import { isUnfiltered } from "../../models";
 import {
   type PersonaDocument,
   promptOf,
@@ -38,7 +39,7 @@ const FLUSH_MS = 250;
 // invites one of their own personas; it answers when named (or replied to),
 // or on every message with « answers all » on in a group of at most six
 // humans. Its answers are marked AI, paid by the member who invited it, and
-// written by the persona's model. What it remembers of a
+// written by a filtered model outside an 18+ group. What it remembers of a
 // group is the group's own (`groupMemories`), never the persona's private
 // memory with its owner.
 export class GroupPersonasService {
@@ -77,6 +78,7 @@ export class GroupPersonasService {
           personaId: String(persona._id),
           name: persona.name,
           avatarKey: persona.avatarKey,
+          mature: persona.mature,
           invitedBy: entry.invitedBy,
           respondsToAll: entry.respondsToAll,
           mayManage: admin || entry.invitedBy === this.actor,
@@ -85,7 +87,8 @@ export class GroupPersonasService {
     });
   }
 
-  // Invites one of the viewer's own personas (a group admin's action).
+  // Invites one of the viewer's own personas (a group admin's action). A
+  // mature persona needs an 18+ group.
   async add(groupId: string, personaId: string, respondsToAll: boolean) {
     const group = await this.groups.requireAdmin(groupId);
     const persona = ObjectId.isValid(personaId)
@@ -94,6 +97,7 @@ export class GroupPersonasService {
     if (
       !persona ||
       persona.ownerId !== this.actor ||
+      (persona.mature && !group.adultsOnly) ||
       group.personas.some((p) => p.personaId === personaId)
     ) {
       throw personaNotAllowed();
@@ -252,7 +256,7 @@ export class GroupPersonasService {
       ? await this.mongo.db.personas.findById(new ObjectId(personaId))
       : undefined;
     if (!persona) return;
-    const model = await this.modelFor(persona.defaultModelId);
+    const model = await this.modelFor(group, persona.defaultModelId);
     if (!model) return;
     if (!(await this.personaPorts.withinBudget(invitedBy, model.provider))) {
       return;
@@ -262,7 +266,9 @@ export class GroupPersonasService {
         (n) => [n.id, n.name],
       ),
     );
-    const system = await this.systemOf(group, persona, [...names.values()]);
+    const system = await this.systemOf(group, persona, model, [
+      ...names.values(),
+    ]);
     const history = await this.historyOf(group, trigger, personaId, names);
     if (history.length === 0) return;
     const humans = group.members.map((m) => m.memberId);
@@ -353,10 +359,12 @@ export class GroupPersonasService {
     );
   }
 
-  // The persona's model, when it is still available.
-  private async modelFor(modelId: string) {
+  // The persona's model: its own, or a filtered one outside an 18+ group.
+  private async modelFor(group: GroupDocument, modelId: string) {
     try {
-      return await this.personaPorts.models.requireAvailable(modelId);
+      const model = await this.personaPorts.models.requireAvailable(modelId);
+      if (group.adultsOnly || !isUnfiltered(model)) return model;
+      return await this.personaPorts.models.firstFiltered();
     } catch {
       this.personaPorts.warn(
         "group persona answer: its model is not available",
@@ -368,6 +376,7 @@ export class GroupPersonasService {
   private async systemOf(
     group: GroupDocument,
     persona: PersonaDocument,
+    model: Parameters<GroupPersonaPorts["spend"]>[1],
     memberNames: readonly string[],
   ) {
     const facts = await this.mongo.db.groupMemories.findMany({
@@ -387,7 +396,12 @@ export class GroupPersonasService {
       },
     });
     return [
-      promptOf(persona, "the group", null),
+      promptOf(
+        persona,
+        "the group",
+        null,
+        group.adultsOnly && isUnfiltered(model),
+      ),
       `You are in a group chat named "${group.name}". Its members: ${memberNames.join(", ")}.`,
       others.length > 0 &&
         `Other characters present: ${others.map((o) => o.name).join(", ")}.`,

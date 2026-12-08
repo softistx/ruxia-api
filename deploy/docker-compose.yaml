@@ -95,6 +95,7 @@ x-api-env: &api-env
   TOTP_KEYS: ${TOTP_KEYS:?}
   S3_ENDPOINT: http://ruxia-minio:9000
   MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
+  SUPER_ADMIN_SUBS: ${SUPER_ADMIN_SUBS:-}
   S3_REGION: us-east-1
   S3_BUCKET: ruxia-media
   # The API's own MinIO user, bound to the bucket-scoped policy of

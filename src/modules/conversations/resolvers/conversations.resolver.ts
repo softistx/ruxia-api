@@ -1,6 +1,8 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireMember } from "../../../auth/guards";
+import { requireMember, requireSuperAdmin } from "../../../auth/guards";
+import { evolvesOf, shownStage } from "../../personas";
 import { isUnread } from "../conversations.list.utils";
+import { relationshipOf } from "../conversations.relationship.rules";
 import { purgeAt } from "../conversations.rules";
 
 // Guards first: every operation is a member's, and the services read only
@@ -24,6 +26,14 @@ export const conversations: Resolvers = {
     startConversation: (_, { input }, ctx) => {
       requireMember(ctx);
       return ctx.services.conversations.start(input);
+    },
+    openCompanionConversation: (_, { personaId }, ctx) => {
+      requireSuperAdmin(ctx);
+      return ctx.services.conversations.open(personaId);
+    },
+    resetCompanionConversation: (_, { personaId, scenario }, ctx) => {
+      requireSuperAdmin(ctx);
+      return ctx.services.companion.reset(personaId, scenario);
     },
     setConversationModel: (_, { id, modelId }, ctx) => {
       requireMember(ctx);
@@ -53,6 +63,10 @@ export const conversations: Resolvers = {
       requireMember(ctx);
       return ctx.services.conversations.restore(id);
     },
+    resetRelationship: (_, { conversationId }, ctx) => {
+      requireSuperAdmin(ctx);
+      return ctx.services.relationship.reset(conversationId);
+    },
     exportConversation: (_, { id, format }, ctx) => {
       requireMember(ctx);
       return ctx.services.exports.export(id, format);
@@ -63,7 +77,10 @@ export const conversations: Resolvers = {
     personaId: (conversation) => String(conversation.personaId),
     persona: (conversation, _, ctx) =>
       ctx.services.conversations.personaOf(conversation),
-    personaSnapshot: (conversation) => conversation.personaSnapshot,
+    // The avatar snapshot follows the persona's seal (a mature persona the
+    // viewer may not open shows its name only).
+    personaSnapshot: (conversation, _, ctx) =>
+      ctx.services.conversations.snapshotShown(conversation),
     activeLeafId: (conversation) =>
       conversation.activeLeafId === null
         ? null
@@ -72,6 +89,20 @@ export const conversations: Resolvers = {
     scenarioOverridden: (conversation) =>
       (conversation.scenario ?? null) !== null,
     unread: (conversation) => isUnread(conversation),
+    relationship: async (conversation, _, ctx) => {
+      const persona = await ctx.services.conversations.personaOf(conversation);
+      if (persona === null || !evolvesOf(persona)) return null;
+      const state = relationshipOf(conversation, persona.relationshipStart);
+      return {
+        stage: shownStage(state.stage),
+        progress: state.score,
+        changes: state.changes.map((change) => ({
+          from: shownStage(change.from),
+          to: shownStage(change.to),
+          at: change.at,
+        })),
+      };
+    },
     deletedAt: (conversation) => conversation.deletedAt,
     purgeAt: async (conversation, _, ctx) =>
       conversation.deletedAt === null

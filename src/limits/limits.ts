@@ -70,6 +70,16 @@ export const conversationExports = defineRateLimit({
   burst: 3,
 });
 
+// What a member may reset companion threads: per account, counted before
+// anything is erased (6 an hour, a burst of 3). A reset is irreversible.
+export const companionResets = defineRateLimit({
+  name: "companion-resets",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 6,
+  per: hour,
+  burst: 3,
+});
+
 // What a member may have written as persona drafts: per account, counted
 // before the model is called (20 an hour, a burst of 8).
 export const personaDrafts = defineRateLimit({

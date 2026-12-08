@@ -1,6 +1,6 @@
 import type { Context } from "../http/context";
 import { fail } from "../shared/errors";
-import { isAdmin } from "./access";
+import { isAdmin, isSuperAdmin } from "./access";
 
 type ViewerContext = Pick<Context, "viewer">;
 
@@ -41,3 +41,20 @@ export function requireAdmin(ctx: ViewerContext) {
 // (never throws; the operation's own guard has run).
 export const viewerIsAdmin = (ctx: ViewerContext) =>
   isAdmin(ctx.viewer?.role ?? null);
+
+// What every companion, 18+ and companion-voice operation calls FIRST: the
+// viewer must be a super admin. Anyone else (a member, a tenant admin, a
+// signed-out caller) gets the refusal of a feature that does not exist: a 404
+// `auth.errors.not-found`, with no hint that it is there.
+export function requireSuperAdmin(ctx: ViewerContext) {
+  const viewer = ctx.viewer;
+  if (!isSuperAdmin(viewer)) {
+    throw fail("auth.errors.not-found", { status: 404 });
+  }
+  return viewer;
+}
+
+// Whether the viewer is a super admin, for a field that shows more to one
+// (never throws).
+export const viewerIsSuperAdmin = (ctx: ViewerContext) =>
+  isSuperAdmin(ctx.viewer);

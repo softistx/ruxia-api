@@ -186,9 +186,90 @@ describe("AttachmentsService: require", () => {
   });
 });
 
+describe("AttachmentsService: voice messages", () => {
+  const audio = {
+    kind: "audio" as const,
+    mime: "audio/webm",
+    bytes: 2,
+    name: "v",
+  };
+
+  test("one voice message per message, the second refused at its index", async () => {
+    const { ada, upload } = await setup();
+    const [a, b] = [await upload(ada, audio), await upload(ada, audio)];
+    await expect(
+      ada.attachments.require([String(a._id), String(b._id)], new ObjectId()),
+    ).rejects.toMatchObject({
+      extensions: { fields: [{ path: "attachmentIds.1" }] },
+    });
+    expect(
+      await ada.attachments.require([String(a._id)], new ObjectId()),
+    ).toHaveLength(1);
+  });
+
+  test("transcribe hears an audio part once and leaves the other parts as they are", async () => {
+    const heard: string[] = [];
+    const { bucket } = memoryBucket();
+    const ada = await memberOf(kit, {
+      media: bucket,
+      transcriber: async (clip) => {
+        heard.push(clip.type);
+        return { text: "bonjour", durationSeconds: 3 };
+      },
+    });
+    const file = await appMongo.as(ada.id).db.attachments.create({
+      ownerId: ada.id,
+      key: crypto.randomUUID(),
+      ...audio,
+    });
+    await bucket.put(filePlace(file), new Uint8Array([1, 2]), {
+      type: "audio/webm",
+    });
+    const voice = refOf(file);
+    const text = { ...voice, kind: "text" as const, key: "t" };
+    const out = await ada.attachments.transcribe([voice, text]);
+    expect(out).toEqual([
+      { ...voice, transcript: "bonjour", durationSeconds: 3 },
+      text,
+    ]);
+    await ada.attachments.transcribe(out);
+    expect(heard).toEqual(["audio/webm"]);
+  });
+
+  test("a voice message whose file is gone is not found", async () => {
+    const { ada } = await setup();
+    await expect(
+      ada.attachments.transcribe([
+        { ...refOf({ key: "gone", ...audio }), type: "attachment" },
+      ]),
+    ).rejects.toMatchObject(refused("attachments.errors.not-found"));
+  });
+
+  test("a refusal of the speech port stops it", async () => {
+    const { bucket } = memoryBucket();
+    const ada = await memberOf(kit, {
+      media: bucket,
+      transcriber: async () => {
+        throw new Error("down");
+      },
+    });
+    const key = crypto.randomUUID();
+    await bucket.put(
+      filePlace({ key, mime: "audio/webm" }),
+      new Uint8Array([1]),
+      {
+        type: "audio/webm",
+      },
+    );
+    await expect(
+      ada.attachments.transcribe([refOf({ key, ...audio })]),
+    ).rejects.toThrow("down");
+  });
+});
+
 const refOf = (file: {
   key: string;
-  kind: "image" | "pdf" | "text";
+  kind: "image" | "pdf" | "text" | "audio";
   mime: string;
   name: string;
   bytes: number;

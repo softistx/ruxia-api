@@ -5,6 +5,7 @@ import {
   copyName,
   given,
   isPersonaId,
+  maturityAfter,
   mergedTools,
   ownedBy,
   readableBy,
@@ -79,26 +80,33 @@ describe("personas utils", () => {
   });
 
   test("the catalogue query narrows and orders, one scope per list", () => {
-    const all = catalogueQuery(undefined);
+    const all = catalogueQuery(undefined, true);
     expect(all).toMatchObject({
       filter: { visibility: "team" },
       orderBy: "name",
     });
-    const featured = catalogueQuery({ featuredOnly: true, search: " Zed " });
+    const featured = catalogueQuery(
+      { featuredOnly: true, search: " Zed " },
+      true,
+    );
     expect(featured).toMatchObject({
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
     expect(featured.filter.$or).toHaveLength(3);
+    expect(all.filter).not.toHaveProperty("mature");
+    expect(catalogueQuery(undefined, false).filter).toMatchObject({
+      mature: { $ne: true },
+    });
     expect(
       new Set([
         all.scope,
         featured.scope,
-        catalogueQuery({ search: "q" }).scope,
+        catalogueQuery({ search: "q" }, true).scope,
       ]).size,
     ).toBe(3);
-    expect(catalogueQuery({ search: "ZED" }).scope).toBe(
-      catalogueQuery({ search: " zed" }).scope,
+    expect(catalogueQuery({ search: "ZED" }, true).scope).toBe(
+      catalogueQuery({ search: " zed" }, true).scope,
     );
   });
 
@@ -126,14 +134,27 @@ describe("personas utils", () => {
   });
 });
 
-describe("the profile patch", () => {
+describe("maturityAfter and the profile patch", () => {
+  const current = { mature: false, age: 30, defaultModelId: "a" };
+  test("takes the input's value where it names one, else the stored one", () => {
+    expect(maturityAfter(current, {})).toEqual({
+      mature: false,
+      age: 30,
+      modelId: "a",
+    });
+    expect(
+      maturityAfter(current, { mature: true, age: null, defaultModelId: "b" }),
+    ).toEqual({ mature: true, age: null, modelId: "b" });
+  });
+
   test("updatePatch writes only the profile fields named, blank text clearing", () => {
-    const persona = { visibility: "private", tools } as never;
+    const persona = { ...current, visibility: "private", tools } as never;
     expect(
       updatePatch(persona, {
         description: "  Kind.  ",
         scenario: " A quay. ",
+        age: null,
       }),
-    ).toEqual({ description: "Kind.", scenario: "A quay." });
+    ).toEqual({ description: "Kind.", scenario: "A quay.", age: null });
   });
 });

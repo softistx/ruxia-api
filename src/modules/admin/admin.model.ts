@@ -22,8 +22,11 @@ export const adminSettings = defineCollection({
     _id: z.literal("team"),
     defaultModelId: z.string().max(100).nullable().default(null),
     // The model that writes persona drafts; null follows the first enabled
-    // model.
+    // unfiltered local model.
     personaGeneratorModelId: z.string().max(100).nullable().default(null),
+    // Whether members may make and open mature personas (on until an
+    // administrator forbids them).
+    allowMaturePersonas: z.boolean().default(true),
     purgeDelayDays: z
       .number()
       .int()

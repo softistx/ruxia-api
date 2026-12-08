@@ -59,10 +59,11 @@ describe("AvatarsSweep", () => {
     expect(removed).toEqual([]);
   });
 
-  test("never removes a key a persona carries, as avatar, cover or background, deleted or not", async () => {
+  test("never removes a key a persona carries, as avatar, cover, background or gallery, deleted or not", async () => {
     const avatar = await upload();
     const cover = await upload();
     const background = await upload();
+    const picture = await upload();
     const gone = await upload();
     const free = await upload();
     const persona = (extra: object) =>
@@ -76,12 +77,20 @@ describe("AvatarsSweep", () => {
     await persona({ avatarKey: avatar, coverKey: cover });
     await persona({
       chatBackgroundKey: background,
+      gallery: [
+        {
+          id: crypto.randomUUID(),
+          key: picture,
+          caption: "",
+          sensitive: false,
+        },
+      ],
     });
     const deleted = await persona({ avatarKey: gone });
     await appMongo.as(owner).db.personas.delete(deleted._id);
     expect(await sweep.sweepUnlinked(cutoff)).toBe(1);
     expect(await claims.countDocuments({ _id: free })).toBe(0);
-    expect(await claims.countDocuments({})).toBe(4);
+    expect(await claims.countDocuments({})).toBe(5);
     expect(removed.every((name) => name.includes(free))).toBe(true);
   });
 

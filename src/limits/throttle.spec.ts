@@ -41,6 +41,7 @@ function fakeLimits() {
     mediaUploads: bound("mediaUploads"),
     messageSends: bound("messageSends"),
     conversationExports: bound("conversationExports"),
+    companionResets: bound("companionResets"),
     voiceTranscriptions: bound("voiceTranscriptions"),
     voiceSpeeches: bound("voiceSpeeches"),
     voiceSessions: bound("voiceSessions"),
@@ -200,6 +201,28 @@ describe("the exports limit", () => {
       new GuardError("TIMEOUT", "conversation-exports", "timed out"),
     );
     await throttle().exports("viewer-1")();
+  });
+});
+
+describe("the resets limit", () => {
+  test("counts one reset per account, a refusal is Throttled, a store that is down fails open", async () => {
+    await throttle().resets("viewer-1")();
+    expect(fake.calls).toContainEqual({
+      limit: "companionResets",
+      use: "consume",
+      options: deadline,
+    });
+    fake.answers["companionResets"] = 2_500;
+    expect(await refusal(throttle().resets("viewer-1")())).toMatchObject({
+      limit: "resets",
+      retryAfter: 3,
+    });
+    fake.answers["companionResets"] = 0;
+    fake.broken.set(
+      "companionResets",
+      new GuardError("TIMEOUT", "companion-resets", "timed out"),
+    );
+    await throttle().resets("viewer-1")();
   });
 });
 

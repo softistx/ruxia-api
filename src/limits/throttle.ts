@@ -19,6 +19,7 @@ export type BoundLimits = {
   mediaUploads: Bound<ViewerParams>;
   messageSends: Bound<ViewerParams>;
   conversationExports: Bound<ViewerParams>;
+  companionResets: Bound<ViewerParams>;
   voiceTranscriptions: Bound<ViewerParams>;
   voiceSpeeches: Bound<ViewerParams>;
   voiceSessions: Bound<ViewerParams>;
@@ -175,6 +176,29 @@ function exportLimit(
   };
 }
 
+// The member's companion resets: one limit by account, failing open.
+function resetLimit(
+  limits: BoundLimits,
+  call: ReturnType<typeof guards>["call"],
+): Pick<Throttle, "resets"> {
+  return {
+    resets: (viewerId) => async () => {
+      let verdict: Verdict;
+      try {
+        verdict = await call("companionResets", () =>
+          limits.companionResets.consume({ viewerId }, 1, deadline),
+        );
+      } catch (error) {
+        if (error instanceof LimitsUnavailable) return;
+        throw error;
+      }
+      if (!verdict.allowed) {
+        throw new Throttled("resets", seconds(verdict.retryAfter));
+      }
+    },
+  };
+}
+
 // The member's voice calls: one limit by account each, failing open.
 function voiceLimit(
   limits: BoundLimits,
@@ -289,6 +313,7 @@ export function redisThrottle(
     ...uploadLimit(limits, call),
     ...sendLimit(limits, call),
     ...exportLimit(limits, call),
+    ...resetLimit(limits, call),
     ...voiceLimit(limits, call),
     ...draftLimit(limits, call),
     ...socialLimit(limits, call),

@@ -24,7 +24,7 @@ export const modelPrices = z.object({
 });
 
 // The sampler settings an administrator set on an Ollama model; absent fields
-// mean the default (models.samplers.rules.ts).
+// mean the companion default (models.samplers.rules.ts).
 export const modelSamplers = z.object({
   temperature: z.number().optional(),
   topP: z.number().optional(),
@@ -51,9 +51,13 @@ export const models = defineCollection({
     capabilities: z.array(z.enum(modelCapabilities)).max(4),
     contextWindow: z.number().int().positive(),
     enabled: z.boolean().default(false),
-    // Legacy, never read; kept so frozen migrations still apply (the refocus
-    // migration unsets them on every model).
+    // Whether the model answers adult content: what a mature persona needs
+    // (an administrator marks it). Absent on a row seeded before the field
+    // existed: read as false (the seed migration is frozen).
     unfiltered: z.boolean().optional(),
+    // Who the model is for: the Compagnons space, the Assistants space or
+    // both. Absent on a row stored before the field existed: read as `both`
+    // (the seed migration is frozen), see models.usage.rules.ts.
     usage: z.enum(["companion", "assistant", "both"]).optional(),
     samplers: modelSamplers.optional(),
     // An administrator's note for this model, added to its runs' prompt.

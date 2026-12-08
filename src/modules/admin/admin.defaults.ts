@@ -28,6 +28,12 @@ export class TeamDefaults {
     return (await this.saved())?.personaGeneratorModelId ?? null;
   }
 
+  // Whether members may make and open mature personas; true until an
+  // administrator forbids them (a stored false is the only way to forbid).
+  async allowMaturePersonas(): Promise<boolean> {
+    return (await this.saved())?.allowMaturePersonas ?? true;
+  }
+
   // How many people a member may invite by e-mail.
   async invitationQuota(): Promise<number> {
     return (await this.saved())?.invitationQuota ?? DEFAULT_INVITATION_QUOTA;

@@ -15,6 +15,8 @@ export interface GroupPorts
   names: (ids: readonly string[]) => Promise<{ id: string; name: string }[]>;
   // Counts a join by link against the member's social limit.
   limit: (viewerId: string) => SocialLimit;
+  // Which of these members confirmed being 18 or older.
+  adults: (ids: readonly string[]) => Promise<Set<string>>;
   // Work a request starts and does not wait for (notices, a persona's answer).
   background: Pick<Background, "run">;
 }
@@ -23,6 +25,8 @@ export interface GroupPorts
 export interface GroupPersonaPorts {
   models: {
     requireAvailable: (id: string) => Promise<ModelDocument>;
+    // A model that is not unfiltered: what a persona uses outside an 18+ group.
+    firstFiltered: () => Promise<ModelDocument | null>;
   };
   adapters: ModelAdapters;
   // Counts the answer as a message of the member's spend (never throws).

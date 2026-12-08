@@ -27,6 +27,8 @@ export const messages: Resolvers = {
     siblings: (message, _, ctx) => ctx.services.messages.siblings(message),
     reactions: (message) => message.reactions.map((reaction) => reaction.emoji),
     deletedAt: (message) => message.deletedAt,
+    // Messages written before voice replies have no `spoken`.
+    spoken: (message) => message.spoken === true,
     runId: (message) =>
       message.status === "streaming" ? String(message._id) : null,
   },

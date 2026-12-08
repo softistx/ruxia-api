@@ -27,6 +27,7 @@ const claude = {
   contextWindow: 200_000,
   enabled: true,
   prices: null,
+  unfiltered: false,
 } as ModelDocument;
 
 const qwen = {
@@ -148,6 +149,8 @@ describe("models utils", () => {
       contextWindow: 200_000,
       available: true,
       enabled: true,
+      unfiltered: false,
+      usage: "BOTH",
       inputPrice: 2,
       outputPrice: 10,
       promptNote: null,
@@ -163,8 +166,8 @@ describe("models utils", () => {
 
   test("an Ollama model's samplers are the default until some are stored", () => {
     expect(viewOf(qwen, undefined).samplers?.temperature).toEqual({
-      value: 0.7,
-      default: 0.7,
+      value: 0.9,
+      default: 0.9,
       isDefault: true,
       min: 0,
       max: 2,

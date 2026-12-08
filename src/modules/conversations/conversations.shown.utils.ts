@@ -41,10 +41,12 @@ export type ShownPart =
 
 type ShownAttachment = {
   key: string;
-  kind: "IMAGE" | "PDF" | "TEXT";
+  kind: "IMAGE" | "PDF" | "TEXT" | "AUDIO";
   name: string;
   mime: string;
   bytes: number;
+  transcript: string | null;
+  durationSeconds: number | null;
 };
 
 // The ids of the proposed actions a message's parts carry.
@@ -119,6 +121,8 @@ export const shownParts = (
           name: part.name,
           mime: part.mime,
           bytes: part.bytes,
+          transcript: part.transcript ?? null,
+          durationSeconds: part.durationSeconds ?? null,
         },
       ];
     }

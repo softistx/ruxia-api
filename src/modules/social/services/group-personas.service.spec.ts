@@ -22,12 +22,22 @@ afterAll(async () => {
   await appMongo.db.personas.raw.deleteMany({});
 });
 
+const model = (unfiltered: boolean) =>
+  ({
+    _id: "m",
+    provider: "test",
+    providerModel: "m",
+    unfiltered,
+  }) as never;
+
 // A persona service for one person, with scripted answers and recorded spend.
 function personasOf(
   person: Person,
   options: {
     texts?: string[];
+    unfiltered?: boolean;
     within?: boolean;
+    asked?: { filtered: number };
     // The others whose messages the persona hears (each has its own service).
     hearing?: Person[];
   } = {},
@@ -36,8 +46,11 @@ function personasOf(
   const background: Promise<unknown>[] = [];
   const ports: GroupPersonaPorts = {
     models: {
-      requireAvailable: async () =>
-        ({ _id: "m", provider: "test", providerModel: "m" }) as never,
+      requireAvailable: async () => model(options.unfiltered ?? false),
+      firstFiltered: async () => {
+        if (options.asked) options.asked.filtered++;
+        return model(false);
+      },
     },
     adapters: {
       adapterFor: () =>
@@ -77,12 +90,13 @@ function personasOf(
   return { service, spent, settled: () => Promise.all(background) };
 }
 
-async function persona(owner: Person, name: string) {
+async function persona(owner: Person, name: string, mature = false) {
   return String(
     (
       await appMongo.as(owner.id).db.personas.create({
         name,
         ownerId: owner.id,
+        mature,
         defaultModelId: "m",
       } as never)
     )._id,
@@ -124,6 +138,14 @@ describe("GroupPersonasService", () => {
     await expect(
       personasOf(bob).service.add(group.id, sol, false),
     ).rejects.toMatchObject(refused("social.errors.not-admin"));
+  });
+
+  test("a mature persona needs an 18+ group", async () => {
+    const { ada, group } = await setup();
+    const spicy = await persona(ada, "Spicy", true);
+    await expect(
+      personasOf(ada).service.add(group.id, spicy, false),
+    ).rejects.toMatchObject(refused("social.errors.persona-not-allowed"));
   });
 
   test("it answers when named, marked AI, billed to the inviter, and stays quiet otherwise", async () => {
@@ -191,6 +213,21 @@ describe("GroupPersonasService", () => {
     expect(
       (await ada.groupMessages.messages(group.id, 30)).messages,
     ).toHaveLength(1);
+  });
+
+  test("outside an 18+ group an unfiltered model is swapped for a filtered one", async () => {
+    const { ada, bob, group } = await setup();
+    const luna = await persona(ada, "Luna");
+    const asked = { filtered: 0 };
+    const { service, settled } = personasOf(ada, {
+      unfiltered: true,
+      asked,
+      hearing: [bob],
+    });
+    await service.add(group.id, luna, true);
+    await bob.groupMessages.send({ groupId: group.id, body: "salut" });
+    await settled();
+    expect(asked.filtered).toBe(1);
   });
 
   test("group memory is the group's own and goes with the persona", async () => {
