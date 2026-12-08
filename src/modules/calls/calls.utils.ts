@@ -1,0 +1,68 @@
+import type { AppMongo } from "../../config/db";
+import type { DirectEvents } from "../social/direct.events";
+import type { CallDocument } from "./calls.model";
+
+export type CallChange =
+  | "ringing"
+  | "answered"
+  | "declined"
+  | "ended"
+  | "missed"
+  | "cancelled";
+
+export interface CallEventPorts {
+  mongo: Pick<AppMongo, "as" | "db">;
+  events: DirectEvents;
+  now: () => Date;
+}
+
+// Tells both parties how a call moved: ids and the change, never more. The
+// state is already written, so a failed publish is dropped (the next read
+// shows the call as it is).
+export async function publishCall(
+  ports: Pick<CallEventPorts, "events" | "now">,
+  call: CallDocument,
+  change: CallChange,
+  by: string | null,
+) {
+  const event = {
+    type: "call" as const,
+    callId: String(call._id),
+    change,
+    memberId: by,
+    at: ports.now().toISOString(),
+  };
+  await Promise.allSettled([
+    ports.events.publish(call.callerId, event),
+    ports.events.publish(call.calleeId, event),
+  ]);
+}
+
+// Moves a call out of `from` only if it is still there: null when another
+// request got there first (two answers, an answer racing the sweep).
+export async function moveFrom(
+  ports: Pick<CallEventPorts, "mongo" | "now">,
+  call: CallDocument,
+  from: CallDocument["state"],
+  patch: Partial<CallDocument>,
+): Promise<CallDocument | null> {
+  const done = await ports.mongo.db.calls.raw.updateOne(
+    { _id: call._id, state: from },
+    { $set: { ...patch, updatedAt: ports.now() } },
+  );
+  if (done.modifiedCount === 0) return null;
+  return (await ports.mongo.db.calls.findById(call._id)) ?? null;
+}
+
+// Marks a ringing call MISSED and tells both parties (once: the loser of a
+// race publishes nothing).
+export async function markMissed(ports: CallEventPorts, call: CallDocument) {
+  const missed = await moveFrom(ports, call, "RINGING", {
+    state: "MISSED",
+    endReason: "MISSED",
+    endedAt: ports.now(),
+  });
+  if (!missed) return (await ports.mongo.db.calls.findById(call._id)) ?? call;
+  await publishCall(ports, missed, "missed", null);
+  return missed;
+}

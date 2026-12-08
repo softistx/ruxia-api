@@ -398,6 +398,106 @@ scalar CIDRv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4632")
 """An IPv6 block in CIDR notation, such as 2001:db8::/32."""
 scalar CIDRv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
 
+"""
+A call between two friends: who rang whom, the kind, how it went. The media
+runs through the Wavix relay (see `CallJoin`); this is the signalling. Both
+parties hear of every change on their live stream (`GET /direct/events`, an
+event `type: "call"` with `callId` and `change`).
+"""
+type Call {
+  """When the callee answered; null until then."""
+  answeredAt: DateTime
+  """The member who was rung."""
+  calleeId: ID!
+  """The member who rang."""
+  callerId: ID!
+  """When it started ringing."""
+  createdAt: DateTime!
+  """Why it is over; null while it is RINGING or ACTIVE."""
+  endReason: CallEndReason
+  """When it ended; null while it is RINGING or ACTIVE."""
+  endedAt: DateTime
+  """The call's id."""
+  id: ID!
+  """Audio or video."""
+  kind: CallKind!
+  """The other party, as the viewer sees them."""
+  peer: Profile!
+  """Where it stands."""
+  state: CallState!
+}
+
+"""Why a call is over."""
+enum CallEndReason {
+  """The caller gave up while it rang."""
+  CANCELLED
+  """The callee refused it."""
+  DECLINED
+  """A party hung up an answered call."""
+  HANGUP
+  """Nobody answered in time."""
+  MISSED
+}
+
+"""
+What a party needs to join a call's media room (Wavix): the relay address
+without a token, the tokens that admit them, who they and the other party are
+in the room (publish your own broadcast `user`, subscribe to `peerUser`).
+"""
+type CallJoin {
+  """The call."""
+  call: Call!
+  """When the relay session ends at the latest."""
+  expiresAt: DateTime!
+  """The other party, as the viewer sees them."""
+  peer: Profile!
+  """The other party's participant id in the room."""
+  peerUser: String!
+  """The relay room, `c-<call id>`."""
+  room: String!
+  """One short-lived token per transport."""
+  token: CallToken!
+  """The relay address to dial, without a token."""
+  url: String!
+  """The viewer's participant id in the room."""
+  user: String!
+}
+
+"""What a call carries."""
+enum CallKind {
+  """Voice only."""
+  AUDIO
+  """Voice and camera."""
+  VIDEO
+}
+
+"""Where a call stands."""
+enum CallState {
+  """Answered and in progress."""
+  ACTIVE
+  """The caller gave up while it rang."""
+  CANCELLED
+  """The callee refused it."""
+  DECLINED
+  """Over after it was answered."""
+  ENDED
+  """Nobody answered in 30 seconds."""
+  MISSED
+  """The callee's phone rings (30 seconds at most)."""
+  RINGING
+}
+
+"""
+One short-lived token per transport (WebTransport and WebSocket race). Each
+lives 60 seconds and is single use; call `callToken` to reconnect.
+"""
+type CallToken {
+  """The token for the WebSocket connection."""
+  websocket: String!
+  """The token for the WebTransport connection."""
+  webtransport: String!
+}
+
 """What a catch-up item is."""
 enum CatchUpKind {
   """Something was decided."""
@@ -2260,6 +2360,13 @@ type Mutation {
     personaId: ID! @constraint(maxLength: 64)
   ): Persona!
   """
+  Answers a call that rings for the viewer: it becomes ACTIVE and the viewer
+  gets their tokens. 404 `calls.errors.not-found` (not the callee); 409
+  `calls.errors.not-ringing` (answered, ended or missed already); 503
+  `calls.errors.unavailable`.
+  """
+  answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  """
   Sets a persona field to the text of one version: the persona is the
   generation's, or `personaId`. The persona's own rules hold: 404
   `personas.errors.not-found`, 403 `personas.errors.not-owner` for a team
@@ -2277,6 +2384,12 @@ type Mutation {
     """The member's id."""
     memberId: ID! @constraint(maxLength: 64)
   ): Profile!
+  """
+  Fresh tokens to reconnect to an active call (or, for the caller, to a call
+  still ringing). 409 `calls.errors.not-active` (the callee of a ringing call:
+  use `answerCall`); 410 `calls.errors.ended`; 404 for another's call.
+  """
+  callToken(callId: ID! @constraint(maxLength: 64)): CallJoin!
   """
   Withdraws a request the member sent and answers its id. 404 `social.errors.not-found`.
   """
@@ -2465,6 +2578,11 @@ type Mutation {
     note: String @constraint(maxLength: 500)
   ): ModerationReport!
   """
+  Refuses a call that rings for the viewer (DECLINED). 404 for a call the
+  viewer did not receive; 409 `calls.errors.not-ringing`.
+  """
+  declineCall(callId: ID! @constraint(maxLength: 64)): Call!
+  """
   Removes an upload no message carries yet (its file and its record). 404
   `attachments.errors.not-found`; 409 `attachments.errors.in-use` once a
   message carries it. Answers its id.
@@ -2625,6 +2743,12 @@ type Mutation {
     """The member's id."""
     id: ID! @constraint(maxLength: 64)
   ): Member!
+  """
+  Hangs up. The caller ending a ringing call cancels it (CANCELLED), the callee
+  ending it declines it, ending an active call ends it (ENDED). A call that is
+  already over is returned as it is. 404 for a call that is not the viewer's.
+  """
+  endCall(callId: ID! @constraint(maxLength: 64)): Call!
   """
   Stores the conversation as a file and returns its media key: the branch shown
   for MARKDOWN, the whole tree for JSON. Download it at
@@ -3548,6 +3672,17 @@ type Mutation {
     """The pseudo, with or without the `@`."""
     handle: String! @constraint(maxLength: 40)
   ): Profile!
+  """
+  Rings a friend. Answers the caller's tokens at once. Refusals: 404
+  `calls.errors.not-found` (not a friend, a blocked pair, oneself); 409
+  `calls.errors.busy` (either party is in a ringing or active call); 503
+  `calls.errors.unavailable` (live media is not configured).
+  """
+  startCall(
+    kind: CallKind!
+    """The friend to call."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
   """
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
@@ -4620,6 +4755,8 @@ Read operations. A signed-in viewer is needed unless a field says otherwise;
 an unauthenticated call is 401 `auth.errors.unauthenticated`.
 """
 type Query {
+  """The viewer's ringing or active call, or null."""
+  activeCall: Call
   """The team's default settings. Administrators only."""
   adminSettings: AdminSettings!
   """The viewer's choices for the AI helpers."""
@@ -4652,6 +4789,11 @@ type Query {
   blockedMembers: [Profile!]!
   """The team's budget settings. Administrators only."""
   budgetSettings: BudgetSettings!
+  """
+  One of the viewer's calls, as caller or callee. A ringing call that rang its
+  30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
+  """
+  call(id: ID! @constraint(maxLength: 64)): Call!
   """
   The TEAM personas, by name (the featured ones, in order, with
   `featuredOnly`). Every role reads the same list: PRIVATE personas never

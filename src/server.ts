@@ -11,13 +11,19 @@ import { env } from "./config/env";
 import { serverMedia } from "./config/media";
 import { ollamaFetch } from "./config/models";
 import { notifyQueues, serverNotify } from "./config/notify";
-import { redis, serverQueues, serverStatuses } from "./config/redis";
+import {
+  redis,
+  serverDirectEvents,
+  serverQueues,
+  serverStatuses,
+} from "./config/redis";
 import { serverVectors } from "./config/vectors";
 import { serverMailer } from "./mail/mailer";
 import { MigrationsOutOfSyncError } from "./migrations/status";
 import { TeamDefaults } from "./modules/admin";
 import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
+import { CALLS_SWEEP_INTERVAL_MS, CallsSweep } from "./modules/calls";
 import {
   ConversationsPurge,
   PURGE_BATCH,
@@ -193,6 +199,17 @@ const projectsPurge = new ProjectsPurge({
   log: (message) => console.warn(message),
 });
 projectsPurge.start();
+// Every few seconds: the calls that rang 30 seconds with nobody to read them
+// are missed, and both parties are told.
+const callsSweep = new CallsSweep({
+  mongo: appMongo,
+  events: serverDirectEvents,
+  now: () => new Date(),
+  ticker: intervalTicker,
+  intervalMs: CALLS_SWEEP_INTERVAL_MS,
+  log: (message) => console.warn(message),
+});
+callsSweep.start();
 // The daily purge of the voice clips nobody transcribed.
 const voicePurge = new VoiceClipsPurge({
   clips: clipsOf(

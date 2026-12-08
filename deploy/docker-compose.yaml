@@ -564,6 +564,9 @@ services:
       WAVIX_RELAY_TLS_KEY: /etc/wavix/tls/privkey.pem
       # Traefik forwards the WebSocket sessions: they skip the per-address rate.
       WAVIX_RELAY_TRUSTED_PROXIES: 172.16.0.0/12
+      # Person-to-person calls: a party sends 2000 kbit/s at most (the API asks
+      # for it in the token); the relay caps a session above that.
+      WAVIX_RELAY_MAX_KBPS: "2500"
     ports:
       - "443:4443/udp"
     networks: [proxy]

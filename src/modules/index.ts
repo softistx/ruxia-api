@@ -6,6 +6,7 @@ import { auditedResolvers } from "./admin/admin.utils";
 import { artifacts } from "./artifacts/artifacts.resolver";
 import { attachments } from "./attachments/resolvers/attachments.resolver";
 import { budgets } from "./budgets/budgets.resolver";
+import { calls } from "./calls/calls.resolver";
 import { actions } from "./conversations/resolvers/actions.resolver";
 import { branches } from "./conversations/resolvers/branches.resolver";
 import { conversations } from "./conversations/resolvers/conversations.resolver";
@@ -67,5 +68,6 @@ export const resolvers = auditedResolvers(
     systemResolvers,
     translationResolvers,
     voice,
+    calls,
   ]) as Resolvers,
 );

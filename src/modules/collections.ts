@@ -13,6 +13,7 @@ export {
   budgetSettings,
   memberBudgets,
 } from "./budgets/budgets.model";
+export { calls } from "./calls/calls.model";
 export {
   conversationExports,
   conversations,

@@ -16,15 +16,33 @@ export const directEventSchema = z.object({
     "delta",
     "group",
     "conversation",
+    "call",
   ]),
   conversationId: z.string().nullable().default(null),
   messageId: z.string().nullable().default(null),
   // For `message`: what happened to it.
+  // For `call`: how the call moved.
   change: z
-    .enum(["new", "edited", "deleted", "reaction", "pinned", "viewed", "poll"])
+    .enum([
+      "new",
+      "edited",
+      "deleted",
+      "reaction",
+      "pinned",
+      "viewed",
+      "poll",
+      "ringing",
+      "answered",
+      "declined",
+      "ended",
+      "missed",
+      "cancelled",
+    ])
     .nullable()
     .default(null),
-  // For `typing`, `presence` and `read`: who.
+  // `call`: the call concerned (both parties get the same event).
+  callId: z.string().nullable().default(null),
+  // For `typing`, `presence`, `read` and `call` (who acted): who.
   memberId: z.string().nullable().default(null),
   // `typing`: started or stopped; `presence`: online or not.
   on: z.boolean().nullable().default(null),

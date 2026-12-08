@@ -50,6 +50,8 @@ const config: CodegenConfig = {
           ProposedAction:
             "@/modules/conversations/models#ProposedActionDocument",
           Attachment: "@/modules/attachments#AttachmentDocument",
+          Call: "@/modules/calls/calls.model#CallDocument",
+          CallJoin: "@/modules/calls/calls.service#CallJoinView",
           Profile: "@/modules/social/social.utils#ProfileView",
           Group: "@/modules/social/groups.utils#GroupView",
           Cercle: "@/modules/social/cercles.utils#CercleView",

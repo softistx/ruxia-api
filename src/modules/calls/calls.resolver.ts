@@ -1,0 +1,42 @@
+import type { Resolvers } from "@/generated/graphql/resolvers";
+import { requireMember } from "../../auth/guards";
+
+// Guards first; every operation is the signed-in member's own.
+export const calls: Resolvers = {
+  Query: {
+    call: (_, { id }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.find(id);
+    },
+    activeCall: (_, __, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.active();
+    },
+  },
+  Mutation: {
+    startCall: (_, { memberId, kind }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.start(memberId, kind);
+    },
+    answerCall: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.answer(callId);
+    },
+    declineCall: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.decline(callId);
+    },
+    endCall: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.end(callId);
+    },
+    callToken: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.token(callId);
+    },
+  },
+  Call: {
+    id: (call) => String(call._id),
+    peer: (call, _, ctx) => ctx.services.calls.peerOf(call),
+  },
+};

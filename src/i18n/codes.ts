@@ -2,6 +2,7 @@ import { codes as admin } from "../modules/admin/admin.errors";
 import { codes as artifacts } from "../modules/artifacts/artifacts.errors";
 import { codes as attachments } from "../modules/attachments/attachments.errors";
 import { codes as budgets } from "../modules/budgets/budgets.errors";
+import { codes as calls } from "../modules/calls/calls.errors";
 import { codes as conversations } from "../modules/conversations/conversations.errors";
 import { codes as generations } from "../modules/generations/generations.errors";
 import { codes as invitations } from "../modules/invitations/invitations.errors";
@@ -74,6 +75,7 @@ export const errorCodes = [
   ...projects,
   ...social,
   ...voice,
+  ...calls,
   ...operator,
   ...validation,
 ] as const;
