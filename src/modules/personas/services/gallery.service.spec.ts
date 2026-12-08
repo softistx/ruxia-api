@@ -30,7 +30,11 @@ async function member(confirmed = true) {
   );
   const service = new PersonasService(
     appMongo,
-    { enabled: async () => true, unfiltered: async () => false },
+    {
+      enabled: async () => true,
+      unfiltered: async () => false,
+      usage: async () => "both",
+    },
     avatars,
     projects,
     mcpServiceOf(viewer, noMcpConnector),

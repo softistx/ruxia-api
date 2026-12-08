@@ -14,7 +14,7 @@ import type {
 import { cursorScopeOf, toConnection } from "../../../shared/pagination";
 import type { RestoreWindow } from "../../../shared/retention";
 import { isDuplicateKey } from "../../../shared/retry";
-import type { PersonaDocument } from "../../personas";
+import { type PersonaDocument, storedType } from "../../personas";
 import {
   invalidCursor,
   modelUnavailable,
@@ -167,6 +167,9 @@ export class ConversationsService {
     ) {
       return toConnection(args.after, { items: [], nextCursor: null }, 0);
     }
+    const personaType = args.filter?.personaType ?? undefined;
+    const ofType =
+      personaType === undefined ? null : await this.personasOfType(personaType);
     const trash = args.filter?.deleted === true;
     const unreadOnly = !trash && args.filter?.unreadOnly === true;
     const filter = {
@@ -182,6 +185,7 @@ export class ConversationsService {
       }),
       ...(personaId !== undefined && { personaId }),
       ...(projectId !== undefined && { projectId }),
+      ...(ofType !== null && { $and: [{ personaId: { $in: ofType } }] }),
       ...(args.only !== undefined && { _id: { $in: [...args.only] } }),
       ...(unreadOnly && unreadFilter),
     };
@@ -190,6 +194,7 @@ export class ConversationsService {
         this.page(args, filter, trash, [
           this.actor,
           personaId ?? null,
+          ...(personaType === undefined ? [] : [`type:${personaType}`]),
           ...(projectId === undefined ? [] : [`project:${projectId}`]),
           ...(trash ? ["deleted"] : []),
           ...(unreadOnly ? ["unread"] : []),
@@ -202,6 +207,21 @@ export class ConversationsService {
       if (error instanceof InvalidCursorError) throw invalidCursor();
       throw error;
     }
+  }
+
+  // The ids of the personas of that type the member held a conversation with
+  // (a deleted persona's too): what `filter.personaType` narrows the list to.
+  private async personasOfType(type: "ASSISTANT" | "COMPANION") {
+    const held = await this.conversations.raw.distinct("personaId", {
+      ownerId: this.actor,
+    });
+    if (held.length === 0) return [];
+    const found = await this.mongo.as(this.actor).db.personas.findMany({
+      filter: { _id: { $in: held }, type: storedType(type) },
+      withDeleted: true,
+      projection: { _id: 1 },
+    });
+    return found.map((persona) => persona._id);
   }
 
   // One page: the trash by deletion time, the live list pinned first, then by

@@ -13,6 +13,7 @@ const forbidden =
 
 const exceptions = new Set([
   "src/migrations/2026-11-25-baseline-texts.migration.ts",
+  "src/migrations/2026-12-07-split-personas.migration.ts",
   "src/migrations/2026-11-25-auth-errors.migration.ts",
   "src/migrations/2026-11-25-members-errors.migration.ts",
   "src/migrations/2026-11-25-models-errors.migration.ts",

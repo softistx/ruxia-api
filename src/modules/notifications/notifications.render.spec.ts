@@ -64,4 +64,17 @@ describe("render", () => {
     expect(hrefOf("friend-request", null)).toBe("/contacts");
     expect(hrefOf("group-message", "g 1")).toBe("/g/g%201");
   });
+
+  test("a moved persona names itself and opens the companions", async () => {
+    const moved = {
+      type: "persona-moved",
+      ref: "p1",
+      data: { personaName: "Lea" },
+    } as unknown as Input[0];
+    const fr = await render(moved, ctx("inApp", true, "fr"));
+    const en = await render(moved, ctx("inApp", true, "en"));
+    expect(fr.title + (fr.body ?? "")).toContain("Lea");
+    expect(en.title + (en.body ?? "")).toContain("Lea");
+    expect(hrefOf("persona-moved", "p1")).toBe("/compagnons");
+  });
 });

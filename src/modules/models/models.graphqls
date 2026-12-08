@@ -18,6 +18,16 @@ enum ModelCapability {
   WEB_SEARCH
 }
 
+"Who a model is for, as an administrator set it."
+enum ModelAudience {
+  "Only for companion personas (the Compagnons space)."
+  COMPANION
+  "Only for assistant personas (the Assistants space)."
+  ASSISTANT
+  "For both; what every model is until an administrator sets it."
+  BOTH
+}
+
 """
 A model a conversation may pick (spec 2). Claude models are seeded; Ollama
 models are found by a probe and stay disabled until an administrator enables
@@ -50,6 +60,8 @@ type Model {
   inputPrice: Float
   "USD per million output tokens; null when it is free."
   outputPrice: Float
+  "Who it is for: companions, assistants or both (the default)."
+  usage: ModelAudience!
   "Generation settings: only an Ollama model has them (null for a Claude model)"
   samplers: ModelSamplers
   "The administrator's note added to this model's prompt (read by administrators; null for members or when none)."
@@ -106,6 +118,8 @@ extend type Query {
   models(
     "Also list the models an administrator has not enabled."
     includeDisabled: Boolean = false
+    "Only the models for this usage: the ones set to it and the ones set to BOTH. Left out lists them all."
+    usage: ModelAudience
   ): [Model!]!
 }
 
@@ -134,6 +148,22 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 200)
     "Whether it answers adult content."
     unfiltered: Boolean!
+  ): Model!
+
+  """
+  Sets who a model is for: companions, assistants or both (a no-op when it
+  already is). A persona only accepts a model whose usage fits its type
+  (`personas.errors.model-usage-mismatch`); personas already on a model the new
+  usage no longer fits are left as they are until they are next saved.
+  Administrators only: 403 `auth.errors.forbidden`. 404
+  `models.errors.not-found` for an id that names no model. Recorded in the
+  audit log.
+  """
+  setModelUsage(
+    "The model's public id."
+    id: ID! @constraint(maxLength: 200)
+    "Who it is for."
+    usage: ModelAudience!
   ): Model!
 
   """

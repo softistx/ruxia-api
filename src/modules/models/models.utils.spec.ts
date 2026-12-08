@@ -150,6 +150,7 @@ describe("models utils", () => {
       available: true,
       enabled: true,
       unfiltered: false,
+      usage: "BOTH",
       inputPrice: 2,
       outputPrice: 10,
       promptNote: null,

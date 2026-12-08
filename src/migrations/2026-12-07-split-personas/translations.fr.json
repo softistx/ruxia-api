@@ -1,0 +1,6 @@
+{
+  "personas.errors.model-usage-mismatch": "Ce modèle n'est pas prévu pour ce type de persona : choisissez un modèle pour les compagnons ou pour les assistants selon le cas.",
+  "personas.errors.assistant-not-adult": "Un assistant ne peut pas être pour adultes.",
+  "personas.errors.assistant-no-age": "Un assistant n'a pas d'âge.",
+  "personas.errors.assistant-no-relationship": "La relation n'évolue pas pour un assistant."
+}

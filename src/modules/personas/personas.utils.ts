@@ -130,6 +130,21 @@ export const maturityAfter = (
   modelId: input.defaultModelId ?? current.defaultModelId,
 });
 
+// What decides a persona's kind after an update: the input's value where it
+// names one, else the stored one.
+export const typedAfter = (
+  current: Pick<
+    PersonaDocument,
+    "type" | "mature" | "age" | "relationshipEvolves"
+  >,
+  input: UpdatePersonaInput,
+) => ({
+  type: input.type == null ? current.type : storedType(input.type),
+  mature: input.mature ?? current.mature,
+  age: input.age === undefined ? current.age : input.age,
+  relationshipEvolves: input.relationshipEvolves ?? current.relationshipEvolves,
+});
+
 // A member reads a persona of their own and every TEAM one; the owner alone
 // changes it. The one place this is decided.
 export const readableBy = (

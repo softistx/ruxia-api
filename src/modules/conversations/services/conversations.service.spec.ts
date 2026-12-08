@@ -180,6 +180,28 @@ describe("ConversationsService: reading", () => {
     expect(filtered.totalCount).toBe(2);
   });
 
+  test("the list narrows to a persona type, and is unchanged without it", async () => {
+    const ada = await memberOf(kit);
+    const helper = await persona(ada, { name: "Helper" });
+    const friend = await persona(ada, { name: "Friend", type: "COMPANION" });
+    const make = async (p: typeof helper, at: number) => {
+      const c = await ada.conversations.start({ personaId: String(p._id) });
+      await said(ada, String(c._id), new Date(at));
+      return String(c._id);
+    };
+    const withHelper = await make(helper, 1_000);
+    const withFriend = await make(friend, 2_000);
+    const ids = async (personaType?: "ASSISTANT" | "COMPANION") =>
+      (
+        await ada.conversations.list(
+          personaType === undefined ? {} : { filter: { personaType } },
+        )
+      ).edges.map((e) => String(e.node._id));
+    expect(await ids()).toEqual([withFriend, withHelper]);
+    expect(await ids("ASSISTANT")).toEqual([withHelper]);
+    expect(await ids("COMPANION")).toEqual([withFriend]);
+  });
+
   test("a malformed persona filter gives an empty page", async () => {
     const ada = await memberOf(kit);
     const page = await ada.conversations.list({

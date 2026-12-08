@@ -13,6 +13,7 @@ import {
   maturePlayMode,
   minorContent,
   modelUnavailable,
+  modelUsageMismatch,
   notFound,
   notOwner,
   tooManyDrafts,
@@ -31,6 +32,7 @@ describe("personas errors", () => {
       [matureNotAllowed(), "mature-not-allowed", 403],
       [adultNotConfirmed(), "adult-not-confirmed", 403],
       [matureModelFiltered(), "mature-model-filtered", 409],
+      [modelUsageMismatch(), "model-usage-mismatch", 409],
       [maturePlayMode(), "mature-play-mode", 403],
       [minorContent(), "minor-content", 422],
       [galleryFull(), "gallery-full", 409],
@@ -45,6 +47,10 @@ describe("personas errors", () => {
     }
   });
 
+  test("a model that does not serve the type names the field", () => {
+    expect(modelUsageMismatch().extensions["field"]).toBe("defaultModelId");
+  });
+
   test("a refused model names the field", () => {
     expect(modelUnavailable().extensions["field"]).toBe("defaultModelId");
   });
@@ -54,7 +60,7 @@ describe("personas errors", () => {
     expect(matureModelFiltered().extensions["field"]).toBe("defaultModelId");
   });
 
-  test("the inventory names all sixteen", () => {
-    expect(codes).toHaveLength(16);
+  test("the inventory names all twenty", () => {
+    expect(codes).toHaveLength(20);
   });
 });

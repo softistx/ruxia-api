@@ -206,6 +206,78 @@ describe("PersonasService: the team's default model", () => {
   });
 });
 
+describe("PersonasService: assistants and companions", () => {
+  test("an assistant is refused an age, an adult flag or an evolving relationship", async () => {
+    const ada = await member();
+    for (const extra of [
+      { type: "ASSISTANT", age: 30 },
+      { type: "ASSISTANT", mature: true, age: 30 },
+      { type: "ASSISTANT", relationshipEvolves: true },
+    ]) {
+      await expect(create(ada.service, "Helper", extra)).rejects.toMatchObject(
+        refused("validation.errors.invalid-input"),
+      );
+    }
+    const plain = await create(ada.service, "Helper", { type: "ASSISTANT" });
+    await expect(
+      ada.service.update(String(plain._id), { age: 30 }),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    await expect(
+      ada.service.update(String(plain._id), { relationshipEvolves: true }),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+  });
+
+  test("turning a companion into an assistant needs its fields cleared", async () => {
+    const ada = await member();
+    const friend = await create(ada.service, "Friend", {
+      type: "COMPANION",
+      age: 25,
+    });
+    await expect(
+      ada.service.update(String(friend._id), { type: "ASSISTANT" }),
+    ).rejects.toMatchObject(refused("validation.errors.invalid-input"));
+    expect(
+      await ada.service.update(String(friend._id), {
+        type: "ASSISTANT",
+        age: null,
+        relationshipEvolves: false,
+      }),
+    ).toMatchObject({ type: "assistant", age: null });
+  });
+
+  test("a persona's model must serve its type", async () => {
+    const ada = await member();
+    await appMongo.db.models.raw.updateOne(
+      { _id: offline },
+      { $set: { usage: "companion" } },
+    );
+    try {
+      await expect(
+        create(ada.service, "Helper", {
+          type: "ASSISTANT",
+          defaultModelId: offline,
+        }),
+      ).rejects.toMatchObject(refused("personas.errors.model-usage-mismatch"));
+      const friend = await create(ada.service, "Friend", {
+        type: "COMPANION",
+        defaultModelId: offline,
+      });
+      await expect(
+        ada.service.update(String(friend._id), {
+          type: "ASSISTANT",
+          age: null,
+          relationshipEvolves: false,
+        }),
+      ).rejects.toMatchObject(refused("personas.errors.model-usage-mismatch"));
+    } finally {
+      await appMongo.db.models.raw.updateOne(
+        { _id: offline },
+        { $unset: { usage: "" } },
+      );
+    }
+  });
+});
+
 describe("PersonasService: updates", () => {
   test("changes what the input names and keeps the rest", async () => {
     const ada = await member();
@@ -614,7 +686,7 @@ describe("PersonasService: mature personas", () => {
         refused("personas.errors.mature-age-required"),
       );
     }
-    const plain = await create(ada.service, "Plain");
+    const plain = await create(ada.service, "Plain", { type: "COMPANION" });
     await expect(
       ada.service.update(String(plain._id), { mature: true, age: 12 }),
     ).rejects.toMatchObject(refused("personas.errors.mature-age-required"));
@@ -761,6 +833,7 @@ describe("PersonasService: mature personas", () => {
       ownerId: ada.id,
       name: "Held",
       defaultModelId: adultModel,
+      type: "companion",
       mature: true,
       age: 40,
     });
@@ -779,6 +852,7 @@ describe("PersonasService: mature personas", () => {
       ownerId: ada.id,
       name: "Held",
       defaultModelId: adultModel,
+      type: "companion",
       mature: true,
       age: 40,
     });
@@ -793,6 +867,7 @@ describe("PersonasService: mature personas", () => {
       ownerId: ada.id,
       name: "Held",
       defaultModelId: adultModel,
+      type: "companion",
       mature: true,
       age: 40,
     });

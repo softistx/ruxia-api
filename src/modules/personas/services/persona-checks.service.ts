@@ -1,6 +1,7 @@
 import type { Viewer } from "../../../auth/viewer";
 import type { FieldIssue } from "../../../shared/errors";
 import { anySexualMinorContent } from "../../../shared/minors";
+import { usageAllows } from "../../models/models.usage.rules";
 import {
   adultNotConfirmed,
   matureAgeRequired,
@@ -9,6 +10,7 @@ import {
   maturePlayMode,
   minorContent,
   modelUnavailable,
+  modelUsageMismatch,
 } from "../personas.errors";
 import type {
   AvatarClaims,
@@ -46,6 +48,14 @@ export class PersonaChecksService {
   // The default model must exist and be enabled; being offline is fine.
   async requireModel(id: string) {
     if (!(await this.models.enabled(id))) throw modelUnavailable();
+  }
+
+  // The model must be meant for the persona's space: a companion needs a
+  // COMPANION or BOTH model, an assistant an ASSISTANT or BOTH one.
+  async requireModelUsage(id: string, type: "assistant" | "companion") {
+    if (!usageAllows(await this.models.usage(id), type)) {
+      throw modelUsageMismatch();
+    }
   }
 
   // Opening a mature persona: the team allows them and the viewer confirmed
