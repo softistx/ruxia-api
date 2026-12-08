@@ -75,6 +75,6 @@ describe("render", () => {
     const en = await render(moved, ctx("inApp", true, "en"));
     expect(fr.title + (fr.body ?? "")).toContain("Lea");
     expect(en.title + (en.body ?? "")).toContain("Lea");
-    expect(hrefOf("persona-moved", "p1")).toBe("/companions");
+    expect(hrefOf("persona-moved", "p1")).toBe("/compagnons");
   });
 });

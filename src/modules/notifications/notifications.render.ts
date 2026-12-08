@@ -81,7 +81,7 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
     return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
   }
   if (type === "report-decided") return "/";
-  if (type === "persona-moved") return "/companions";
+  if (type === "persona-moved") return "/compagnons";
   // A friend request names its sender, so the bell can answer it in place.
   if (type === "friend-request" && ref) {
     return `/contacts?from=${encodeURIComponent(ref)}`;
