@@ -11,9 +11,8 @@ import { ModelsService } from "./models";
 import { budgetsSide } from "./sides/budgets.side";
 import { callsSide } from "./sides/calls.side";
 import { chatSide } from "./sides/chat.side";
-import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
+import { type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
-import { generationsSide } from "./sides/generations.side";
 import { notificationsSide } from "./sides/notifications.side";
 import { personasSide } from "./sides/personas.side";
 import { projectLoaders, projectsSide } from "./sides/projects.side";
@@ -22,7 +21,7 @@ import { teamSide } from "./sides/team.side";
 import { voiceSide } from "./sides/voice.side";
 import { loadedCatalogues, TranslationsService } from "./translations";
 
-export { avatarMaturity, type ServiceDeps };
+export type { ServiceDeps };
 
 // What a request builds anew, so none is shared between requests: the
 // services over janus, with the request's own limit (bound to its client
@@ -64,7 +63,6 @@ export function services(deps: ServiceDeps) {
   const budgets = budgetsSide(deps, members);
   const writers = { modelCatalogue, teamDefaults, budgets, personas };
   const drafts = draftsSide(deps, writers);
-  const { generations, generationTemplates } = generationsSide(deps, writers);
   const { notices, notifications } = notificationsSide(deps);
   const social = socialSide(deps, {
     members,
@@ -109,8 +107,6 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     drafts,
-    generations,
-    generationTemplates,
     nicknames,
     memory,
     profiles: social.profiles,

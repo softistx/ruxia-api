@@ -22,27 +22,23 @@ import {
 import type {
   AvatarClaims,
   PersonaConversations,
-  PersonaMaturity,
   PersonaMcpServers,
   PersonaModels,
   PersonaOwner,
   PersonaProjects,
 } from "../personas.integrity";
-import { assistantIssues, createIssues, updateIssues } from "../personas.rules";
+import { createIssues, updateIssues } from "../personas.rules";
 import {
   catalogueQuery,
   changed,
   copyName,
   isPersonaId,
-  maturityAfter,
   ownedBy,
   profileOf,
   readableBy,
-  typedAfter,
   updatePatch,
 } from "../personas.utils";
 import { FeaturedService } from "./featured.service";
-import { GalleryService } from "./gallery.service";
 import type { NicknamesService } from "./nicknames.service";
 import { PersonaChecksService } from "./persona-checks.service";
 
@@ -64,8 +60,6 @@ export class PersonasService {
   // same request.
   private readonly checks: PersonaChecksService;
   private readonly featured: FeaturedService;
-  // The persona's pictures, the owner's alone to change.
-  readonly gallery: GalleryService;
 
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
@@ -78,8 +72,6 @@ export class PersonasService {
     private readonly owners: (id: string) => Promise<PersonaOwner>,
     // The model a new persona gets when none is chosen (admin settings).
     private readonly defaultModelId: () => Promise<string | null>,
-    // The team's and the viewer's answers a mature persona asks for.
-    maturity: PersonaMaturity,
     // The member's nickname for a persona they may read.
     private readonly nicknames: Pick<NicknamesService, "set">,
     // The conversations held with a persona, deleted with it.
@@ -91,16 +83,8 @@ export class PersonasService {
       projects,
       mcpServers,
       viewer,
-      maturity,
     );
     this.featured = new FeaturedService(mongo, viewer);
-    this.gallery = new GalleryService(
-      mongo,
-      avatars,
-      viewer,
-      (id) => this.owned(id),
-      () => crypto.randomUUID(),
-    );
   }
 
   // Who owns a persona the viewer already read.
@@ -121,10 +105,7 @@ export class PersonasService {
   // The signed-in member's own personas, most recently changed first.
   async list(args: Page) {
     return this.page(args, {
-      // Play hides the member's mature personas too.
-      filter: this.checks.inPlay
-        ? { ownerId: this.actor, mature: { $ne: true } }
-        : { ownerId: this.actor },
+      filter: { ownerId: this.actor },
       orderBy: "updatedAt",
       direction: "desc",
       scope: cursorScopeOf("personas", [this.actor]),
@@ -132,13 +113,10 @@ export class PersonasService {
   }
 
   // The TEAM personas: by name, or the featured ones in the admin's order.
-  async catalogue(
+  catalogue(
     args: Page & { filter?: PersonaCatalogueFilter | null | undefined },
   ) {
-    const { filter, orderBy, scope } = catalogueQuery(
-      args.filter,
-      await this.checks.matureOpen(),
-    );
+    const { filter, orderBy, scope } = catalogueQuery(args.filter);
     return this.page(args, {
       filter,
       orderBy,
@@ -149,51 +127,17 @@ export class PersonasService {
 
   // A persona the viewer may read and start a conversation with: their own or
   // a team one, not deleted. Anything else is 404, a PRIVATE one of someone
-  // else included. A mature one is opened only when the team allows mature
-  // personas and the viewer confirmed being 18 or older (the owner's own edit
-  // does not open it: `owned` reads it without).
-  async find(id: string): Promise<PersonaDocument> {
-    const found = await this.read(id);
-    await this.checks.requireOpenable(found);
-    return found;
-  }
-
-  // Refuses a mature persona the viewer may not open (the team forbids them,
-  // or the viewer has not confirmed being 18 or older): a run or a send in an
-  // existing conversation asks it, whoever owns the persona.
-  requireOpenable(persona: { mature: boolean }) {
-    return this.checks.requireOpenable(persona);
-  }
-
-  // The persona's own page: the owner always reads theirs (to clear the flag
-  // when the team switched mature personas off); anyone else as `find`.
-  async view(id: string): Promise<PersonaDocument> {
-    const found = await this.read(id);
-    // In Play even the owner's mature persona is closed.
-    if (!ownedBy(found, this.actor) || this.checks.inPlay) {
-      await this.checks.requireOpenable(found);
-    }
-    return found;
+  // else included.
+  find(id: string): Promise<PersonaDocument> {
+    return this.read(id);
   }
 
   // Sets (or clears) the member's nickname for a persona they may read: the
-  // persona is read first, so another member's PRIVATE one is `not-found` and
-  // a mature one the viewer may not open is refused. Answers the persona.
+  // persona is read first, so another member's PRIVATE one is `not-found`. Answers the persona.
   async setNickname(id: string, nickname: string | null | undefined) {
-    const persona = await this.view(id);
+    const persona = await this.read(id);
     await this.nicknames.set(id, nickname);
     return persona;
-  }
-
-  // Whether a mature persona's pictures and profile stay closed to the viewer: a mature
-  // persona of someone else, while the team forbids them or the viewer has
-  // not confirmed being an adult.
-  async sealed(persona: PersonaDocument) {
-    return (
-      persona.mature &&
-      (this.checks.inPlay || !ownedBy(persona, this.actor)) &&
-      !(await this.checks.matureOpen())
-    );
   }
 
   private async read(id: string): Promise<PersonaDocument> {
@@ -218,7 +162,6 @@ export class PersonasService {
     const profile = profileOf(input);
     const issues = [
       ...createIssues(input),
-      ...assistantIssues(profile),
       ...(await this.checks.linkIssues(input)),
     ];
     if (issues.length > 0) throw invalidInput(issues);
@@ -230,9 +173,7 @@ export class PersonasService {
       ]);
     }
     await this.checks.requireModel(defaultModelId);
-    await this.checks.requireModelUsage(defaultModelId, profile.type);
     this.checks.requireNoMinorContent([input.name, input.description]);
-    await this.checks.requireMature({ ...profile, modelId: defaultModelId });
     return this.personas.create({
       ...profile,
       ownerId: this.actor,
@@ -246,10 +187,8 @@ export class PersonasService {
   // names the one the client read: another write since is a conflict.
   async update(id: string, input: UpdatePersonaInput) {
     const persona = await this.owned(id);
-    const after = typedAfter(persona, input);
     const issues = [
       ...updateIssues(input),
-      ...assistantIssues(after),
       ...(await this.checks.linkIssues({
         avatarKey: changed(input.avatarKey, persona.avatarKey),
         coverKey: changed(input.coverKey, persona.coverKey),
@@ -278,21 +217,6 @@ export class PersonasService {
     ) {
       await this.checks.requireModel(input.defaultModelId);
     }
-    if (input.type != null || input.defaultModelId != null) {
-      await this.checks.requireModelUsage(
-        input.defaultModelId ?? persona.defaultModelId,
-        after.type,
-      );
-    }
-    // Only an edit of the flag, the age or the model re-checks: a rename of a
-    // mature persona still works once the team switched mature personas off.
-    if (
-      input.mature !== undefined ||
-      input.age !== undefined ||
-      input.defaultModelId !== undefined
-    ) {
-      await this.checks.requireMature(maturityAfter(persona, input));
-    }
     try {
       return await this.personas.update(id, {
         ...updatePatch(persona, input),
@@ -312,28 +236,12 @@ export class PersonasService {
   async duplicate(id: string): Promise<PersonaDocument> {
     const source = await this.find(id);
     const own = ownedBy(source, this.actor);
-    await this.checks.requireMature({
-      mature: source.mature,
-      age: source.age,
-      modelId: source.defaultModelId,
-    });
     return this.personas.create({
-      type: source.type,
-      mature: source.mature,
       roleplay: source.roleplay,
       replyLength: source.replyLength,
-      heat: source.heat,
-      relationshipStart: source.relationshipStart,
-      relationshipEvolves: source.relationshipEvolves,
-      age: source.age,
       greeting: source.greeting,
       coverKey: source.coverKey,
       chatBackgroundKey: source.chatBackgroundKey,
-      // The copy's own pictures: new ids, the same files.
-      gallery: source.gallery.map((item) => ({
-        ...item,
-        id: crypto.randomUUID(),
-      })),
       ownerId: this.actor,
       name: copyName(source.name, this.viewer?.locale ?? "fr"),
       avatarKey: source.avatarKey,

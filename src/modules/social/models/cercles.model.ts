@@ -25,8 +25,6 @@ export const cercles = defineCollection({
     description: z.string().trim().max(CERCLE_DESCRIPTION_MAX).default(""),
     color: z.enum(GROUP_COLORS).default("primary"),
     visibility: z.enum(cercleVisibilities).default("PUBLIC"),
-    // Only members who confirmed being 18 or older see or join it.
-    adultsOnly: z.boolean().default(false),
     ownerId: accountId,
     members: z
       .array(

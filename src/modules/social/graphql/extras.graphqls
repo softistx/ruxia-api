@@ -130,7 +130,7 @@ type SearchMessage {
   createdAt: DateTime!
 }
 
-"What a search found: only what the viewer may see. Ephemeral messages and 18+ spaces (for a member not confirmed adult) are never searched."
+"What a search found: only what the viewer may see. Ephemeral messages are never searched."
 type SearchResult {
   "Friends, and the member with an exact @handle."
   people: [Profile!]!

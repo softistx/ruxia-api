@@ -55,6 +55,13 @@ const exceptions = new Set([
   "src/migrations/2027-01-01-calls-history-errors.migration.ts",
 ]);
 
+// The one migration that deletes in its `up` (owner decision 2026-12-08, the
+// product refocus, issue #168, staging only: companions, the 18+ layer and
+// generations are removed with their data). It is checked by its own spec.
+const upDeletes = new Set([
+  "src/migrations/2027-01-02-refocus-delete.migration.ts",
+]);
+
 const sources = async () => {
   const paths: string[] = [];
   for await (const path of new Glob("src/migrations/**/*.ts").scan(".")) {
@@ -67,7 +74,7 @@ describe("migrations never delete", () => {
   test("no migration or kit file deletes or drops, but the listed down", async () => {
     const offenders: string[] = [];
     for (const path of await sources()) {
-      if (exceptions.has(path)) continue;
+      if (exceptions.has(path) || upDeletes.has(path)) continue;
       if (forbidden.test(await Bun.file(path).text())) offenders.push(path);
     }
     expect(offenders).toEqual([]);
@@ -83,6 +90,12 @@ describe("migrations never delete", () => {
       expect(forbidden.test(up)).toBe(false);
       expect(forbidden.test(text)).toBe(true);
     }
+  });
+
+  test("the up-delete exception stays alone", () => {
+    expect([...upDeletes]).toEqual([
+      "src/migrations/2027-01-02-refocus-delete.migration.ts",
+    ]);
   });
 
   test("no migration retires a translation a code uses", async () => {

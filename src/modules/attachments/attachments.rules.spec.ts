@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { DOCUMENT_TOKENS, IMAGE_TOKENS } from "@softistx/ai-core";
 import { gifOfSize } from "~/media";
 import {
-  AUDIO_MAX_BYTES,
   estimateAttachment,
   FILE_MAX_BYTES,
   GIF_MAX_BYTES,
@@ -24,6 +23,7 @@ describe("kindOfType", () => {
     expect(kindOfType("application/json")).toBe("text");
     expect(kindOfType("image/svg+xml")).toBeUndefined();
     expect(kindOfType("text/html")).toBeUndefined();
+    expect(kindOfType("audio/webm")).toBeUndefined();
   });
 
   test("an image takes 10 MiB, a GIF 5 and any other file 20; only a GIF is stored as sent", () => {
@@ -34,34 +34,6 @@ describe("kindOfType", () => {
     expect(isRendered("image/jpeg")).toBe(true);
     expect(isRendered("image/gif")).toBe(false);
     expect(isRendered("application/pdf")).toBe(false);
-  });
-});
-
-describe("audio", () => {
-  test("is a kind of its own, capped at 10 MiB and kept as sent", () => {
-    for (const type of [
-      "audio/webm",
-      "audio/ogg",
-      "audio/mp4",
-      "audio/mpeg",
-      "audio/wav",
-    ]) {
-      expect(kindOfType(type)).toBe("audio");
-      expect(maxBytesOf(type)).toBe(AUDIO_MAX_BYTES);
-    }
-    expect(AUDIO_MAX_BYTES).toBe(10 * 1024 * 1024);
-    expect(kindOfType("audio/flac")).toBeUndefined();
-  });
-
-  test("is estimated from its transcript", () => {
-    expect(
-      estimateAttachment({
-        kind: "audio",
-        bytes: 9,
-        transcript: "a".repeat(40),
-      }),
-    ).toBe(10);
-    expect(estimateAttachment({ kind: "audio", bytes: 9 })).toBe(0);
   });
 });
 

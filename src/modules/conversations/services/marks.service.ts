@@ -53,7 +53,6 @@ export class MarksService {
       ownerId: this.actor,
       deletedAt: null,
       activeLeafId: { $ne: null },
-      companion: { $ne: "retired" },
       ...unreadFilter,
     });
   }

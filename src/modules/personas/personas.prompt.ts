@@ -1,10 +1,4 @@
-import type { PersonaDocument, RelationshipStage } from "./models";
-import { HEAT_BLOCKS, heatOf } from "./personas.heat.rules";
-import {
-  circumstancesBlock,
-  effectiveHeat,
-  STAGE_BLOCKS,
-} from "./personas.relationship.rules";
+import type { PersonaDocument } from "./models";
 import { isRoleplay, roleplayBlock } from "./personas.roleplay.rules";
 
 // The longest tagline a listing shows.
@@ -54,57 +48,33 @@ export function expandMacros(text: string, names: MacroNames) {
   );
 }
 
-// The system prompt of a persona: its identity (name, age), its description,
-// the greeting it opens with, then its scenario as a block of its own. It
-// always opens with who the persona is. A companion, or an assistant with
-// `roleplay`, ends with the roleplay convention (`roleplayBlock`, explicit narration only for a mature persona on an unfiltered model). Macros are expanded in the three
-// texts with `user`, the member's name for the conversation. `scene` is the
+// The system prompt of a persona: its identity, its description, the greeting
+// it opens with, then its scenario as a block of its own. It always opens with
+// who the persona is. An assistant with `roleplay` ends with the roleplay
+// convention (`roleplayBlock`). Macros are expanded in the three texts with
+// `user`, the member's name for the conversation. `scene` is the
 // conversation's own scenario: when given (not null) it replaces the
-// persona's for this conversation. A mature persona on an `unfiltered` model
-// ends with its heat block (`HEAT_BLOCKS`), never otherwise. `relation` is
-// what a roleplay run adds: the member's current time (the circumstances) and,
-// for a companion whose relationship evolves, its `stage`: the stage block
-// follows the roleplay convention, and the heat block only when the stage lets
-// the persona's level through (`effectiveHeat`).
-export interface RelationInfo {
-  stage: RelationshipStage | null;
-  now: Date | null;
-}
-
+// persona's for this conversation.
 export function promptOf(
   persona: Pick<
     PersonaDocument,
-    "name" | "age" | "description" | "scenario" | "greeting"
+    "name" | "description" | "scenario" | "greeting"
   > &
-    Partial<Pick<PersonaDocument, "type" | "roleplay" | "mature" | "heat">>,
+    Partial<Pick<PersonaDocument, "roleplay">>,
   user = "User",
   scene: string | null = null,
-  unfiltered = false,
-  relation: RelationInfo = { stage: null, now: null },
 ) {
-  const heat =
-    persona.mature === true && unfiltered
-      ? effectiveHeat(heatOf(persona), relation.stage)
-      : null;
   const names = { char: persona.name, user };
   const description = expandMacros(persona.description, names).trim();
   const scenario = expandMacros(scene ?? persona.scenario, names).trim();
   const greeting = expandMacros(persona.greeting ?? "", names).trim();
   return [
     `You are ${persona.name}.`,
-    persona.age !== null && `Age: ${persona.age}`,
     description,
     greeting !== "" &&
       `You open a conversation with this greeting: ${greeting}`,
     scenario !== "" && `Scenario:\n${scenario}`,
-    isRoleplay(persona) && expandMacros(roleplayBlock(heat !== null), names),
-    isRoleplay(persona) &&
-      relation.now !== null &&
-      expandMacros(circumstancesBlock(relation.now), names),
-    isRoleplay(persona) &&
-      relation.stage !== null &&
-      expandMacros(STAGE_BLOCKS[relation.stage], names),
-    heat !== null && expandMacros(HEAT_BLOCKS[heat], names),
+    isRoleplay(persona) && expandMacros(roleplayBlock(), names),
   ]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join("\n");

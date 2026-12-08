@@ -15,15 +15,12 @@ import {
 const good = {
   name: "Mira",
   tagline: "A calm\nstargazer",
-  age: 30,
   description: "Appearance: tall.",
   scenario: "",
   greeting: "*waves* Hello",
-  suggestedType: "COMPANION",
   suggestedReplyLength: "Long",
   suggestedRoleplay: true,
 };
-const asked = { type: "assistant", mature: false } as const;
 
 describe("jsonOf", () => {
   test("reads bare JSON, a fenced block and JSON inside prose", () => {
@@ -35,14 +32,13 @@ describe("jsonOf", () => {
 });
 
 describe("parseDraft", () => {
-  test("reads a draft, one-lining the tagline and lowercasing the suggestions", () => {
-    const parsed = parseDraft(JSON.stringify(good), asked);
+  test("reads a draft, one-lining the tagline and lowercasing the reply length", () => {
+    const parsed = parseDraft(JSON.stringify(good));
     expect(parsed).toMatchObject({
       ok: true,
       draft: {
         name: "Mira",
         tagline: "A calm stargazer",
-        suggestedType: "companion",
         suggestedReplyLength: "long",
         suggestedRoleplay: true,
       },
@@ -59,7 +55,6 @@ describe("parseDraft", () => {
         scenario: "s".repeat(5000),
         greeting: "g".repeat(2000),
       }),
-      asked,
     );
     if (!parsed.ok) throw new Error("expected a draft");
     expect(parsed.draft.name).toHaveLength(80);
@@ -69,46 +64,32 @@ describe("parseDraft", () => {
     expect(parsed.draft.greeting).toHaveLength(DRAFT_CAPS.greeting);
   });
 
-  test("falls back on unknown suggestions and a bad age", () => {
+  test("falls back on unknown suggestions", () => {
     const parsed = parseDraft(
       JSON.stringify({
         ...good,
-        age: 900,
-        suggestedType: "robot",
         suggestedReplyLength: "huge",
         suggestedRoleplay: "yes",
       }),
-      { type: "companion", mature: false },
     );
     expect(parsed).toMatchObject({
       ok: true,
       draft: {
-        age: 150,
-        suggestedType: "companion",
         suggestedReplyLength: "normal",
-        suggestedRoleplay: true,
+        suggestedRoleplay: false,
       },
     });
   });
 
-  test("a mature draft is at least 18, whatever the model said", () => {
-    const mature = { type: "companion", mature: true } as const;
-    expect(
-      parseDraft(JSON.stringify({ ...good, age: 16 }), mature),
-    ).toMatchObject({ ok: true, draft: { age: 18 } });
-    expect(
-      parseDraft(JSON.stringify({ ...good, age: null }), mature),
-    ).toMatchObject({ ok: true, draft: { age: 18 } });
-  });
-
   test("refuses what is not an object, or lacks a name or a description", () => {
-    expect(parseDraft("nope", asked)).toMatchObject({ ok: false });
-    expect(parseDraft("[1]", asked)).toMatchObject({ ok: false });
+    expect(parseDraft("nope")).toMatchObject({ ok: false });
+    expect(parseDraft("[1]")).toMatchObject({ ok: false });
+    expect(parseDraft(JSON.stringify({ ...good, name: " " }))).toMatchObject({
+      ok: false,
+      issue: expect.stringContaining("name"),
+    });
     expect(
-      parseDraft(JSON.stringify({ ...good, name: " " }), asked),
-    ).toMatchObject({ ok: false, issue: expect.stringContaining("name") });
-    expect(
-      parseDraft(JSON.stringify({ ...good, description: "" }), asked),
+      parseDraft(JSON.stringify({ ...good, description: "" })),
     ).toMatchObject({ ok: false });
   });
 });
@@ -145,14 +126,10 @@ describe("prompts", () => {
   test("the system prompt is in the member's language and asks for strict JSON", () => {
     const en = draftSystemPrompt({
       locale: "en",
-      type: "companion",
-      mature: false,
       creativity: "balanced",
     });
     const fr = draftSystemPrompt({
       locale: "fr",
-      type: "assistant",
-      mature: true,
       creativity: "creative",
     });
     expect(en).toContain("Write every field in English");
@@ -163,7 +140,7 @@ describe("prompts", () => {
     expect(fr).toContain("un nom commun");
     expect(fr).toContain("**Léa :** Salut.");
     expect(fr).toContain("en français");
-    expect(fr).toContain("au moins 18 ans");
+    expect(fr).toContain("tout public");
     expect(fr).toContain(CREATIVITY_PLANS.creative.guidance.fr);
   });
 
@@ -177,7 +154,6 @@ describe("prompts", () => {
         fields: {
           name: "Mira",
           tagline: "",
-          age: 20,
           description: "d",
           scenario: "",
           greeting: "",

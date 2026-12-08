@@ -14,10 +14,7 @@ const usage = {
 
 // A conversation with a persona of the given kind and one send; answers what
 // the model was sent for it.
-async function sent(
-  persona: { type?: "COMPANION" | "ASSISTANT"; roleplay?: boolean },
-  text: string,
-) {
+async function sent(persona: { roleplay?: boolean }, text: string) {
   const model = fakeModel([{ text: "ok", usage }]);
   const ada = await memberOf(kit, {
     adapters: adaptersByModel({ [sonnet]: model }),
@@ -44,24 +41,13 @@ async function sent(
 }
 
 describe("a run with the roleplay convention", () => {
-  test("a companion's prompt carries the block and the member's thoughts are hidden", async () => {
-    const { system, messages } = await sent(
-      { type: "COMPANION" },
-      "Salut ((il va rater)) *sourit*",
-    );
-    expect(system).toContain("Roleplay convention.");
-    expect(system).toContain("*Lea smiles and sits down.*");
-    expect(system).toContain("presents several characters");
-    expect(messages).toContain("Salut *sourit*");
-    expect(messages).not.toContain("il va rater");
-  });
-
-  test("an assistant with the switch gets the same", async () => {
+  test("a persona with the switch carries the block and hides the member's thoughts", async () => {
     const { system, messages } = await sent(
       { roleplay: true },
       "Hello ((secret))",
     );
     expect(system).toContain("Roleplay convention.");
+    expect(system).toContain("*Lea smiles and sits down.*");
     expect(messages).not.toContain("secret");
   });
 

@@ -10,7 +10,6 @@ export type GroupView = {
   id: string;
   name: string;
   color: GroupColor;
-  adultsOnly: boolean;
   memberCount: number;
   myRole: GroupRole;
   lastMessageId: string | null;
@@ -31,7 +30,6 @@ export type GroupPersonaView = {
   personaId: string;
   name: string;
   avatarKey: string | null;
-  mature: boolean;
   invitedBy: string;
   respondsToAll: boolean;
   // Whether the viewer may remove it or change its answering (an admin, or
@@ -51,7 +49,6 @@ export type GroupInviteView = { token: string; expiresAt: Date };
 export type GroupInvitePreview = {
   name: string;
   color: GroupColor;
-  adultsOnly: boolean;
   memberCount: number;
   alreadyMember: boolean;
 };

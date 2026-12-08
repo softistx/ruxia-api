@@ -100,14 +100,6 @@ export function socialSide(
     ...directPorts,
     names: ports.names,
     limit: ports.limit,
-    adults: async (ids: readonly string[]) =>
-      new Set(
-        (
-          await appMongo.db.members.findMany({
-            filter: { _id: { $in: [...ids] }, adultConfirmedAt: { $ne: null } },
-          })
-        ).map((m) => m._id),
-      ),
     background: deps.auth.background,
   };
   const warn = (message: string) => statusWarning("groups", message);
@@ -144,7 +136,6 @@ export function socialSide(
     {
       models: {
         requireAvailable: (id) => shared.modelCatalogue.requireAvailable(id),
-        firstFiltered: () => shared.modelCatalogue.firstFiltered(),
       },
       adapters: deps.adapters,
       spend: (ownerId, model, usage) => recorder.record(ownerId, model, usage),
@@ -207,7 +198,6 @@ export function socialSide(
     {
       unseal: directSealer.unseal,
       names: ports.names,
-      adults: groupPorts.adults,
       now: deps.now,
     },
     deps.viewer,

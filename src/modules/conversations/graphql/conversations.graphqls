@@ -2,31 +2,8 @@
 type PersonaSnapshot {
   "The persona's name then."
   name: String!
-  "The persona's avatar key then; null when the persona is mature and sealed to the viewer (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`."
+  "The persona's avatar key then (never a URL): the UI shows it at `/media/persona-avatars/<key>/256`."
   avatarKey: String
-}
-
-"A change of stage in a conversation's relationship, kept for the thread to show."
-type RelationshipChange {
-  "The stage it was at."
-  from: RelationshipStage!
-  "The stage it reached; a lower one than `from` means the relationship cooled."
-  to: RelationshipStage!
-  "When it changed."
-  at: DateTime!
-}
-
-"""
-Where the relationship between a COMPANION and the member stands in one
-conversation (see `Persona.relationshipEvolves`).
-"""
-type Relationship {
-  "The stage it is at."
-  stage: RelationshipStage!
-  "The progress within the stage, an integer from -3 to 3: +3 moves up one stage, -3 moves down one, and either restarts the progress at 0."
-  progress: Int!
-  "The stage changes so far, oldest first (the latest 50)."
-  changes: [RelationshipChange!]!
 }
 
 """
@@ -97,13 +74,6 @@ type Conversation {
   conversation the member is writing in is read, since sending marks it.
   """
   unread: Boolean!
-  """
-  The relationship with the persona: its stage and progress, from the
-  persona's start stage until it moves. Null when the persona's relationship
-  does not evolve (an ASSISTANT's, or a COMPANION with the switch off), where
-  nothing limits it but its own settings.
-  """
-  relationship: Relationship
   "When it was deleted (restorable for the team's purge delay, 30 days by default); null while it is live."
   deletedAt: DateTime
   "When it will be purged for good (the purge delay after it was deleted, 30 days by default); null while it is live."
@@ -138,12 +108,6 @@ input ConversationFilter {
   personaId: ID @constraint(maxLength: 64)
   "Only the conversations of this project."
   projectId: ID @constraint(maxLength: 64)
-  """
-  Only the conversations held with a persona of this type: ASSISTANT lists the
-  Assistants space's threads, COMPANION the Compagnons space's. Left out lists
-  them all.
-  """
-  personaType: PersonaType
   """
   Only the conversations whose title or messages contain every word, in the same title or message (full-text,
   case and accents ignored, whole words). Operators are never interpreted; the
@@ -219,26 +183,10 @@ extend type Query {
 
 extend type Mutation {
   """
-  Starts the relationship of one of the member's conversations over: the
-  persona's start stage, no progress, no stage change kept. Owner only: 404
-  `conversations.errors.not-found` for anyone else's, 409
-  `conversations.errors.relationship-off` when the persona's relationship does
-  not evolve, 409 `conversations.errors.run-in-progress` while an answer is
-  being written.
-  """
-  resetRelationship(
-    "The conversation's id."
-    conversationId: ID! @constraint(maxLength: 64)
-  ): Conversation!
-
-  """
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
   409 `conversations.errors.model-unavailable` (field `modelId`) for a model that
-  is unknown or not enabled (an offline Ollama model is accepted). For a
-  COMPANION persona the member has one thread: the existing one is returned
-  (the model and scenario only apply when it is created), see
-  `openCompanionConversation`.
+  is unknown or not enabled (an offline Ollama model is accepted).
   """
   startConversation(
     "The persona and the model."
@@ -306,45 +254,10 @@ extend type Mutation {
   ): Conversation!
 
   """
-  Opens the member's one conversation with a COMPANION persona: the existing
-  thread, or a new one when there is none (its first run opens with the
-  persona's greeting, shown before as `Persona.greetingShown`). Two calls at
-  once return the same thread. `startConversation` on a companion does the
-  same. An ASSISTANT has as many conversations as the member starts, so 409
-  `conversations.errors.not-a-companion` for one; 404 for an unknown or
-  unreadable persona.
-  """
-  openCompanionConversation(
-    "The companion persona's id."
-    personaId: ID! @constraint(maxLength: 64)
-  ): Conversation!
-
-  """
-  Starts the companion's thread afresh, for good (there is no undo): erases its
-  messages (every branch), attachments, artifacts and exports with their files,
-  clears the member's memory of the persona, and puts the thread back to a new
-  one: no title, project or pin, the persona's default model, and the new scene
-  `scenario` when given (blank or absent follows the persona's own). It is the
-  same conversation, so the member still has exactly one. Only the member's
-  own data is touched. 409 `conversations.errors.not-a-companion` for an
-  assistant; 409 `conversations.errors.run-in-progress` while an answer is
-  being written (stop it first); 429 `conversations.errors.too-many-resets`
-  past 6 resets an hour (burst 3).
-  """
-  resetCompanionConversation(
-    "The companion persona's id."
-    personaId: ID! @constraint(maxLength: 64)
-    "The new scene (at most 2000 characters; macros allowed); blank or null follows the persona's scenario."
-    scenario: String @constraint(maxLength: 2000)
-  ): Conversation!
-
-  """
   Soft-deletes one of the member's conversations; it can be restored for 30
   days, then it is purged with its messages and exports. 404
   `conversations.errors.not-found`; 409 `conversations.errors.run-in-progress`
-  while an answer is being written (stop it first); 409
-  `conversations.errors.companion-thread` for a companion's thread (reset it
-  instead).
+  while an answer is being written (stop it first).
   """
   deleteConversation(
     "The conversation's id."

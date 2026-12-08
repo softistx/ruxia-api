@@ -29,10 +29,6 @@ export const members: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.members.enable(id);
     },
-    confirmAdult: async (_, __, ctx) => {
-      requireMember(ctx);
-      return settingsView(await ctx.services.members.confirmAdult());
-    },
     updateMemberSettings: async (_, { input }, ctx) => {
       requireMember(ctx);
       return settingsView(await ctx.services.members.updateSettings(input));

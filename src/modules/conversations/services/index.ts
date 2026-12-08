@@ -1,6 +1,5 @@
 export * from "./actions.service";
 export * from "./branches.service";
-export * from "./companion.service";
 export * from "./conversations.service";
 export * from "./exports.service";
 export * from "./idle.service";
@@ -9,7 +8,6 @@ export * from "./message-deletion.service";
 export * from "./messages.service";
 export * from "./persona-conversations.service";
 export * from "./reactions.service";
-export * from "./relationship.service";
 export * from "./run-end.service";
 export * from "./run-messages.service";
 export * from "./run-start.service";

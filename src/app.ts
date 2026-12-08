@@ -69,7 +69,7 @@ import {
   type ProjectEmbedder,
   type VectorIndex,
 } from "./modules/projects";
-import { avatarMaturity, type Services, services } from "./modules/services";
+import { type Services, services } from "./modules/services";
 import {
   type DirectEvents,
   directEventsRoute,
@@ -329,7 +329,7 @@ function filesOf(
 ) {
   return appMedia(
     {
-      avatars: new AvatarsService(appMongo, avatarMaturity(appMongo)),
+      avatars: new AvatarsService(appMongo),
       exports: new ExportFiles(appMongo),
       attachments: new AttachmentFiles(appMongo),
       documents: new DocumentFiles(appMongo, indexQueue, (message) =>

@@ -186,21 +186,6 @@ describe("MembersService", () => {
     expect((await kit.auth.accounts.user.get(member.userId)).locale).toBe("en");
   });
 
-  test("confirmAdult records the first confirmation once and never clears it", async () => {
-    const kit = authApp();
-    const bea = await signedInAccount(kit, { name: "Bea" });
-    const service = await serviceOf(kit, bea.token);
-    expect(await service.adultConfirmed()).toBe(false);
-    const first = await service.confirmAdult();
-    expect(first.adultConfirmedAt).toBeInstanceOf(Date);
-    expect(await service.adultConfirmed()).toBe(true);
-    expect((await service.confirmAdult()).adultConfirmedAt).toEqual(
-      first.adultConfirmedAt as Date,
-    );
-    await service.updateSettings({ pushPreviews: false });
-    expect(await service.adultConfirmed()).toBe(true);
-  });
-
   test("single tenant: a member's settings are its own, an admin reads none of its data through them", async () => {
     const kit = authApp();
     const ada = await signedInAccount(kit, { name: "Ada" });

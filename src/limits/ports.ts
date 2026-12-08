@@ -7,7 +7,6 @@ export type LimitKind =
   | "uploads"
   | "sends"
   | "exports"
-  | "resets"
   | "transcriptions"
   | "speeches"
   | "voice-sessions"
@@ -47,9 +46,6 @@ export type SendLimit = () => Promise<void>;
 // What an export costs, counted before the file is built. Fails open when the
 // store is down.
 export type ExportLimit = () => Promise<void>;
-// What a companion reset costs, counted before anything is erased. Fails open
-// when the store is down.
-export type ResetLimit = () => Promise<void>;
 // What a transcription costs, counted before the audio is read. Fails open when
 // the store is down.
 export type TranscriptionLimit = () => Promise<void>;
@@ -74,7 +70,6 @@ export type Throttle = {
   uploads: (viewerId: string) => UploadLimit;
   sends: (viewerId: string) => SendLimit;
   exports: (viewerId: string) => ExportLimit;
-  resets: (viewerId: string) => ResetLimit;
   transcriptions: (viewerId: string) => TranscriptionLimit;
   speeches: (viewerId: string) => SpeechLimit;
   voiceSessions: (viewerId: string) => VoiceSessionLimit;
@@ -89,7 +84,6 @@ export const unthrottled: Throttle = {
   uploads: () => async () => {},
   sends: () => async () => {},
   exports: () => async () => {},
-  resets: () => async () => {},
   transcriptions: () => async () => {},
   speeches: () => async () => {},
   voiceSessions: () => async () => {},

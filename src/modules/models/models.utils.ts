@@ -13,8 +13,6 @@ import {
   type SamplerField,
   samplersOf,
 } from "./models.samplers.rules";
-import { isUnfiltered } from "./models.unfiltered.rules";
-import { type ModelUsage, usageOf } from "./models.usage.rules";
 
 // A model Ollama says nothing about its context window for: a safe default
 // that an admin cannot change yet (a migration or the document does).
@@ -205,12 +203,6 @@ const providerNames = {
   ollama: "OLLAMA",
 } as const satisfies Record<ModelProvider, string>;
 
-const usageNames = {
-  companion: "COMPANION",
-  assistant: "ASSISTANT",
-  both: "BOTH",
-} as const satisfies Record<ModelUsage, string>;
-
 const samplersViewOf = (
   model: ModelDocument,
 ): NonNullable<Model["samplers"]> | null => {
@@ -251,8 +243,6 @@ export function viewOf(
     contextWindow: model.contextWindow,
     available: isAvailable(model, status),
     enabled: model.enabled,
-    unfiltered: isUnfiltered(model),
-    usage: usageNames[usageOf(model)],
     inputPrice: price?.input ?? null,
     outputPrice: price?.output ?? null,
     samplers: samplersViewOf(model),

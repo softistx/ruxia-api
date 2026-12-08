@@ -75,7 +75,6 @@ describe("social errors", () => {
       "social.errors.not-admin",
       "social.errors.group-full",
       "social.errors.last-admin",
-      "social.errors.adults-only",
       "social.errors.invalid-invite",
       "social.errors.persona-not-allowed",
       "social.errors.empty-name",
