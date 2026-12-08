@@ -17,6 +17,7 @@ import { notificationsSide } from "./sides/notifications.side";
 import { personasSide } from "./sides/personas.side";
 import { projectLoaders, projectsSide } from "./sides/projects.side";
 import { socialSide } from "./sides/social.side";
+import { studioSide } from "./sides/studio.side";
 import { teamSide } from "./sides/team.side";
 import { voiceSide } from "./sides/voice.side";
 import { SkillsService } from "./skills";
@@ -68,6 +69,7 @@ export function services(deps: ServiceDeps) {
   const budgets = budgetsSide(deps, members);
   const writers = { modelCatalogue, teamDefaults, budgets, personas };
   const drafts = draftsSide(deps, writers);
+  const studio = studioSide(deps, { ...writers, skills, templates });
   const { notices, notifications } = notificationsSide(deps);
   const social = socialSide(deps, {
     members,
@@ -113,6 +115,7 @@ export function services(deps: ServiceDeps) {
     budgets,
     personas,
     drafts,
+    studio,
     nicknames,
     memory,
     skills,

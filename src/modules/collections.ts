@@ -53,6 +53,7 @@ export {
   reports,
   scheduledMessages,
 } from "./social/models";
+export { studioDrafts } from "./studio/studio.model";
 export { messageTemplates } from "./templates/templates.model";
 export { translations } from "./translations/translations.model";
 export { voiceClips } from "./voice/voice.model";

@@ -45,6 +45,7 @@ const config: CodegenConfig = {
           Artifact: "@/modules/artifacts/artifacts.model#ArtifactDocument",
           MemoryItem: "@/modules/memory/memory.model#MemoryItemDocument",
           Skill: "@/modules/skills/skills.model#SkillDocument",
+          StudioDraft: "@/modules/studio/studio.model#StudioDraftDocument",
           MessageTemplate:
             "@/modules/templates/templates.model#MessageTemplateDocument",
           McpServer:

@@ -29,6 +29,7 @@ import {
   groups,
   social,
 } from "./social/resolvers";
+import { studio } from "./studio/studio.resolver";
 import { systemResolvers } from "./system/system.resolver";
 import { templates } from "./templates/templates.resolver";
 import { translationResolvers } from "./translations/translations.resolver";
@@ -66,6 +67,7 @@ export const resolvers = auditedResolvers(
     runs,
     skills,
     social,
+    studio,
     templates,
     systemResolvers,
     translationResolvers,

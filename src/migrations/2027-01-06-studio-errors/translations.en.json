@@ -1,0 +1,8 @@
+{
+  "studio.errors.generation-failed": "The model could not write a usable draft. Try again.",
+  "studio.errors.minor-content": "A draft cannot pair sexual content with a minor.",
+  "studio.errors.not-found": "This draft does not exist.",
+  "studio.errors.too-many-drafts": "You asked for too many drafts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+  "studio.errors.unavailable": "No model is available to write a draft right now.",
+  "studio.errors.version-conflict": "This draft was changed in the meantime: reload it and try again."
+}

@@ -55,6 +55,7 @@ const exceptions = new Set([
   "src/migrations/2027-01-01-calls-history-errors.migration.ts",
   "src/migrations/2027-01-03-skills-errors.migration.ts",
   "src/migrations/2027-01-04-templates-errors.migration.ts",
+  "src/migrations/2027-01-06-studio-errors.migration.ts",
 ]);
 
 // The one migration that deletes in its `up` (owner decision 2026-12-08, the
