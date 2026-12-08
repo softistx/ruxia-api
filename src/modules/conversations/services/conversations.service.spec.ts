@@ -4,6 +4,7 @@ import { authApp } from "~/auth";
 import { memberOf, sonnet } from "~/conversations";
 import { makePersona } from "~/personas";
 import { appMongo } from "../../../config/db";
+import { ConversationsService } from "./conversations.service";
 
 const kit = authApp();
 const refused = (code: string) => ({ extensions: { code } });
@@ -177,6 +178,28 @@ describe("ConversationsService: reading", () => {
       old,
     ]);
     expect(filtered.totalCount).toBe(2);
+  });
+
+  test("the list narrows to a persona type, and is unchanged without it", async () => {
+    const ada = await memberOf(kit);
+    const helper = await persona(ada, { name: "Helper" });
+    const friend = await persona(ada, { name: "Friend", type: "COMPANION" });
+    const make = async (p: typeof helper, at: number) => {
+      const c = await ada.conversations.start({ personaId: String(p._id) });
+      await said(ada, String(c._id), new Date(at));
+      return String(c._id);
+    };
+    const withHelper = await make(helper, 1_000);
+    const withFriend = await make(friend, 2_000);
+    const ids = async (personaType?: "ASSISTANT" | "COMPANION") =>
+      (
+        await ada.conversations.list(
+          personaType === undefined ? {} : { filter: { personaType } },
+        )
+      ).edges.map((e) => String(e.node._id));
+    expect(await ids()).toEqual([withFriend, withHelper]);
+    expect(await ids("ASSISTANT")).toEqual([withHelper]);
+    expect(await ids("COMPANION")).toEqual([withFriend]);
   });
 
   test("a malformed persona filter gives an empty page", async () => {
@@ -360,5 +383,154 @@ describe("ConversationsService: projects", () => {
     await expect(bea.conversations.setProject(id, hers)).rejects.toMatchObject(
       refused("conversations.errors.not-found"),
     );
+  });
+});
+
+describe("ConversationsService: snapshotShown", () => {
+  const conversation = (avatarKey: string | null) =>
+    ({
+      personaId: new ObjectId(),
+      personaSnapshot: { name: "Sage", avatarKey },
+    }) as never;
+  const serviceOver = (sealed: boolean, found: boolean) =>
+    new ConversationsService(
+      {} as never,
+      {} as never,
+      {
+        findIncludingDeleted: async () => {
+          if (!found) throw refusedNotFound();
+          return { mature: true };
+        },
+        sealed: async () => sealed,
+      } as never,
+      {} as never,
+      null,
+      () => new Date(),
+      {} as never,
+      (async () => 0) as never,
+    );
+  const refusedNotFound = () =>
+    Object.assign(new Error("not found"), {
+      extensions: { code: "personas.errors.not-found" },
+    });
+
+  test("keeps the avatar when the persona is open to the viewer", async () => {
+    expect(
+      await serviceOver(false, true).snapshotShown(conversation("k")),
+    ).toEqual({
+      name: "Sage",
+      avatarKey: "k",
+    });
+  });
+
+  test("closes the avatar, keeping the name, when the persona is sealed", async () => {
+    expect(
+      await serviceOver(true, true).snapshotShown(conversation("k")),
+    ).toEqual({
+      name: "Sage",
+      avatarKey: null,
+    });
+  });
+
+  test("closes the avatar when the persona is no longer readable", async () => {
+    expect(
+      await serviceOver(false, false).snapshotShown(conversation("k")),
+    ).toEqual({ name: "Sage", avatarKey: null });
+  });
+});
+
+describe("ConversationsService: a companion's single thread", () => {
+  const lia = (ada: Member) => persona(ada, { name: "Lia", type: "COMPANION" });
+
+  test("start and open return the same thread, even in a race", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const threads = await Promise.all([
+      ada.conversations.open(personaId),
+      ada.conversations.start({ personaId }),
+      ada.conversations.open(personaId),
+      ada.conversations.start({ personaId }),
+    ]);
+    expect(new Set(threads.map((t) => String(t._id))).size).toBe(1);
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({
+        ownerId: ada.id,
+        personaId: threads[0]?.personaId,
+      }),
+    ).toBe(1);
+  });
+
+  test("each member has a thread of their own with a shared companion", async () => {
+    const ada = await memberOf(kit);
+    const bea = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    await ada.personas.update(personaId, { visibility: "TEAM" });
+    const mine = await ada.conversations.open(personaId);
+    const theirs = await bea.conversations.open(personaId);
+    expect(String(mine._id)).not.toBe(String(theirs._id));
+  });
+
+  test("an assistant keeps several conversations, and open refuses it", async () => {
+    const ada = await memberOf(kit);
+    const sage = await persona(ada);
+    const personaId = String(sage._id);
+    const first = await ada.conversations.start({ personaId });
+    const second = await ada.conversations.start({ personaId });
+    expect(String(first._id)).not.toBe(String(second._id));
+    await expect(ada.conversations.open(personaId)).rejects.toMatchObject(
+      refused("conversations.errors.not-a-companion"),
+    );
+  });
+
+  test("the companion's thread cannot be deleted", async () => {
+    const ada = await memberOf(kit);
+    const thread = await ada.conversations.open(String((await lia(ada))._id));
+    await expect(
+      ada.conversations.delete(String(thread._id)),
+    ).rejects.toMatchObject(refused("conversations.errors.companion-thread"));
+  });
+
+  test("the thread of a deleted companion is deleted with it", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const thread = await ada.conversations.open(personaId);
+    await ada.personas.remove(personaId);
+    const stored = await appMongo.db.conversations.raw.findOne({
+      _id: thread._id,
+    });
+    expect(stored?.deletedAt).not.toBeNull();
+  });
+
+  test("the active thread of a persona that is no longer a companion can be deleted", async () => {
+    const ada = await memberOf(kit);
+    const liaPersona = await lia(ada);
+    const thread = await ada.conversations.open(String(liaPersona._id));
+    await appMongo.db.personas.raw.updateOne(
+      { _id: liaPersona._id },
+      { $set: { type: "assistant" } },
+    );
+    const gone = await ada.conversations.delete(String(thread._id));
+    expect(gone.deletedAt).not.toBeNull();
+  });
+
+  test("a retired thread stays stored but is unlisted, and a new one opens", async () => {
+    const ada = await memberOf(kit);
+    const personaId = String((await lia(ada))._id);
+    const old = await ada.conversations.open(personaId);
+    await said(ada, String(old._id), new Date());
+    await appMongo.db.conversations.raw.updateOne(
+      { _id: old._id },
+      { $set: { companion: "retired" } },
+    );
+    const fresh = await ada.conversations.open(personaId);
+    expect(String(fresh._id)).not.toBe(String(old._id));
+    expect(
+      await appMongo.db.conversations.raw.countDocuments({ _id: old._id }),
+    ).toBe(1);
+    await said(ada, String(fresh._id), new Date());
+    const listed = await ada.conversations.list({ first: 50 });
+    const ids = listed.edges.map((e) => String(e.node._id));
+    expect(ids).toContain(String(fresh._id));
+    expect(ids).not.toContain(String(old._id));
   });
 });

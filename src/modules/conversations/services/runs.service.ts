@@ -17,7 +17,10 @@ import { type RunStartDeps, RunStartService } from "./run-start.service";
 // What the runs need: the start path's, and the reads a send makes first.
 export type RunsDeps = RunStartDeps & {
   messages: Pick<MessagesService, "requireParent" | "find">;
-  attachments: Pick<ConversationAttachments, "require" | "expand" | "prepare">;
+  attachments: Pick<
+    ConversationAttachments,
+    "require" | "expand" | "prepare" | "transcribe"
+  >;
 };
 
 // The sends and stops of a member's runs, for one request: the resolver ran
@@ -61,6 +64,7 @@ export class RunsService {
     const issues = wordsIssues(
       parent === undefined ? "input.text" : "text",
       input.text,
+      attachments,
     );
     if (issues.length > 0) throw invalidInput(issues);
     return this.start.exchange(conversation, {

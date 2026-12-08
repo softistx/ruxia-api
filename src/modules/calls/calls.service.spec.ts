@@ -1,8 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Viewer } from "../../auth/viewer";
 import { appMongo } from "../../config/db";
-import { Throttled } from "../../limits/ports";
-import type { NoticeEvent } from "../notifications";
 import { type DirectEvent, localDirectEvents } from "../social/direct.events";
 import { pairKey } from "../social/social.rules";
 import {
@@ -10,9 +8,11 @@ import {
   type WavixPorts,
   WavixUnavailable,
 } from "../voice/voice.wavix";
-import { CallsPurge } from "./calls.purge";
+import { Throttled } from "../../limits/ports";
+import type { NoticeEvent } from "../notifications";
 import { RING_SECONDS } from "./calls.rules";
 import { CallsService } from "./calls.service";
+import { CallsPurge } from "./calls.purge";
 import { CallsSweep } from "./calls.sweep";
 
 const t0 = new Date();
@@ -358,11 +358,7 @@ describe("CallsService", () => {
     expect(next.pageInfo.hasNextPage).toBe(false);
     expect((await as(b).history({})).totalCount).toBe(1);
     expect(
-      await code(
-        as(b)
-          .history({ after: page.pageInfo.endCursor })
-          .then(() => 1),
-      ),
+      await code(as(b).history({ after: page.pageInfo.endCursor }).then(() => 1)),
     ).toBe("calls.errors.invalid-cursor");
   });
 

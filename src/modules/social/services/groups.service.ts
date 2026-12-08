@@ -25,6 +25,7 @@ import {
 } from "../groups.utils";
 import type { GroupDocument } from "../models";
 import {
+  adultsOnly,
   emptyName,
   groupFull,
   invalidInvite,
@@ -43,7 +44,7 @@ export type GroupScope = GroupDocument & { cercleId: string | null };
 
 // The viewer's private groups, for one request: the resolver ran the member
 // guard first. A group belongs to its members; anyone else, and a member who
-// gets `not-found`. Admins
+// has not confirmed being an adult for an 18+ group, gets `not-found`. Admins
 // change the group and its members; any member may leave.
 export class GroupsService {
   constructor(
@@ -72,6 +73,7 @@ export class GroupsService {
       _id: channel._id,
       name: channel.name,
       color: cercle.color,
+      adultsOnly: cercle.adultsOnly,
       members: cercle.members.map((m) => ({
         memberId: m.memberId,
         role: groupRoleOf(m.role),
@@ -109,12 +111,15 @@ export class GroupsService {
     }
   }
 
-  // The group, when the viewer is one of its members: what every group
-  // operation starts from.
+  // The group, when the viewer is one of its members (and an adult for an 18+
+  // group): what every group operation starts from.
   async require(id: string): Promise<GroupScope> {
     const group = await this.load(id);
     const me = this.actor;
     if (!group || roleIn(group, me) === null) throw notFound();
+    if (group.adultsOnly && !(await this.ports.adults([me])).has(me)) {
+      throw notFound();
+    }
     return group;
   }
 
@@ -139,8 +144,12 @@ export class GroupsService {
     }
   }
 
-  // Members the viewer may add: friends with a pseudo who are not blocked.
-  private async requireAddable(ids: readonly string[]) {
+  // Members the viewer may add: friends with a pseudo who are not blocked, and
+  // adults when the group is 18+.
+  private async requireAddable(
+    ids: readonly string[],
+    adultsOnlyGroup: boolean,
+  ) {
     const me = this.actor;
     const unique = [...new Set(ids)].filter((id) => id !== me);
     if (unique.length === 0) return [];
@@ -165,6 +174,12 @@ export class GroupsService {
         throw notFriends();
       }
     }
+    if (adultsOnlyGroup) {
+      const adults = await this.ports.adults([me, ...unique]);
+      if (!adults.has(me) || unique.some((id) => !adults.has(id))) {
+        throw adultsOnly();
+      }
+    }
     return unique;
   }
 
@@ -172,19 +187,23 @@ export class GroupsService {
   async create(input: {
     name: string;
     color?: GroupColor | null;
+    adultsOnly?: boolean | null;
     memberIds: readonly string[];
   }): Promise<GroupView> {
     const me = this.actor;
     await this.graph.requireProfile(me);
     const name = cleanName(input.name);
     if (name === "") throw emptyName();
-    const added = await this.requireAddable(input.memberIds);
+    const adults = input.adultsOnly === true;
+    if (adults && !(await this.ports.adults([me])).has(me)) throw adultsOnly();
+    const added = await this.requireAddable(input.memberIds, adults);
     if (added.length + 1 > GROUP_MEMBERS_MAX) throw groupFull();
     const now = this.ports.now();
     const group = await this.mongo.as(me).db.groups.create({
       _id: new ObjectId().toHexString(),
       name,
       color: input.color ?? "primary",
+      adultsOnly: adults,
       members: [
         { memberId: me, role: "ADMIN", joinedAt: now },
         ...added.map((memberId) => ({
@@ -212,7 +231,10 @@ export class GroupsService {
       sort: { lastMessageAt: -1, _id: -1 },
       limit: 200,
     });
-    return this.views(found);
+    const adults = found.some((g) => g.adultsOnly)
+      ? await this.ports.adults([me])
+      : new Set<string>();
+    return this.views(found.filter((g) => !g.adultsOnly || adults.has(me)));
   }
 
   async view(id: string): Promise<GroupView> {
@@ -240,6 +262,7 @@ export class GroupsService {
       id: g._id,
       name: g.name,
       color: g.color,
+      adultsOnly: g.adultsOnly,
       memberCount: g.members.length,
       myRole: roleIn(g, me) ?? "MEMBER",
       lastMessageId: g.lastMessageId,
@@ -272,19 +295,34 @@ export class GroupsService {
       );
   }
 
-  // Renames the group or changes its colour.
+  // Renames the group, changes its colour, or turns on 18+ (only when every
+  // member confirmed being an adult; it never turns off).
   async update(
     id: string,
-    input: { name?: string | null; color?: GroupColor | null },
+    input: {
+      name?: string | null;
+      color?: GroupColor | null;
+      adultsOnly?: boolean | null;
+    },
   ) {
     const group = await this.requireAdmin(id);
-    const patch: Partial<Pick<GroupDocument, "name" | "color">> = {};
+    const patch: Partial<Pick<GroupDocument, "name" | "color" | "adultsOnly">> =
+      {};
     if (input.name != null) {
       const name = cleanName(input.name);
       if (name === "") throw emptyName();
       patch.name = name;
     }
     if (input.color != null) patch.color = input.color;
+    if (input.adultsOnly === true && !group.adultsOnly) {
+      const adults = await this.ports.adults(
+        group.members.map((m) => m.memberId),
+      );
+      if (group.members.some((m) => !adults.has(m.memberId))) {
+        throw adultsOnly();
+      }
+      patch.adultsOnly = true;
+    }
     const updated =
       Object.keys(patch).length === 0
         ? group
@@ -296,9 +334,9 @@ export class GroupsService {
   // Adds friends of the viewer: an admin's action.
   async addMembers(id: string, memberIds: readonly string[]) {
     const group = await this.requireAdmin(id);
-    const fresh = (await this.requireAddable(memberIds)).filter(
-      (m) => roleIn(group, m) === null,
-    );
+    const fresh = (
+      await this.requireAddable(memberIds, group.adultsOnly)
+    ).filter((m) => roleIn(group, m) === null);
     if (group.members.length + fresh.length > GROUP_MEMBERS_MAX) {
       throw groupFull();
     }
@@ -431,25 +469,33 @@ export class GroupsService {
     return found;
   }
 
-  // What a link shows before joining.
+  // What a link shows before joining (the name of an 18+ group only to an
+  // adult).
   async invitePreview(token: string): Promise<GroupInvitePreview> {
     const me = this.actor;
     const group = await this.byToken(token);
+    if (group.adultsOnly && !(await this.ports.adults([me])).has(me)) {
+      throw adultsOnly();
+    }
     return {
       name: group.name,
       color: group.color,
+      adultsOnly: group.adultsOnly,
       memberCount: group.members.length,
       alreadyMember: roleIn(group, me) !== null,
     };
   }
 
-  // Joins through a link: a pseudo is needed.
+  // Joins through a link: a pseudo is needed, an 18+ group needs an adult.
   async join(token: string): Promise<GroupView> {
     const me = this.actor;
     await this.graph.requireProfile(me);
     await limitedSocial(this.ports.limit(me));
     const group = await this.byToken(token);
     if (roleIn(group, me) !== null) return this.view(group._id);
+    if (group.adultsOnly && !(await this.ports.adults([me])).has(me)) {
+      throw adultsOnly();
+    }
     const now = this.ports.now();
     const done = await this.mongo.db.groups.raw.updateOne(
       {

@@ -224,12 +224,12 @@ describe("models over /graphql", () => {
     const set = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
       variables: {
         id: "spec-e2e:on",
-        input: { temperature: 0.5, repeatLastN: 96 },
+        input: { temperature: 0.5, repeatLastN: 64 },
       },
     });
     expect(set.data?.updateModelSamplers.samplers).toEqual({
-      temperature: { value: 0.5, default: 0.7, isDefault: false },
-      repeatLastN: { value: 96, isDefault: false },
+      temperature: { value: 0.5, default: 0.9, isDefault: false },
+      repeatLastN: { value: 64, isDefault: false },
     });
     const reset = await client.query(UPDATE_MODEL_SAMPLERS_MUTATION, {
       variables: {
@@ -238,8 +238,8 @@ describe("models over /graphql", () => {
       },
     });
     expect(reset.data?.updateModelSamplers.samplers).toEqual({
-      temperature: { value: 0.7, default: 0.7, isDefault: true },
-      repeatLastN: { value: 64, isDefault: true },
+      temperature: { value: 0.9, default: 0.9, isDefault: true },
+      repeatLastN: { value: 128, isDefault: true },
     });
     const refused = await kit
       .client(member.token)

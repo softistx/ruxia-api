@@ -9,6 +9,8 @@ type Extras = Omit<UpdatePersonaInput, keyof CreatePersonaInput | "version">;
 const CREATE_KEYS = new Set([
   "name",
   "avatarKey",
+  "type",
+  "mature",
   "age",
   "description",
   "defaultModelId",

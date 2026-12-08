@@ -46,12 +46,72 @@ const read = (kit: Kit, token: string, key: string) =>
 
 const pdf = new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
 
-describe("an audio clip over /media", () => {
-  test("is refused 415: voice messages are no longer taken", async () => {
+const text = (value: string) => [...value].map((c) => c.charCodeAt(0));
+const u32 = (value: number) => {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, value, true);
+  return [...out];
+};
+// A WAV header declaring `seconds` of 16 kHz mono 16-bit audio, then the data.
+const wav = (seconds: number) =>
+  Uint8Array.from([
+    ...text("RIFF"),
+    ...u32(36),
+    ...text("WAVE"),
+    ...text("fmt "),
+    ...u32(16),
+    1,
+    0,
+    1,
+    0,
+    ...u32(16_000),
+    ...u32(32_000),
+    2,
+    0,
+    16,
+    0,
+    ...text("data"),
+    ...u32(seconds * 32_000),
+  ]);
+
+describe("a voice message over /media", () => {
+  test("a clip within five minutes is kept as sent, kind audio", async () => {
     const { bucket } = memoryBucket();
     const kit = authApp(undefined, { media: bucket });
     const ada = await signedInAccount(kit);
-    const res = await upload(kit, ada.token, "RIFF", "audio/wav", "v.wav");
+    const res = await upload(kit, ada.token, wav(10), "audio/wav", "v.wav");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      kind: "audio",
+      contentType: "audio/wav",
+    });
+  });
+
+  test("a clip too heavy for five minutes of speech is refused 413", async () => {
+    const { bucket } = memoryBucket();
+    const kit = authApp(undefined, { media: bucket });
+    const ada = await signedInAccount(kit);
+    const res = await upload(
+      kit,
+      ada.token,
+      Uint8Array.from([...wav(0), ...new Uint8Array(11 * 1024 * 1024)]),
+      "audio/wav",
+      "v.wav",
+    );
+    expect(res.status).toBe(413);
+  });
+
+  test("bytes that are not the declared audio are refused 415", async () => {
+    const { bucket } = memoryBucket();
+    const kit = authApp(undefined, { media: bucket });
+    const ada = await signedInAccount(kit);
+    const res = await upload(
+      kit,
+      ada.token,
+      "not audio",
+      "audio/webm",
+      "v.webm",
+    );
     expect(res.status).toBe(415);
   });
 });

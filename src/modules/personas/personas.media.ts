@@ -8,6 +8,7 @@ import { withImageRendition } from "@softistx/alxia-media/image";
 import type { Viewer } from "../../auth/viewer";
 import type { Throttle } from "../../limits/throttle";
 import { uploadThrottle } from "../../limits/uploads";
+import { isPlayMode } from "../../shared/play";
 import type { AvatarsService } from "./services/avatars.service";
 
 // The name of the kind: the URL segment (`/media/persona-avatars/<key>/256`) the UI
@@ -41,7 +42,8 @@ export type PersonaAvatarPorts = {
 export const avatarQuota = 200;
 
 // The one kind of file this module serves: a persona's avatar, a picture
-// the member uploads, then links with `createPersona` / `updatePersona`.
+// the member uploads, then links with `createPersona` / `updatePersona` or
+// adds to a gallery (`addPersonaGalleryItems`).
 // Authorization is per kind: any member uploads (counted per account), and a
 // read is decided per key from the records that carry it. PRIVATE files are
 // never public, and there is no DELETE route: the daily sweep removes a file nothing carries
@@ -53,16 +55,17 @@ export function avatarKind(ports: PersonaAvatarPorts) {
     maxBytes: 10 * 1024 * 1024,
     authorizeWrite: ({ viewer }) =>
       viewer === null ? { code: "unauthenticated" } : viewer.role !== null,
-    authorizeRead: ({ viewer }, key: MediaKey) =>
+    authorizeRead: ({ viewer, request }, key: MediaKey) =>
       viewer !== null && viewer.role !== null
-        ? ports.avatars.mayRead(viewer.id, key)
+        ? ports.avatars.mayRead(viewer.id, key, isPlayMode(request))
         : false,
     throttle: uploadThrottle(ports.throttle),
     // A picture is re-encoded into WebP squares of 256 and 64 pixels and the
-    // whole picture (`full`, at most 1600 px on its longer side) and the upload
-    // itself is never stored, so its EXIF and GPS data never reach the bucket
-    // (`GET /media/persona-avatars/<key>` is a 404, the sizes are served). One
-    // key can be an avatar, a cover or a background, with no copy.
+    // whole picture (`full`, at most 1600 px on its longer side, for the
+    // gallery) and the upload itself is never stored, so its EXIF and GPS data
+    // never reach the bucket (`GET /media/persona-avatars/<key>` is a 404, the
+    // sizes are served). One key can be an avatar, a cover, a background or a
+    // gallery picture, with no copy.
     keepOriginal: false,
     ...withImageRendition({
       sizes: [256, 64],

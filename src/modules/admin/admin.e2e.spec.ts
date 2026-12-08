@@ -8,14 +8,14 @@ import { AUDITED_MUTATIONS } from "./admin.rules";
 
 const SETTINGS_QUERY = graphql(`
   query AdminSettingsRead {
-    adminSettings { defaultMonthlyUsd defaultModelId purgeDelayDays }
+    adminSettings { defaultMonthlyUsd defaultModelId allowMaturePersonas purgeDelayDays }
   }
 `);
 
 const UPDATE_SETTINGS = graphql(`
   mutation UpdateAdminSettings($input: AdminSettingsInput!) {
     updateAdminSettings(input: $input) {
-      defaultMonthlyUsd defaultModelId purgeDelayDays
+      defaultMonthlyUsd defaultModelId allowMaturePersonas purgeDelayDays
     }
   }
 `);
@@ -68,6 +68,8 @@ describe("admin over /graphql", () => {
     expect((await zoe.query(SETTINGS_QUERY)).data?.adminSettings).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: null,
+      // Mature personas are allowed until an administrator forbids them.
+      allowMaturePersonas: true,
       purgeDelayDays: 30,
     });
     const updated = await zoe.query(UPDATE_SETTINGS, {
@@ -78,6 +80,7 @@ describe("admin over /graphql", () => {
     expect(updated.data?.updateAdminSettings).toEqual({
       defaultMonthlyUsd: 20,
       defaultModelId: "claude-sonnet-5-5",
+      allowMaturePersonas: true,
       purgeDelayDays: 60,
     });
     expect((await zoe.query(SETTINGS_QUERY)).data?.adminSettings).toMatchObject(
@@ -192,14 +195,11 @@ describe("admin over /graphql", () => {
 // administrator's and must be in AUDITED_MUTATIONS.
 const MEMBER_MUTATIONS = [
   "acceptInvitation",
-  "answerCall",
-  "callToken",
-  "declineCall",
-  "endCall",
-  "startCall",
   "addMemoryItem",
+  "addPersonaGalleryItems",
   "clearMemory",
   "confirmAction",
+  "confirmAdult",
   "createPersona",
   "createProject",
   "deleteAttachment",
@@ -215,11 +215,16 @@ const MEMBER_MUTATIONS = [
   "editMessage",
   "exportConversation",
   "markConversationRead",
+  "openCompanionConversation",
   "pinMessage",
   "react",
   "regenerate",
   "reindexProjectDocument",
+  "reorderPersonaGallery",
   "rejectAction",
+  "removePersonaGalleryItem",
+  "reorderPersonaGallery",
+  "resetCompanionConversation",
   "restoreConversation",
   "restoreMessage",
   "restoreProject",
@@ -229,6 +234,7 @@ const MEMBER_MUTATIONS = [
   "setConversationPinned",
   "setConversationScenario",
   "setConversationProject",
+  "setPersonaMediaRole",
   "setPersonaNickname",
   "startConversation",
   "startVoiceSession",
@@ -237,20 +243,26 @@ const MEMBER_MUTATIONS = [
   "updateMemberSettings",
   "updateMemoryItem",
   "updatePersona",
+  "updatePersonaGalleryItem",
   "updateProject",
   "acceptFriendLink",
   "addGroupMembers",
   "addGroupMemory",
   "addGroupPersona",
+  "applyGenerationToPersona",
   "blockMember",
   "cancelFriendRequest",
   "createFriendLink",
+  "createGenerationTemplate",
   "createGroup",
   "createGroupInvite",
   "deleteDirectMessage",
+  "deleteGeneration",
+  "deleteGenerationTemplate",
   "deleteGroupMessage",
   "editDirectMessage",
   "editGroupMessage",
+  "generateText",
   "inviteFriend",
   "joinGroup",
   "leaveGroup",
@@ -265,11 +277,15 @@ const MEMBER_MUTATIONS = [
   "pinGroupMessage",
   "reactToDirectMessage",
   "reactToGroupMessage",
+  "refineText",
+  "regenerateText",
   "removeFriend",
   "removeGroupMember",
   "removeGroupMemory",
   "removeGroupPersona",
+  "renameGeneration",
   "requestFriend",
+  "resetRelationship",
   "respondToFriendRequest",
   "revokeGroupInvites",
   "revokeMyInvitation",

@@ -17,7 +17,7 @@ import type { ConversationDocument } from "./models";
 // `providerOf` tells a paid model from a free one before the budget check.
 export type ConversationModels = Pick<
   ModelsService,
-  "enabled" | "requireAvailable" | "providerOf"
+  "enabled" | "requireAvailable" | "providerOf" | "unfiltered"
 >;
 
 // What the runs need of the budgets: the send stop (a paid model is refused
@@ -31,11 +31,12 @@ export type ConversationBudgets = Pick<
 // else their display name.
 export type ConversationNicknames = Pick<NicknamesService, "userNameFor">;
 
-// `find` is what starting reads (the viewer's own or a TEAM persona, not
+// `sealed` closes a mature persona's snapshot avatar to a viewer who may not
+// open it. `find` is what starting reads (the viewer's own or a TEAM persona, not
 // deleted); `findIncludingDeleted` what an existing conversation shows.
 export type ConversationPersonas = Pick<
   PersonasService,
-  "find" | "findIncludingDeleted"
+  "find" | "findIncludingDeleted" | "requireOpenable" | "sealed"
 >;
 
 // What the sends and the runs need of the attachments: the ids a send names
@@ -43,12 +44,13 @@ export type ConversationPersonas = Pick<
 // read for the model (`expand`, after `prepare` gave a PDF its text). `AttachmentsService` implements it.
 export type ConversationAttachments = Pick<
   AttachmentsService,
-  "require" | "link" | "expand" | "prepare"
+  "require" | "link" | "expand" | "prepare" | "transcribe"
 >;
 
 // What a run takes of the memory: the facts for the system prompt and the
-// tools, when the persona enables memory. `MemoryService` implements it.
-export type ConversationMemory = Pick<MemoryService, "kit">;
+// tools, when the persona enables memory; and `clear`, which a companion's
+// reset empties it with. `MemoryService` implements it.
+export type ConversationMemory = Pick<MemoryService, "kit" | "clear">;
 
 // What a run takes of the artifacts: the `create_artifact` and
 // `update_artifact` tools, when the persona enables them.

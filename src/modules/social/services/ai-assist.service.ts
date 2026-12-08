@@ -49,14 +49,15 @@ export interface TranslationView {
 }
 
 interface Space {
+  adultsOnly: boolean;
   readAt: Date | null;
 }
 
 // The AI helpers of the messaging for one request: the catch-up of what was
 // missed, the live translation of messages, and the reply co-pilot. They read
 // only what the viewer may read, send nothing, and keep no AI output beyond
-// the cache of translations. A member who refused the processing is left out
-// of every prompt.
+// the cache of translations. An 18+ space never reaches Claude (the runner),
+// and a member who refused the processing is left out of every prompt.
 export class AiAssistService {
   constructor(
     private readonly mongo: AppMongo,
@@ -83,10 +84,10 @@ export class AiAssistService {
       if (!dm.memberIds.includes(me) || (await this.graph.blocked(me, other))) {
         throw notFound();
       }
-      return { readAt: dm.reads[me] ?? null };
+      return { adultsOnly: false, readAt: dm.reads[me] ?? null };
     }
     const group = await this.groups.require(conversationId);
-    return { readAt: group.reads[me] ?? null };
+    return { adultsOnly: group.adultsOnly, readAt: group.reads[me] ?? null };
   }
 
   private async language(input: string | null | undefined) {
@@ -150,6 +151,7 @@ export class AiAssistService {
     if (lines.length === 0) return view;
     const answer = await this.runner.run({
       requesterId: me,
+      adultsOnly: space.adultsOnly,
       system: catchUpSystem(language),
       user: `<chat>\n${withinPrompt(lines).join("\n")}\n</chat>`,
       maxTokens: 900,
@@ -165,7 +167,7 @@ export class AiAssistService {
     messageIds: readonly string[],
     languageInput?: string | null,
   ): Promise<TranslationView[]> {
-    await this.space(conversationId);
+    const space = await this.space(conversationId);
     const language = await this.language(languageInput);
     const wanted = [...new Set(messageIds)]
       .filter((id) => ObjectId.isValid(id))
@@ -195,7 +197,7 @@ export class AiAssistService {
       else todo.push({ row, text });
     }
     if (todo.length > 0) {
-      await this.translateAll(language, todo, views);
+      await this.translateAll(space, language, todo, views);
     }
     return wanted.flatMap((id) => views.get(id) ?? []);
   }
@@ -227,6 +229,7 @@ export class AiAssistService {
   }
 
   private async translateAll(
+    space: Space,
     language: string,
     todo: { row: DirectMessageDocument; text: string }[],
     views: Map<string, TranslationView>,
@@ -237,6 +240,7 @@ export class AiAssistService {
     }));
     const answer = await this.runner.run({
       requesterId: this.actor,
+      adultsOnly: space.adultsOnly,
       system: translateSystem(language),
       user: JSON.stringify({ items }),
       maxTokens: 2500,
@@ -276,7 +280,7 @@ export class AiAssistService {
   // Two or three replies the viewer could send, from the last messages. They
   // are only proposed: the composer inserts one in the draft.
   async suggestReplies(conversationId: string, languageInput?: string | null) {
-    await this.space(conversationId);
+    const space = await this.space(conversationId);
     const language = await this.language(languageInput);
     const me = this.actor;
     const rows = (
@@ -308,6 +312,7 @@ export class AiAssistService {
     if (lines.length === 0) return [];
     const answer = await this.runner.run({
       requesterId: me,
+      adultsOnly: space.adultsOnly,
       system: suggestSystem(language),
       user: `<chat>\n${withinPrompt(lines).join("\n")}\n</chat>`,
       maxTokens: 300,
@@ -317,11 +322,12 @@ export class AiAssistService {
 
   // The draft in another tone; the composer shows it, the viewer sends it.
   async rewriteDraft(conversationId: string, draft: string, tone: AiTone) {
-    await this.space(conversationId);
+    const space = await this.space(conversationId);
     const text = draft.trim();
     if (text === "") throw emptyMessage();
     const answer = await this.runner.run({
       requesterId: this.actor,
+      adultsOnly: space.adultsOnly,
       system: rewriteSystem(tone),
       user: `<chat>\n${clip(text, DRAFT_MAX)}\n</chat>`,
       maxTokens: 700,

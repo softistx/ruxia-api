@@ -29,6 +29,9 @@ export const members = defineCollection({
     email: z.string().max(320),
     locale: z.enum(memberLocales).default("fr"),
     disabledAt: z.date().nullable().default(null),
+    // When the member confirmed being 18 or older (once, never cleared): what
+    // opening a mature persona needs.
+    adultConfirmedAt: z.date().nullable().default(null),
     // The id the account had in janus, kept by the move to Clavix's `sub`
     // (2026-12-20-clavix-subs) until the cut-over is confirmed; null when the
     // id did not change.

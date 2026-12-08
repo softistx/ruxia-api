@@ -32,6 +32,7 @@ export function settingsPatch(
 export function settingsView(member: MemberDocument) {
   return {
     language: member.locale === "en" ? ("EN" as const) : ("FR" as const),
+    adultConfirmedAt: member.adultConfirmedAt,
     ...member.settings,
   };
 }
