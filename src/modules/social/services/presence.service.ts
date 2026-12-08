@@ -128,6 +128,80 @@ export class PresenceService {
     });
   }
 
+  // What the viewer sees of these members' presence: only a friend who shows
+  // it while the viewer does too (anyone else reads as hidden).
+  async ofMembers(ids: readonly string[]): Promise<Map<string, PresenceView>> {
+    const me = this.actor;
+    const now = this.ports.now();
+    const unique = [...new Set(ids)].filter((id) => id !== me);
+    const hidden = (memberId: string): PresenceView => ({
+      memberId,
+      online: false,
+      lastSeenAt: null,
+    });
+    const result = new Map(ids.map((id) => [id, hidden(id)]));
+    if (unique.length === 0) return result;
+    const links = await this.mongo.db.friendships.findMany({
+      filter: {
+        status: "ACCEPTED",
+        $or: [
+          { requesterId: me, addresseeId: { $in: unique } },
+          { addresseeId: me, requesterId: { $in: unique } },
+        ],
+      },
+      limit: unique.length,
+    });
+    const friends = links.map((link) => otherOf(link, me));
+    if (friends.length === 0) return result;
+    const visibility = await this.visibilityOf([me, ...friends]);
+    const unseen = { ...defaultVisibility, lastSeenAt: null };
+    const mine = visibility.get(me) ?? unseen;
+    for (const id of friends) {
+      const other = visibility.get(id) ?? unseen;
+      if (!seen(mine, other, now, "presence")) continue;
+      result.set(id, {
+        memberId: id,
+        online: isOnline(other.lastSeenAt ?? null, now),
+        lastSeenAt: other.lastSeenAt ?? null,
+      });
+    }
+    return result;
+  }
+
+  private queued = new Map<string, PromiseWithResolvers<PresenceView>>();
+
+  // One member's presence for the viewer. The calls made in the same tick (the
+  // rows of a list) are answered by one read.
+  of(memberId: string): Promise<PresenceView> {
+    const known = this.queued.get(memberId);
+    if (known) return known.promise;
+    const waiter = Promise.withResolvers<PresenceView>();
+    this.queued.set(memberId, waiter);
+    if (this.queued.size === 1) {
+      queueMicrotask(() => {
+        const batch = this.queued;
+        this.queued = new Map();
+        this.ofMembers([...batch.keys()]).then(
+          (views) => {
+            for (const [id, w] of batch) {
+              w.resolve(
+                views.get(id) ?? {
+                  memberId: id,
+                  online: false,
+                  lastSeenAt: null,
+                },
+              );
+            }
+          },
+          (error) => {
+            for (const w of batch.values()) w.reject(error);
+          },
+        );
+      });
+    }
+    return waiter.promise;
+  }
+
   // Refreshes the viewer's last-seen.
   async touch() {
     await this.mongo

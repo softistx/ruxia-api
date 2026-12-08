@@ -43,6 +43,40 @@ describe("PresenceService", () => {
     expect(seen?.lastSeenAt).not.toBeNull();
   });
 
+  test("ofMembers and of() read friends only, reciprocally, in one batch", async () => {
+    const { ada, bob } = await friends();
+    const stranger = await personOf(kit, {
+      name: "Eve",
+      handle: uniqueHandle(),
+      events: localDirectEvents(),
+      now,
+    });
+    await bob.presence.touch();
+    await stranger.presence.touch();
+    const views = await ada.presence.ofMembers([bob.id, stranger.id, ada.id]);
+    expect(views.get(bob.id)).toMatchObject({ online: true });
+    expect(views.get(stranger.id)).toMatchObject({
+      online: false,
+      lastSeenAt: null,
+    });
+    expect(views.get(ada.id)?.online).toBe(false);
+    const [one, two] = await Promise.all([
+      ada.presence.of(bob.id),
+      ada.presence.of(stranger.id),
+    ]);
+    expect(one.online).toBe(true);
+    expect(two.online).toBe(false);
+    // the viewer opting out hides the friend too
+    await ada.presence.update({ showPresence: false });
+    expect((await ada.presence.of(bob.id)).online).toBe(false);
+    await ada.presence.update({ showPresence: true });
+    // a friend in ghost mode is hidden
+    await bob.presence.setGhost("UNTIL_OFF");
+    expect((await ada.presence.ofMembers([bob.id])).get(bob.id)?.online).toBe(
+      false,
+    );
+  });
+
   test("opt-out is reciprocal", async () => {
     const { ada, bob } = await friends();
     await bob.presence.touch();
