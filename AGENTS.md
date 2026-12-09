@@ -42,6 +42,10 @@ Calls raise two notices through the `NoticePort` (the way the social module does
 The `call-incoming` notice is withdrawn (`NoticePort.withdraw`, deleted from the centre) as soon as
 the call stops ringing (answered, declined, cancelled or missed), so a missed call leaves one notice;
 `startCall` is counted by `Throttle.callStarts` (10 a minute, fails open).
+The **integration calls** (`integrationCalls`, `src/modules/integration`) add `IntegrationCallsSweep` (same
+ticker port, started from `server.ts` only, specs call `tick`): every 5 minutes it ends the open calls of
+consumer apps that saw no join for 24 hours (raw, across apps, no viewer); it exposes and logs no content.
+Their relay rooms are `i-<appId>-<callId>`, apart from the member calls' `c-<id>`.
 
 - **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack

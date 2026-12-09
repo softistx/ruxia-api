@@ -4,6 +4,7 @@ import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
 import { i18n } from "../i18n";
 import { TeamDefaults } from "./admin";
 import { ArtifactsService } from "./artifacts";
+import { IntegrationCallsService } from "./integration/integration.calls.service";
 import { IntegrationService } from "./integration/integration.service";
 import { McpServersService } from "./mcp-servers";
 import { MembersService } from "./members";
@@ -104,6 +105,11 @@ export function services(deps: ServiceDeps) {
     integrations: new IntegrationService({
       mongo: appMongo,
       limit: deps.throttle.integrations,
+      now: deps.now,
+    }),
+    integrationCalls: new IntegrationCallsService({
+      mongo: appMongo,
+      wavix: deps.wavix,
       now: deps.now,
     }),
     calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),
