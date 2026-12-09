@@ -13,7 +13,8 @@ export type LimitKind =
   | "voice-sessions"
   | "drafts"
   | "social"
-  | "call-starts";
+  | "call-starts"
+  | "integration-requests";
 
 // A refusal. `retryAfter` is in seconds.
 export class Throttled extends Error {
@@ -68,6 +69,9 @@ export type SocialLimit = () => Promise<void>;
 // What a call start costs, counted before the call is written. Fails open when
 // the store is down.
 export type CallStartLimit = () => Promise<void>;
+// What a service key's request costs, counted once the key is proved. Fails
+// open when the store is down.
+export type IntegrationLimit = () => Promise<void>;
 // The factory the registry binds, per request.
 export type Throttle = {
   client: (ip: string | undefined) => ClientLimit;
@@ -81,6 +85,8 @@ export type Throttle = {
   drafts: (viewerId: string) => DraftLimit;
   social: (viewerId: string) => SocialLimit;
   callStarts: (viewerId: string) => CallStartLimit;
+  // Keyed by the service key's public id.
+  integrations: (keyId: string) => IntegrationLimit;
 };
 
 // For development and tests without Redis: nothing is ever refused.
@@ -96,4 +102,5 @@ export const unthrottled: Throttle = {
   drafts: () => async () => {},
   social: () => async () => {},
   callStarts: () => async () => {},
+  integrations: () => async () => {},
 };

@@ -1,0 +1,68 @@
+import { defineCodes } from "../../i18n/define-codes";
+import { Throttled } from "../../limits/ports";
+import { fail, retryParams } from "../../shared/errors";
+
+// The module's refusals (CONTEXT.md lists their codes). `unauthorized`: the
+// one answer to a key that is unknown, malformed, revoked, or of a disabled
+// app (nothing says which). `scope-denied`: the key lacks the scope the
+// operation needs. `app-not-found` and `key-not-found`: no such app or key.
+// `scopes-not-allowed`: a key asks for a scope its app does not hold.
+// `invalid-namespace`: a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`.
+// `name-taken`: an app of that name exists. `too-many-requests`: a key past
+// its limit.
+export const codes = defineCodes("integration", [
+  "unauthorized",
+  "scope-denied",
+  "app-not-found",
+  "key-not-found",
+  "scopes-not-allowed",
+  "invalid-namespace",
+  "name-taken",
+  "too-many-requests",
+]);
+
+export const unauthorized = () =>
+  fail("integration.errors.unauthorized", { status: 401 });
+
+export const scopeDenied = () =>
+  fail("integration.errors.scope-denied", { status: 403 });
+
+export const appNotFound = () =>
+  fail("integration.errors.app-not-found", { status: 404 });
+
+export const keyNotFound = () =>
+  fail("integration.errors.key-not-found", { status: 404 });
+
+export const scopesNotAllowed = () =>
+  fail("integration.errors.scopes-not-allowed", {
+    status: 400,
+    field: "scopes",
+  });
+
+export const invalidNamespace = () =>
+  fail("integration.errors.invalid-namespace", {
+    status: 400,
+    field: "namespace",
+  });
+
+export const nameTaken = () =>
+  fail("integration.errors.name-taken", { status: 409, field: "name" });
+
+export const tooManyRequests = (retryAfter: number) => {
+  const params = retryParams(retryAfter);
+  return fail("integration.errors.too-many-requests", {
+    status: 429,
+    params,
+    extensions: params,
+  });
+};
+
+// Counts a key's request against its limit; a refusal is 429.
+export async function limitedKey(limit: () => Promise<void>) {
+  try {
+    await limit();
+  } catch (error) {
+    if (error instanceof Throttled) throw tooManyRequests(error.retryAfter);
+    throw error;
+  }
+}

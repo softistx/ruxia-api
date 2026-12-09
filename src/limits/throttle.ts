@@ -26,6 +26,7 @@ export type BoundLimits = {
   personaDrafts: Bound<ViewerParams>;
   socialActions: Bound<ViewerParams>;
   callStarts: Bound<ViewerParams>;
+  integrationRequests: Bound<ViewerParams>;
 };
 
 const seconds = (ms: number) => Math.ceil(ms / 1000);
@@ -301,6 +302,32 @@ function callLimit(
   };
 }
 
+// A service key's requests: one limit by key, failing open.
+function integrationLimit(
+  limits: BoundLimits,
+  call: ReturnType<typeof guards>["call"],
+): Pick<Throttle, "integrations"> {
+  return {
+    integrations: (keyId) => async () => {
+      let verdict: Verdict;
+      try {
+        verdict = await call("integrationRequests", () =>
+          limits.integrationRequests.consume({ viewerId: keyId }, 1, deadline),
+        );
+      } catch (error) {
+        if (error instanceof LimitsUnavailable) return;
+        throw error;
+      }
+      if (!verdict.allowed) {
+        throw new Throttled(
+          "integration-requests",
+          seconds(verdict.retryAfter),
+        );
+      }
+    },
+  };
+}
+
 // The real Throttle, over the limits `openRedis` wired (`redis.limits`).
 export function redisThrottle(
   redis: { limits: BoundLimits },
@@ -318,5 +345,6 @@ export function redisThrottle(
     ...draftLimit(limits, call),
     ...socialLimit(limits, call),
     ...callLimit(limits, call),
+    ...integrationLimit(limits, call),
   };
 }

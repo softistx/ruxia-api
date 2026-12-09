@@ -1,0 +1,10 @@
+{
+  "integration.errors.unauthorized": "This service key is not valid.",
+  "integration.errors.scope-denied": "This service key is not allowed to do this.",
+  "integration.errors.app-not-found": "This integration app does not exist.",
+  "integration.errors.key-not-found": "This service key does not exist.",
+  "integration.errors.scopes-not-allowed": "A key cannot hold a scope its app does not hold.",
+  "integration.errors.invalid-namespace": "A namespace is 1 to 64 characters: letters, digits, dot, underscore or hyphen.",
+  "integration.errors.name-taken": "An integration app with this name already exists.",
+  "integration.errors.too-many-requests": "Too many requests: try again in {minutes, plural, one {# minute} other {# minutes}}."
+}

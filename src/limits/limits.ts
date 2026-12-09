@@ -111,6 +111,16 @@ export const callStarts = defineRateLimit({
   burst: 10,
 });
 
+// What a service key may ask: requests per key, counted once the key is
+// proved (300 a minute, a burst of 100). `viewerId` carries the key id.
+export const integrationRequests = defineRateLimit({
+  name: "integration-requests",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 300,
+  per: minute,
+  burst: 100,
+});
+
 // What a member may have transcribed: per account, counted before the audio is
 // read (60 an hour, a burst of 20).
 export const voiceTranscriptions = defineRateLimit({

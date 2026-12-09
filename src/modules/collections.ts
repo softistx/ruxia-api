@@ -21,6 +21,10 @@ export {
   proposedActions,
   spend,
 } from "./conversations/models";
+export {
+  integrationApps,
+  integrationKeys,
+} from "./integration/integration.model";
 export { mcpServers } from "./mcp-servers/mcp-servers.model";
 export { members } from "./members/members.model";
 export { memoryItems } from "./memory/memory.model";

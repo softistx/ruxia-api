@@ -12,6 +12,7 @@ import { branches } from "./conversations/resolvers/branches.resolver";
 import { conversations } from "./conversations/resolvers/conversations.resolver";
 import { messages } from "./conversations/resolvers/messages.resolver";
 import { runs } from "./conversations/resolvers/runs.resolver";
+import { integration } from "./integration/integration.resolver";
 import { invitations } from "./invitations/invitations.resolver";
 import { mcpServers } from "./mcp-servers/mcp-servers.resolver";
 import { members } from "./members/members.resolver";
@@ -73,5 +74,6 @@ export const resolvers = auditedResolvers(
     translationResolvers,
     voice,
     calls,
+    integration,
   ]) as Resolvers,
 );
