@@ -17,6 +17,7 @@ import { memoryBucket } from "./media";
 import { SPEC_ISS, testNotify } from "./notify";
 import { specProfiles } from "./profiles";
 import { noWebSearch } from "./web-search";
+import { noWebhookEvents } from "./webhooks";
 
 // Runs an operation in process, as `viewer`, with the resolvers of /graphql
 // and no HTTP in between.
@@ -53,6 +54,8 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         mcp: noMcpConnector,
         voice: noVoice,
         wavix: noWavix,
+        webhookEvents: noWebhookEvents,
+        webhookDev: true,
         clavixUsers: noClavixUsers,
         clavixProfiles: specProfiles,
         directEvents: localDirectEvents(),

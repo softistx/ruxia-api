@@ -64,6 +64,8 @@ const config: CodegenConfig = {
             "@/modules/integration/integration.model#IntegrationAppDocument",
           IntegrationKey:
             "@/modules/integration/integration.model#IntegrationKeyDocument",
+          IntegrationWebhookDelivery:
+            "@/modules/integration/integration.webhook.model#IntegrationWebhookDeliveryDocument",
           CallJoin: "@/modules/calls/calls.service#CallJoinView",
           Profile: "@/modules/social/social.utils#ProfileView",
           Group: "@/modules/social/groups.utils#GroupView",

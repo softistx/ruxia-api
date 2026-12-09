@@ -29,6 +29,15 @@ export const integrationApps = defineCollection({
       .max(3650)
       .nullable()
       .default(null),
+    // Where the app is told of its events (https; see
+    // `integration.webhook.rules.ts`), or null for none.
+    webhookUrl: z.string().max(2000).nullable().default(null),
+    // The signing secret, sealed with the second factor's keys (never stored
+    // clear, never returned after it was created or rotated).
+    webhookSecret: z.string().nullable().default(null),
+    // When the consumer answered 410 Gone: no event is sent until the
+    // administrator sets the address again.
+    webhookDisabledAt: z.date().nullable().default(null),
   }),
   timestamps: true,
   indexes: [{ key: { name: 1 }, name: "integration_apps_name", unique: true }],

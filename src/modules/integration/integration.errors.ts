@@ -21,7 +21,11 @@ import { fail, retryParams } from "../../shared/errors";
 // `participant-not-found`: removing someone it does not list (404).
 // `invalid-conversation-participants`: not 2 to 50 distinct people with a
 // name and a role, or a change that would leave none. `message-not-found`: no
-// such message in the conversation. `invalid-message`: a blank text.
+// such message in the conversation. `invalid-message`: a blank text. The
+// webhooks' (`integration.webhook.service.ts`): `invalid-webhook-url`: not an
+// https address (http only to a local host outside production), or with
+// credentials (400). `webhook-not-configured`: the app has no active webhook
+// (none set, or turned off by a 410) (409).
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -44,6 +48,8 @@ export const codes = defineCodes("integration", [
   "invalid-conversation-participants",
   "message-not-found",
   "invalid-message",
+  "invalid-webhook-url",
+  "webhook-not-configured",
 ]);
 
 export const unauthorized = () =>
@@ -117,6 +123,12 @@ export const messageNotFound = () =>
 
 export const invalidMessage = () =>
   fail("integration.errors.invalid-message", { status: 400, field: "text" });
+
+export const invalidWebhookUrl = () =>
+  fail("integration.errors.invalid-webhook-url", { status: 400, field: "url" });
+
+export const webhookNotConfigured = () =>
+  fail("integration.errors.webhook-not-configured", { status: 409 });
 
 export const tooManyRequests = (retryAfter: number) => {
   const params = retryParams(retryAfter);

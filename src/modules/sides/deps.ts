@@ -14,6 +14,7 @@ import type {
   ModelAdapters,
   WebSearchTools,
 } from "../conversations";
+import type { WebhookEvents } from "../integration/integration.webhook.publisher";
 import type { McpConnector } from "../mcp-servers";
 import { oncePerMinute, type StatusStore } from "../models";
 import type { NoticeType } from "../notifications";
@@ -56,6 +57,11 @@ export type ServiceDeps = {
   voice: VoicePorts;
   // The live voice agent: its relay, its signing key and its control API.
   wavix: WavixPorts;
+  // What the integration services tell once something happened (the signed
+  // webhooks to the consumer apps), and whether plain http to a local host is
+  // allowed for them.
+  webhookEvents: WebhookEvents;
+  webhookDev: boolean;
   // What Clavix says of a user (its address, proved or not, and its name).
   clavixUsers: ClavixUsers;
   // Members' names and photos, read live from Clavix (five minutes at most).

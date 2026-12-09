@@ -30,6 +30,8 @@ import {
 } from "./integration.messages.rules";
 import type { IntegrationViewer } from "./integration.service";
 import { recordScope } from "./integration.utils";
+import { messagePostedEvent } from "./integration.webhook.events";
+import type { WebhookEvents } from "./integration.webhook.publisher";
 
 export type CreateConversationInput = {
   namespace: string;
@@ -57,6 +59,8 @@ export type ConversationParticipantView = {
 
 type Ports = {
   mongo: Pick<AppMongo, "db">;
+  // Tells the consumer (`message.posted`), after the message is written.
+  events: WebhookEvents;
   now: () => Date;
 };
 
@@ -287,8 +291,9 @@ export class IntegrationMessagesService {
       if (again.state !== "OPEN") throw conversationClosed();
       throw conversationNotFound();
     }
+    let created: IntegrationMessageDocument;
     try {
-      return await this.messages.create({
+      created = await this.messages.create({
         appId: viewer.appId,
         conversationId,
         seq: bumped.lastSeq,
@@ -308,6 +313,11 @@ export class IntegrationMessagesService {
       if (!raced) throw error;
       return raced;
     }
+    // Only a new message is told, never a retry that answered the old one.
+    await this.ports.events.publish(
+      messagePostedEvent(conversation, created, person),
+    );
+    return created;
   }
 
   // The messages of a conversation in time order, oldest first.

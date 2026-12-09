@@ -30,6 +30,8 @@ import {
 } from "./integration.errors";
 import type { IntegrationViewer } from "./integration.service";
 import { recordScope } from "./integration.utils";
+import { callEndedEvent, callJoinedEvent } from "./integration.webhook.events";
+import type { WebhookEvents } from "./integration.webhook.publisher";
 
 export type CreateCallInput = {
   namespace: string;
@@ -58,6 +60,8 @@ export type IntegrationCallJoinView = {
 type Ports = {
   mongo: Pick<AppMongo, "db">;
   wavix: WavixPorts;
+  // Tells the consumer (`call.joined`, `call.ended`), after the change.
+  events: WebhookEvents;
   now: () => Date;
 };
 
@@ -190,6 +194,11 @@ export class IntegrationCallsService {
     }
     const now = this.ports.now();
     if (!(await this.markJoined(call, user, now))) throw callEnded();
+    // The first join of each participant is told, not every reconnection.
+    const first = call.participants.find((p) => p.key === user)?.firstJoinAt;
+    if (first === null) {
+      await this.ports.events.publish(callJoinedEvent(call, { iss, sub }));
+    }
     return {
       url,
       room,
@@ -207,7 +216,7 @@ export class IntegrationCallsService {
   ): Promise<IntegrationCallDocument> {
     const call = await this.find(viewer, callId);
     if (call.state !== "OPEN") return call;
-    await this.calls.raw.updateOne(
+    const ended = await this.calls.raw.updateOne(
       { _id: call._id, state: "OPEN" },
       {
         $set: {
@@ -218,6 +227,9 @@ export class IntegrationCallsService {
         },
       },
     );
+    if (ended.modifiedCount > 0) {
+      await this.ports.events.publish(callEndedEvent(call, "REQUESTED"));
+    }
     return this.find(viewer, callId);
   }
 
@@ -259,7 +271,7 @@ export class IntegrationCallsService {
   ): Promise<IntegrationCallDocument> {
     if (call.state !== "OPEN") return call;
     if (!expired(call.activeAt, this.ports.now())) return call;
-    await this.calls.raw.updateOne(
+    const ended = await this.calls.raw.updateOne(
       { _id: call._id, state: "OPEN", activeAt: call.activeAt },
       {
         $set: {
@@ -270,6 +282,9 @@ export class IntegrationCallsService {
         },
       },
     );
+    if (ended.modifiedCount > 0) {
+      await this.ports.events.publish(callEndedEvent(call, "EXPIRED"));
+    }
     return (await this.calls.findById(String(call._id))) ?? call;
   }
 }

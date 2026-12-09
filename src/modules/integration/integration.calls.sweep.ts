@@ -1,11 +1,14 @@
 import type { AppMongo } from "../../config/db";
 import type { Ticker } from "../models";
 import { EXPIRE_AFTER_MS } from "./integration.calls.rules";
+import { callEndedEvent } from "./integration.webhook.events";
+import type { WebhookEvents } from "./integration.webhook.publisher";
 
 export const INTEGRATION_CALLS_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface IntegrationCallsSweepPorts {
   mongo: Pick<AppMongo, "db">;
+  events: WebhookEvents;
   now: () => Date;
   ticker: Ticker;
   intervalMs: number;
@@ -41,21 +44,32 @@ export class IntegrationCallsSweep {
     this.running = true;
     try {
       const now = this.ports.now();
-      const result = await this.ports.mongo.db.integrationCalls.raw.updateMany(
-        {
+      const { raw } = this.ports.mongo.db.integrationCalls;
+      const due = await raw
+        .find({
           state: "OPEN",
           activeAt: { $lte: new Date(now.getTime() - EXPIRE_AFTER_MS) },
-        },
-        {
-          $set: {
-            state: "ENDED",
-            endReason: "EXPIRED",
-            endedAt: now,
-            updatedAt: now,
+        })
+        .toArray();
+      let ended = 0;
+      for (const call of due) {
+        // One by one, on the state read: a call that ended meanwhile is left.
+        const result = await raw.updateOne(
+          { _id: call._id, state: "OPEN", activeAt: call.activeAt },
+          {
+            $set: {
+              state: "ENDED",
+              endReason: "EXPIRED",
+              endedAt: now,
+              updatedAt: now,
+            },
           },
-        },
-      );
-      return result.modifiedCount;
+        );
+        if (result.modifiedCount === 0) continue;
+        ended += 1;
+        await this.ports.events.publish(callEndedEvent(call, "EXPIRED"));
+      }
+      return ended;
     } catch (error) {
       this.ports.log(
         `integration calls sweep failed: ${error instanceof Error ? error.message : "unknown error"}`,

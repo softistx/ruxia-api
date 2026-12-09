@@ -30,6 +30,7 @@ export {
   integrationApps,
   integrationKeys,
 } from "./integration/integration.model";
+export { integrationWebhookDeliveries } from "./integration/integration.webhook.model";
 export { mcpServers } from "./mcp-servers/mcp-servers.model";
 export { members } from "./members/members.model";
 export { memoryItems } from "./memory/memory.model";

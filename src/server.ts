@@ -18,6 +18,12 @@ import {
   serverStatuses,
 } from "./config/redis";
 import { serverVectors } from "./config/vectors";
+import {
+  serverWebhookDev,
+  serverWebhookFetch,
+  serverWebhookQueue,
+  serverWebhookSealer,
+} from "./config/webhooks";
 import { serverMailer } from "./mail/mailer";
 import { MigrationsOutOfSyncError } from "./migrations/status";
 import { TeamDefaults } from "./modules/admin";
@@ -38,6 +44,9 @@ import {
   INTEGRATION_MESSAGES_PURGE_INTERVAL_MS,
   IntegrationCallsSweep,
   IntegrationMessagesPurge,
+  IntegrationWebhookWorker,
+  WebhookDelivery,
+  WebhookPublisher,
 } from "./modules/integration";
 import { fallbackName } from "./modules/members";
 import {
@@ -222,9 +231,29 @@ const callsSweep = new CallsSweep({
   log: (message) => console.warn(message),
 });
 callsSweep.start();
+// The signed webhooks to the consumer apps: the worker delivers them, and the
+// sweep below queues the `call.ended` of the calls it ends.
+const webhookEvents = new WebhookPublisher({
+  mongo: appMongo,
+  queue: serverWebhookQueue,
+  now: () => new Date(),
+  log: (message) => console.warn(message),
+});
+const webhooks = new IntegrationWebhookWorker(
+  serverQueues.integrationWebhooks,
+  new WebhookDelivery({
+    mongo: appMongo,
+    sealer: serverWebhookSealer,
+    fetch: serverWebhookFetch,
+    now: () => new Date(),
+    dev: serverWebhookDev,
+  }),
+);
+webhooks.start();
 // Every few minutes: the integration calls nobody joined for a day end.
 new IntegrationCallsSweep({
   mongo: appMongo,
+  events: webhookEvents,
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: INTEGRATION_CALLS_SWEEP_INTERVAL_MS,
@@ -317,6 +346,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     studioPurge.stop();
     projectsPurge.stop();
     void indexing.stop();
+    void webhooks.stop();
   });
 }
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
+import { noWebhookEvents } from "~/webhooks";
 import { appMongo } from "../../config/db";
 import { IntegrationMessagesPurge } from "./integration.messages.purge";
 import { PURGE_GRACE_MS } from "./integration.messages.rules";
@@ -19,7 +20,11 @@ const integrations = new IntegrationService({
   limit: () => async () => {},
   now,
 });
-const messages = new IntegrationMessagesService({ mongo: appMongo, now });
+const messages = new IntegrationMessagesService({
+  mongo: appMongo,
+  events: noWebhookEvents,
+  now,
+});
 const purge = new IntegrationMessagesPurge({
   mongo: appMongo,
   now,
