@@ -827,6 +827,18 @@ input CreateIntegrationCallInput {
   ref: String! @constraint(minLength: 1, maxLength: 200)
 }
 
+"""A conversation to make."""
+input CreateIntegrationConversationInput {
+  """
+  The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`).
+  """
+  namespace: String!
+  """2 to 50 distinct people."""
+  participants: [IntegrationConversationParticipantInput!]! @constraint(minItems: 2, maxItems: 50)
+  """The consumer's own reference, unique per app and namespace."""
+  ref: String! @constraint(minLength: 1, maxLength: 200)
+}
+
 """A server to register."""
 input CreateMcpServerInput {
   """
@@ -1464,6 +1476,10 @@ type IntegrationApp {
   createdAt: DateTime!
   """The app's id."""
   id: ID!
+  """
+  How many days a conversation is kept after its last message before it is deleted; null keeps it until the app deletes it.
+  """
+  messageRetentionDays: Int
   """Its name."""
   name: String!
   """What its keys may carry at most."""
@@ -1613,6 +1629,86 @@ type IntegrationCaller {
   scopes: [IntegrationScope!]!
 }
 
+"""
+A conversation between users of a consumer app, kept in ruxia while the
+consumer shows it in its own screens. Text only.
+"""
+type IntegrationConversation {
+  """When it was closed; null while it is OPEN."""
+  closedAt: DateTime
+  """When it was made."""
+  createdAt: DateTime!
+  """The conversation's id."""
+  id: ID!
+  """When the last message was posted; null while there is none."""
+  lastMessageAt: DateTime
+  """The consumer's own partition of its records."""
+  namespace: String!
+  """The people of the conversation."""
+  participants: [IntegrationConversationParticipant!]!
+  """The consumer's own reference (an appointment id, for example)."""
+  ref: String!
+  """Whether it takes new messages."""
+  state: IntegrationConversationState!
+}
+
+"""A page of integration conversations."""
+type IntegrationConversationConnection {
+  """The conversations of the page."""
+  edges: [IntegrationConversationEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many conversations match in all."""
+  totalCount: Int!
+}
+
+"""One conversation of a list."""
+type IntegrationConversationEdge {
+  """The conversation."""
+  node: IntegrationConversation!
+}
+
+"""
+One person of a conversation, as the consumer app named them, with what they
+have not read yet.
+"""
+type IntegrationConversationParticipant {
+  """The name the consumer gave them."""
+  displayName: String!
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """When they last marked messages as read; null before any."""
+  lastReadAt: DateTime
+  """The consumer's own word for their part (a patient, a nurse…)."""
+  role: String!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+  """How many messages of the others they have not read yet."""
+  unreadCount: Int!
+}
+
+"""One person of a conversation to make or to add."""
+input IntegrationConversationParticipantInput {
+  """The name to show for them, up to 80 characters."""
+  displayName: String! @constraint(minLength: 1, maxLength: 80)
+  """The issuer of their identity."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """The consumer's own word for their part, up to 40 characters."""
+  role: String! @constraint(minLength: 1, maxLength: 40)
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""Whether a conversation of the consumer app takes new messages."""
+enum IntegrationConversationState {
+  """
+  It refuses new messages and stays readable (`closeIntegrationConversation`).
+  """
+  CLOSED
+  """It takes new messages."""
+  OPEN
+}
+
 """A service key of an app, without its secret (shown once, at creation)."""
 type IntegrationKey {
   """The app it belongs to."""
@@ -1639,6 +1735,56 @@ type IntegrationKeyIssued {
   The full key `rx_<keyId>_<secret>`. Kept by the consumer in a secret file (mode 0600); ruxia stores only a hash.
   """
   key: String!
+}
+
+"""A message of an integration conversation."""
+type IntegrationMessage {
+  """The sender's own id for this message, which makes a retry idempotent."""
+  clientId: String!
+  """The conversation it belongs to."""
+  conversationId: ID!
+  """When it was posted."""
+  createdAt: DateTime!
+  """The message's id (what `markIntegrationRead` takes as `upTo`)."""
+  id: ID!
+  """Who wrote it."""
+  sender: IntegrationMessageSender!
+  """The text, 1 to 4000 characters, as sent (surrounding blanks trimmed)."""
+  text: String!
+}
+
+"""A page of messages, oldest first."""
+type IntegrationMessageConnection {
+  """The messages of the page."""
+  edges: [IntegrationMessageEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many messages the conversation holds."""
+  totalCount: Int!
+}
+
+"""One message of a thread."""
+type IntegrationMessageEdge {
+  """The message."""
+  node: IntegrationMessage!
+}
+
+"""Who wrote a message, as they were named when they wrote it."""
+type IntegrationMessageSender {
+  """Their name at the time."""
+  displayName: String!
+  """The issuer of their identity."""
+  iss: String!
+  """Their subject."""
+  sub: String!
+}
+
+"""Who a person is, as given when they were added to the conversation."""
+input IntegrationParticipantRefInput {
+  """Their issuer."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
 }
 
 """What a service key may do."""
@@ -2510,6 +2656,19 @@ type Mutation {
     respondsToAll: Boolean = false
   ): [GroupPersona!]!
   """
+  Adds people to a conversation; someone already in it is left as they are.
+  Integration callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`, 400
+  `integration.errors.invalid-conversation-participants` (a blank name or role,
+  or more than 50 people).
+  """
+  addIntegrationParticipants(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """The people to add."""
+    participants: [IntegrationConversationParticipantInput!]! @constraint(minItems: 1, maxItems: 50)
+  ): IntegrationConversation!
+  """
   Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
   """
@@ -2607,6 +2766,15 @@ type Mutation {
     """The Cercle's id."""
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
+  """
+  Closes a conversation: it refuses new messages and stays readable. A closed
+  one is answered as it is. Integration callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`.
+  """
+  closeIntegrationConversation(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
   """Closes a poll now (its maker, or a group admin)."""
   closePoll(
     """The poll message's id."""
@@ -2706,6 +2874,16 @@ type Mutation {
     """The call to make."""
     input: CreateIntegrationCallInput!
   ): IntegrationCall!
+  """
+  Makes a conversation, or answers the one already made under the same `ref`
+  and not deleted (idempotent). Integration callers with the `messages` scope.
+  400 `integration.errors.invalid-conversation-participants`,
+  `integration.errors.invalid-namespace`.
+  """
+  createIntegrationConversation(
+    """The conversation to make."""
+    input: CreateIntegrationConversationInput!
+  ): IntegrationConversation!
   """
   Makes a key for an app, holding the given scopes (all the app's when left
   out). The full key is in the answer once. Administrators only. 400
@@ -2858,6 +3036,16 @@ type Mutation {
     """The message's id."""
     id: ID! @constraint(maxLength: 40)
   ): DirectMessage!
+  """
+  Deletes a conversation with its messages: they vanish for the app at once and
+  are removed for good a week later. Answers the conversation's id. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`.
+  """
+  deleteIntegrationConversation(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): ID!
   """
   Deletes a server (soft) and answers its id. Administrators only. Personas keep
   the id, and the runs ignore it.
@@ -3152,6 +3340,21 @@ type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): Group!
   """
+  Marks the messages up to `upTo` as read by a participant (it only moves
+  forward). Integration callers with the `messages` scope. 403
+  `integration.errors.not-conversation-participant`, 404
+  `integration.errors.conversation-not-found`,
+  `integration.errors.message-not-found`.
+  """
+  markIntegrationRead(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """Who read."""
+    participant: IntegrationParticipantRefInput!
+    """The id of the last message they read."""
+    upTo: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
+  """
   Reads these notices; with no ids, every unread one. Answers how many changed.
   """
   markNoticesRead(
@@ -3250,6 +3453,18 @@ type Mutation {
     """Whether it is pinned."""
     pinned: Boolean!
   ): Message!
+  """
+  Posts a message of a participant. The same `clientId` of the same sender
+  answers the message already posted. Integration callers with the `messages`
+  scope. 403 `integration.errors.not-conversation-participant`, 404
+  `integration.errors.conversation-not-found`, 409
+  `integration.errors.conversation-closed`, 400
+  `integration.errors.invalid-message`.
+  """
+  postIntegrationMessage(
+    """The message to post."""
+    input: PostIntegrationMessageInput!
+  ): IntegrationMessage!
   """
   Toggles the member's reaction: added when absent, taken back when present.
   `emoji` is one emoji (a single character as the keyboard gives it, at most
@@ -3358,6 +3573,20 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 40)
   ): [GroupPersona!]!
+  """
+  Removes one person from a conversation; their messages stay. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`,
+  `integration.errors.participant-not-found`, 400
+  `integration.errors.invalid-conversation-participants` (the last person
+  cannot be removed).
+  """
+  removeIntegrationParticipant(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """Who to remove."""
+    participant: IntegrationParticipantRefInput!
+  ): IntegrationConversation!
   """
   Removes a picture from the gallery. A role (avatar, cover, chat background)
   that used it is cleared, never kept: set it again from another picture or a
@@ -3816,6 +4045,18 @@ type Mutation {
     """Started or stopped."""
     on: Boolean!
   ): Boolean!
+  """
+  Sets how long the app's conversations are kept after their last message
+  (1 to 3650 days), or keeps them until the app deletes them (null). The
+  daily purge deletes the ones past it. Administrators only. 404
+  `integration.errors.app-not-found`.
+  """
+  setIntegrationAppMessageRetention(
+    """The days to keep a conversation; null keeps it."""
+    days: Int @constraint(min: 1, max: 3650)
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationApp!
   """
   Enables or disables an app: a disabled app's keys are refused. Administrators only.
   """
@@ -4840,6 +5081,20 @@ scalar PositiveFloat
 """An integer from 1 to 2147483647."""
 scalar PositiveInt
 
+"""A message to post."""
+input PostIntegrationMessageInput {
+  """
+  The sender's own id for this message; posting it again returns the same message.
+  """
+  clientId: String! @constraint(minLength: 1, maxLength: 100)
+  """The conversation's id."""
+  conversationId: ID! @constraint(maxLength: 64)
+  """Who writes: a listed participant."""
+  sender: IntegrationParticipantRefInput!
+  """The text, 1 to 4000 characters (not only blanks)."""
+  text: String! @constraint(minLength: 1, maxLength: 4000)
+}
+
 """The member's privacy choices for presence, typing and read receipts."""
 type PresenceSettings {
   """
@@ -5358,12 +5613,52 @@ type Query {
     ref: String @constraint(maxLength: 200)
   ): IntegrationCallConnection!
   """
+  One of the app's conversations. Integration callers with the `messages`
+  scope. 404 `integration.errors.conversation-not-found`.
+  """
+  integrationConversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
+  """
+  The app's conversations of a namespace, newest first, optionally of one
+  reference or of one participant. Integration callers with the `messages`
+  scope. 400 `integration.errors.invalid-namespace`,
+  `integration.errors.invalid-cursor`.
+  """
+  integrationConversations(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many conversations (1 to 100, 20 by default)."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    """The consumer's own partition."""
+    namespace: String!
+    """Only the conversations this person takes part in."""
+    participant: IntegrationParticipantRefInput
+    """Only the conversation made under this reference."""
+    ref: String @constraint(maxLength: 200)
+  ): IntegrationConversationConnection!
+  """
   The keys of an app, newest first. Administrators only. 404 `integration.errors.app-not-found`.
   """
   integrationKeys(
     """The app's id."""
     appId: ID! @constraint(maxLength: 64)
   ): [IntegrationKey!]!
+  """
+  The messages of a conversation in time order, oldest first. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`, 400
+  `integration.errors.invalid-cursor`.
+  """
+  integrationMessages(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """How many messages (1 to 100, 50 by default)."""
+    first: Int = 50 @constraint(min: 1, max: 100)
+  ): IntegrationMessageConnection!
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or

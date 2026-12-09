@@ -334,6 +334,13 @@ const MEMBER_MUTATIONS = [
 // The mutations of an integration caller (a service key): its own, never an
 // administrator's, so none is audited here.
 const INTEGRATION_CALLER_MUTATIONS = [
+  "addIntegrationParticipants",
+  "closeIntegrationConversation",
+  "createIntegrationConversation",
+  "deleteIntegrationConversation",
+  "markIntegrationRead",
+  "postIntegrationMessage",
+  "removeIntegrationParticipant",
   "createIntegrationCall",
   "endIntegrationCall",
   "joinIntegrationCall",

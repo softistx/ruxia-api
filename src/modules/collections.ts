@@ -23,6 +23,10 @@ export {
 } from "./conversations/models";
 export { integrationCalls } from "./integration/integration.calls.model";
 export {
+  integrationConversations,
+  integrationMessages,
+} from "./integration/integration.messages.model";
+export {
   integrationApps,
   integrationKeys,
 } from "./integration/integration.model";

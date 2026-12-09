@@ -5,6 +5,7 @@ import { i18n } from "../i18n";
 import { TeamDefaults } from "./admin";
 import { ArtifactsService } from "./artifacts";
 import { IntegrationCallsService } from "./integration/integration.calls.service";
+import { IntegrationMessagesService } from "./integration/integration.messages.service";
 import { IntegrationService } from "./integration/integration.service";
 import { McpServersService } from "./mcp-servers";
 import { MembersService } from "./members";
@@ -110,6 +111,10 @@ export function services(deps: ServiceDeps) {
     integrationCalls: new IntegrationCallsService({
       mongo: appMongo,
       wavix: deps.wavix,
+      now: deps.now,
+    }),
+    integrationMessages: new IntegrationMessagesService({
+      mongo: appMongo,
       now: deps.now,
     }),
     calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),

@@ -1,0 +1,9 @@
+{
+  "integration.errors.conversation-not-found": "This conversation does not exist.",
+  "integration.errors.conversation-closed": "This conversation is closed.",
+  "integration.errors.not-conversation-participant": "This person is not a participant of this conversation.",
+  "integration.errors.participant-not-found": "This person is not in this conversation.",
+  "integration.errors.invalid-conversation-participants": "A conversation needs 2 to 50 distinct participants, each with a name and a role, and cannot be left empty.",
+  "integration.errors.message-not-found": "This message does not exist in this conversation.",
+  "integration.errors.invalid-message": "A message cannot be empty."
+}

@@ -46,6 +46,10 @@ The **integration calls** (`integrationCalls`, `src/modules/integration`) add `I
 ticker port, started from `server.ts` only, specs call `tick`): every 5 minutes it ends the open calls of
 consumer apps that saw no join for 24 hours (raw, across apps, no viewer); it exposes and logs no content.
 Their relay rooms are `i-<appId>-<callId>`, apart from the member calls' `c-<id>`.
+The **integration conversations** (`integrationMessages`, same module) add `IntegrationMessagesPurge` (same ticker port,
+started from `server.ts` only, specs call `tick`): daily it soft-deletes the conversations idle past an app's
+`messageRetentionDays` and removes for good, with their messages, those deleted over 7 days ago (raw, across apps,
+no viewer); it exposes and logs no content, only counts.
 
 - **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack

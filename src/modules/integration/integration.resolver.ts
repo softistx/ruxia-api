@@ -34,6 +34,10 @@ export const integration: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.integrations.setStatus(id, status);
     },
+    setIntegrationAppMessageRetention: (_, { id, days }, ctx) => {
+      requireAdmin(ctx);
+      return ctx.services.integrations.setMessageRetention(id, days ?? null);
+    },
     createIntegrationKey: async (_, { appId, scopes }, ctx) => {
       requireAdmin(ctx);
       const made = await ctx.services.integrations.createKey(appId, scopes);

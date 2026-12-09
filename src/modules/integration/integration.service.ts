@@ -111,6 +111,7 @@ export class IntegrationService {
         name: name.trim(),
         scopes: normalScopes(scopes),
         status: "active",
+        messageRetentionDays: null,
       });
     } catch (error) {
       if (isDuplicate(error)) throw nameTaken();
@@ -137,6 +138,17 @@ export class IntegrationService {
     await this.apps.raw.updateOne(
       { _id: app._id },
       { $set: { status, updatedAt: this.ports.now() } },
+    );
+    return this.appById(id);
+  }
+
+  // How long the app's conversations are kept after their last message, in
+  // days; null keeps them until the app deletes them.
+  async setMessageRetention(id: string, days: number | null) {
+    const app = await this.appById(id);
+    await this.apps.raw.updateOne(
+      { _id: app._id },
+      { $set: { messageRetentionDays: days, updatedAt: this.ports.now() } },
     );
     return this.appById(id);
   }

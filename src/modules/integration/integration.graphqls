@@ -27,6 +27,8 @@ type IntegrationApp {
   scopes: [IntegrationScope!]!
   "Whether its keys are accepted."
   status: IntegrationStatus!
+  "How many days a conversation is kept after its last message before it is deleted; null keeps it until the app deletes it."
+  messageRetentionDays: Int
   "When it was created."
   createdAt: DateTime!
 }
@@ -112,6 +114,19 @@ extend type Mutation {
     id: ID! @constraint(maxLength: 64)
     "The new status."
     status: IntegrationStatus!
+  ): IntegrationApp!
+
+  """
+  Sets how long the app's conversations are kept after their last message
+  (1 to 3650 days), or keeps them until the app deletes them (null). The
+  daily purge deletes the ones past it. Administrators only. 404
+  `integration.errors.app-not-found`.
+  """
+  setIntegrationAppMessageRetention(
+    "The app's id."
+    id: ID! @constraint(maxLength: 64)
+    "The days to keep a conversation; null keeps it."
+    days: Int @constraint(min: 1, max: 3650)
   ): IntegrationApp!
 
   """
