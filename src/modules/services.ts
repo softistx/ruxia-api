@@ -1,9 +1,14 @@
 import DataLoader from "dataloader";
 import { appMongo } from "../config/db";
 import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
+import { serverWebhookSealer } from "../config/webhooks";
 import { i18n } from "../i18n";
 import { TeamDefaults } from "./admin";
 import { ArtifactsService } from "./artifacts";
+import { IntegrationCallsService } from "./integration/integration.calls.service";
+import { IntegrationMessagesService } from "./integration/integration.messages.service";
+import { IntegrationService } from "./integration/integration.service";
+import { IntegrationWebhookService } from "./integration/integration.webhook.service";
 import { McpServersService } from "./mcp-servers";
 import { MembersService } from "./members";
 import { MemoryService } from "./memory";
@@ -100,6 +105,29 @@ export function services(deps: ServiceDeps) {
   );
   const { voice, speech, sessions } = voiceSide(deps, chat);
   return {
+    integrations: new IntegrationService({
+      mongo: appMongo,
+      limit: deps.throttle.integrations,
+      now: deps.now,
+    }),
+    integrationCalls: new IntegrationCallsService({
+      mongo: appMongo,
+      wavix: deps.wavix,
+      events: deps.webhookEvents,
+      now: deps.now,
+    }),
+    integrationMessages: new IntegrationMessagesService({
+      mongo: appMongo,
+      events: deps.webhookEvents,
+      now: deps.now,
+    }),
+    integrationWebhooks: new IntegrationWebhookService({
+      mongo: appMongo,
+      sealer: serverWebhookSealer,
+      events: deps.webhookEvents,
+      dev: deps.webhookDev,
+      now: deps.now,
+    }),
     calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),
     members,
     teamDefaults,

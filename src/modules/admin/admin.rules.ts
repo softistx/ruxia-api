@@ -26,6 +26,8 @@ const arg = (name: string): AuditTarget => ({ arg: name });
 
 export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   closeCercle: arg("id"),
+  createIntegrationApp: { result: "_id" },
+  createIntegrationKey: arg("appId"),
   createMcpServer: { result: "_id" },
   decideReport: arg("id"),
   deleteMcpServer: arg("id"),
@@ -33,8 +35,14 @@ export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   enableMember: arg("id"),
   inviteMember: { result: "id" },
   reorderFeatured: none,
+  revokeIntegrationKey: arg("id"),
+  rotateIntegrationWebhookSecret: arg("id"),
+  sendIntegrationTestWebhook: arg("appId"),
   revokeInvitation: arg("id"),
   setDefaultBudget: none,
+  setIntegrationAppMessageRetention: arg("id"),
+  setIntegrationAppStatus: arg("id"),
+  setIntegrationAppWebhook: arg("id"),
   setMcpServerEnabled: arg("id"),
   setMemberBudget: arg("memberId"),
   setMemberRole: arg("id"),

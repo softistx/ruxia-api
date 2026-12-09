@@ -1,0 +1,8 @@
+{
+  "integration.errors.call-not-found": "This call does not exist.",
+  "integration.errors.call-ended": "This call is over.",
+  "integration.errors.not-participant": "This person is not a participant of this call.",
+  "integration.errors.invalid-participants": "A call needs 2 to 8 distinct participants, each with a name.",
+  "integration.errors.calls-unavailable": "Calls are not available right now. Try again later.",
+  "integration.errors.invalid-cursor": "This page cursor does not belong to this list."
+}

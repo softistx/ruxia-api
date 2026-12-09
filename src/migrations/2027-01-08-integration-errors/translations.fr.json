@@ -1,0 +1,10 @@
+{
+  "integration.errors.unauthorized": "Cette clé de service n'est pas valide.",
+  "integration.errors.scope-denied": "Cette clé de service n'a pas le droit de faire cela.",
+  "integration.errors.app-not-found": "Cette application d'intégration n'existe pas.",
+  "integration.errors.key-not-found": "Cette clé de service n'existe pas.",
+  "integration.errors.scopes-not-allowed": "Une clé ne peut pas avoir une portée que son application n'a pas.",
+  "integration.errors.invalid-namespace": "Un espace de noms compte de 1 à 64 caractères : lettres, chiffres, point, tiret bas ou tiret.",
+  "integration.errors.name-taken": "Une application d'intégration porte déjà ce nom.",
+  "integration.errors.too-many-requests": "Trop de requêtes : réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
+}

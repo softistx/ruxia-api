@@ -4,6 +4,7 @@ import { codes as attachments } from "../modules/attachments/attachments.errors"
 import { codes as budgets } from "../modules/budgets/budgets.errors";
 import { codes as calls } from "../modules/calls/calls.errors";
 import { codes as conversations } from "../modules/conversations/conversations.errors";
+import { codes as integration } from "../modules/integration/integration.errors";
 import { codes as invitations } from "../modules/invitations/invitations.errors";
 import { codes as mcpServers } from "../modules/mcp-servers/mcp-servers.errors";
 import { codes as members } from "../modules/members/members.errors";
@@ -81,6 +82,7 @@ export const errorCodes = [
   ...social,
   ...voice,
   ...calls,
+  ...integration,
   ...operator,
   ...validation,
 ] as const;

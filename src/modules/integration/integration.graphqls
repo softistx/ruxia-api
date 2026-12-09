@@ -1,0 +1,149 @@
+"What a service key may do."
+enum IntegrationScope {
+  "Start, read and end calls."
+  calls
+  "Read and send messages."
+  messages
+}
+
+"Whether an integration app's keys are accepted."
+enum IntegrationStatus {
+  "Its keys are accepted."
+  active
+  "Every key of it is refused, as an unknown key."
+  disabled
+}
+
+"""
+A consumer app that reaches ruxia with a service key (`Authorization: Bearer
+rx_…`) instead of a member's sign-in. It is no member and no tenant.
+"""
+type IntegrationApp {
+  "The app's id."
+  id: ID!
+  "Its name."
+  name: String!
+  "What its keys may carry at most."
+  scopes: [IntegrationScope!]!
+  "Whether its keys are accepted."
+  status: IntegrationStatus!
+  "How many days a conversation is kept after its last message before it is deleted; null keeps it until the app deletes it."
+  messageRetentionDays: Int
+  "When it was created."
+  createdAt: DateTime!
+}
+
+"A service key of an app, without its secret (shown once, at creation)."
+type IntegrationKey {
+  "The record's id (what `revokeIntegrationKey` takes)."
+  id: ID!
+  "The public part of the key: `rx_<keyId>_<secret>`."
+  keyId: String!
+  "The app it belongs to."
+  appId: ID!
+  "What it may do: a subset of its app's scopes."
+  scopes: [IntegrationScope!]!
+  "When it was last used (marked at most once a minute); null when never."
+  lastUsedAt: DateTime
+  "When it was revoked; null while it works."
+  revokedAt: DateTime
+  "When it was created."
+  createdAt: DateTime!
+}
+
+"A key just made: the only time its full value is shown."
+type IntegrationKeyIssued {
+  "The full key `rx_<keyId>_<secret>`. Kept by the consumer in a secret file (mode 0600); ruxia stores only a hash."
+  key: String!
+  "The key's record."
+  integrationKey: IntegrationKey!
+}
+
+"Who a service key speaks for."
+type IntegrationCaller {
+  "The app's id."
+  appId: ID!
+  "The app's name."
+  appName: String!
+  "The key's public id."
+  keyId: String!
+  "What the key may do."
+  scopes: [IntegrationScope!]!
+  "The namespace asked about, when valid: the app's own partition of records."
+  namespace: String
+}
+
+extend type Query {
+  """
+  Who the service key of the request is, and the namespace it asked about. For
+  integration callers only: a member gets 403 `auth.errors.forbidden`; an
+  unknown, revoked or disabled key is 401 `integration.errors.unauthorized`.
+  A namespace is 1 to 64 characters of `A-Z a-z 0-9 . _ -`
+  (400 `integration.errors.invalid-namespace`).
+  """
+  integrationCaller(
+    "The caller's own partition of its records; optional."
+    namespace: String
+  ): IntegrationCaller!
+
+  "The integration apps. Administrators only."
+  integrationApps: [IntegrationApp!]!
+
+  "The keys of an app, newest first. Administrators only. 404 `integration.errors.app-not-found`."
+  integrationKeys(
+    "The app's id."
+    appId: ID! @constraint(maxLength: 64)
+  ): [IntegrationKey!]!
+}
+
+extend type Mutation {
+  """
+  Creates an integration app. Administrators only. 409
+  `integration.errors.name-taken`.
+  """
+  createIntegrationApp(
+    "Its name, up to 80 characters."
+    name: String! @constraint(minLength: 1, maxLength: 80)
+    "What its keys may carry at most."
+    scopes: [IntegrationScope!]! @constraint(minItems: 1)
+  ): IntegrationApp!
+
+  "Enables or disables an app: a disabled app's keys are refused. Administrators only."
+  setIntegrationAppStatus(
+    "The app's id."
+    id: ID! @constraint(maxLength: 64)
+    "The new status."
+    status: IntegrationStatus!
+  ): IntegrationApp!
+
+  """
+  Sets how long the app's conversations are kept after their last message
+  (1 to 3650 days), or keeps them until the app deletes them (null). The
+  daily purge deletes the ones past it. Administrators only. 404
+  `integration.errors.app-not-found`.
+  """
+  setIntegrationAppMessageRetention(
+    "The app's id."
+    id: ID! @constraint(maxLength: 64)
+    "The days to keep a conversation; null keeps it."
+    days: Int @constraint(min: 1, max: 3650)
+  ): IntegrationApp!
+
+  """
+  Makes a key for an app, holding the given scopes (all the app's when left
+  out). The full key is in the answer once. Administrators only. 400
+  `integration.errors.scopes-not-allowed`.
+  """
+  createIntegrationKey(
+    "The app's id."
+    appId: ID! @constraint(maxLength: 64)
+    "The key's scopes, a subset of the app's; all of them when left out."
+    scopes: [IntegrationScope!]
+  ): IntegrationKeyIssued!
+
+  "Revokes a key at once. Administrators only. 404 `integration.errors.key-not-found`."
+  revokeIntegrationKey(
+    "The key's record id."
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationKey!
+}

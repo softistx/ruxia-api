@@ -2,9 +2,12 @@ import { alxia, defineMiddleware } from "@softistx/alxia";
 import type { ClavixResource } from "@softistx/alxia-clavix";
 import type { GraphQLContext } from "@softistx/alxia-graphql";
 import { StoreFailure } from "@softistx/janus";
+import { GraphQLError } from "graphql";
 import { anonymous, type ResolveViewer, type Viewer } from "../auth/viewer";
 import { env } from "../config/env";
 import { i18n } from "../i18n";
+import { serviceBearer } from "../modules/integration/integration.rules";
+import type { IntegrationViewer } from "../modules/integration/integration.service";
 import type { Services } from "../modules/services";
 import { unavailable } from "../shared/errors";
 import { clientIp } from "./client-ip";
@@ -43,9 +46,40 @@ export function createBase(options: BaseOptions = {}) {
     set.headers.set("x-request-id", requestId);
     return next({ requestId });
   });
+  // `integration` is the app behind a service key (`Authorization: Bearer
+  // rx_…`), or null. A key is recognised here, before and instead of Clavix:
+  // a request that carries one is never read as a Clavix token and has no
+  // viewer, so a service key and a member never combine. An unknown, revoked
+  // or disabled key, or one past its limit, ends the request here.
+  const integrationOf = defineMiddleware(async ({ request, reply }, next) => {
+    const bearer = serviceBearer(request.headers.get("authorization"));
+    if (bearer === null || !options.integrations) {
+      return next({ integration: null as IntegrationViewer | null });
+    }
+    try {
+      return next({ integration: await options.integrations(bearer) });
+    } catch (error) {
+      if (error instanceof StoreFailure) {
+        return reply(503, { errors: [unavailable().toJSON()] });
+      }
+      if (!(error instanceof GraphQLError)) throw error;
+      const http = error.extensions["http"] as { status?: number } | undefined;
+      return reply((http?.status ?? 401) as 401, {
+        errors: [error.toJSON()],
+      });
+    }
+  });
   // With a Clavix resource, the viewer is its verified token's account (and the
   // API accepts no other token); `resolveViewer` is a spec's own.
-  const viewerStep = options.clavix ? options.clavix.viewer : viewerOf;
+  const memberStep = options.clavix ? options.clavix.viewer : viewerOf;
+  // A service key has no viewer: Clavix is not asked about its bearer.
+  const viewerStep = defineMiddleware<{
+    integration: IntegrationViewer | null;
+  }>()(async (ctx, next) =>
+    ctx.integration
+      ? next({ viewer: null as Viewer | null })
+      : memberStep(ctx as never, next as never),
+  );
   return alxia({
     // ctx.ip: the client's address. With the proxy secret configured, a request
     // that carries it is believed about X-Forwarded-For; any other is keyed by
@@ -55,6 +89,7 @@ export function createBase(options: BaseOptions = {}) {
     .decorate({ env })
     .use(i18n)
     .use(requestIdOf)
+    .use(integrationOf)
     .use(viewerStep);
 }
 
@@ -67,6 +102,10 @@ export interface BaseOptions {
   // The Clavix resource that reads the viewer of every route
   // (src/config/clavix.ts); takes the place of `resolveViewer`.
   clavix?: ClavixResource<Viewer>;
+  // Resolves a service key's bearer (`rx_…`) to its app: 401
+  // `integration.errors.unauthorized` when it is not valid. Without it a
+  // service key is read as any other bearer (and refused).
+  integrations?: (bearer: string) => Promise<IntegrationViewer>;
 }
 
 export type Base = ReturnType<typeof createBase>;

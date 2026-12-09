@@ -53,6 +53,15 @@ the two files are mounted secrets, mode 0600, owned by the app's uid), and `WAVI
 `WAVIX_BRAIN` (defaults `main`, `ruxia`, `main`). Any of the four unset: `voice.errors.unavailable`.
 `WAVIX_AGENT_SECRET_FILE` is also the bearer the agent presents to `POST /voice/brain` (its brain endpoint).
 
+## Integration API for consumer apps
+
+Other in-house apps reach ruxia with a service key (`Authorization: Bearer rx_…`) for calls on
+the media relay, text conversations and signed webhooks, kept apart under their own
+namespaces. An operator makes an app and its keys with `bun run integration:create-app`,
+`integration:create-key` and `integration:revoke-key`. The contract (authentication,
+every operation with examples, webhooks and how to verify them, errors, limits and what is
+kept) is [docs/integration.md](docs/integration.md).
+
 ## Checks
 
 `bun run verify` runs generation, the schema check, Biome, `bun check` and the tests.

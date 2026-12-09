@@ -84,12 +84,19 @@ type SamplerSetting {
 
 "The generation settings of an Ollama model (the companion profile unless set)."
 type ModelSamplers {
+  "Randomness of the replies: low is steady, high is varied."
   temperature: SamplerSetting!
+  "Nucleus sampling: only the most likely words whose probabilities add up to this share are considered."
   topP: SamplerSetting!
+  "The least likely word kept, as a share of the most likely word."
   minP: SamplerSetting!
+  "How strongly a word already used recently is discouraged."
   repeatPenalty: SamplerSetting!
+  "How many recent words the repeat penalty looks back over."
   repeatLastN: SamplerSetting!
+  "A flat penalty on every word that has already appeared."
   presencePenalty: SamplerSetting!
+  "A penalty that grows with the number of times a word has appeared."
   frequencyPenalty: SamplerSetting!
 }
 
@@ -98,12 +105,19 @@ The settings to change: a number sets the field, `null` resets it to the
 default, an omitted field is left as it is.
 """
 input ModelSamplersInput {
+  "Randomness of the replies: low is steady, high is varied."
   temperature: Float
+  "Nucleus sampling: only the most likely words whose probabilities add up to this share are considered."
   topP: Float
+  "The least likely word kept, as a share of the most likely word."
   minP: Float
+  "How strongly a word already used recently is discouraged."
   repeatPenalty: Float
+  "How many recent words the repeat penalty looks back over."
   repeatLastN: Float
+  "A flat penalty on every word that has already appeared."
   presencePenalty: Float
+  "A penalty that grows with the number of times a word has appeared."
   frequencyPenalty: Float
   "A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is."
   promptNote: String

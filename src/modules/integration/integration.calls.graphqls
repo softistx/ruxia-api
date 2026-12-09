@@ -1,0 +1,203 @@
+"What a participant does in a call of the consumer app."
+enum IntegrationCallRole {
+  "Starts or runs the call (an appointment's host)."
+  HOST
+  "Takes part."
+  GUEST
+}
+
+"Where an integration call stands."
+enum IntegrationCallState {
+  "It can be joined."
+  OPEN
+  "It is over: later joins are refused."
+  ENDED
+}
+
+"Why an integration call is over."
+enum IntegrationCallEndReason {
+  "The consumer app ended it (`endIntegrationCall`)."
+  REQUESTED
+  "Nobody joined for 24 hours."
+  EXPIRED
+}
+
+"One person of a call, as the consumer app named them. Metadata only."
+type IntegrationCallParticipant {
+  "The issuer of their identity, as the consumer gave it."
+  iss: String!
+  "Their subject, as the consumer gave it."
+  sub: String!
+  "The name the consumer gave them."
+  displayName: String!
+  "Their role in the call."
+  role: IntegrationCallRole!
+  "When a token was first minted for them; null before any."
+  firstJoinAt: DateTime
+  "When a token was last minted for them; null before any."
+  lastJoinAt: DateTime
+}
+
+"""
+A call between users of a consumer app, on ruxia's media relay. The consumer
+keeps its own screens: it gets a URL and a token per participant. Only
+metadata is kept: no recording, no media.
+"""
+type IntegrationCall {
+  "The call's id."
+  id: ID!
+  "The consumer's own partition of its records."
+  namespace: String!
+  "The consumer's own reference (an appointment id, for example)."
+  ref: String!
+  "Audio or video."
+  kind: CallKind!
+  "Whether it can still be joined."
+  state: IntegrationCallState!
+  "Why it is over; null while it is OPEN."
+  endReason: IntegrationCallEndReason
+  "The people of the call."
+  participants: [IntegrationCallParticipant!]!
+  "When it was made."
+  createdAt: DateTime!
+  "When the first token was minted, for anyone; null before any."
+  firstJoinAt: DateTime
+  "When it ended; null while it is OPEN."
+  endedAt: DateTime
+  """
+  How long it lasted, in whole seconds, from the first join to the end; null
+  when nobody joined or it is still open.
+  """
+  durationSeconds: Int
+}
+
+"One call of a list."
+type IntegrationCallEdge {
+  "The call."
+  node: IntegrationCall!
+}
+
+"A page of integration calls."
+type IntegrationCallConnection {
+  "The calls of the page."
+  edges: [IntegrationCallEdge!]!
+  "Where the page stands."
+  pageInfo: PageInfo!
+  "How many calls match in all."
+  totalCount: Int!
+}
+
+"""
+What a participant dials the relay with: the address without a token, one
+short-lived token per transport (60 seconds, single use), who they are in the
+room (publish your own broadcast `user`) and who to subscribe to.
+"""
+type IntegrationCallJoin {
+  "The relay address to dial, without a token."
+  url: String!
+  "The relay room, `i-<app id>-<call id>`."
+  room: String!
+  "The participant's id in the room: the broadcast they publish."
+  user: String!
+  "The other participants' ids in the room: the broadcasts to subscribe to."
+  peerUsers: [String!]!
+  "One short-lived token per transport."
+  token: CallToken!
+  "When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect."
+  expiresAt: DateTime!
+}
+
+"One person of a call to make."
+input IntegrationCallParticipantInput {
+  "The issuer of their identity."
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  "Their subject."
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+  "The name to show for them, up to 80 characters."
+  displayName: String! @constraint(minLength: 1, maxLength: 80)
+  "Their role."
+  role: IntegrationCallRole!
+}
+
+"A call to make."
+input CreateIntegrationCallInput {
+  "The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`)."
+  namespace: String!
+  "The consumer's own reference, unique per app and namespace."
+  ref: String! @constraint(minLength: 1, maxLength: 200)
+  "Audio or video."
+  kind: CallKind!
+  "2 to 8 distinct people."
+  participants: [IntegrationCallParticipantInput!]!
+    @constraint(minItems: 2, maxItems: 8)
+}
+
+"A participant to hand tokens to."
+input JoinIntegrationCallInput {
+  "The call's id."
+  callId: ID! @constraint(maxLength: 64)
+  "The participant's issuer, as given at creation."
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  "The participant's subject, as given at creation."
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+extend type Query {
+  """
+  One of the app's calls, metadata only. Integration callers with the `calls`
+  scope. 404 `integration.errors.call-not-found`.
+  """
+  integrationCall(
+    "The call's id."
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+
+  """
+  The app's calls of a namespace, newest first, optionally of one reference.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-namespace`, `integration.errors.invalid-cursor`.
+  """
+  integrationCalls(
+    "The consumer's own partition."
+    namespace: String!
+    "Only the calls made under this reference."
+    ref: String @constraint(maxLength: 200)
+    "How many calls (1 to 100, 20 by default)."
+    first: Int = 20 @constraint(min: 1, max: 100)
+    "The cursor of the end of the previous page."
+    after: String @constraint(maxLength: 500)
+  ): IntegrationCallConnection!
+}
+
+extend type Mutation {
+  """
+  Makes a call, or answers the one already made under the same `ref` (idempotent).
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  """
+  createIntegrationCall(
+    "The call to make."
+    input: CreateIntegrationCallInput!
+  ): IntegrationCall!
+
+  """
+  Mints the tokens of one listed participant to join the call. Integration
+  callers with the `calls` scope. 403 `integration.errors.not-participant`, 404
+  `integration.errors.call-not-found`, 410 `integration.errors.call-ended`, 503
+  `integration.errors.calls-unavailable`.
+  """
+  joinIntegrationCall(
+    "Who joins which call."
+    input: JoinIntegrationCallInput!
+  ): IntegrationCallJoin!
+
+  """
+  Ends a call: later joins are refused. An ended call is answered as it is.
+  Integration callers with the `calls` scope. 404
+  `integration.errors.call-not-found`.
+  """
+  endIntegrationCall(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+}

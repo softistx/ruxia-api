@@ -813,6 +813,32 @@ input ConversationFilter {
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
+"""A call to make."""
+input CreateIntegrationCallInput {
+  """Audio or video."""
+  kind: CallKind!
+  """
+  The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`).
+  """
+  namespace: String!
+  """2 to 8 distinct people."""
+  participants: [IntegrationCallParticipantInput!]! @constraint(minItems: 2, maxItems: 8)
+  """The consumer's own reference, unique per app and namespace."""
+  ref: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""A conversation to make."""
+input CreateIntegrationConversationInput {
+  """
+  The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`).
+  """
+  namespace: String!
+  """2 to 50 distinct people."""
+  participants: [IntegrationConversationParticipantInput!]! @constraint(minItems: 2, maxItems: 50)
+  """The consumer's own reference, unique per app and namespace."""
+  ref: String! @constraint(minLength: 1, maxLength: 200)
+}
+
 """A server to register."""
 input CreateMcpServerInput {
   """
@@ -1442,6 +1468,407 @@ input ImprovePersonaDraftInput {
 }
 
 """
+A consumer app that reaches ruxia with a service key (`Authorization: Bearer
+rx_…`) instead of a member's sign-in. It is no member and no tenant.
+"""
+type IntegrationApp {
+  """When it was created."""
+  createdAt: DateTime!
+  """The app's id."""
+  id: ID!
+  """
+  How many days a conversation is kept after its last message before it is deleted; null keeps it until the app deletes it.
+  """
+  messageRetentionDays: Int
+  """Its name."""
+  name: String!
+  """What its keys may carry at most."""
+  scopes: [IntegrationScope!]!
+  """Whether its keys are accepted."""
+  status: IntegrationStatus!
+  """
+  Whether events are being sent: an address is set and the consumer did not answer 410.
+  """
+  webhookActive: Boolean!
+  """
+  When the consumer answered 410 Gone and the webhook was turned off; null otherwise.
+  """
+  webhookDisabledAt: DateTime
+  """
+  Where the app is told of its events; null when it has no webhook. The signing secret is never readable.
+  """
+  webhookUrl: String
+}
+
+"""
+A call between users of a consumer app, on ruxia's media relay. The consumer
+keeps its own screens: it gets a URL and a token per participant. Only
+metadata is kept: no recording, no media.
+"""
+type IntegrationCall {
+  """When it was made."""
+  createdAt: DateTime!
+  """
+  How long it lasted, in whole seconds, from the first join to the end; null
+  when nobody joined or it is still open.
+  """
+  durationSeconds: Int
+  """Why it is over; null while it is OPEN."""
+  endReason: IntegrationCallEndReason
+  """When it ended; null while it is OPEN."""
+  endedAt: DateTime
+  """When the first token was minted, for anyone; null before any."""
+  firstJoinAt: DateTime
+  """The call's id."""
+  id: ID!
+  """Audio or video."""
+  kind: CallKind!
+  """The consumer's own partition of its records."""
+  namespace: String!
+  """The people of the call."""
+  participants: [IntegrationCallParticipant!]!
+  """The consumer's own reference (an appointment id, for example)."""
+  ref: String!
+  """Whether it can still be joined."""
+  state: IntegrationCallState!
+}
+
+"""A page of integration calls."""
+type IntegrationCallConnection {
+  """The calls of the page."""
+  edges: [IntegrationCallEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many calls match in all."""
+  totalCount: Int!
+}
+
+"""One call of a list."""
+type IntegrationCallEdge {
+  """The call."""
+  node: IntegrationCall!
+}
+
+"""Why an integration call is over."""
+enum IntegrationCallEndReason {
+  """Nobody joined for 24 hours."""
+  EXPIRED
+  """The consumer app ended it (`endIntegrationCall`)."""
+  REQUESTED
+}
+
+"""
+What a participant dials the relay with: the address without a token, one
+short-lived token per transport (60 seconds, single use), who they are in the
+room (publish your own broadcast `user`) and who to subscribe to.
+"""
+type IntegrationCallJoin {
+  """
+  When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect.
+  """
+  expiresAt: DateTime!
+  """
+  The other participants' ids in the room: the broadcasts to subscribe to.
+  """
+  peerUsers: [String!]!
+  """The relay room, `i-<app id>-<call id>`."""
+  room: String!
+  """One short-lived token per transport."""
+  token: CallToken!
+  """The relay address to dial, without a token."""
+  url: String!
+  """The participant's id in the room: the broadcast they publish."""
+  user: String!
+}
+
+"""One person of a call, as the consumer app named them. Metadata only."""
+type IntegrationCallParticipant {
+  """The name the consumer gave them."""
+  displayName: String!
+  """When a token was first minted for them; null before any."""
+  firstJoinAt: DateTime
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """When a token was last minted for them; null before any."""
+  lastJoinAt: DateTime
+  """Their role in the call."""
+  role: IntegrationCallRole!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+}
+
+"""One person of a call to make."""
+input IntegrationCallParticipantInput {
+  """The name to show for them, up to 80 characters."""
+  displayName: String! @constraint(minLength: 1, maxLength: 80)
+  """The issuer of their identity."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """Their role."""
+  role: IntegrationCallRole!
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""What a participant does in a call of the consumer app."""
+enum IntegrationCallRole {
+  """Takes part."""
+  GUEST
+  """Starts or runs the call (an appointment's host)."""
+  HOST
+}
+
+"""Where an integration call stands."""
+enum IntegrationCallState {
+  """It is over: later joins are refused."""
+  ENDED
+  """It can be joined."""
+  OPEN
+}
+
+"""Who a service key speaks for."""
+type IntegrationCaller {
+  """The app's id."""
+  appId: ID!
+  """The app's name."""
+  appName: String!
+  """The key's public id."""
+  keyId: String!
+  """
+  The namespace asked about, when valid: the app's own partition of records.
+  """
+  namespace: String
+  """What the key may do."""
+  scopes: [IntegrationScope!]!
+}
+
+"""
+A conversation between users of a consumer app, kept in ruxia while the
+consumer shows it in its own screens. Text only.
+"""
+type IntegrationConversation {
+  """When it was closed; null while it is OPEN."""
+  closedAt: DateTime
+  """When it was made."""
+  createdAt: DateTime!
+  """The conversation's id."""
+  id: ID!
+  """When the last message was posted; null while there is none."""
+  lastMessageAt: DateTime
+  """The consumer's own partition of its records."""
+  namespace: String!
+  """The people of the conversation."""
+  participants: [IntegrationConversationParticipant!]!
+  """The consumer's own reference (an appointment id, for example)."""
+  ref: String!
+  """Whether it takes new messages."""
+  state: IntegrationConversationState!
+}
+
+"""A page of integration conversations."""
+type IntegrationConversationConnection {
+  """The conversations of the page."""
+  edges: [IntegrationConversationEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many conversations match in all."""
+  totalCount: Int!
+}
+
+"""One conversation of a list."""
+type IntegrationConversationEdge {
+  """The conversation."""
+  node: IntegrationConversation!
+}
+
+"""
+One person of a conversation, as the consumer app named them, with what they
+have not read yet.
+"""
+type IntegrationConversationParticipant {
+  """The name the consumer gave them."""
+  displayName: String!
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """When they last marked messages as read; null before any."""
+  lastReadAt: DateTime
+  """The consumer's own word for their part (a patient, a nurse…)."""
+  role: String!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+  """How many messages of the others they have not read yet."""
+  unreadCount: Int!
+}
+
+"""One person of a conversation to make or to add."""
+input IntegrationConversationParticipantInput {
+  """The name to show for them, up to 80 characters."""
+  displayName: String! @constraint(minLength: 1, maxLength: 80)
+  """The issuer of their identity."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """The consumer's own word for their part, up to 40 characters."""
+  role: String! @constraint(minLength: 1, maxLength: 40)
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""Whether a conversation of the consumer app takes new messages."""
+enum IntegrationConversationState {
+  """
+  It refuses new messages and stays readable (`closeIntegrationConversation`).
+  """
+  CLOSED
+  """It takes new messages."""
+  OPEN
+}
+
+"""A service key of an app, without its secret (shown once, at creation)."""
+type IntegrationKey {
+  """The app it belongs to."""
+  appId: ID!
+  """When it was created."""
+  createdAt: DateTime!
+  """The record's id (what `revokeIntegrationKey` takes)."""
+  id: ID!
+  """The public part of the key: `rx_<keyId>_<secret>`."""
+  keyId: String!
+  """When it was last used (marked at most once a minute); null when never."""
+  lastUsedAt: DateTime
+  """When it was revoked; null while it works."""
+  revokedAt: DateTime
+  """What it may do: a subset of its app's scopes."""
+  scopes: [IntegrationScope!]!
+}
+
+"""A key just made: the only time its full value is shown."""
+type IntegrationKeyIssued {
+  """The key's record."""
+  integrationKey: IntegrationKey!
+  """
+  The full key `rx_<keyId>_<secret>`. Kept by the consumer in a secret file (mode 0600); ruxia stores only a hash.
+  """
+  key: String!
+}
+
+"""A message of an integration conversation."""
+type IntegrationMessage {
+  """The sender's own id for this message, which makes a retry idempotent."""
+  clientId: String!
+  """The conversation it belongs to."""
+  conversationId: ID!
+  """When it was posted."""
+  createdAt: DateTime!
+  """The message's id (what `markIntegrationRead` takes as `upTo`)."""
+  id: ID!
+  """Who wrote it."""
+  sender: IntegrationMessageSender!
+  """The text, 1 to 4000 characters, as sent (surrounding blanks trimmed)."""
+  text: String!
+}
+
+"""A page of messages, oldest first."""
+type IntegrationMessageConnection {
+  """The messages of the page."""
+  edges: [IntegrationMessageEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many messages the conversation holds."""
+  totalCount: Int!
+}
+
+"""One message of a thread."""
+type IntegrationMessageEdge {
+  """The message."""
+  node: IntegrationMessage!
+}
+
+"""Who wrote a message, as they were named when they wrote it."""
+type IntegrationMessageSender {
+  """Their name at the time."""
+  displayName: String!
+  """The issuer of their identity."""
+  iss: String!
+  """Their subject."""
+  sub: String!
+}
+
+"""Who a person is, as given when they were added to the conversation."""
+input IntegrationParticipantRefInput {
+  """Their issuer."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""What a service key may do."""
+enum IntegrationScope {
+  """Start, read and end calls."""
+  calls
+  """Read and send messages."""
+  messages
+}
+
+"""Whether an integration app's keys are accepted."""
+enum IntegrationStatus {
+  """Its keys are accepted."""
+  active
+  """Every key of it is refused, as an unknown key."""
+  disabled
+}
+
+"""
+One event sent (or being sent) to an app's webhook. Ids and metadata only.
+"""
+type IntegrationWebhookDelivery {
+  """How many attempts were made."""
+  attempts: Int!
+  """When the event happened."""
+  createdAt: DateTime!
+  """When it was answered with a 2xx."""
+  deliveredAt: DateTime
+  """The event's id, also sent as `X-Ruxia-Delivery`."""
+  eventId: String!
+  """The delivery's id."""
+  id: ID!
+  """When the last attempt was made."""
+  lastAttemptAt: DateTime
+  """The last answer's HTTP status; null before one, or after a timeout."""
+  lastStatus: Int
+  """Where it stands."""
+  status: IntegrationWebhookStatus!
+  """
+  The event's type: `ping`, `message.posted`, `call.joined` or `call.ended`.
+  """
+  type: String!
+}
+
+"""
+The app and its signing secret, shown once: when the webhook is first set, and
+on each rotation. ruxia keeps the secret sealed and never returns it again.
+"""
+type IntegrationWebhookSecret {
+  """The app."""
+  app: IntegrationApp!
+  """
+  The signing secret (`whsec_…`), or null when the webhook already had one (an address change keeps it). Kept by the consumer in a secret file.
+  """
+  secret: String
+}
+
+"""Where a delivery of a webhook stands."""
+enum IntegrationWebhookStatus {
+  """Answered with a 2xx."""
+  delivered
+  """Every attempt was spent without a 2xx."""
+  failed
+  """The consumer answered 410 Gone: the webhook was turned off."""
+  gone
+  """Queued, not tried yet."""
+  pending
+  """Tried and refused or unanswered; waiting for the next attempt."""
+  retrying
+}
+
+"""
 An invitation to join, sent by an administrator or by a member within their quota. There is no public sign-up.
 """
 type Invitation {
@@ -1519,6 +1946,16 @@ scalar JSONObject @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc8259#sect
 A signed JSON Web Token in compact form. Its signature is not verified.
 """
 scalar JWT @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc7519")
+
+"""A participant to hand tokens to."""
+input JoinIntegrationCallInput {
+  """The call's id."""
+  callId: ID! @constraint(maxLength: 64)
+  """The participant's issuer, as given at creation."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """The participant's subject, as given at creation."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
 
 """A KSUID: 27 characters of base62."""
 scalar KSUID @specifiedBy(url: "https://github.com/segmentio/ksuid")
@@ -2139,12 +2576,21 @@ enum ModelProvider {
 The generation settings of an Ollama model (the companion profile unless set).
 """
 type ModelSamplers {
+  """A penalty that grows with the number of times a word has appeared."""
   frequencyPenalty: SamplerSetting!
+  """The least likely word kept, as a share of the most likely word."""
   minP: SamplerSetting!
+  """A flat penalty on every word that has already appeared."""
   presencePenalty: SamplerSetting!
+  """How many recent words the repeat penalty looks back over."""
   repeatLastN: SamplerSetting!
+  """How strongly a word already used recently is discouraged."""
   repeatPenalty: SamplerSetting!
+  """Randomness of the replies: low is steady, high is varied."""
   temperature: SamplerSetting!
+  """
+  Nucleus sampling: only the most likely words whose probabilities add up to this share are considered.
+  """
   topP: SamplerSetting!
 }
 
@@ -2153,16 +2599,25 @@ The settings to change: a number sets the field, `null` resets it to the
 default, an omitted field is left as it is.
 """
 input ModelSamplersInput {
+  """A penalty that grows with the number of times a word has appeared."""
   frequencyPenalty: Float
+  """The least likely word kept, as a share of the most likely word."""
   minP: Float
+  """A flat penalty on every word that has already appeared."""
   presencePenalty: Float
   """
   A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is.
   """
   promptNote: String
+  """How many recent words the repeat penalty looks back over."""
   repeatLastN: Float
+  """How strongly a word already used recently is discouraged."""
   repeatPenalty: Float
+  """Randomness of the replies: low is steady, high is varied."""
   temperature: Float
+  """
+  Nucleus sampling: only the most likely words whose probabilities add up to this share are considered.
+  """
   topP: Float
 }
 
@@ -2284,6 +2739,19 @@ type Mutation {
     respondsToAll: Boolean = false
   ): [GroupPersona!]!
   """
+  Adds people to a conversation; someone already in it is left as they are.
+  Integration callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`, 400
+  `integration.errors.invalid-conversation-participants` (a blank name or role,
+  or more than 50 people).
+  """
+  addIntegrationParticipants(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """The people to add."""
+    participants: [IntegrationConversationParticipantInput!]! @constraint(minItems: 1, maxItems: 50)
+  ): IntegrationConversation!
+  """
   Adds a fact or a moment the member wrote (source USER). 409 `memory.errors.full` past 200
   items for the persona, 422 `memory.errors.minor-content` for a text that pairs sexual content with a minor; `text` is refused when blank or past 500 characters.
   """
@@ -2318,7 +2786,10 @@ type Mutation {
   `calls.errors.not-ringing` (answered, ended or missed already); 503
   `calls.errors.unavailable`.
   """
-  answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  answerCall(
+    """The ringing call to answer."""
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
   """
   Attaches a skill the member may read to one of their own assistants (at most
   10; attaching twice does nothing). 409 `personas.errors.too-many-skills`.
@@ -2343,7 +2814,10 @@ type Mutation {
   still ringing). 409 `calls.errors.not-active` (the callee of a ringing call:
   use `answerCall`); 410 `calls.errors.ended`; 404 for another's call.
   """
-  callToken(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  callToken(
+    """The active call to reconnect to."""
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
   """
   Withdraws a request the member sent and answers its id. 404 `social.errors.not-found`.
   """
@@ -2381,6 +2855,15 @@ type Mutation {
     """The Cercle's id."""
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
+  """
+  Closes a conversation: it refuses new messages and stays readable. A closed
+  one is answered as it is. Integration callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`.
+  """
+  closeIntegrationConversation(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
   """Closes a poll now (its maker, or a group admin)."""
   closePoll(
     """The poll message's id."""
@@ -2461,6 +2944,46 @@ type Mutation {
     """The group's id."""
     id: ID! @constraint(maxLength: 40)
   ): GroupInvite!
+  """
+  Creates an integration app. Administrators only. 409
+  `integration.errors.name-taken`.
+  """
+  createIntegrationApp(
+    """Its name, up to 80 characters."""
+    name: String! @constraint(minLength: 1, maxLength: 80)
+    """What its keys may carry at most."""
+    scopes: [IntegrationScope!]! @constraint(minItems: 1)
+  ): IntegrationApp!
+  """
+  Makes a call, or answers the one already made under the same `ref` (idempotent).
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  """
+  createIntegrationCall(
+    """The call to make."""
+    input: CreateIntegrationCallInput!
+  ): IntegrationCall!
+  """
+  Makes a conversation, or answers the one already made under the same `ref`
+  and not deleted (idempotent). Integration callers with the `messages` scope.
+  400 `integration.errors.invalid-conversation-participants`,
+  `integration.errors.invalid-namespace`.
+  """
+  createIntegrationConversation(
+    """The conversation to make."""
+    input: CreateIntegrationConversationInput!
+  ): IntegrationConversation!
+  """
+  Makes a key for an app, holding the given scopes (all the app's when left
+  out). The full key is in the answer once. Administrators only. 400
+  `integration.errors.scopes-not-allowed`.
+  """
+  createIntegrationKey(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+    """The key's scopes, a subset of the app's; all of them when left out."""
+    scopes: [IntegrationScope!]
+  ): IntegrationKeyIssued!
   """
   Registers a server, disabled unless `enabled`. Administrators only. 409
   `mcp-servers.errors.slug-taken` on `slug` (a deleted server's counts) and
@@ -2559,7 +3082,10 @@ type Mutation {
   Refuses a call that rings for the viewer (DECLINED). 404 for a call the
   viewer did not receive; 409 `calls.errors.not-ringing`.
   """
-  declineCall(callId: ID! @constraint(maxLength: 64)): Call!
+  declineCall(
+    """The ringing call to refuse."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   Removes an upload no message carries yet (its file and its record). 404
   `attachments.errors.not-found`; 409 `attachments.errors.in-use` once a
@@ -2602,6 +3128,16 @@ type Mutation {
     """The message's id."""
     id: ID! @constraint(maxLength: 40)
   ): DirectMessage!
+  """
+  Deletes a conversation with its messages: they vanish for the app at once and
+  are removed for good a week later. Answers the conversation's id. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`.
+  """
+  deleteIntegrationConversation(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+  ): ID!
   """
   Deletes a server (soft) and answers its id. Administrators only. Personas keep
   the id, and the runs ignore it.
@@ -2744,7 +3280,19 @@ type Mutation {
   ending it declines it, ending an active call ends it (ENDED). A call that is
   already over is returned as it is. 404 for a call that is not the viewer's.
   """
-  endCall(callId: ID! @constraint(maxLength: 64)): Call!
+  endCall(
+    """The call to hang up or cancel."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
+  """
+  Ends a call: later joins are refused. An ended call is answered as it is.
+  Integration callers with the `calls` scope. 404
+  `integration.errors.call-not-found`.
+  """
+  endIntegrationCall(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
   """
   Stores the conversation as a file and returns its media key: the branch shown
   for MARKDOWN, the whole tree for JSON. Download it at
@@ -2833,6 +3381,16 @@ type Mutation {
     token: String! @constraint(maxLength: 80)
   ): Group!
   """
+  Mints the tokens of one listed participant to join the call. Integration
+  callers with the `calls` scope. 403 `integration.errors.not-participant`, 404
+  `integration.errors.call-not-found`, 410 `integration.errors.call-ended`, 503
+  `integration.errors.calls-unavailable`.
+  """
+  joinIntegrationCall(
+    """Who joins which call."""
+    input: JoinIntegrationCallInput!
+  ): IntegrationCallJoin!
+  """
   Removes a member (a moderator; the owner removes moderators too). 403 `social.errors.not-moderator`.
   """
   kickCercleMember(
@@ -2876,6 +3434,21 @@ type Mutation {
     """The group's id."""
     id: ID! @constraint(maxLength: 40)
   ): Group!
+  """
+  Marks the messages up to `upTo` as read by a participant (it only moves
+  forward). Integration callers with the `messages` scope. 403
+  `integration.errors.not-conversation-participant`, 404
+  `integration.errors.conversation-not-found`,
+  `integration.errors.message-not-found`.
+  """
+  markIntegrationRead(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """Who read."""
+    participant: IntegrationParticipantRefInput!
+    """The id of the last message they read."""
+    upTo: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
   """
   Reads these notices; with no ids, every unread one. Answers how many changed.
   """
@@ -2975,6 +3548,18 @@ type Mutation {
     """Whether it is pinned."""
     pinned: Boolean!
   ): Message!
+  """
+  Posts a message of a participant. The same `clientId` of the same sender
+  answers the message already posted. Integration callers with the `messages`
+  scope. 403 `integration.errors.not-conversation-participant`, 404
+  `integration.errors.conversation-not-found`, 409
+  `integration.errors.conversation-closed`, 400
+  `integration.errors.invalid-message`.
+  """
+  postIntegrationMessage(
+    """The message to post."""
+    input: PostIntegrationMessageInput!
+  ): IntegrationMessage!
   """
   Toggles the member's reaction: added when absent, taken back when present.
   `emoji` is one emoji (a single character as the keyboard gives it, at most
@@ -3083,6 +3668,20 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 40)
   ): [GroupPersona!]!
+  """
+  Removes one person from a conversation; their messages stay. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`,
+  `integration.errors.participant-not-found`, 400
+  `integration.errors.invalid-conversation-participants` (the last person
+  cannot be removed).
+  """
+  removeIntegrationParticipant(
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """Who to remove."""
+    participant: IntegrationParticipantRefInput!
+  ): IntegrationConversation!
   """
   Removes a picture from the gallery. A role (avatar, cover, chat background)
   that used it is cleared, never kept: set it again from another picture or a
@@ -3259,6 +3858,13 @@ type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
   """
+  Revokes a key at once. Administrators only. 404 `integration.errors.key-not-found`.
+  """
+  revokeIntegrationKey(
+    """The key's record id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationKey!
+  """
   Cancels a pending invitation. Administrators only. 404 `invitations.errors.not-found`, 409 `invitations.errors.not-pending`.
   """
   revokeInvitation(
@@ -3281,6 +3887,15 @@ type Mutation {
     """The tone to rewrite it in."""
     tone: RewriteTone!
   ): String!
+  """
+  Makes a new signing secret; the old one stops working at once. The answer
+  carries it, once. Administrators only. 409
+  `integration.errors.webhook-not-configured`.
+  """
+  rotateIntegrationWebhookSecret(
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationWebhookSecret!
   """
   Creates the real assistant, skill or message template from the draft, then
   removes the draft; answers what was created. A required text left blank is
@@ -3372,6 +3987,15 @@ type Mutation {
     """
     viewOnce: Boolean
   ): DirectMessage!
+  """
+  Sends a `ping` event to the app's webhook and answers its delivery (its
+  outcome comes later: read `integrationWebhookDeliveries`). Administrators
+  only. 409 `integration.errors.webhook-not-configured`.
+  """
+  sendIntegrationTestWebhook(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+  ): IntegrationWebhookDelivery!
   """
   Sends a message and starts the run that answers it. 404
   `conversations.errors.not-found`; 400 `validation.errors.invalid-input` with
@@ -3535,6 +4159,40 @@ type Mutation {
     on: Boolean!
   ): Boolean!
   """
+  Sets how long the app's conversations are kept after their last message
+  (1 to 3650 days), or keeps them until the app deletes them (null). The
+  daily purge deletes the ones past it. Administrators only. 404
+  `integration.errors.app-not-found`.
+  """
+  setIntegrationAppMessageRetention(
+    """The days to keep a conversation; null keeps it."""
+    days: Int @constraint(min: 1, max: 3650)
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationApp!
+  """
+  Enables or disables an app: a disabled app's keys are refused. Administrators only.
+  """
+  setIntegrationAppStatus(
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The new status."""
+    status: IntegrationStatus!
+  ): IntegrationApp!
+  """
+  Sets the address an app is told of its events at (https; http only to a
+  local host outside production), or removes the webhook (null). The first
+  time, the answer carries the signing secret, once; changing the address
+  keeps the secret and clears a 410 shutdown. Administrators only. 400
+  `integration.errors.invalid-webhook-url`, 404 `integration.errors.app-not-found`.
+  """
+  setIntegrationAppWebhook(
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The address, or null to remove the webhook."""
+    url: String @constraint(maxLength: 2000)
+  ): IntegrationWebhookSecret!
+  """
   Turns a server on or off for the personas. Administrators only; no test is required first.
   """
   setMcpServerEnabled(
@@ -3678,6 +4336,7 @@ type Mutation {
   `calls.errors.unavailable` (live media is not configured).
   """
   startCall(
+    """Audio only, or audio and video."""
     kind: CallKind!
     """The friend to call."""
     memberId: ID! @constraint(maxLength: 64)
@@ -4549,6 +5208,20 @@ scalar PositiveFloat
 """An integer from 1 to 2147483647."""
 scalar PositiveInt
 
+"""A message to post."""
+input PostIntegrationMessageInput {
+  """
+  The sender's own id for this message; posting it again returns the same message.
+  """
+  clientId: String! @constraint(minLength: 1, maxLength: 100)
+  """The conversation's id."""
+  conversationId: ID! @constraint(maxLength: 64)
+  """Who writes: a listed participant."""
+  sender: IntegrationParticipantRefInput!
+  """The text, 1 to 4000 characters (not only blanks)."""
+  text: String! @constraint(minLength: 1, maxLength: 4000)
+}
+
 """The member's privacy choices for presence, typing and read receipts."""
 type PresenceSettings {
   """
@@ -4835,7 +5508,10 @@ type Query {
   One of the viewer's calls, as caller or callee. A ringing call that rang its
   30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
   """
-  call(id: ID! @constraint(maxLength: 64)): Call!
+  call(
+    """The call to read."""
+    id: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   The viewer's calls, made and received, newest first. A ringing call that
   rang its 30 seconds reads MISSED. 400 `calls.errors.invalid-cursor` for an
@@ -5030,6 +5706,98 @@ type Query {
     """The pseudo to check."""
     handle: String! @constraint(maxLength: 40)
   ): Boolean!
+  """The integration apps. Administrators only."""
+  integrationApps: [IntegrationApp!]!
+  """
+  One of the app's calls, metadata only. Integration callers with the `calls`
+  scope. 404 `integration.errors.call-not-found`.
+  """
+  integrationCall(
+    """The call's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+  """
+  Who the service key of the request is, and the namespace it asked about. For
+  integration callers only: a member gets 403 `auth.errors.forbidden`; an
+  unknown, revoked or disabled key is 401 `integration.errors.unauthorized`.
+  A namespace is 1 to 64 characters of `A-Z a-z 0-9 . _ -`
+  (400 `integration.errors.invalid-namespace`).
+  """
+  integrationCaller(
+    """The caller's own partition of its records; optional."""
+    namespace: String
+  ): IntegrationCaller!
+  """
+  The app's calls of a namespace, newest first, optionally of one reference.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-namespace`, `integration.errors.invalid-cursor`.
+  """
+  integrationCalls(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many calls (1 to 100, 20 by default)."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    """The consumer's own partition."""
+    namespace: String!
+    """Only the calls made under this reference."""
+    ref: String @constraint(maxLength: 200)
+  ): IntegrationCallConnection!
+  """
+  One of the app's conversations. Integration callers with the `messages`
+  scope. 404 `integration.errors.conversation-not-found`.
+  """
+  integrationConversation(
+    """The conversation's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationConversation!
+  """
+  The app's conversations of a namespace, newest first, optionally of one
+  reference or of one participant. Integration callers with the `messages`
+  scope. 400 `integration.errors.invalid-namespace`,
+  `integration.errors.invalid-cursor`.
+  """
+  integrationConversations(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many conversations (1 to 100, 20 by default)."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    """The consumer's own partition."""
+    namespace: String!
+    """Only the conversations this person takes part in."""
+    participant: IntegrationParticipantRefInput
+    """Only the conversation made under this reference."""
+    ref: String @constraint(maxLength: 200)
+  ): IntegrationConversationConnection!
+  """
+  The keys of an app, newest first. Administrators only. 404 `integration.errors.app-not-found`.
+  """
+  integrationKeys(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+  ): [IntegrationKey!]!
+  """
+  The messages of a conversation in time order, oldest first. Integration
+  callers with the `messages` scope. 404
+  `integration.errors.conversation-not-found`, 400
+  `integration.errors.invalid-cursor`.
+  """
+  integrationMessages(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """The conversation's id."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """How many messages (1 to 100, 50 by default)."""
+    first: Int = 50 @constraint(min: 1, max: 100)
+  ): IntegrationMessageConnection!
+  """
+  The last deliveries of an app's webhook, newest first (the last 100 are kept). Administrators only. 404 `integration.errors.app-not-found`.
+  """
+  integrationWebhookDeliveries(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+    """How many to return, 1 to 100 (100 by default)."""
+    first: Int @constraint(min: 1, max: 100)
+  ): [IntegrationWebhookDelivery!]!
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or
@@ -6039,15 +6807,19 @@ input UpdateProjectInput {
 
 """What a skill update changes: only the fields given."""
 input UpdateSkillInput {
+  """The new one-line summary of when to use the skill."""
   description: String @constraint(minLength: 1, maxLength: 500)
   """Replaces the reference files, at most 5."""
   files: [SkillFileInput!] @constraint(maxItems: 5)
+  """The new instructions the assistant follows when the skill is attached."""
   instructions: String @constraint(minLength: 1, maxLength: 8000)
+  """The new display name of the skill."""
   name: String @constraint(minLength: 1, maxLength: 80)
   """
   The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version.
   """
   version: Int
+  """Who may see the skill; changing it shares or unshares the skill."""
   visibility: SkillVisibility
 }
 
