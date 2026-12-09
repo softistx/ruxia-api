@@ -2576,12 +2576,21 @@ enum ModelProvider {
 The generation settings of an Ollama model (the companion profile unless set).
 """
 type ModelSamplers {
+  """A penalty that grows with the number of times a word has appeared."""
   frequencyPenalty: SamplerSetting!
+  """The least likely word kept, as a share of the most likely word."""
   minP: SamplerSetting!
+  """A flat penalty on every word that has already appeared."""
   presencePenalty: SamplerSetting!
+  """How many recent words the repeat penalty looks back over."""
   repeatLastN: SamplerSetting!
+  """How strongly a word already used recently is discouraged."""
   repeatPenalty: SamplerSetting!
+  """Randomness of the replies: low is steady, high is varied."""
   temperature: SamplerSetting!
+  """
+  Nucleus sampling: only the most likely words whose probabilities add up to this share are considered.
+  """
   topP: SamplerSetting!
 }
 
@@ -2590,16 +2599,25 @@ The settings to change: a number sets the field, `null` resets it to the
 default, an omitted field is left as it is.
 """
 input ModelSamplersInput {
+  """A penalty that grows with the number of times a word has appeared."""
   frequencyPenalty: Float
+  """The least likely word kept, as a share of the most likely word."""
   minP: Float
+  """A flat penalty on every word that has already appeared."""
   presencePenalty: Float
   """
   A note added to the model's prompt (at most 1000 characters); `null` clears it, an omitted field is left as it is.
   """
   promptNote: String
+  """How many recent words the repeat penalty looks back over."""
   repeatLastN: Float
+  """How strongly a word already used recently is discouraged."""
   repeatPenalty: Float
+  """Randomness of the replies: low is steady, high is varied."""
   temperature: Float
+  """
+  Nucleus sampling: only the most likely words whose probabilities add up to this share are considered.
+  """
   topP: Float
 }
 
@@ -2768,7 +2786,10 @@ type Mutation {
   `calls.errors.not-ringing` (answered, ended or missed already); 503
   `calls.errors.unavailable`.
   """
-  answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  answerCall(
+    """The ringing call to answer."""
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
   """
   Attaches a skill the member may read to one of their own assistants (at most
   10; attaching twice does nothing). 409 `personas.errors.too-many-skills`.
@@ -2793,7 +2814,10 @@ type Mutation {
   still ringing). 409 `calls.errors.not-active` (the callee of a ringing call:
   use `answerCall`); 410 `calls.errors.ended`; 404 for another's call.
   """
-  callToken(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  callToken(
+    """The active call to reconnect to."""
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
   """
   Withdraws a request the member sent and answers its id. 404 `social.errors.not-found`.
   """
@@ -3058,7 +3082,10 @@ type Mutation {
   Refuses a call that rings for the viewer (DECLINED). 404 for a call the
   viewer did not receive; 409 `calls.errors.not-ringing`.
   """
-  declineCall(callId: ID! @constraint(maxLength: 64)): Call!
+  declineCall(
+    """The ringing call to refuse."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   Removes an upload no message carries yet (its file and its record). 404
   `attachments.errors.not-found`; 409 `attachments.errors.in-use` once a
@@ -3253,7 +3280,10 @@ type Mutation {
   ending it declines it, ending an active call ends it (ENDED). A call that is
   already over is returned as it is. 404 for a call that is not the viewer's.
   """
-  endCall(callId: ID! @constraint(maxLength: 64)): Call!
+  endCall(
+    """The call to hang up or cancel."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   Ends a call: later joins are refused. An ended call is answered as it is.
   Integration callers with the `calls` scope. 404
@@ -4306,6 +4336,7 @@ type Mutation {
   `calls.errors.unavailable` (live media is not configured).
   """
   startCall(
+    """Audio only, or audio and video."""
     kind: CallKind!
     """The friend to call."""
     memberId: ID! @constraint(maxLength: 64)
@@ -5477,7 +5508,10 @@ type Query {
   One of the viewer's calls, as caller or callee. A ringing call that rang its
   30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
   """
-  call(id: ID! @constraint(maxLength: 64)): Call!
+  call(
+    """The call to read."""
+    id: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   The viewer's calls, made and received, newest first. A ringing call that
   rang its 30 seconds reads MISSED. 400 `calls.errors.invalid-cursor` for an
@@ -6773,15 +6807,19 @@ input UpdateProjectInput {
 
 """What a skill update changes: only the fields given."""
 input UpdateSkillInput {
+  """The new one-line summary of when to use the skill."""
   description: String @constraint(minLength: 1, maxLength: 500)
   """Replaces the reference files, at most 5."""
   files: [SkillFileInput!] @constraint(maxItems: 5)
+  """The new instructions the assistant follows when the skill is attached."""
   instructions: String @constraint(minLength: 1, maxLength: 8000)
+  """The new display name of the skill."""
   name: String @constraint(minLength: 1, maxLength: 80)
   """
   The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version.
   """
   version: Int
+  """Who may see the skill; changing it shares or unshares the skill."""
   visibility: SkillVisibility
 }
 

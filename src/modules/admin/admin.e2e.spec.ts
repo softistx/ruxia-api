@@ -329,6 +329,26 @@ const MEMBER_MUTATIONS = [
   "closePoll",
   "scheduleMessage",
   "cancelScheduledMessage",
+  // Calls, skills, message templates and studio drafts: a member's own.
+  "answerCall",
+  "attachSkill",
+  "callToken",
+  "createMessageTemplate",
+  "createSkill",
+  "createStudioDraft",
+  "declineCall",
+  "deleteMessageTemplate",
+  "deleteSkill",
+  "deleteStudioDraft",
+  "detachSkill",
+  "endCall",
+  "regenerateStudioDraft",
+  "renderMessageTemplate",
+  "saveStudioDraft",
+  "startCall",
+  "updateMessageTemplate",
+  "updateSkill",
+  "updateStudioDraft",
 ];
 
 // The mutations of an integration caller (a service key): its own, never an
