@@ -38,7 +38,9 @@ misses the calls that rang their 30 seconds across members (raw, no viewer), tel
 parties on the live stream and gives the callee a `call-missed` notice; it exposes no content.
 `CallsPurge.ofMember` deletes a member's calls on account deletion (no flow calls it yet).
 Calls raise two notices through the `NoticePort` (the way the social module does):
-`call-incoming` (sensitive, push; `/calls?incoming=<callId>`) and `call-missed` (`/calls`);
+`call-incoming` (sensitive, push; `/calls?incoming=<callId>`) and `call-missed` (`/calls`).
+The `call-incoming` notice is withdrawn (`NoticePort.withdraw`, deleted from the centre) as soon as
+the call stops ringing (answered, declined, cancelled or missed), so a missed call leaves one notice;
 `startCall` is counted by `Throttle.callStarts` (10 a minute, fails open).
 
 - **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`

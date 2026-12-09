@@ -6,6 +6,7 @@ import type { NoticeType } from "./notifications.catalogue";
 import type {
   NoticeEvent,
   NoticePort,
+  NoticeWithdrawal,
   NotificationsPorts,
 } from "./notifications.integrity";
 import { recipientOf } from "./notifications.utils";
@@ -39,6 +40,24 @@ export class NoticePublisher implements NoticePort {
       });
     } catch (error) {
       this.ports.log(`notice ${event.type} not sent: ${(error as Error).name}`);
+    }
+  }
+
+  // Deletes the notice from the member's centre (the store of
+  // @softistx/notify-mongo has no delete of its own). A push already shown
+  // stays on the device.
+  async withdraw(notice: NoticeWithdrawal): Promise<void> {
+    try {
+      await this.deps.db.collection("notifyNotices").deleteMany({
+        iss: this.ports.iss,
+        sub: notice.to,
+        type: notice.type,
+        ref: notice.callId,
+      });
+    } catch (error) {
+      this.ports.log(
+        `notice ${notice.type} not withdrawn: ${(error as Error).name}`,
+      );
     }
   }
 

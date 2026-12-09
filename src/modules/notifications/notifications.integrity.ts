@@ -34,8 +34,19 @@ export type NoticeEvent =
       kind: "AUDIO" | "VIDEO";
     };
 
+// A notice that no longer holds once what it announced is over: a call's
+// incoming notice when the call stops ringing (answered, declined, cancelled
+// or missed), so that a missed call leaves one notice, not two.
+export type NoticeWithdrawal = {
+  type: "call-incoming";
+  to: string;
+  callId: string;
+};
+
 export interface NoticePort {
   publish: (event: NoticeEvent) => Promise<void>;
+  // Removes the notice from the member's centre. It never throws either.
+  withdraw: (notice: NoticeWithdrawal) => Promise<void>;
 }
 
 // What the notices take of the others, passed explicitly (never defaulted).

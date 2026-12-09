@@ -33,6 +33,19 @@ export function noticeMissed(
   });
 }
 
+// Withdraws the callee's `call-incoming` notice of a call that stopped ringing:
+// the call sheet or the missed notice says the rest. It never throws.
+export function withdrawIncoming(
+  ports: Pick<CallEventPorts, "notices">,
+  call: CallDocument,
+) {
+  return ports.notices.withdraw({
+    type: "call-incoming",
+    to: call.calleeId,
+    callId: String(call._id),
+  });
+}
+
 // Tells both parties how a call moved: ids and the change, never more. The
 // state is already written, so a failed publish is dropped (the next read
 // shows the call as it is).
@@ -81,6 +94,7 @@ export async function markMissed(ports: CallEventPorts, call: CallDocument) {
   });
   if (!missed) return (await ports.mongo.db.calls.findById(call._id)) ?? call;
   await publishCall(ports, missed, "missed", null);
+  await withdrawIncoming(ports, missed);
   await noticeMissed(ports, missed);
   return missed;
 }

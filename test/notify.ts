@@ -57,5 +57,6 @@ export function recordedNotices(): NoticePort & { events: NoticeEvent[] } {
     publish: async (event) => {
       events.push(event);
     },
+    withdraw: async () => {},
   };
 }

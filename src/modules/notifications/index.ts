@@ -6,6 +6,7 @@ export {
 export type {
   NoticeEvent,
   NoticePort,
+  NoticeWithdrawal,
   NotificationsPorts,
 } from "./notifications.integrity";
 export { NoticePublisher } from "./notifications.publisher";
