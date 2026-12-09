@@ -5,6 +5,10 @@ import {
 } from "@softistx/notify/redis";
 import { defineQueue } from "@softistx/redis";
 import { z } from "zod";
+import {
+  WEBHOOK_ATTEMPTS,
+  WEBHOOK_BACKOFF,
+} from "../modules/integration/integration.webhook.rules";
 
 // The background queues, as @softistx/redis describes them: `defineRedis`
 // wires every export of this file as `redis.queues.<export name>`
@@ -31,3 +35,18 @@ export const indexing = defineQueue({
 export const notifyDeliver = notifyDeliverQueue;
 export const notifyPush = notifyPushQueue;
 export const notifyMail = notifyMailQueue;
+
+// The signed webhooks to the consumer apps (src/modules/integration): one job
+// per delivery, an id only (the body and the address are read when it runs,
+// the secret never travels in a job). Six attempts, waiting 10 s and doubling;
+// a run is cut after 10 s.
+export const integrationWebhooks = defineQueue({
+  name: "integration-webhooks",
+  schema: z.object({ deliveryId: z.string().min(1).max(64) }),
+  attempts: WEBHOOK_ATTEMPTS,
+  backoff: WEBHOOK_BACKOFF,
+  lease: "30s",
+  timeout: "10s",
+  keepCompleted: { age: "10m", count: 100 },
+  keepFailed: "7d",
+});

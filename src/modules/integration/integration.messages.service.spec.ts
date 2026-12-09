@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { noWebhookEvents } from "~/webhooks";
 import { appMongo } from "../../config/db";
 import { participantKey } from "./integration.calls.rules";
 import { IntegrationMessagesService } from "./integration.messages.service";
@@ -33,7 +34,11 @@ const input = (reference = "appointment-1", namespace = "clinic") => ({
   ref: reference,
   participants: [person("doc"), person("pat", "patient"), person("nurse")],
 });
-const service = new IntegrationMessagesService({ mongo: appMongo, now });
+const service = new IntegrationMessagesService({
+  mongo: appMongo,
+  events: noWebhookEvents,
+  now,
+});
 
 const clean = async () => {
   const filter = { appId: { $in: [appA.appId, appB.appId] } };

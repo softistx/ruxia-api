@@ -42,6 +42,7 @@ import {
 } from "./config/voice-brain";
 import { serverWavix } from "./config/wavix";
 import { serverWebSearch } from "./config/web-search";
+import { serverWebhookDev, serverWebhookQueue } from "./config/webhooks";
 import { type Base, type BaseOptions, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
 import { graphqlPlugins } from "./http/graphql-plugins";
@@ -58,6 +59,10 @@ import {
   type WebSearchTools,
 } from "./modules/conversations";
 import { IntegrationService } from "./modules/integration/integration.service";
+import {
+  WebhookPublisher,
+  type WebhookQueue,
+} from "./modules/integration/integration.webhook.publisher";
 import { createProvisioner } from "./modules/invitations/invitations.provision";
 import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
@@ -151,6 +156,9 @@ export type AppOptions = BaseOptions &
     embedder?: ProjectEmbedder;
     vectors?: VectorIndex;
     indexQueue?: IndexQueue;
+    // Where the signed webhooks to the consumer apps wait for delivery: the
+    // `integrationWebhooks` queue by default.
+    webhookQueue?: WebhookQueue;
     // The MCP servers' connector: `serverMcp` by default.
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
@@ -197,6 +205,12 @@ export function createApp(options: AppOptions = {}) {
   const embedder = options.embedder ?? serverEmbedder;
   const vectors = options.vectors ?? serverVectors;
   const indexQueue = options.indexQueue ?? serverIndexQueue;
+  const webhookEvents = new WebhookPublisher({
+    mongo: appMongo,
+    queue: options.webhookQueue ?? serverWebhookQueue,
+    now: options.now ?? (() => new Date()),
+    log: (message) => console.warn(message),
+  });
   const mcp = options.mcp ?? serverMcp;
   const voice = options.voice ?? serverVoice;
   const wavix = options.wavix ?? serverWavix;
@@ -226,6 +240,8 @@ export function createApp(options: AppOptions = {}) {
     mcp,
     voice,
     wavix,
+    webhookEvents,
+    webhookDev: serverWebhookDev,
     clavixUsers,
     clavixProfiles,
     directEvents,

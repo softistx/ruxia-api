@@ -20,6 +20,7 @@ import {
   type ModelAdapters,
   type WebSearchTools,
 } from "../src/modules/conversations";
+import type { WebhookQueue } from "../src/modules/integration/integration.webhook.publisher";
 import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";
 import { noStatuses, type StatusStore } from "../src/modules/models";
@@ -37,6 +38,7 @@ import { memoryBucket } from "./media";
 import { setProfile, specProfiles } from "./profiles";
 import { projectPorts } from "./projects";
 import { noWebSearch } from "./web-search";
+import { recordingQueue } from "./webhooks";
 
 export const uiOrigin = "https://ui.ruxia.test";
 
@@ -70,6 +72,7 @@ export function authApp(
     mcp = noMcpConnector,
     voice = noVoice,
     wavix = noWavix,
+    webhookQueue = recordingQueue().queue,
     clavixUsers = noClavixUsers,
     brainCredential,
     superAdmins = () => true,
@@ -100,6 +103,9 @@ export function authApp(
     voice?: VoicePorts;
     // The live voice agent: unconfigured by default (no network).
     wavix?: WavixPorts;
+    // Where the webhooks to the consumer apps are queued: a recording queue
+    // by default (nothing is delivered).
+    webhookQueue?: WebhookQueue;
     clavixUsers?: ClavixUsers;
     // The voice agent's brain: no credential by default (the route is 503),
     // and any voice session.
@@ -142,6 +148,7 @@ export function authApp(
     mcp,
     voice,
     wavix,
+    webhookQueue,
     clavixUsers,
     clavixProfiles: specProfiles,
     ...(brainCredential && { brainCredential }),

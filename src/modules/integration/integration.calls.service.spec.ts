@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { noWebhookEvents } from "~/webhooks";
 import { appMongo } from "../../config/db";
 import {
   noWavix,
@@ -61,7 +62,12 @@ function kit(options: { down?: boolean } = {}) {
   };
   return {
     minted,
-    service: new IntegrationCallsService({ mongo: appMongo, wavix, now }),
+    service: new IntegrationCallsService({
+      mongo: appMongo,
+      wavix,
+      events: noWebhookEvents,
+      now,
+    }),
   };
 }
 
@@ -261,6 +267,7 @@ describe("joining a call", () => {
     const service = new IntegrationCallsService({
       mongo: appMongo,
       wavix: noWavix,
+      events: noWebhookEvents,
       now,
     });
     const call = await service.create(appA, input());
@@ -314,6 +321,7 @@ describe("expiry", () => {
     const b = String((await service.create(appB, input("b")))._id);
     const sweep = new IntegrationCallsSweep({
       mongo: appMongo,
+      events: noWebhookEvents,
       now,
       ticker: () => () => {},
       intervalMs: 1,

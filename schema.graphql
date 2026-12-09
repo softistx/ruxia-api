@@ -1486,6 +1486,18 @@ type IntegrationApp {
   scopes: [IntegrationScope!]!
   """Whether its keys are accepted."""
   status: IntegrationStatus!
+  """
+  Whether events are being sent: an address is set and the consumer did not answer 410.
+  """
+  webhookActive: Boolean!
+  """
+  When the consumer answered 410 Gone and the webhook was turned off; null otherwise.
+  """
+  webhookDisabledAt: DateTime
+  """
+  Where the app is told of its events; null when it has no webhook. The signing secret is never readable.
+  """
+  webhookUrl: String
 }
 
 """
@@ -1801,6 +1813,59 @@ enum IntegrationStatus {
   active
   """Every key of it is refused, as an unknown key."""
   disabled
+}
+
+"""
+One event sent (or being sent) to an app's webhook. Ids and metadata only.
+"""
+type IntegrationWebhookDelivery {
+  """How many attempts were made."""
+  attempts: Int!
+  """When the event happened."""
+  createdAt: DateTime!
+  """When it was answered with a 2xx."""
+  deliveredAt: DateTime
+  """The event's id, also sent as `X-Ruxia-Delivery`."""
+  eventId: String!
+  """The delivery's id."""
+  id: ID!
+  """When the last attempt was made."""
+  lastAttemptAt: DateTime
+  """The last answer's HTTP status; null before one, or after a timeout."""
+  lastStatus: Int
+  """Where it stands."""
+  status: IntegrationWebhookStatus!
+  """
+  The event's type: `ping`, `message.posted`, `call.joined` or `call.ended`.
+  """
+  type: String!
+}
+
+"""
+The app and its signing secret, shown once: when the webhook is first set, and
+on each rotation. ruxia keeps the secret sealed and never returns it again.
+"""
+type IntegrationWebhookSecret {
+  """The app."""
+  app: IntegrationApp!
+  """
+  The signing secret (`whsec_…`), or null when the webhook already had one (an address change keeps it). Kept by the consumer in a secret file.
+  """
+  secret: String
+}
+
+"""Where a delivery of a webhook stands."""
+enum IntegrationWebhookStatus {
+  """Answered with a 2xx."""
+  delivered
+  """Every attempt was spent without a 2xx."""
+  failed
+  """The consumer answered 410 Gone: the webhook was turned off."""
+  gone
+  """Queued, not tried yet."""
+  pending
+  """Tried and refused or unanswered; waiting for the next attempt."""
+  retrying
 }
 
 """
@@ -3793,6 +3858,15 @@ type Mutation {
     tone: RewriteTone!
   ): String!
   """
+  Makes a new signing secret; the old one stops working at once. The answer
+  carries it, once. Administrators only. 409
+  `integration.errors.webhook-not-configured`.
+  """
+  rotateIntegrationWebhookSecret(
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationWebhookSecret!
+  """
   Creates the real assistant, skill or message template from the draft, then
   removes the draft; answers what was created. A required text left blank is
   `validation.errors.required` on `fields.<name>`; the item's own refusals
@@ -3883,6 +3957,15 @@ type Mutation {
     """
     viewOnce: Boolean
   ): DirectMessage!
+  """
+  Sends a `ping` event to the app's webhook and answers its delivery (its
+  outcome comes later: read `integrationWebhookDeliveries`). Administrators
+  only. 409 `integration.errors.webhook-not-configured`.
+  """
+  sendIntegrationTestWebhook(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+  ): IntegrationWebhookDelivery!
   """
   Sends a message and starts the run that answers it. 404
   `conversations.errors.not-found`; 400 `validation.errors.invalid-input` with
@@ -4066,6 +4149,19 @@ type Mutation {
     """The new status."""
     status: IntegrationStatus!
   ): IntegrationApp!
+  """
+  Sets the address an app is told of its events at (https; http only to a
+  local host outside production), or removes the webhook (null). The first
+  time, the answer carries the signing secret, once; changing the address
+  keeps the secret and clears a 410 shutdown. Administrators only. 400
+  `integration.errors.invalid-webhook-url`, 404 `integration.errors.app-not-found`.
+  """
+  setIntegrationAppWebhook(
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+    """The address, or null to remove the webhook."""
+    url: String @constraint(maxLength: 2000)
+  ): IntegrationWebhookSecret!
   """
   Turns a server on or off for the personas. Administrators only; no test is required first.
   """
@@ -5659,6 +5755,15 @@ type Query {
     """How many messages (1 to 100, 50 by default)."""
     first: Int = 50 @constraint(min: 1, max: 100)
   ): IntegrationMessageConnection!
+  """
+  The last deliveries of an app's webhook, newest first (the last 100 are kept). Administrators only. 404 `integration.errors.app-not-found`.
+  """
+  integrationWebhookDeliveries(
+    """The app's id."""
+    appId: ID! @constraint(maxLength: 64)
+    """How many to return, 1 to 100 (100 by default)."""
+    first: Int @constraint(min: 1, max: 100)
+  ): [IntegrationWebhookDelivery!]!
   """
   What an invitation link is for, by its token. Anonymous, counted by the
   caller's address. 400 `invitations.errors.invalid` for an unknown, spent or

@@ -1,0 +1,4 @@
+{
+  "integration.errors.invalid-webhook-url": "The webhook address must be an https address without a username or password (plain http is only accepted for a local host in development).",
+  "integration.errors.webhook-not-configured": "This app has no active webhook. Set its address first."
+}
