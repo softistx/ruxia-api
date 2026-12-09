@@ -54,6 +54,10 @@ const config: CodegenConfig = {
             "@/modules/conversations/models#ProposedActionDocument",
           Attachment: "@/modules/attachments#AttachmentDocument",
           Call: "@/modules/calls/calls.model#CallDocument",
+          IntegrationApp:
+            "@/modules/integration/integration.model#IntegrationAppDocument",
+          IntegrationKey:
+            "@/modules/integration/integration.model#IntegrationKeyDocument",
           CallJoin: "@/modules/calls/calls.service#CallJoinView",
           Profile: "@/modules/social/social.utils#ProfileView",
           Group: "@/modules/social/groups.utils#GroupView",

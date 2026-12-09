@@ -4,6 +4,7 @@ import { mcpHeaderSealer, mcpHostPolicy } from "../config/mcp";
 import { i18n } from "../i18n";
 import { TeamDefaults } from "./admin";
 import { ArtifactsService } from "./artifacts";
+import { IntegrationService } from "./integration/integration.service";
 import { McpServersService } from "./mcp-servers";
 import { MembersService } from "./members";
 import { MemoryService } from "./memory";
@@ -100,6 +101,11 @@ export function services(deps: ServiceDeps) {
   );
   const { voice, speech, sessions } = voiceSide(deps, chat);
   return {
+    integrations: new IntegrationService({
+      mongo: appMongo,
+      limit: deps.throttle.integrations,
+      now: deps.now,
+    }),
     calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),
     members,
     teamDefaults,

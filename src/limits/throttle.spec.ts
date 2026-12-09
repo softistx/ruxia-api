@@ -48,6 +48,7 @@ function fakeLimits() {
     personaDrafts: bound("personaDrafts"),
     socialActions: bound("socialActions"),
     callStarts: bound("callStarts"),
+    integrationRequests: bound("integrationRequests"),
   };
   return { limits, calls, answers, broken };
 }
@@ -322,5 +323,25 @@ describe("the call starts limit", () => {
       new GuardError("TIMEOUT", "call-starts", "timed out"),
     );
     await throttle().callStarts("viewer-1")();
+  });
+});
+
+describe("the integration requests limit", () => {
+  test("counts one request per key, refuses with its own kind and fails open", async () => {
+    await throttle().integrations("key-1")();
+    expect(fake.calls.map((call) => call.limit)).toEqual([
+      "integrationRequests",
+    ]);
+    fake.answers["integrationRequests"] = 7_000;
+    expect(await refusal(throttle().integrations("key-1")())).toMatchObject({
+      limit: "integration-requests",
+      retryAfter: 7,
+    });
+    fake.answers["integrationRequests"] = 0;
+    fake.broken.set(
+      "integrationRequests",
+      new GuardError("TIMEOUT", "integration-requests", "timed out"),
+    );
+    await throttle().integrations("key-1")();
   });
 });

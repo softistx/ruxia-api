@@ -34,6 +34,7 @@ export function countingThrottle({
   let drafts = 0;
   let callStarts = 0;
   let social = 0;
+  let integrations = 0;
   return {
     client: (ip) => {
       ips.push(ip);
@@ -76,6 +77,11 @@ export function countingThrottle({
     callStarts: () => async () => {
       callStarts += 1;
       if (callStarts > after) throw new Throttled("call-starts", retryAfter);
+    },
+    integrations: () => async () => {
+      integrations += 1;
+      if (integrations > after)
+        throw new Throttled("integration-requests", retryAfter);
     },
     drafts: () => async () => {
       drafts += 1;

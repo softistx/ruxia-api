@@ -57,6 +57,7 @@ import {
   runTransport,
   type WebSearchTools,
 } from "./modules/conversations";
+import { IntegrationService } from "./modules/integration/integration.service";
 import { createProvisioner } from "./modules/invitations/invitations.provision";
 import type { McpConnector } from "./modules/mcp-servers";
 import { appMedia } from "./modules/media";
@@ -253,7 +254,17 @@ export function createApp(options: AppOptions = {}) {
     warn: (message) => console.warn(message),
     now,
   });
-  const built = createBase(withClavix(options, auth, provision, superAdmins))
+  // A service key's request: its app, within the key's own limit.
+  const integrations = new IntegrationService({
+    mongo: appMongo,
+    limit: throttle.integrations,
+    now,
+  });
+  const built = createBase({
+    ...withClavix(options, auth, provision, superAdmins),
+    integrations:
+      options.integrations ?? ((bearer) => integrations.authenticate(bearer)),
+  })
     .plugin(probes(cataloguesReady))
     // Clavix's signed profile events: its own signature, no access token.
     .plugin(clavixWebhookRoute(webhooks))
