@@ -35,6 +35,7 @@ import {
   moveFrom,
   noticeMissed,
   publishCall,
+  withdrawIncoming,
 } from "./calls.utils";
 
 // What a party needs to join a call's room: the relay address, one token per
@@ -143,6 +144,7 @@ export class CallsService {
     if (!answered) throw callNotRinging();
     const join = await this.join(answered);
     await this.emit(answered, "answered");
+    await withdrawIncoming(this.ports, answered);
     return join;
   }
 
@@ -256,6 +258,7 @@ export class CallsService {
     });
     if (!closed) return (await this.find(String(call._id))) ?? call;
     await this.emit(closed, change);
+    if (call.state === "RINGING") await withdrawIncoming(this.ports, closed);
     if (state === "CANCELLED") await noticeMissed(this.ports, closed);
     return closed;
   }

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import type { Viewer } from "../../auth/viewer";
 import { appMongo } from "../../config/db";
 import { Throttled } from "../../limits/ports";
-import type { NoticeEvent } from "../notifications";
+import type { NoticeEvent, NoticeWithdrawal } from "../notifications";
 import { type DirectEvent, localDirectEvents } from "../social/direct.events";
 import { pairKey } from "../social/social.rules";
 import {
@@ -41,6 +41,7 @@ function kit(
 ) {
   const events = localDirectEvents();
   const notices: NoticeEvent[] = [];
+  const withdrawn: NoticeWithdrawal[] = [];
   const minted: Record<string, unknown>[] = [];
   const wavix: WavixPorts = {
     ...noWavix,
@@ -77,6 +78,9 @@ function kit(
       publish: async (event: NoticeEvent) => {
         notices.push(event);
       },
+      withdraw: async (notice: NoticeWithdrawal) => {
+        withdrawn.push(notice);
+      },
     },
     limit: () => async () => {
       if (options.limited) throw new Throttled("call-starts", 30);
@@ -94,7 +98,7 @@ function kit(
     })();
     return { seen, stop: () => stop.abort() };
   };
-  return { as, minted, events, ports, heard, notices };
+  return { as, minted, events, ports, heard, notices, withdrawn };
 }
 
 async function friends(a: string, b: string) {
@@ -317,6 +321,43 @@ describe("CallsService", () => {
       callId: swept,
       kind: "VIDEO",
     });
+  });
+
+  test("a call that stops ringing withdraws its call-incoming notice, whatever ended the ring", async () => {
+    at(0);
+    const { as, ports, withdrawn } = kit();
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    const incoming = (callId: string): NoticeWithdrawal => ({
+      type: "call-incoming",
+      to: b,
+      callId,
+    });
+    const answered = String((await as(a).start(b, "AUDIO")).call._id);
+    expect(withdrawn).toEqual([]);
+    await as(b).answer(answered);
+    expect(withdrawn).toEqual([incoming(answered)]);
+    await as(a).end(answered);
+    expect(withdrawn).toHaveLength(1);
+    const declined = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(b).decline(declined);
+    const cancelled = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(a).end(cancelled);
+    const missed = String((await as(a).start(b, "AUDIO")).call._id);
+    at(RING_SECONDS + 1);
+    await new CallsSweep({
+      ...ports,
+      ticker: () => () => {},
+      intervalMs: 1,
+      log: () => {},
+    }).tick();
+    await as(a).find(missed);
+    expect(withdrawn).toEqual([
+      incoming(answered),
+      incoming(declined),
+      incoming(cancelled),
+      incoming(missed),
+    ]);
   });
 
   test("a start past the limit is refused 429 before anything is written", async () => {

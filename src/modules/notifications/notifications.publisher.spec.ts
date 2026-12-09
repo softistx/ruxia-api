@@ -103,6 +103,33 @@ describe("NoticePublisher", () => {
     expect(await noticesOf(bob.id)).toHaveLength(0);
   });
 
+  test("withdrawing a call's incoming notice removes it, and only it", async () => {
+    const { ada, bob } = await friends();
+    const p = publisher();
+    const call = (type: "call-incoming" | "call-missed", callId: string) =>
+      p.publish({ type, to: bob.id, from: ada.id, callId, kind: "AUDIO" });
+    await call("call-incoming", "call-1");
+    await call("call-incoming", "call-2");
+    await p.withdraw({ type: "call-incoming", to: bob.id, callId: "call-1" });
+    await call("call-missed", "call-1");
+    const rows = await noticesOf(bob.id);
+    expect(rows.map((row) => [row["type"], row["ref"]])).toEqual([
+      ["call-incoming", "call-2"],
+      ["call-missed", "call-1"],
+    ]);
+  });
+
+  test("a failing withdrawal is logged and never thrown", async () => {
+    const failing = new NoticePublisher(
+      { notify: testNotify().notify, mongo: appMongo, db: null as never },
+      { iss: SPEC_ISS, now: () => clock, log: (m) => logs.push(m) },
+    );
+    await failing.withdraw({ type: "call-incoming", to: "x", callId: "c" });
+    expect(logs.some((l) => l.includes("call-incoming not withdrawn"))).toBe(
+      true,
+    );
+  });
+
   test("a failing notify is logged and never thrown", async () => {
     const { ada, bob } = await friends();
     const failing = publisher({
