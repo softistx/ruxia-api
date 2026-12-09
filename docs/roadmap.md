@@ -34,12 +34,14 @@ tracking issue lists the v1 slices.
 
   Next slices: one-to-one conversations, then groups that mix members and personas.
 
-## Next
-
 - **Integration API: calls and messages for other in-house apps** (integration branch `feat/integration`, tracking [#183](https://github.com/softistx/ruxia-api/issues/183)). Another application's API, holding a service key, gets:
   - audio and video calls on the wavix relay between its own users: a room per call, a join token per participant, and metadata only (who, when, how long), never a recording;
   - conversations and messages between its users, with read state, closing and retention;
   - its records kept apart under its own namespaces, and signed webhooks for new messages and ended calls.
+
+  Built, and waiting to land in `develop`; the contract for the consumer teams is [docs/integration.md](integration.md).
+
+## Next
 
 - **Companions**: companion personas (AI-companion style) in the same app, as a persona
   type: Assistant or Compagnon. Starts after v1 reaches staging; the v1 data model

@@ -53,67 +53,14 @@ the two files are mounted secrets, mode 0600, owned by the app's uid), and `WAVI
 `WAVIX_BRAIN` (defaults `main`, `ruxia`, `main`). Any of the four unset: `voice.errors.unavailable`.
 `WAVIX_AGENT_SECRET_FILE` is also the bearer the agent presents to `POST /voice/brain` (its brain endpoint).
 
-## Webhooks to consumer apps
+## Integration API for consumer apps
 
-An administrator gives an integration app an address with `setIntegrationAppWebhook(id, url)`
-(https; plain http only to a local host outside production). The answer carries the signing
-secret once; `rotateIntegrationWebhookSecret(id)` makes a new one, and ruxia never shows it
-again. `sendIntegrationTestWebhook(appId)` queues a `ping`, and `integrationWebhookDeliveries(appId)`
-lists the last 100 deliveries.
-
-ruxia sends `message.posted` (a new message, never a replayed one), `call.joined` (each person's
-first join) and `call.ended`. The body is JSON with ids and metadata only, never a message text:
-
-```json
-{
-  "id": "…",
-  "type": "message.posted",
-  "appId": "…",
-  "namespace": "clinic",
-  "createdAt": "2027-01-11T15:00:00.000Z",
-  "data": {
-    "conversationId": "…",
-    "messageId": "…",
-    "seq": 3,
-    "ref": "visit-1",
-    "iss": "…",
-    "sub": "…"
-  }
-}
-```
-
-Each call is a `POST` with `X-Ruxia-Event`, `X-Ruxia-Delivery` (the event id, the same on every
-retry: deduplicate on it), `X-Ruxia-Timestamp` (seconds) and `X-Ruxia-Signature`, which is
-`v1=` and the hex HMAC-SHA256, keyed by the secret, of `<timestamp>.<raw body>`. Answer 2xx to
-accept it. Anything else, or no answer within 10 seconds, is tried again (six attempts in all,
-waiting 10 s and doubling); `410 Gone` turns the webhook off until a new address is set.
-
-Verify the raw body (before any JSON parsing), the signature in constant time and the
-timestamp, which must be within five minutes of your clock:
-
-```ts
-import { createHmac, timingSafeEqual } from "node:crypto";
-
-export function verifyRuxiaWebhook(
-  secret: string,
-  request: { headers: Headers },
-  rawBody: string,
-) {
-  const timestamp = request.headers.get("x-ruxia-timestamp") ?? "";
-  const given = Buffer.from(request.headers.get("x-ruxia-signature") ?? "");
-  const seconds = Number(timestamp);
-  if (
-    !Number.isFinite(seconds) ||
-    Math.abs(Date.now() / 1000 - seconds) > 300
-  ) {
-    return false;
-  }
-  const expected = Buffer.from(
-    `v1=${createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex")}`,
-  );
-  return expected.length === given.length && timingSafeEqual(expected, given);
-}
-```
+Other in-house apps reach ruxia with a service key (`Authorization: Bearer rx_…`) for calls on
+the media relay, text conversations and signed webhooks, kept apart under their own
+namespaces. An operator makes an app and its keys with `bun run integration:create-app`,
+`integration:create-key` and `integration:revoke-key`. The contract (authentication,
+every operation with examples, webhooks and how to verify them, errors, limits and what is
+kept) is [docs/integration.md](docs/integration.md).
 
 ## Checks
 
