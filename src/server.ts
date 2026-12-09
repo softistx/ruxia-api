@@ -34,7 +34,10 @@ import {
 } from "./modules/conversations";
 import {
   INTEGRATION_CALLS_SWEEP_INTERVAL_MS,
+  INTEGRATION_MESSAGES_PURGE_BATCH,
+  INTEGRATION_MESSAGES_PURGE_INTERVAL_MS,
   IntegrationCallsSweep,
+  IntegrationMessagesPurge,
 } from "./modules/integration";
 import { fallbackName } from "./modules/members";
 import {
@@ -225,6 +228,16 @@ new IntegrationCallsSweep({
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: INTEGRATION_CALLS_SWEEP_INTERVAL_MS,
+  log: (message) => console.warn(message),
+}).start();
+// Daily: conversations past an app's retention are deleted, and the ones
+// deleted a week ago are removed for good.
+new IntegrationMessagesPurge({
+  mongo: appMongo,
+  now: () => new Date(),
+  ticker: intervalTicker,
+  intervalMs: INTEGRATION_MESSAGES_PURGE_INTERVAL_MS,
+  batch: INTEGRATION_MESSAGES_PURGE_BATCH,
   log: (message) => console.warn(message),
 }).start();
 // The daily purge of the voice clips nobody transcribed.

@@ -14,7 +14,14 @@ import { fail, retryParams } from "../../shared/errors";
 // the person is not listed in the call (403). `invalid-participants`: not 2 to 8
 // distinct people with a name. `calls-unavailable`: live media is not
 // configured, or the relay refused (503). `invalid-cursor`: a page cursor of
-// another list.
+// another list. The conversations' (`integration.messages.service.ts`):
+// `conversation-not-found`: no such conversation for the app (or deleted).
+// `conversation-closed`: it is closed, no new message (409).
+// `not-conversation-participant`: the person is not listed in it (403).
+// `participant-not-found`: removing someone it does not list (404).
+// `invalid-conversation-participants`: not 2 to 50 distinct people with a
+// name and a role, or a change that would leave none. `message-not-found`: no
+// such message in the conversation. `invalid-message`: a blank text.
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -30,6 +37,13 @@ export const codes = defineCodes("integration", [
   "invalid-participants",
   "calls-unavailable",
   "invalid-cursor",
+  "conversation-not-found",
+  "conversation-closed",
+  "not-conversation-participant",
+  "participant-not-found",
+  "invalid-conversation-participants",
+  "message-not-found",
+  "invalid-message",
 ]);
 
 export const unauthorized = () =>
@@ -79,6 +93,30 @@ export const callsUnavailable = () =>
 
 export const invalidCursor = () =>
   fail("integration.errors.invalid-cursor", { status: 400, field: "after" });
+
+export const conversationNotFound = () =>
+  fail("integration.errors.conversation-not-found", { status: 404 });
+
+export const conversationClosed = () =>
+  fail("integration.errors.conversation-closed", { status: 409 });
+
+export const notConversationParticipant = () =>
+  fail("integration.errors.not-conversation-participant", { status: 403 });
+
+export const participantNotFound = () =>
+  fail("integration.errors.participant-not-found", { status: 404 });
+
+export const invalidConversationParticipants = () =>
+  fail("integration.errors.invalid-conversation-participants", {
+    status: 400,
+    field: "participants",
+  });
+
+export const messageNotFound = () =>
+  fail("integration.errors.message-not-found", { status: 404 });
+
+export const invalidMessage = () =>
+  fail("integration.errors.invalid-message", { status: 400, field: "text" });
 
 export const tooManyRequests = (retryAfter: number) => {
   const params = retryParams(retryAfter);

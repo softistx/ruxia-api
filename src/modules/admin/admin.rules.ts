@@ -38,6 +38,7 @@ export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   revokeIntegrationKey: arg("id"),
   revokeInvitation: arg("id"),
   setDefaultBudget: none,
+  setIntegrationAppMessageRetention: arg("id"),
   setIntegrationAppStatus: arg("id"),
   setMcpServerEnabled: arg("id"),
   setMemberBudget: arg("memberId"),

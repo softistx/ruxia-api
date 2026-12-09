@@ -20,6 +20,15 @@ export const integrationApps = defineCollection({
     name: z.string().min(1).max(80),
     scopes: z.array(z.enum(integrationScopes)).min(1),
     status: z.enum(integrationStatuses).default("active"),
+    // How many days a conversation is kept after its last message (or its
+    // creation) before it is deleted; null keeps it until the app deletes it.
+    messageRetentionDays: z
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .nullable()
+      .default(null),
   }),
   timestamps: true,
   indexes: [{ key: { name: 1 }, name: "integration_apps_name", unique: true }],
