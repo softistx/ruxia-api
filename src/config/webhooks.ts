@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import { sealerFor } from "@softistx/janus";
 import type { WebhookFetch } from "../modules/integration/integration.webhook.delivery";
 import { WEBHOOK_SECRET_PURPOSE } from "../modules/integration/integration.webhook.service";
@@ -23,3 +24,9 @@ export const serverWebhookDev = Bun.env.NODE_ENV !== "production";
 // The real network; a redirect is an answer, never followed.
 export const serverWebhookFetch: WebhookFetch = (url, init) =>
   fetch(url, { ...init, redirect: "manual" });
+
+// Every address of a host, for the delivery's check after the DNS.
+export const serverWebhookResolve = async (host: string): Promise<string[]> =>
+  (await lookup(host, { all: true, verbatim: true })).map(
+    (entry) => entry.address,
+  );

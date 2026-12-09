@@ -7,6 +7,7 @@ import { appMongo } from "../../config/db";
 import {
   serverWebhookDev,
   serverWebhookFetch,
+  serverWebhookResolve,
   serverWebhookSealer,
 } from "../../config/webhooks";
 import { WebhookDelivery } from "./integration.webhook.delivery";
@@ -89,6 +90,7 @@ const run = (deliveryId: string, number: number) =>
     mongo: appMongo,
     sealer: serverWebhookSealer,
     fetch: serverWebhookFetch,
+    resolve: serverWebhookResolve,
     now: () => new Date(),
     dev: serverWebhookDev,
   })

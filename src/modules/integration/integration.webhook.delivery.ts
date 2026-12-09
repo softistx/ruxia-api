@@ -1,7 +1,11 @@
+import { isIP } from "node:net";
 import type { PurposeSealer } from "@softistx/janus";
 import type { AppMongo } from "../../config/db";
+import { isBlockedAddress } from "../../shared/addresses";
 import type { IntegrationWebhookDeliveryDocument } from "./integration.webhook.model";
 import {
+  hostOf,
+  isDevLocal,
   outcomeOf,
   signWebhook,
   WEBHOOK_TIMEOUT_MS,
@@ -24,6 +28,8 @@ type Ports = {
   mongo: Pick<AppMongo, "db">;
   sealer: PurposeSealer;
   fetch: WebhookFetch;
+  // Every address of a host (the DNS), as text.
+  resolve: (host: string) => Promise<readonly string[]>;
   now: () => Date;
   // Whether plain http to a local host is allowed (never in production).
   dev: boolean;
@@ -55,6 +61,10 @@ export class WebhookDelivery {
       await this.record(delivery, "failed", attempt, null);
       return;
     }
+    if (!(await this.reachable(url))) {
+      await this.record(delivery, "failed", attempt, null);
+      return;
+    }
     const status = await this.post(url, secret, delivery, signal);
     const outcome = outcomeOf(status);
     if (outcome === "delivered") {
@@ -74,6 +84,22 @@ export class WebhookDelivery {
         status,
       );
       throw new Error(`webhook answered ${status ?? "nothing"}`);
+    }
+  }
+
+  // Whether the host resolves to public addresses only (the check that
+  // follows the DNS, against a name that points inside); a local host in
+  // development is exempt.
+  private async reachable(url: string): Promise<boolean> {
+    const parsed = new URL(url);
+    if (isDevLocal(parsed, this.ports.dev)) return true;
+    const host = hostOf(parsed);
+    if (isIP(host) !== 0) return !isBlockedAddress(host);
+    try {
+      const addresses = await this.ports.resolve(host);
+      return addresses.length > 0 && !addresses.some(isBlockedAddress);
+    } catch {
+      return false;
     }
   }
 

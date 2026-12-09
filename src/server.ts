@@ -22,6 +22,7 @@ import {
   serverWebhookDev,
   serverWebhookFetch,
   serverWebhookQueue,
+  serverWebhookResolve,
   serverWebhookSealer,
 } from "./config/webhooks";
 import { serverMailer } from "./mail/mailer";
@@ -245,6 +246,7 @@ const webhooks = new IntegrationWebhookWorker(
     mongo: appMongo,
     sealer: serverWebhookSealer,
     fetch: serverWebhookFetch,
+    resolve: serverWebhookResolve,
     now: () => new Date(),
     dev: serverWebhookDev,
   }),

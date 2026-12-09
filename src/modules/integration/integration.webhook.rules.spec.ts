@@ -108,3 +108,30 @@ describe("retries", () => {
     expect(WEBHOOK_HISTORY).toBe(100);
   });
 });
+
+describe("private addresses", () => {
+  test("loopback, private, link-local and metadata literals are refused", () => {
+    for (const host of [
+      "127.0.0.1",
+      "10.0.0.5",
+      "192.168.1.1",
+      "169.254.169.254",
+      "100.64.0.1",
+      "[::1]",
+      "[fd00::1]",
+      "[::ffff:10.0.0.1]",
+    ]) {
+      expect(webhookUrlOf(`https://${host}/in`, false)).toBeNull();
+    }
+    expect(webhookUrlOf("https://10.0.0.5/in", true)).toBeNull();
+    expect(webhookUrlOf("https://169.254.169.254/in", true)).toBeNull();
+    expect(webhookUrlOf("https://8.8.8.8/in", false)).not.toBeNull();
+  });
+
+  test("a local host is accepted in development only", () => {
+    expect(webhookUrlOf("https://localhost/in", true)).not.toBeNull();
+    expect(webhookUrlOf("http://[::1]:3000/in", true)).not.toBeNull();
+    expect(webhookUrlOf("https://localhost/in", false)).toBeNull();
+    expect(webhookUrlOf("https://127.0.0.1/in", false)).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isBlockedAddress } from "../../shared/addresses";
 import type { WebhookEventType } from "./integration.webhook.model";
 
 // Pure rules of the signed webhooks to the consumer apps: the address, the
@@ -16,9 +17,18 @@ export const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+// The host of an address as text, without the brackets of an IPv6 literal.
+export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
+
+// A local host in development: the one place a private address is accepted.
+export const isDevLocal = (url: URL, dev: boolean) =>
+  dev && LOCAL_HOSTS.has(url.hostname);
+
 // The address as stored, or null when it is not one a webhook may use: https
 // only, and plain http on a local host only outside production (`dev`). No
-// credentials in the address, at most 2000 characters.
+// credentials in the address, at most 2000 characters, and no private,
+// loopback, link-local or metadata IP literal (a name is checked after its DNS
+// resolution, at each delivery).
 export function webhookUrlOf(raw: string, dev: boolean): string | null {
   const text = raw.trim();
   if (text.length === 0 || text.length > 2000) return null;
@@ -29,9 +39,15 @@ export function webhookUrlOf(raw: string, dev: boolean): string | null {
     return null;
   }
   if (url.username !== "" || url.password !== "") return null;
-  if (url.protocol === "https:") return url.toString();
-  const local = LOCAL_HOSTS.has(url.hostname);
-  return url.protocol === "http:" && dev && local ? url.toString() : null;
+  if (isDevLocal(url, dev)) {
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : null;
+  }
+  const host = hostOf(url);
+  if (url.protocol !== "https:" || isBlockedAddress(host)) return null;
+  if (host === "localhost" || host.endsWith(".localhost")) return null;
+  return url.toString();
 }
 
 // A new signing secret: 32 random bytes, base64url, behind a prefix.
