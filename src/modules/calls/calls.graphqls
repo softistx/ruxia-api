@@ -124,7 +124,7 @@ extend type Query {
   One of the viewer's calls, as caller or callee. A ringing call that rang its
   30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
   """
-  call(id: ID! @constraint(maxLength: 64)): Call!
+  call("The call to read." id: ID! @constraint(maxLength: 64)): Call!
 
   "The viewer's ringing or active call, or null."
   activeCall: Call
@@ -153,6 +153,7 @@ extend type Mutation {
   startCall(
     "The friend to call."
     memberId: ID! @constraint(maxLength: 64)
+    "Audio only, or audio and video."
     kind: CallKind!
   ): CallJoin!
 
@@ -162,25 +163,37 @@ extend type Mutation {
   `calls.errors.not-ringing` (answered, ended or missed already); 503
   `calls.errors.unavailable`.
   """
-  answerCall(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  answerCall(
+    "The ringing call to answer."
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
 
   """
   Refuses a call that rings for the viewer (DECLINED). 404 for a call the
   viewer did not receive; 409 `calls.errors.not-ringing`.
   """
-  declineCall(callId: ID! @constraint(maxLength: 64)): Call!
+  declineCall(
+    "The ringing call to refuse."
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
 
   """
   Hangs up. The caller ending a ringing call cancels it (CANCELLED), the callee
   ending it declines it, ending an active call ends it (ENDED). A call that is
   already over is returned as it is. 404 for a call that is not the viewer's.
   """
-  endCall(callId: ID! @constraint(maxLength: 64)): Call!
+  endCall(
+    "The call to hang up or cancel."
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
 
   """
   Fresh tokens to reconnect to an active call (or, for the caller, to a call
   still ringing). 409 `calls.errors.not-active` (the callee of a ringing call:
   use `answerCall`); 410 `calls.errors.ended`; 404 for another's call.
   """
-  callToken(callId: ID! @constraint(maxLength: 64)): CallJoin!
+  callToken(
+    "The active call to reconnect to."
+    callId: ID! @constraint(maxLength: 64)
+  ): CallJoin!
 }

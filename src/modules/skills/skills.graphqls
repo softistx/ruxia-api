@@ -89,11 +89,15 @@ input CreateSkillInput {
 input UpdateSkillInput {
   "The version read: another write since is `skills.errors.version-conflict`. Left out, the change applies to the current version."
   version: Int
+  "The new display name of the skill."
   name: String @constraint(minLength: 1, maxLength: 80)
+  "The new one-line summary of when to use the skill."
   description: String @constraint(minLength: 1, maxLength: 500)
+  "The new instructions the assistant follows when the skill is attached."
   instructions: String @constraint(minLength: 1, maxLength: 8000)
   "Replaces the reference files, at most 5."
   files: [SkillFileInput!] @constraint(maxItems: 5)
+  "Who may see the skill; changing it shares or unshares the skill."
   visibility: SkillVisibility
 }
 

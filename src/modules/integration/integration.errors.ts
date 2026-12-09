@@ -23,8 +23,9 @@ import { fail, retryParams } from "../../shared/errors";
 // name and a role, or a change that would leave none. `message-not-found`: no
 // such message in the conversation. `invalid-message`: a blank text. The
 // webhooks' (`integration.webhook.service.ts`): `invalid-webhook-url`: not an
-// https address (http only to a local host outside production), or with
-// credentials (400). `webhook-not-configured`: the app has no active webhook
+// https address (http only to a local host outside production), with
+// credentials, or a private, loopback, link-local, shared or metadata address
+// (400). `webhook-not-configured`: the app has no active webhook
 // (none set, or turned off by a 410) (409).
 export const codes = defineCodes("integration", [
   "unauthorized",
