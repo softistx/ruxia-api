@@ -124,10 +124,7 @@ extend type Query {
   One of the viewer's calls, as caller or callee. A ringing call that rang its
   30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.
   """
-  call(
-    "The call to read."
-    id: ID! @constraint(maxLength: 64)
-  ): Call!
+  call("The call to read." id: ID! @constraint(maxLength: 64)): Call!
 
   "The viewer's ringing or active call, or null."
   activeCall: Call
