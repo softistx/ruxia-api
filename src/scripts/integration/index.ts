@@ -5,11 +5,12 @@ import { GraphQLError } from "graphql";
 import { InvalidArguments } from "../operator.errors";
 import { parseArgs, usage } from "./args";
 
-// `bun run integration:create-app|create-key|revoke-key …`. Exit 0 done or
+// `bun run integration:<command> …`. Exit 0 done or
 // --help; 1 refused; 2 bad arguments. `create-key` prints the key alone on
-// stdout; nothing secret is logged.
+// stdout; a webhook secret too (alone); nothing secret is logged.
 let code = 0;
 let close: (() => Promise<void>) | undefined;
+let closeRedis: (() => Promise<void>) | undefined;
 try {
   const parsed = parseArgs(Bun.argv.slice(2));
   if (parsed.help) {
@@ -26,8 +27,33 @@ try {
       limit: unthrottled.integrations,
       now: () => new Date(),
     });
+    const { IntegrationWebhookService } = await import(
+      "../../modules/integration/integration.webhook.service"
+    );
+    const { WebhookPublisher } = await import(
+      "../../modules/integration/integration.webhook.publisher"
+    );
+    const webhookConfig = await import("../../config/webhooks");
+    const { redis } = await import("../../config/redis");
+    closeRedis = redis?.close;
+    const now = () => new Date();
+    // The real queue: the running API's worker delivers what a ping queues.
+    const webhooks = new IntegrationWebhookService({
+      mongo: db.appMongo,
+      sealer: webhookConfig.serverWebhookSealer,
+      dev: webhookConfig.serverWebhookDev,
+      now,
+      events: new WebhookPublisher({
+        mongo: db.appMongo,
+        queue: webhookConfig.serverWebhookQueue,
+        now,
+        log: (message) => console.warn(message),
+      }),
+    });
     const { runCommand } = await import("./run");
-    for (const line of await runCommand(service, parsed.run)) console.log(line);
+    const { out, err } = await runCommand(service, webhooks, parsed.run);
+    for (const line of err) console.error(line);
+    for (const line of out) console.log(line);
   }
 } catch (error) {
   if (error instanceof InvalidArguments) {
@@ -41,5 +67,6 @@ try {
     code = 1;
   }
 }
+await closeRedis?.();
 await close?.();
 process.exit(code);

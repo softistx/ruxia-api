@@ -58,7 +58,8 @@ the two files are mounted secrets, mode 0600, owned by the app's uid), and `WAVI
 Other in-house apps reach ruxia with a service key (`Authorization: Bearer rx_…`) for calls on
 the media relay, text conversations and signed webhooks, kept apart under their own
 namespaces. An operator makes an app and its keys with `bun run integration:create-app`,
-`integration:create-key` and `integration:revoke-key`. The contract (authentication,
+`integration:create-key` and `integration:revoke-key`; its webhook with
+`integration:set-webhook`, `remove-webhook`, `rotate-webhook-secret` and `test-webhook`. The contract (authentication,
 every operation with examples, webhooks and how to verify them, errors, limits and what is
 kept) is [docs/integration.md](docs/integration.md).
 

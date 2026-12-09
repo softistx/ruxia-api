@@ -138,6 +138,23 @@ bun run integration:revoke-key <keyId>                       # revokes at once
 `create-key` with no scope gives all the app's scopes. Run it so that the key reaches a
 secret file directly, not a terminal log or a shell history.
 
+The webhook of an app is managed the same way, with no administrator session. In the built
+image the commands run as `bun dist/scripts/integration.js <command>`:
+
+```sh
+bun run integration:set-webhook <appId> https://consumer.example/hooks/ruxia > secret
+bun run integration:rotate-webhook-secret <appId> > secret   # the old secret is gone at once
+bun run integration:remove-webhook <appId>                   # address and secret removed
+bun run integration:test-webhook <appId>                     # queues a ping; prints its id and status
+```
+
+A secret is the only thing on stdout, so it can be piped into a secret file; notes and
+refusals go to stderr. `set-webhook` makes the secret with the app's first address and prints
+it then; for an app that already has one it keeps it, says so on stderr and prints nothing.
+`test-webhook` queues on the real Redis queue (`REDIS_URL`), so the running API's worker
+delivers the ping; the status printed is the one at queuing time (read the outcome in the
+app's delivery history).
+
 As an administrator, over `/graphql` with your own member token:
 
 ```graphql
