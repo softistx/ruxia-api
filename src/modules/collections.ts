@@ -21,6 +21,7 @@ export {
   proposedActions,
   spend,
 } from "./conversations/models";
+export { integrationCalls } from "./integration/integration.calls.model";
 export {
   integrationApps,
   integrationKeys,

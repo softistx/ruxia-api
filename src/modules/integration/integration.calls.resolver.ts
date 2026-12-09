@@ -1,0 +1,46 @@
+import type { Resolvers } from "@/generated/graphql/resolvers";
+import { requireIntegration } from "../../auth/guards";
+import { durationOf } from "./integration.calls.rules";
+
+// Guards first; every operation is the calling app's own, with the `calls`
+// scope.
+export const integrationCalls: Resolvers = {
+  Query: {
+    integrationCall: (_, { id }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.find(caller, id);
+    },
+    integrationCalls: (_, { namespace, ref, first, after }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.list(caller, {
+        namespace,
+        ref: ref ?? null,
+        first,
+        after: after ?? null,
+      });
+    },
+  },
+  Mutation: {
+    createIntegrationCall: (_, { input }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.create(caller, input);
+    },
+    joinIntegrationCall: (_, { input }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.join(
+        caller,
+        input.callId,
+        input.iss,
+        input.sub,
+      );
+    },
+    endIntegrationCall: (_, { callId }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.end(caller, callId);
+    },
+  },
+  IntegrationCall: {
+    id: (call) => String(call._id),
+    durationSeconds: (call) => durationOf(call),
+  },
+};

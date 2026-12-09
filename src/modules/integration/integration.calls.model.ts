@@ -1,0 +1,67 @@
+import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
+import { z } from "zod";
+import { callKinds } from "../calls/calls.model";
+
+export const integrationCallRoles = ["HOST", "GUEST"] as const;
+export type IntegrationCallRole = (typeof integrationCallRoles)[number];
+
+export const integrationCallStates = ["OPEN", "ENDED"] as const;
+export type IntegrationCallState = (typeof integrationCallStates)[number];
+
+// Why a call is over: its app ended it, or nobody joined for a day.
+export const integrationCallEndReasons = ["REQUESTED", "EXPIRED"] as const;
+export type IntegrationCallEndReason =
+  (typeof integrationCallEndReasons)[number];
+
+export const integrationCallParticipant = z.object({
+  // The relay participant id, derived from (iss, sub): never sent by a client.
+  key: z.string().min(1),
+  iss: z.string().min(1).max(200),
+  sub: z.string().min(1).max(200),
+  displayName: z.string().min(1).max(80),
+  role: z.enum(integrationCallRoles),
+  // When a token was first / last minted for them; null before any.
+  firstJoinAt: z.date().nullable().default(null),
+  lastJoinAt: z.date().nullable().default(null),
+});
+export type IntegrationCallParticipant = z.infer<
+  typeof integrationCallParticipant
+>;
+
+// A call between users of a consumer app, run on the Wavix relay in a room of
+// its own (`i-<appId>-<callId>`). Metadata only: who, when each joined, when it
+// ended. No media and no recording is stored. `(appId, namespace, ref)` is
+// unique: the consumer's own reference makes the creation idempotent.
+export const integrationCalls = defineCollection({
+  name: "integrationCalls",
+  schema: z.object({
+    _id: id(),
+    appId: z.string().min(1),
+    namespace: z.string().min(1).max(64),
+    ref: z.string().min(1).max(200),
+    kind: z.enum(callKinds),
+    state: z.enum(integrationCallStates).default("OPEN"),
+    endReason: z.enum(integrationCallEndReasons).nullable().default(null),
+    participants: z.array(integrationCallParticipant).min(2).max(8),
+    // The first token minted for any participant; null before any.
+    firstJoinAt: z.date().nullable().default(null),
+    // The last token minted, or the creation: what the 24 h expiry counts from.
+    activeAt: z.date(),
+    endedAt: z.date().nullable().default(null),
+  }),
+  timestamps: true,
+  indexes: [
+    {
+      key: { appId: 1, namespace: 1, ref: 1 },
+      name: "integration_calls_ref",
+      unique: true,
+    },
+    {
+      key: { appId: 1, namespace: 1, createdAt: -1 },
+      name: "integration_calls_list",
+    },
+    { key: { state: 1, activeAt: 1 }, name: "integration_calls_expiry" },
+  ],
+});
+
+export type IntegrationCallDocument = ReadDocumentOf<typeof integrationCalls>;

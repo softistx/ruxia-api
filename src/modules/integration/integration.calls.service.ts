@@ -1,0 +1,277 @@
+import {
+  ConflictError,
+  InvalidCursorError,
+  isObjectIdString,
+} from "@softistx/mongo";
+import type { AppMongo } from "../../config/db";
+import { cursorScopeOf, toConnection } from "../../shared/pagination";
+import type { CallKind } from "../calls/calls.model";
+import { type WavixPorts, WavixUnavailable } from "../voice/voice.wavix";
+import type {
+  IntegrationCallDocument,
+  IntegrationCallParticipant,
+  IntegrationCallRole,
+} from "./integration.calls.model";
+import {
+  expired,
+  INTEGRATION_CALL_MAX_KBPS,
+  normalParticipants,
+  othersOf,
+  participantKey,
+  roomOf,
+} from "./integration.calls.rules";
+import {
+  callEnded,
+  callNotFound,
+  callsUnavailable,
+  invalidCursor,
+  invalidParticipants,
+  notParticipant,
+} from "./integration.errors";
+import type { IntegrationViewer } from "./integration.service";
+import { recordScope } from "./integration.utils";
+
+export type CreateCallInput = {
+  namespace: string;
+  ref: string;
+  kind: CallKind;
+  participants: {
+    iss: string;
+    sub: string;
+    displayName: string;
+    role: IntegrationCallRole;
+  }[];
+};
+
+// What a participant needs to join the room: the relay address without a
+// token, one token per transport, who they are in the room and who the others
+// are.
+export type IntegrationCallJoinView = {
+  url: string;
+  room: string;
+  user: string;
+  peerUsers: string[];
+  token: { webtransport: string; websocket: string };
+  expiresAt: Date;
+};
+
+type Ports = {
+  mongo: Pick<AppMongo, "db">;
+  wavix: WavixPorts;
+  now: () => Date;
+};
+
+const isDuplicate = (error: unknown) =>
+  error instanceof ConflictError ||
+  (error as { code?: unknown } | null)?.code === 11000;
+
+// The calls of a consumer app's users, for one request: the app's own
+// (`appId` from the key, never from the request), within its namespaces. The
+// media is the Wavix relay's (tokens minted here, one per participant).
+export class IntegrationCallsService {
+  constructor(private readonly ports: Ports) {}
+
+  private get calls() {
+    return this.ports.mongo.db.integrationCalls;
+  }
+
+  // Makes a call, or answers the one the app already made under this `ref`
+  // (idempotent, whatever its state). 400 `invalid-participants`.
+  async create(
+    viewer: IntegrationViewer,
+    input: CreateCallInput,
+  ): Promise<IntegrationCallDocument> {
+    const scope = recordScope(viewer, input.namespace);
+    const participants = normalParticipants(input.participants);
+    if (!participants) throw invalidParticipants();
+    const existing = await this.calls.findFirst({ ...scope, ref: input.ref });
+    if (existing) return existing;
+    try {
+      return await this.calls.create({
+        ...scope,
+        ref: input.ref,
+        kind: input.kind,
+        state: "OPEN",
+        endReason: null,
+        participants,
+        firstJoinAt: null,
+        activeAt: this.ports.now(),
+        endedAt: null,
+      });
+    } catch (error) {
+      if (!isDuplicate(error)) throw error;
+      const raced = await this.calls.findFirst({ ...scope, ref: input.ref });
+      if (!raced) throw error;
+      return raced;
+    }
+  }
+
+  // The app's own call; any other id is 404 (another app's included). An open
+  // call that saw no join for a day reads as ended (EXPIRED) at once.
+  async find(
+    viewer: IntegrationViewer,
+    callId: string,
+  ): Promise<IntegrationCallDocument> {
+    if (!isObjectIdString(callId)) throw callNotFound();
+    const found = await this.calls.findFirst({
+      _id: callId,
+      appId: viewer.appId,
+    });
+    if (!found) throw callNotFound();
+    return this.expire(found);
+  }
+
+  // The app's calls of a namespace, newest first, optionally of one `ref`.
+  async list(
+    viewer: IntegrationViewer,
+    args: {
+      namespace: string;
+      ref?: string | null;
+      first?: number | null;
+      after?: string | null;
+    },
+  ) {
+    const scope = recordScope(viewer, args.namespace);
+    const filter = args.ref ? { ...scope, ref: args.ref } : scope;
+    try {
+      const [page, total] = await Promise.all([
+        this.calls.paginateByCursor({
+          filter,
+          orderBy: "createdAt",
+          direction: "desc",
+          limit: args.first ?? 20,
+          after: args.after,
+          scope: cursorScopeOf("integrationCalls", [
+            viewer.appId,
+            args.namespace,
+            args.ref ?? null,
+          ]),
+        }),
+        this.calls.count(filter),
+      ]);
+      return toConnection(args.after, page, total);
+    } catch (error) {
+      if (error instanceof InvalidCursorError) throw invalidCursor();
+      throw error;
+    }
+  }
+
+  // The tokens of a listed participant: they publish their own broadcast and
+  // subscribe to the others'. 403 `not-participant`, 410 `call-ended`, 503
+  // `calls-unavailable`. The join times are written once the token is minted.
+  async join(
+    viewer: IntegrationViewer,
+    callId: string,
+    iss: string,
+    sub: string,
+  ): Promise<IntegrationCallJoinView> {
+    const call = await this.find(viewer, callId);
+    if (call.state !== "OPEN") throw callEnded();
+    const user = participantKey(iss, sub);
+    if (!call.participants.some((p) => p.key === user)) {
+      throw notParticipant();
+    }
+    const { wavix } = this.ports;
+    const room = roomOf(viewer.appId, String(call._id));
+    let token: IntegrationCallJoinView["token"];
+    let url: string;
+    try {
+      token = await wavix.minter.mintForTransports({
+        sub: user,
+        room,
+        pubs: [user],
+        subs: othersOf(call, user),
+        lim: { maxKbps: INTEGRATION_CALL_MAX_KBPS },
+      });
+      url = wavix.relayUrl(room);
+    } catch (error) {
+      if (error instanceof WavixUnavailable) throw callsUnavailable();
+      throw error;
+    }
+    const now = this.ports.now();
+    if (!(await this.markJoined(call, user, now))) throw callEnded();
+    return {
+      url,
+      room,
+      user,
+      peerUsers: othersOf(call, user),
+      token,
+      expiresAt: new Date(now.getTime() + wavix.tokenSeconds * 1000),
+    };
+  }
+
+  // Ends an open call (an ended one is answered as it is). Later joins are 410.
+  async end(
+    viewer: IntegrationViewer,
+    callId: string,
+  ): Promise<IntegrationCallDocument> {
+    const call = await this.find(viewer, callId);
+    if (call.state !== "OPEN") return call;
+    await this.calls.raw.updateOne(
+      { _id: call._id, state: "OPEN" },
+      {
+        $set: {
+          state: "ENDED",
+          endReason: "REQUESTED",
+          endedAt: this.ports.now(),
+          updatedAt: this.ports.now(),
+        },
+      },
+    );
+    return this.find(viewer, callId);
+  }
+
+  // Writes a join: the participant's first and last time, the call's first
+  // time and its activity. False when the call ended meanwhile.
+  private async markJoined(
+    call: IntegrationCallDocument,
+    key: string,
+    now: Date,
+  ) {
+    const open = { _id: call._id, state: "OPEN" } as const;
+    const marked = await this.calls.raw.updateOne(
+      open,
+      {
+        $set: {
+          "participants.$[who].lastJoinAt": now,
+          activeAt: now,
+          updatedAt: now,
+        },
+      },
+      { arrayFilters: [{ "who.key": key }] },
+    );
+    if (marked.matchedCount === 0) return false;
+    await this.calls.raw.updateOne(
+      { ...open, participants: { $elemMatch: { key, firstJoinAt: null } } },
+      { $set: { "participants.$.firstJoinAt": now } },
+    );
+    await this.calls.raw.updateOne(
+      { ...open, firstJoinAt: null },
+      { $set: { firstJoinAt: now } },
+    );
+    return true;
+  }
+
+  // An open call that saw no join for a day is ENDED (EXPIRED) now, lazily, on
+  // any read; the sweep does the same for the calls nobody reads.
+  private async expire(
+    call: IntegrationCallDocument,
+  ): Promise<IntegrationCallDocument> {
+    if (call.state !== "OPEN") return call;
+    if (!expired(call.activeAt, this.ports.now())) return call;
+    await this.calls.raw.updateOne(
+      { _id: call._id, state: "OPEN", activeAt: call.activeAt },
+      {
+        $set: {
+          state: "ENDED",
+          endReason: "EXPIRED",
+          endedAt: this.ports.now(),
+          updatedAt: this.ports.now(),
+        },
+      },
+    );
+    return (await this.calls.findById(String(call._id))) ?? call;
+  }
+}
+
+export type { IntegrationCallParticipant };

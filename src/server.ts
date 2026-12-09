@@ -32,6 +32,10 @@ import {
   PURGE_INTERVAL_MS,
   sweepRuns,
 } from "./modules/conversations";
+import {
+  INTEGRATION_CALLS_SWEEP_INTERVAL_MS,
+  IntegrationCallsSweep,
+} from "./modules/integration";
 import { fallbackName } from "./modules/members";
 import {
   intervalTicker,
@@ -215,6 +219,14 @@ const callsSweep = new CallsSweep({
   log: (message) => console.warn(message),
 });
 callsSweep.start();
+// Every few minutes: the integration calls nobody joined for a day end.
+new IntegrationCallsSweep({
+  mongo: appMongo,
+  now: () => new Date(),
+  ticker: intervalTicker,
+  intervalMs: INTEGRATION_CALLS_SWEEP_INTERVAL_MS,
+  log: (message) => console.warn(message),
+}).start();
 // The daily purge of the voice clips nobody transcribed.
 const voicePurge = new VoiceClipsPurge({
   clips: clipsOf(

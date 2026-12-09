@@ -331,6 +331,14 @@ const MEMBER_MUTATIONS = [
   "cancelScheduledMessage",
 ];
 
+// The mutations of an integration caller (a service key): its own, never an
+// administrator's, so none is audited here.
+const INTEGRATION_CALLER_MUTATIONS = [
+  "createIntegrationCall",
+  "endIntegrationCall",
+  "joinIntegrationCall",
+];
+
 describe("the audit covers every administrator mutation", () => {
   test("a mutation is either audited or listed as a member's, never both, never neither", () => {
     const all = Object.keys(resolvers.Mutation ?? {}).sort();
@@ -338,13 +346,10 @@ describe("the audit covers every administrator mutation", () => {
     expect(all.filter((name) => audited.includes(name))).toEqual(
       [...audited].sort(),
     );
-    expect(MEMBER_MUTATIONS.filter((name) => audited.includes(name))).toEqual(
-      [],
-    );
+    const notAdmin = [...MEMBER_MUTATIONS, ...INTEGRATION_CALLER_MUTATIONS];
+    expect(notAdmin.filter((name) => audited.includes(name))).toEqual([]);
     expect(
-      all.filter(
-        (name) => !audited.includes(name) && !MEMBER_MUTATIONS.includes(name),
-      ),
+      all.filter((name) => !audited.includes(name) && !notAdmin.includes(name)),
     ).toEqual([]);
   });
 });

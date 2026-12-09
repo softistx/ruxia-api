@@ -813,6 +813,20 @@ input ConversationFilter {
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
+"""A call to make."""
+input CreateIntegrationCallInput {
+  """Audio or video."""
+  kind: CallKind!
+  """
+  The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`).
+  """
+  namespace: String!
+  """2 to 8 distinct people."""
+  participants: [IntegrationCallParticipantInput!]! @constraint(minItems: 2, maxItems: 8)
+  """The consumer's own reference, unique per app and namespace."""
+  ref: String! @constraint(minLength: 1, maxLength: 200)
+}
+
 """A server to register."""
 input CreateMcpServerInput {
   """
@@ -1458,6 +1472,131 @@ type IntegrationApp {
   status: IntegrationStatus!
 }
 
+"""
+A call between users of a consumer app, on ruxia's media relay. The consumer
+keeps its own screens: it gets a URL and a token per participant. Only
+metadata is kept: no recording, no media.
+"""
+type IntegrationCall {
+  """When it was made."""
+  createdAt: DateTime!
+  """
+  How long it lasted, in whole seconds, from the first join to the end; null
+  when nobody joined or it is still open.
+  """
+  durationSeconds: Int
+  """Why it is over; null while it is OPEN."""
+  endReason: IntegrationCallEndReason
+  """When it ended; null while it is OPEN."""
+  endedAt: DateTime
+  """When the first token was minted, for anyone; null before any."""
+  firstJoinAt: DateTime
+  """The call's id."""
+  id: ID!
+  """Audio or video."""
+  kind: CallKind!
+  """The consumer's own partition of its records."""
+  namespace: String!
+  """The people of the call."""
+  participants: [IntegrationCallParticipant!]!
+  """The consumer's own reference (an appointment id, for example)."""
+  ref: String!
+  """Whether it can still be joined."""
+  state: IntegrationCallState!
+}
+
+"""A page of integration calls."""
+type IntegrationCallConnection {
+  """The calls of the page."""
+  edges: [IntegrationCallEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many calls match in all."""
+  totalCount: Int!
+}
+
+"""One call of a list."""
+type IntegrationCallEdge {
+  """The call."""
+  node: IntegrationCall!
+}
+
+"""Why an integration call is over."""
+enum IntegrationCallEndReason {
+  """Nobody joined for 24 hours."""
+  EXPIRED
+  """The consumer app ended it (`endIntegrationCall`)."""
+  REQUESTED
+}
+
+"""
+What a participant dials the relay with: the address without a token, one
+short-lived token per transport (60 seconds, single use), who they are in the
+room (publish your own broadcast `user`) and who to subscribe to.
+"""
+type IntegrationCallJoin {
+  """
+  When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect.
+  """
+  expiresAt: DateTime!
+  """
+  The other participants' ids in the room: the broadcasts to subscribe to.
+  """
+  peerUsers: [String!]!
+  """The relay room, `i-<app id>-<call id>`."""
+  room: String!
+  """One short-lived token per transport."""
+  token: CallToken!
+  """The relay address to dial, without a token."""
+  url: String!
+  """The participant's id in the room: the broadcast they publish."""
+  user: String!
+}
+
+"""One person of a call, as the consumer app named them. Metadata only."""
+type IntegrationCallParticipant {
+  """The name the consumer gave them."""
+  displayName: String!
+  """When a token was first minted for them; null before any."""
+  firstJoinAt: DateTime
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """When a token was last minted for them; null before any."""
+  lastJoinAt: DateTime
+  """Their role in the call."""
+  role: IntegrationCallRole!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+}
+
+"""One person of a call to make."""
+input IntegrationCallParticipantInput {
+  """The name to show for them, up to 80 characters."""
+  displayName: String! @constraint(minLength: 1, maxLength: 80)
+  """The issuer of their identity."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """Their role."""
+  role: IntegrationCallRole!
+  """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""What a participant does in a call of the consumer app."""
+enum IntegrationCallRole {
+  """Takes part."""
+  GUEST
+  """Starts or runs the call (an appointment's host)."""
+  HOST
+}
+
+"""Where an integration call stands."""
+enum IntegrationCallState {
+  """It is over: later joins are refused."""
+  ENDED
+  """It can be joined."""
+  OPEN
+}
+
 """Who a service key speaks for."""
 type IntegrationCaller {
   """The app's id."""
@@ -1596,6 +1735,16 @@ scalar JSONObject @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc8259#sect
 A signed JSON Web Token in compact form. Its signature is not verified.
 """
 scalar JWT @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc7519")
+
+"""A participant to hand tokens to."""
+input JoinIntegrationCallInput {
+  """The call's id."""
+  callId: ID! @constraint(maxLength: 64)
+  """The participant's issuer, as given at creation."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """The participant's subject, as given at creation."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
 
 """A KSUID: 27 characters of base62."""
 scalar KSUID @specifiedBy(url: "https://github.com/segmentio/ksuid")
@@ -2549,6 +2698,15 @@ type Mutation {
     scopes: [IntegrationScope!]! @constraint(minItems: 1)
   ): IntegrationApp!
   """
+  Makes a call, or answers the one already made under the same `ref` (idempotent).
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  """
+  createIntegrationCall(
+    """The call to make."""
+    input: CreateIntegrationCallInput!
+  ): IntegrationCall!
+  """
   Makes a key for an app, holding the given scopes (all the app's when left
   out). The full key is in the answer once. Administrators only. 400
   `integration.errors.scopes-not-allowed`.
@@ -2844,6 +3002,15 @@ type Mutation {
   """
   endCall(callId: ID! @constraint(maxLength: 64)): Call!
   """
+  Ends a call: later joins are refused. An ended call is answered as it is.
+  Integration callers with the `calls` scope. 404
+  `integration.errors.call-not-found`.
+  """
+  endIntegrationCall(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+  """
   Stores the conversation as a file and returns its media key: the branch shown
   for MARKDOWN, the whole tree for JSON. Download it at
   `/media/conversation-exports/<key>` (the owner alone, while the conversation
@@ -2930,6 +3097,16 @@ type Mutation {
     """The token of the link."""
     token: String! @constraint(maxLength: 80)
   ): Group!
+  """
+  Mints the tokens of one listed participant to join the call. Integration
+  callers with the `calls` scope. 403 `integration.errors.not-participant`, 404
+  `integration.errors.call-not-found`, 410 `integration.errors.call-ended`, 503
+  `integration.errors.calls-unavailable`.
+  """
+  joinIntegrationCall(
+    """Who joins which call."""
+    input: JoinIntegrationCallInput!
+  ): IntegrationCallJoin!
   """
   Removes a member (a moderator; the owner removes moderators too). 403 `social.errors.not-moderator`.
   """
@@ -5147,6 +5324,14 @@ type Query {
   """The integration apps. Administrators only."""
   integrationApps: [IntegrationApp!]!
   """
+  One of the app's calls, metadata only. Integration callers with the `calls`
+  scope. 404 `integration.errors.call-not-found`.
+  """
+  integrationCall(
+    """The call's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+  """
   Who the service key of the request is, and the namespace it asked about. For
   integration callers only: a member gets 403 `auth.errors.forbidden`; an
   unknown, revoked or disabled key is 401 `integration.errors.unauthorized`.
@@ -5157,6 +5342,21 @@ type Query {
     """The caller's own partition of its records; optional."""
     namespace: String
   ): IntegrationCaller!
+  """
+  The app's calls of a namespace, newest first, optionally of one reference.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-namespace`, `integration.errors.invalid-cursor`.
+  """
+  integrationCalls(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """How many calls (1 to 100, 20 by default)."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+    """The consumer's own partition."""
+    namespace: String!
+    """Only the calls made under this reference."""
+    ref: String @constraint(maxLength: 200)
+  ): IntegrationCallConnection!
   """
   The keys of an app, newest first. Administrators only. 404 `integration.errors.app-not-found`.
   """

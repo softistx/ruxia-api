@@ -9,7 +9,12 @@ import { fail, retryParams } from "../../shared/errors";
 // `scopes-not-allowed`: a key asks for a scope its app does not hold.
 // `invalid-namespace`: a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`.
 // `name-taken`: an app of that name exists. `too-many-requests`: a key past
-// its limit.
+// its limit. The calls' (`integration.calls.service.ts`): `call-not-found`: no
+// such call for the app. `call-ended`: the call is over (410). `not-participant`:
+// the person is not listed in the call (403). `invalid-participants`: not 2 to 8
+// distinct people with a name. `calls-unavailable`: live media is not
+// configured, or the relay refused (503). `invalid-cursor`: a page cursor of
+// another list.
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -19,6 +24,12 @@ export const codes = defineCodes("integration", [
   "invalid-namespace",
   "name-taken",
   "too-many-requests",
+  "call-not-found",
+  "call-ended",
+  "not-participant",
+  "invalid-participants",
+  "calls-unavailable",
+  "invalid-cursor",
 ]);
 
 export const unauthorized = () =>
@@ -47,6 +58,27 @@ export const invalidNamespace = () =>
 
 export const nameTaken = () =>
   fail("integration.errors.name-taken", { status: 409, field: "name" });
+
+export const callNotFound = () =>
+  fail("integration.errors.call-not-found", { status: 404 });
+
+export const callEnded = () =>
+  fail("integration.errors.call-ended", { status: 410 });
+
+export const notParticipant = () =>
+  fail("integration.errors.not-participant", { status: 403 });
+
+export const invalidParticipants = () =>
+  fail("integration.errors.invalid-participants", {
+    status: 400,
+    field: "participants",
+  });
+
+export const callsUnavailable = () =>
+  fail("integration.errors.calls-unavailable", { status: 503 });
+
+export const invalidCursor = () =>
+  fail("integration.errors.invalid-cursor", { status: 400, field: "after" });
 
 export const tooManyRequests = (retryAfter: number) => {
   const params = retryParams(retryAfter);
