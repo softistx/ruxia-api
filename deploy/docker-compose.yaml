@@ -753,7 +753,6 @@ services:
       CLAVIX_CLIENT_SECRET_FILE: /run/secrets/ruxia-client-secret
       CLAVIX_SESSION_SECRET_FILE: /run/secrets/ruxia-session-secret
       CLAVIX_REDIRECT_URI: https://ruxia.softistx.com/auth/clavix/callback
-      CLAVIX_POST_LOGOUT_REDIRECT_URI: https://ruxia.softistx.com/
       # The DPoP proof's htu origin: must equal the API's CLAVIX_API_ORIGIN.
       API_PUBLIC_URL: https://ruxia.softistx.com
       # The relay's origin, the same as the API's WAVIX_RELAY_URL (the CSP's
