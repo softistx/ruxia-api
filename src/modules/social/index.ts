@@ -19,6 +19,7 @@ export * from "./search.utils";
 export * from "./services";
 export * from "./social.errors";
 export * from "./social.integrity";
+export * from "./social.pictures.route";
 export * from "./social.rules";
 export * from "./social.sweep";
 export * from "./social.utils";

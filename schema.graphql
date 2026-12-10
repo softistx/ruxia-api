@@ -2133,7 +2133,13 @@ type Member {
   none. For the UI's server to fetch and serve from its own origin: a browser
   never loads it.
   """
-  pictureUrl: String
+  pictureUrl: String @deprecated(reason: "Use `pictureVersion` with the member's `id`: the picture is served from `/media/accounts/:id/picture?v=`.")
+  """
+  The `v` of the member's picture route, `GET /media/accounts/:id/picture?v=`
+  (`id` is the member's id); changes when the picture does. Null when there is
+  no picture.
+  """
+  pictureVersion: Int
   """The member's one role, held in the account system."""
   role: Role!
 }
@@ -5270,7 +5276,11 @@ type Profile {
   """
   The member's picture at Clavix (an absolute URL, to be read through the BFF): only for the member's own profile, their friends and the other side of a direct conversation; null otherwise.
   """
-  pictureUrl: String
+  pictureUrl: String @deprecated(reason: "Use `pictureVersion` with `memberId`: the picture is served from `/media/accounts/:memberId/picture?v=`.")
+  """
+  The `v` of the member's picture route, `GET /media/accounts/:memberId/picture?v=`; set under the same visibility as `pictureUrl`, null otherwise.
+  """
+  pictureVersion: Int
   """How the signed-in member stands with this one."""
   relationship: FriendState!
   """
@@ -6888,7 +6898,13 @@ type Viewer {
   the account is not a member yet. For the UI's server to fetch and serve from
   its own origin: a browser never loads it.
   """
-  pictureUrl: String
+  pictureUrl: String @deprecated(reason: "Use `pictureVersion` with the viewer's `id`: the picture is served from `/media/accounts/:id/picture?v=`.")
+  """
+  The `v` of the member's own picture route, `GET /media/accounts/:id/picture?v=`
+  (`id` is the viewer's); null when there is none or the account is not a
+  member yet.
+  """
+  pictureVersion: Int
   """The member's own profile; null until they chose a pseudo."""
   profile: Profile
   """

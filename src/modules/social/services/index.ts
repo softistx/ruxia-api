@@ -10,6 +10,7 @@ export * from "./group-messages.service";
 export * from "./group-personas.service";
 export * from "./groups.service";
 export * from "./links.service";
+export * from "./picture-access.service";
 export * from "./polls.service";
 export * from "./presence.service";
 export * from "./profiles.service";
