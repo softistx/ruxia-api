@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../../auth/guards";
+import { pictureVersionOf } from "../../members/members.utils";
 
 // Guards first; every operation is the signed-in member's own view of their
 // friends, requests and blocks.
@@ -11,6 +12,7 @@ export const social: Resolvers = {
     },
   },
   Profile: {
+    pictureVersion: (profile) => pictureVersionOf(profile.pictureUrl),
     online: async (profile, _, ctx) =>
       ctx.viewer
         ? (await ctx.services.presence.of(profile.memberId)).online

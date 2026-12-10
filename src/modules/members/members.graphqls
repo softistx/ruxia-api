@@ -24,6 +24,15 @@ type Member {
   never loads it.
   """
   pictureUrl: String
+    @deprecated(
+      reason: "Use `pictureVersion` with the member's `id`: the picture is served from `/media/accounts/:id/picture?v=`."
+    )
+  """
+  The `v` of the member's picture route, `GET /media/accounts/:id/picture?v=`
+  (`id` is the member's id); changes when the picture does. Null when there is
+  no picture.
+  """
+  pictureVersion: Int
   "The member's language."
   locale: Language!
   "When the member joined."
@@ -85,6 +94,15 @@ extend type Viewer {
   its own origin: a browser never loads it.
   """
   pictureUrl: String
+    @deprecated(
+      reason: "Use `pictureVersion` with the viewer's `id`: the picture is served from `/media/accounts/:id/picture?v=`."
+    )
+  """
+  The `v` of the member's own picture route, `GET /media/accounts/:id/picture?v=`
+  (`id` is the viewer's); null when there is none or the account is not a
+  member yet.
+  """
+  pictureVersion: Int
   "The member's own settings."
   settings: MemberSettings!
 }

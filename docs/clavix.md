@@ -47,9 +47,20 @@ stored ones). It reads them with the machine client (`machine.user({ id: sub })`
 
 What stays the app's own: the `@pseudo` and bio (`profiles`), the persona avatars, the
 language (`updateMemberSettings`, not Clavix's `locale`). `Member.name`, `Viewer.name`,
-`Viewer.pictureUrl` and `Member.pictureUrl` carry the live values; the picture URL is
-for the UI's server to fetch and serve from its own `/media` route, a browser never
-loads it. No operation edits a name or a photo.
+`Viewer.pictureUrl` and `Member.pictureUrl` (deprecated) carry the live values. The photo itself is
+served by the API: `GET /media/accounts/:accountId/picture?v=<pictureVersion>`, the shared
+`@softistx/alxia-clavix/picture` handler (`src/config/clavix-picture.ts`,
+`src/modules/social/social.pictures.route.ts`). It reads the picture's URL from the live
+profiles (their cache, cleared by the webhooks) and streams the image from the issuer's origin
+only, with an `ETag` and a year-long private cache when `v` is given. A consumer app relays the
+route from its own origin and builds the avatar `src` from the member's `id` (`memberId` on a
+`Profile`) and `pictureVersion` (`Viewer`, `Member` and `Profile` have the field; it changes when
+the picture does). Who may see whom (`PictureAccess`) is the visibility the GraphQL cards apply:
+the member's own, their friends', the other side of a direct conversation, the members of a
+group or of a Cercle they share, and every member for an administrator; a member either side
+blocked sees none. A refusal, a member without a role, a missing picture and an unknown account
+all answer 404 (the avatar shows initials); an unreachable Clavix answers 503. No operation
+edits a name or a photo.
 
 ## Removed
 

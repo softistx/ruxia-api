@@ -16,6 +16,10 @@ import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
 import { withClavix } from "./config/clavix";
 import {
+  type AccountPictures,
+  serverAccountPictures,
+} from "./config/clavix-picture";
+import {
   type ClavixProfiles,
   serverClavixProfiles,
 } from "./config/clavix-profiles";
@@ -78,8 +82,10 @@ import {
 } from "./modules/projects";
 import { avatarMaturity, type Services, services } from "./modules/services";
 import {
+  accountPictureRoute,
   type DirectEvents,
   directEventsRoute,
+  PictureAccess,
   PRESENCE_TOUCH_MS,
 } from "./modules/social";
 import { cataloguesLoaded } from "./modules/translations";
@@ -173,6 +179,8 @@ export type AppOptions = BaseOptions &
     // Members' names and photos, read live from Clavix: over `clavixUsers`
     // with a five-minute cache by default.
     clavixProfiles?: ClavixProfiles;
+    // Serves the account pictures: the shared Clavix handler by default.
+    accountPictures?: AccountPictures;
     // The direct messages' live events: `serverDirectEvents` by default.
     directEvents?: DirectEvents;
     // The notices' delivery: `serverNotify` by default.
@@ -224,6 +232,14 @@ export function createApp(options: AppOptions = {}) {
   const clavixProfiles =
     options.clavixProfiles ?? serverClavixProfiles(clavixUsers);
   const directEvents = options.directEvents ?? serverDirectEvents;
+  // A member's Clavix picture, served from the API's origin (`GET
+  // /media/accounts/:accountId/picture`), to the members who may see it.
+  const pictureAccess = new PictureAccess(appMongo);
+  const accountPictures =
+    options.accountPictures ??
+    serverAccountPictures(clavixProfiles, (viewer, accountId) =>
+      pictureAccess.mayView(viewer, accountId),
+    );
   const servicesOf = servicesFactory({
     auth,
     throttle,
@@ -295,6 +311,8 @@ export function createApp(options: AppOptions = {}) {
         return { presence: social.presence, events: social.directEvents };
       }, PRESENCE_TOUCH_MS),
     )
+    // The members' Clavix pictures, beside /media: its own path, read live.
+    .plugin(accountPictureRoute(accountPictures))
     // The audio of a message read aloud, beside /graphql too.
     .plugin(
       speechRoute(

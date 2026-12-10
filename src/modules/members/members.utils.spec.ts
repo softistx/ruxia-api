@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   displayName,
   fallbackName,
+  pictureVersionOf,
   settingsPatch,
   settingsView,
 } from "./members.utils";
@@ -62,5 +63,15 @@ describe("fallbackName and displayName", () => {
     expect(displayName({ name: " " }, "a@x.test")).toBe("a");
     expect(displayName(null, "a@x.test")).toBe("a");
     expect(displayName(undefined, "a@x.test")).toBe("a");
+  });
+});
+
+describe("pictureVersionOf", () => {
+  test("none without a picture, stable, and different for another URL", () => {
+    expect(pictureVersionOf(null)).toBeNull();
+    const a = pictureVersionOf("https://id.example.test/p/1.png");
+    expect(a).toBe(pictureVersionOf("https://id.example.test/p/1.png"));
+    expect(a).not.toBe(pictureVersionOf("https://id.example.test/p/2.png"));
+    expect(String(a)).toMatch(/^\d{1,10}$/);
   });
 });

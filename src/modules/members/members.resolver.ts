@@ -5,7 +5,7 @@ import {
   requireSuperAdmin,
 } from "../../auth/guards";
 import { fail } from "../../shared/errors";
-import { displayName, settingsView } from "./members.utils";
+import { displayName, pictureVersionOf, settingsView } from "./members.utils";
 
 // Guards first. A member is read by an administrator; the settings are the
 // signed-in member's own.
@@ -61,10 +61,16 @@ export const members: Resolvers = {
       (await ctx.services.members.profileOf(member._id))?.familyName ?? null,
     pictureUrl: async (member, _, ctx) =>
       (await ctx.services.members.profileOf(member._id))?.picture ?? null,
+    pictureVersion: async (member, _, ctx) =>
+      pictureVersionOf(
+        (await ctx.services.members.profileOf(member._id))?.picture ?? null,
+      ),
   },
   Viewer: {
     name: (_, __, ctx) => ctx.services.members.nameOfViewer(),
     pictureUrl: (_, __, ctx) => ctx.services.members.pictureOfViewer(),
+    pictureVersion: async (_, __, ctx) =>
+      pictureVersionOf(await ctx.services.members.pictureOfViewer()),
     settings: async (_, __, ctx) => {
       requireMember(ctx);
       return settingsView(await ctx.services.members.mine());
