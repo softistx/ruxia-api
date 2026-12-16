@@ -4,6 +4,7 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import { fixedClock, scryptHasher } from "@softistx/janus";
 import { simpleWebAuthnVerifier } from "@softistx/janus-passkeys";
 import { createMemoryMailer, type MemoryMailer } from "@softistx/mail";
+import type { RelayPublicKey } from "@softistx/wavix-server";
 import { createApp } from "../src/app";
 import type { Role, SuperAdmins } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
@@ -73,6 +74,7 @@ export function authApp(
     voice = noVoice,
     wavix = noWavix,
     webhookQueue = recordingQueue().queue,
+    relayEventKeys,
     clavixUsers = noClavixUsers,
     brainCredential,
     superAdmins = () => true,
@@ -106,6 +108,8 @@ export function authApp(
     // Where the webhooks to the consumer apps are queued: a recording queue
     // by default (nothing is delivered).
     webhookQueue?: WebhookQueue;
+    // The relay's events public key(s): none by default (every event refused).
+    relayEventKeys?: readonly RelayPublicKey[];
     clavixUsers?: ClavixUsers;
     // The voice agent's brain: no credential by default (the route is 503),
     // and any voice session.
@@ -149,6 +153,7 @@ export function authApp(
     voice,
     wavix,
     webhookQueue,
+    relayEventKeys: relayEventKeys ?? [],
     clavixUsers,
     clavixProfiles: specProfiles,
     ...(brainCredential && { brainCredential }),

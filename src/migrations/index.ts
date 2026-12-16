@@ -64,6 +64,7 @@ import { integrationMessagesErrors } from "./2027-01-10-integration-messages-err
 import { integrationWebhookErrors } from "./2027-01-11-integration-webhook-errors.migration";
 import { integrationClassErrors } from "./2027-01-12-integration-class-errors.migration";
 import { integrationFloorErrors } from "./2027-01-13-integration-floor-errors.migration";
+import { integrationPresenceErrors } from "./2027-01-14-integration-presence-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -133,4 +134,5 @@ export const migrations: Migration[] = [
   integrationWebhookErrors,
   integrationClassErrors,
   integrationFloorErrors,
+  integrationPresenceErrors,
 ];

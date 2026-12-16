@@ -48,6 +48,7 @@ const stored = (input: readonly RosterPersonInput[]) =>
       role: p.role,
       firstJoinAt: null,
       lastJoinAt: null,
+      sessions: [],
     }),
   );
 

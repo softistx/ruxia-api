@@ -18,6 +18,28 @@ export const integrationCallEndReasons = ["REQUESTED", "EXPIRED"] as const;
 export type IntegrationCallEndReason =
   (typeof integrationCallEndReasons)[number];
 
+// Why a relay session ended: the person left, the connection dropped, the
+// server closed it (floor taken back), or they were taken off the roster.
+export const sessionEndReasons = [
+  "LEFT",
+  "DROPPED",
+  "CLOSED",
+  "REMOVED",
+] as const;
+export type SessionEndReason = (typeof sessionEndReasons)[number];
+
+// One relay session of a participant, keyed by the relay's session id. The
+// relay's events are at-least-once and unordered, so either time may arrive
+// first: `openedAt` is null until `session.opened` is seen, `closedAt` null
+// while it is open.
+export const integrationCallSession = z.object({
+  id: z.string().min(1).max(200),
+  openedAt: z.date().nullable().default(null),
+  closedAt: z.date().nullable().default(null),
+  reason: z.enum(sessionEndReasons).nullable().default(null),
+});
+export type IntegrationCallSession = z.infer<typeof integrationCallSession>;
+
 export const integrationCallParticipant = z.object({
   // The relay participant id, derived from (iss, sub): never sent by a client.
   key: z.string().min(1),
@@ -28,10 +50,16 @@ export const integrationCallParticipant = z.object({
   // When a token was first / last minted for them; null before any.
   firstJoinAt: z.date().nullable().default(null),
   lastJoinAt: z.date().nullable().default(null),
+  // The relay sessions the relay told of (`session.opened` / `session.closed`),
+  // 200 at most kept, oldest first; empty before any and for older calls.
+  sessions: z.array(integrationCallSession).max(200).default([]),
 });
 export type IntegrationCallParticipant = z.infer<
   typeof integrationCallParticipant
 >;
+// What the GraphQL type `IntegrationCallParticipant` maps to (codegen), with
+// the sessions its `connected` fields read.
+export type IntegrationCallParticipantDocument = IntegrationCallParticipant;
 
 export const callMedia = ["AUDIO", "VIDEO", "SCREEN"] as const;
 export type CallMedia = (typeof callMedia)[number];

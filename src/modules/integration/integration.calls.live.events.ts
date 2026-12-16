@@ -53,6 +53,20 @@ export const rosterLive = (
   at: at.toISOString(),
 });
 
+// A relay session opened (`on`) or ended (with its `reason`).
+export const presenceLive = (
+  who: Who,
+  on: boolean,
+  reason: "LEFT" | "DROPPED" | "CLOSED" | "REMOVED" | null,
+  at: Date,
+): CallLiveEventInput => ({
+  type: "presence",
+  ...who,
+  on,
+  reason,
+  at: at.toISOString(),
+});
+
 export const endedLive = (
   reason: "REQUESTED" | "EXPIRED",
   at: Date,

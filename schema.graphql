@@ -1672,6 +1672,14 @@ enum IntegrationCallMode {
 
 """One person of a call, as the consumer app named them. Metadata only."""
 type IntegrationCallParticipant {
+  """
+  Whether a relay session of theirs is open now (from the relay's session events; false when none is configured).
+  """
+  connected: Boolean!
+  """
+  Seconds spent connected, every session added up (reconnections included; an open session counts up to now). 0 without the relay's session events.
+  """
+  connectedSeconds: Int!
   """The name the consumer gave them."""
   displayName: String!
   """When a token was first minted for them; null before any."""
@@ -1933,7 +1941,7 @@ type IntegrationWebhookDelivery {
   """Where it stands."""
   status: IntegrationWebhookStatus!
   """
-  The event's type: `ping`, `message.posted`, `call.joined` or `call.ended`.
+  The event's type: `ping`, `message.posted`, `call.joined`, `call.left` or `call.ended`.
   """
   type: String!
 }

@@ -42,6 +42,13 @@ export const wavixEnv = {
   // Unset by default: the sessions of a person removed from a class are then
   // not closed (their token lapses on its own).
   WAVIX_RELAY_ADMIN_URL: httpUrl,
+  // WAVIX_RELAY_EVENTS_KEYS: the public key(s) the relay signs its session
+  // events with (`POST /integration/relay/events`): the base64url `x` of the
+  // Ed25519 key, or `kid:x` entries separated by commas (several during a
+  // rotation; the relay's `wavix-key-id` header picks one). A public key, not a
+  // secret. Unset by default: every relay event is then refused, and
+  // `call.joined` stays a person's first join.
+  WAVIX_RELAY_EVENTS_KEYS: unsetIfEmpty,
   // WAVIX_AGENT_URL: the agent's control API, reached from the server only,
   // e.g. http://ruxia-wavix-agent:7451.
   WAVIX_AGENT_URL: httpUrl,

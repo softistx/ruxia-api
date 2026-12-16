@@ -74,6 +74,8 @@ export type ServiceDeps = {
   callLiveEvents: CallLiveEvents;
   liveAccess: LiveAccess;
   relayAdmin: RelayAdmin;
+  // Whether the relay's session events are accepted (an events key is set).
+  relayEvents: boolean;
   classMaxParticipants: number;
   // The notices' delivery (store, queues, Web Push) and the issuer their
   // recipients are keyed under.

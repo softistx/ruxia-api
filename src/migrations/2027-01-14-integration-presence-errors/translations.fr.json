@@ -1,0 +1,3 @@
+{
+  "integration.errors.relay-event-unauthorized": "Cet événement du relais est refusé : sa signature est absente, inconnue, invalide ou trop ancienne."
+}

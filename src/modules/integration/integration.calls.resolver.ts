@@ -1,5 +1,9 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireIntegration } from "../../auth/guards";
+import {
+  connectedSeconds,
+  isConnected,
+} from "./integration.calls.presence.rules";
 import { durationOf } from "./integration.calls.rules";
 
 // Guards first; every operation is the calling app's own, with the `calls`
@@ -97,5 +101,9 @@ export const integrationCalls: Resolvers = {
     id: (call) => String(call._id),
     participantCount: (call) => call.participants.length,
     durationSeconds: (call) => durationOf(call),
+  },
+  IntegrationCallParticipant: {
+    connected: (who) => isConnected(who.sessions),
+    connectedSeconds: (who) => connectedSeconds(who.sessions, new Date()),
   },
 };

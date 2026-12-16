@@ -23,9 +23,12 @@ export const messagePostedEvent = (
   },
 });
 
+// `call.joined`: with the relay's events, one per relay session (`sessionId`,
+// `at`); without them, a person's first join (a token minted), with neither.
 export const callJoinedEvent = (
   call: Scope,
   person: { iss: string; sub: string },
+  session?: { sessionId: string; at: Date },
 ): WebhookEventInput => ({
   appId: call.appId,
   type: "call.joined",
@@ -35,6 +38,36 @@ export const callJoinedEvent = (
     ref: call.ref,
     iss: person.iss,
     sub: person.sub,
+    ...(session && {
+      sessionId: session.sessionId,
+      at: session.at.toISOString(),
+    }),
+  },
+});
+
+// `call.left`: a relay session ended (`LEFT`, `DROPPED`, `CLOSED`), or the
+// person was taken off the roster (`REMOVED`, `sessionId` of their open
+// session when there was one).
+export const callLeftEvent = (
+  call: Scope,
+  person: { iss: string; sub: string },
+  left: {
+    sessionId: string | null;
+    at: Date;
+    reason: "LEFT" | "DROPPED" | "CLOSED" | "REMOVED";
+  },
+): WebhookEventInput => ({
+  appId: call.appId,
+  type: "call.left",
+  namespace: call.namespace,
+  data: {
+    callId: String(call._id),
+    ref: call.ref,
+    iss: person.iss,
+    sub: person.sub,
+    ...(left.sessionId !== null && { sessionId: left.sessionId }),
+    at: left.at.toISOString(),
+    reason: left.reason,
   },
 });
 

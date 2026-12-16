@@ -5,18 +5,30 @@ import { z } from "zod";
 // The events name people by (`iss`, `sub`), as the consumer app does, and hold
 // no text and no token. `message` is reserved for the call's chat.
 export const callLiveEventSchema = z.object({
-  type: z.enum(["hand", "floor", "mute", "roster", "message", "ended"]),
+  type: z.enum([
+    "hand",
+    "floor",
+    "mute",
+    "roster",
+    "presence",
+    "message",
+    "ended",
+  ]),
   // The person concerned (`hand`, `floor`, `mute`, `roster`).
   iss: z.string().nullable().default(null),
   sub: z.string().nullable().default(null),
-  // `hand`: raised or lowered. `floor`: given or taken back.
+  // `hand`: raised or lowered. `floor`: given or taken back. `presence`:
+  // connected or not.
   on: z.boolean().nullable().default(null),
   // `floor` and `mute`: the media concerned.
   media: z.array(z.enum(["AUDIO", "VIDEO", "SCREEN"])).default([]),
   // `roster`: what happened to the person.
   change: z.enum(["added", "removed"]).nullable().default(null),
-  // `ended`: why the call is over.
-  reason: z.enum(["REQUESTED", "EXPIRED"]).nullable().default(null),
+  // `ended`: why the call is over. `presence`: why a session ended.
+  reason: z
+    .enum(["REQUESTED", "EXPIRED", "LEFT", "DROPPED", "CLOSED", "REMOVED"])
+    .nullable()
+    .default(null),
   at: z.string(),
 });
 export type CallLiveEvent = z.infer<typeof callLiveEventSchema>;

@@ -27,6 +27,8 @@ export const quietLive = {
   live: localCallLiveEvents(),
   access: specLiveAccess,
   relay: noRelayAdmin,
+  // The relay's session events are off: the first join tells `call.joined`.
+  relayEvents: false,
   warn: () => {},
   classMax: 250,
 };

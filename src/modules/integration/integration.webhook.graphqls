@@ -38,7 +38,7 @@ type IntegrationWebhookDelivery {
   id: ID!
   "The event's id, also sent as `X-Ruxia-Delivery`."
   eventId: String!
-  "The event's type: `ping`, `message.posted`, `call.joined` or `call.ended`."
+  "The event's type: `ping`, `message.posted`, `call.joined`, `call.left` or `call.ended`."
   type: String!
   "Where it stands."
   status: IntegrationWebhookStatus!
