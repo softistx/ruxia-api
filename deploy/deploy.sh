@@ -19,6 +19,13 @@ cd "$(dirname "$0")"
 # has no healthcheck) and every exited container exited with code 0. Anything
 # else is named on stderr. Arguments (e.g. --profile voice) go to `docker compose`.
 stack_ok() {
+  # A service still `starting` is inside its start_period (120 s for the api
+  # and the ui): wait for it, bounded to 4 minutes, before judging the stack.
+  local i
+  for i in $(seq 1 24); do
+    docker compose "$@" ps --format '{{.Health}}' | grep -qx starting || break
+    sleep 10
+  done
   local bad=0 service state health code
   # `|` separates the fields: Health is empty without a healthcheck.
   while IFS='|' read -r service state health code; do
@@ -58,6 +65,12 @@ if [ -f "$WAVIX_DNS_TOKEN_FILE" ]; then
   fi
 fi
 
+# VPS deploys run one at a time (owner, 2026-12-16): the build and the start
+# hold the host-wide lock, waiting for it up to 15 minutes.
+deploy_lock=/var/lock/softistx-deploy.lock
+exec 9>>"$deploy_lock" || { echo "deploy: cannot open $deploy_lock" >&2; exit 1; }
+flock -w 900 9 || { echo "deploy: another deploy holds $deploy_lock for over 15 minutes" >&2; exit 1; }
+
 docker compose build
 docker compose up -d --wait || stack_ok
 
@@ -68,6 +81,8 @@ if [ "$voice" = 1 ]; then
   docker compose --profile voice build wavix-models wavix-relay wavix-agent &&
     { docker compose --profile voice up -d --wait || stack_ok --profile voice; } || voice_status=1
 fi
+
+flock -u 9
 
 docker image prune -f
 docker builder prune -f --filter until=24h
