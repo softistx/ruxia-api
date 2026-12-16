@@ -14,6 +14,24 @@ enum IntegrationCallState {
   ENDED
 }
 
+"How many people a call holds and who may send."
+enum IntegrationCallMode {
+  "2 to 8 people who all publish: a meeting. The default."
+  MEETING
+  "1 to 250 people: only the HOSTs publish, the GUESTs listen."
+  CLASS
+}
+
+"What a participant may send on the relay."
+enum CallMedia {
+  "A microphone."
+  AUDIO
+  "A camera."
+  VIDEO
+  "A screen share."
+  SCREEN
+}
+
 "Why an integration call is over."
 enum IntegrationCallEndReason {
   "The consumer app ended it (`endIntegrationCall`)."
@@ -52,12 +70,16 @@ type IntegrationCall {
   ref: String!
   "Audio or video."
   kind: CallKind!
+  "A meeting (the default) or a class."
+  mode: IntegrationCallMode!
   "Whether it can still be joined."
   state: IntegrationCallState!
   "Why it is over; null while it is OPEN."
   endReason: IntegrationCallEndReason
   "The people of the call."
   participants: [IntegrationCallParticipant!]!
+  "How many people the call lists."
+  participantCount: Int!
   "When it was made."
   createdAt: DateTime!
   "When the first token was minted, for anyone; null before any."
@@ -99,8 +121,18 @@ type IntegrationCallJoin {
   room: String!
   "The participant's id in the room: the broadcast they publish."
   user: String!
-  "The other participants' ids in the room: the broadcasts to subscribe to."
+  """
+  The ids in the room whose broadcasts to subscribe to: the other participants
+  of a meeting, everyone else for a class HOST, the HOSTs for a class GUEST.
+  """
   peerUsers: [String!]!
+  """
+  What this participant may publish: the microphone, plus the camera of a
+  video meeting; for a class, everything for a HOST and nothing for a GUEST.
+  """
+  publish: [CallMedia!]!
+  "The broadcast of their screen share (`<user>-screen`), for a class HOST; null otherwise."
+  screenUser: String
   "One short-lived token per transport."
   token: CallToken!
   "When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect."
@@ -127,9 +159,22 @@ input CreateIntegrationCallInput {
   ref: String! @constraint(minLength: 1, maxLength: 200)
   "Audio or video."
   kind: CallKind!
-  "2 to 8 distinct people."
+  "A meeting (the default) or a class."
+  mode: IntegrationCallMode = MEETING
+  """
+  A meeting: 2 to 8 distinct people. A class: 1 to 250 distinct people with at
+  least one HOST.
+  """
   participants: [IntegrationCallParticipantInput!]!
-    @constraint(minItems: 2, maxItems: 8)
+    @constraint(minItems: 1, maxItems: 250)
+}
+
+"A person of a call, by their identity."
+input IntegrationCallPersonInput {
+  "The issuer of their identity, as given when they were added."
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  "Their subject, as given when they were added."
+  sub: String! @constraint(minLength: 1, maxLength: 200)
 }
 
 "A participant to hand tokens to."
@@ -173,7 +218,9 @@ extend type Mutation {
   """
   Makes a call, or answers the one already made under the same `ref` (idempotent).
   Integration callers with the `calls` scope. 400
-  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  `integration.errors.invalid-participants` (a meeting),
+  `integration.errors.invalid-class-participants` (a class),
+  `integration.errors.invalid-namespace`.
   """
   createIntegrationCall(
     "The call to make."
@@ -190,6 +237,36 @@ extend type Mutation {
     "Who joins which call."
     input: JoinIntegrationCallInput!
   ): IntegrationCallJoin!
+
+  """
+  Adds people to an open class (1 to 100 at once, 250 in all), all or nothing.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-class-participants` (a duplicate, someone already
+  listed, past 250), 404 `integration.errors.call-not-found`, 409
+  `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  addIntegrationCallParticipants(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The people to add."
+    participants: [IntegrationCallParticipantInput!]!
+      @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
+
+  """
+  Removes people from an open class (1 to 100 at once), all or nothing; never
+  the last HOST. Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-call-people` (a person twice or not listed), 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  `integration.errors.last-host`, 410 `integration.errors.call-ended`.
+  """
+  removeIntegrationCallParticipants(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The people to remove."
+    people: [IntegrationCallPersonInput!]!
+      @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
 
   """
   Ends a call: later joins are refused. An ended call is answered as it is.

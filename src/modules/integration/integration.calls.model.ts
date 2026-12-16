@@ -5,6 +5,11 @@ import { callKinds } from "../calls/calls.model";
 export const integrationCallRoles = ["HOST", "GUEST"] as const;
 export type IntegrationCallRole = (typeof integrationCallRoles)[number];
 
+// A MEETING is a call of 2 to 8 people who all publish; a CLASS is 1 to 250,
+// where only the HOSTs publish and the GUESTs listen.
+export const integrationCallModes = ["MEETING", "CLASS"] as const;
+export type IntegrationCallMode = (typeof integrationCallModes)[number];
+
 export const integrationCallStates = ["OPEN", "ENDED"] as const;
 export type IntegrationCallState = (typeof integrationCallStates)[number];
 
@@ -40,9 +45,10 @@ export const integrationCalls = defineCollection({
     namespace: z.string().min(1).max(64),
     ref: z.string().min(1).max(200),
     kind: z.enum(callKinds),
+    mode: z.enum(integrationCallModes).default("MEETING"),
     state: z.enum(integrationCallStates).default("OPEN"),
     endReason: z.enum(integrationCallEndReasons).nullable().default(null),
-    participants: z.array(integrationCallParticipant).min(2).max(8),
+    participants: z.array(integrationCallParticipant).min(1).max(250),
     // The first token minted for any participant; null before any.
     firstJoinAt: z.date().nullable().default(null),
     // The last token minted, or the creation: what the 24 h expiry counts from.

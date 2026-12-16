@@ -368,9 +368,12 @@ mutation CreateCall {
 }
 ```
 
-- `kind` is `AUDIO` or `VIDEO`. Participants are 2 to 8 distinct `(iss, sub)` pairs, each with
-  a name (1 to 80 characters) and a role `HOST` or `GUEST`; otherwise 400
-  `integration.errors.invalid-participants`. `iss` and `sub` are your own identity, 1 to
+- `kind` is `AUDIO` or `VIDEO`. `mode` is `MEETING` (the default) or `CLASS`. A meeting has 2
+  to 8 distinct `(iss, sub)` pairs, each with a name (1 to 80 characters) and a role `HOST` or
+  `GUEST`; otherwise 400 `integration.errors.invalid-participants`. A class has 1 to 250 such
+  pairs with at least one `HOST`; otherwise 400
+  `integration.errors.invalid-class-participants` (see "Classes" below). Every call shows its
+  `mode` and its `participantCount`. `iss` and `sub` are your own identity, 1 to
   200 characters each: ruxia never resolves them.
 - `ref` (1 to 200 characters) is unique per `(app, namespace)`. Creating again under the same
   `ref` answers the call already made, whatever its state, and ignores the other fields: a
@@ -391,6 +394,8 @@ mutation JoinCall {
     room
     user
     peerUsers
+    publish
+    screenUser
     token {
       webtransport
       websocket
@@ -408,6 +413,8 @@ mutation JoinCall {
       "room": "i-66b0c0ffee0000000000a001-66b0c0ffee0000000000c001",
       "user": "p-0a1b2c3d4e5f60718293a4b5",
       "peerUsers": ["p-b5a4938271605f4e3d2c1b0a"],
+      "publish": ["AUDIO", "VIDEO"],
+      "screenUser": null,
       "token": {
         "webtransport": "<short-lived token>",
         "websocket": "<short-lived token>"
@@ -426,12 +433,95 @@ and subscribes to `peerUsers`.
   calls. A participant's relay id (`user`) is `p-` and 24 hex characters derived from a hash
   of `(iss, sub)`: stable for a person, and it reveals nothing readable.
 - **Tokens.** Each token lasts 60 seconds and is single use; it lets the participant publish
-  their own broadcast and subscribe to the others', capped at 2000 kbit/s. `expiresAt` is
+  their own broadcast and subscribe to the others' (a class differs: see "Classes"), capped at 2000 kbit/s. `expiresAt` is
   when the tokens stop admitting a new connection: to reconnect, join again.
 - Only a listed participant can join (else 403 `integration.errors.not-participant`). The
   first join of each person is an event (`call.joined`) and sets `firstJoinAt`.
 - An ended call is 410 `integration.errors.call-ended`. When ruxia has no relay configured,
   or the relay refuses, it is 503 `integration.errors.calls-unavailable`: retry later.
+
+### Classes
+
+A call made with `mode: CLASS` is a lesson, a webinar or a briefing: one or a few people
+speak and many listen. Only the `HOST`s publish; the `GUEST`s listen.
+
+```graphql
+mutation StartClass {
+  createIntegrationCall(
+    input: {
+      namespace: "school"
+      ref: "lesson-2027-01-11"
+      kind: VIDEO
+      mode: CLASS
+      participants: [
+        {
+          iss: "https://id.example"
+          sub: "teacher-1"
+          displayName: "Ms Lee"
+          role: HOST
+        }
+        {
+          iss: "https://id.example"
+          sub: "student-1"
+          displayName: "Sam"
+          role: GUEST
+        }
+      ]
+    }
+  ) {
+    id
+    mode
+    participantCount
+  }
+}
+```
+
+The roster changes while the class is `OPEN`, 100 people at most per call, all or nothing (a
+refused list changes nothing):
+
+```graphql
+mutation AddToClass($callId: ID!) {
+  addIntegrationCallParticipants(
+    callId: $callId
+    participants: [
+      {
+        iss: "https://id.example"
+        sub: "student-2"
+        displayName: "Alex"
+        role: GUEST
+      }
+    ]
+  ) {
+    participantCount
+  }
+}
+
+mutation RemoveFromClass($callId: ID!) {
+  removeIntegrationCallParticipants(
+    callId: $callId
+    people: [{ iss: "https://id.example", sub: "student-1" }]
+  ) {
+    participantCount
+  }
+}
+```
+
+- Adding refuses a person twice, someone already listed, or a roster past 250 (400
+  `integration.errors.invalid-class-participants`). Removing refuses no one, a person twice or
+  someone the call does not list (400 `integration.errors.invalid-call-people`), and never
+  removes the last `HOST` (409 `integration.errors.last-host`).
+- Both are for an `OPEN` class: a meeting is 409 `integration.errors.not-class-call`, an
+  ended call 410 `integration.errors.call-ended`. Neither sends a webhook.
+- A removed person cannot join again, but a token already minted for them lasts its 60
+  seconds, and the connection they already hold is not closed yet.
+- Join answers each role what it may do. A `HOST` gets `publish: [AUDIO, VIDEO, SCREEN]`, a
+  `screenUser` (the broadcast to publish their screen share, `<user>-screen`) and every other
+  participant in `peerUsers`. A `GUEST` gets `publish: []`, no `screenUser` and the `HOST`s
+  as `peerUsers`: their token publishes nothing. A meeting gets `publish: [AUDIO]`, plus
+  `VIDEO` for a video call, and a null `screenUser`.
+- The relay caps a token at 32 paths, so a class `HOST` token subscribes to the whole room,
+  and so does a `GUEST` token when the class has more than 16 `HOST`s (only hosts publish
+  there). Subscribe the guest's client to `peerUsers` and their `<user>-screen`.
 
 ### End
 
@@ -1108,7 +1198,11 @@ Every code starts `integration.errors.`; the first rows are shared codes.
 | `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                               |
 | `call-ended`                         | 410  | joining a call that is over                                                                                                                    |
 | `not-participant`                    | 403  | joining a call as someone it does not list                                                                                                     |
-| `invalid-participants`               | 400  | a call without 2 to 8 distinct participants, each with a name                                                                                  |
+| `invalid-participants`               | 400  | a meeting without 2 to 8 distinct participants, each with a name                                                                               |
+| `invalid-class-participants`         | 400  | a class (or a roster addition) without 1 to 250 distinct participants with names and a host, or a person already listed                        |
+| `invalid-call-people`                | 400  | a roster removal naming no one, a person twice or someone the call does not list                                                               |
+| `not-class-call`                     | 409  | a roster change on a meeting                                                                                                                   |
+| `last-host`                          | 409  | a removal that would leave a class with no host                                                                                                |
 | `calls-unavailable`                  | 503  | no relay is configured, or it refused; retry later                                                                                             |
 | `conversation-not-found`             | 404  | the conversation does not exist for your app, is another's, deleted, or malformed                                                              |
 | `conversation-closed`                | 409  | posting to a closed conversation                                                                                                               |

@@ -1,0 +1,6 @@
+{
+  "integration.errors.invalid-class-participants": "A class needs 1 to 250 distinct participants, each with a name, and at least one host.",
+  "integration.errors.not-class-call": "Only a class call has a roster that can change.",
+  "integration.errors.invalid-call-people": "Name each person to change once, and only people this call lists (at most 100).",
+  "integration.errors.last-host": "A class always keeps at least one host."
+}
