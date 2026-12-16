@@ -1,5 +1,7 @@
 import type { AppMongo } from "../../config/db";
 import type { Ticker } from "../models";
+import type { CallLiveEvents } from "./integration.calls.live";
+import { endedLive, tellLive } from "./integration.calls.live.events";
 import { EXPIRE_AFTER_MS } from "./integration.calls.rules";
 import { callEndedEvent } from "./integration.webhook.events";
 import type { WebhookEvents } from "./integration.webhook.publisher";
@@ -9,6 +11,7 @@ export const INTEGRATION_CALLS_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 export interface IntegrationCallsSweepPorts {
   mongo: Pick<AppMongo, "db">;
   events: WebhookEvents;
+  live: CallLiveEvents;
   now: () => Date;
   ticker: Ticker;
   intervalMs: number;
@@ -68,6 +71,12 @@ export class IntegrationCallsSweep {
         if (result.modifiedCount === 0) continue;
         ended += 1;
         await this.ports.events.publish(callEndedEvent(call, "EXPIRED"));
+        await tellLive(
+          this.ports.live,
+          String(call._id),
+          [endedLive("EXPIRED", now)],
+          this.ports.log,
+        );
       }
       return ended;
     } catch (error) {

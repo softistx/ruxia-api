@@ -5,6 +5,7 @@ export const webhookEventTypes = [
   "ping",
   "message.posted",
   "call.joined",
+  "call.left",
   "call.ended",
 ] as const;
 export type WebhookEventType = (typeof webhookEventTypes)[number];

@@ -10,10 +10,16 @@ import {
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
 import type { Notify } from "@softistx/notify";
+import type { RelayPublicKey } from "@softistx/wavix-server";
 import { type SuperAdmins, superAdminsOf } from "./auth/access";
 import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
+import {
+  serverLiveAccess,
+  serverRelayAdmin,
+  serverRelayEventKeys,
+} from "./config/call-live";
 import { withClavix } from "./config/clavix";
 import {
   type AccountPictures,
@@ -24,6 +30,7 @@ import {
   serverClavixProfiles,
 } from "./config/clavix-profiles";
 import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
+import { serverMachineTokens } from "./config/machine-tokens";
 import { serverClavixWebhooks } from "./config/clavix-webhooks";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
@@ -34,6 +41,7 @@ import { serverModels } from "./config/models";
 import { issuer, serverNotify } from "./config/notify";
 import {
   redis,
+  serverCallLiveEvents,
   serverDirectEvents,
   serverStatuses,
   serverThrottle,
@@ -62,6 +70,16 @@ import {
   runTransport,
   type WebSearchTools,
 } from "./modules/conversations";
+import type {
+  CallLiveEvents,
+  LiveAccess,
+  RelayAdmin,
+} from "./modules/integration";
+import { integrationCallLiveRoute } from "./modules/integration/integration.calls.live.route";
+import { IntegrationCallsLive } from "./modules/integration/integration.calls.live.service";
+import { integrationRelayEventsRoute } from "./modules/integration/integration.calls.presence.route";
+import { IntegrationCallsPresence } from "./modules/integration/integration.calls.presence.service";
+import { type MachineTokens, verifyMachine } from "./modules/integration/integration.machine";
 import { IntegrationService } from "./modules/integration/integration.service";
 import {
   WebhookPublisher,
@@ -176,6 +194,9 @@ export type AppOptions = BaseOptions &
     brainCredential?: BrainCredential;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
+    // The Clavix machine tokens the integration API accepts: the
+    // `CLAVIX_INTEGRATION_AUDIENCE` resource's by default, none when unset.
+    machineTokens?: MachineTokens | null;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
     // with a five-minute cache by default.
     clavixProfiles?: ClavixProfiles;
@@ -183,6 +204,16 @@ export type AppOptions = BaseOptions &
     accountPictures?: AccountPictures;
     // The direct messages' live events: `serverDirectEvents` by default.
     directEvents?: DirectEvents;
+    // The integration calls' live events, the live tokens and the relay's
+    // session closing: the server's by default (`src/config/redis.ts`,
+    // `src/config/call-live.ts`).
+    callLiveEvents?: CallLiveEvents;
+    liveAccess?: LiveAccess;
+    relayAdmin?: RelayAdmin;
+    // The relay's events public key(s): its signed session events
+    // (`POST /integration/relay/events`) are refused without one.
+    relayEventKeys?: readonly RelayPublicKey[];
+    classMaxParticipants?: number;
     // The notices' delivery: `serverNotify` by default.
     notify?: Notify<NoticeType>;
     // Clavix's signed events (a member's name or picture changed): the route
@@ -232,6 +263,12 @@ export function createApp(options: AppOptions = {}) {
   const clavixProfiles =
     options.clavixProfiles ?? serverClavixProfiles(clavixUsers);
   const directEvents = options.directEvents ?? serverDirectEvents;
+  const callLiveEvents = options.callLiveEvents ?? serverCallLiveEvents;
+  const liveAccess = options.liveAccess ?? serverLiveAccess;
+  const relayAdmin = options.relayAdmin ?? serverRelayAdmin;
+  const relayEventKeys = options.relayEventKeys ?? serverRelayEventKeys;
+  const classMaxParticipants =
+    options.classMaxParticipants ?? env.INTEGRATION_CLASS_MAX_PARTICIPANTS;
   // A member's Clavix picture, served from the API's origin (`GET
   // /media/accounts/:accountId/picture`), to the members who may see it.
   const pictureAccess = new PictureAccess(appMongo);
@@ -261,6 +298,11 @@ export function createApp(options: AppOptions = {}) {
     clavixUsers,
     clavixProfiles,
     directEvents,
+    callLiveEvents,
+    liveAccess,
+    relayAdmin,
+    relayEvents: relayEventKeys.length > 0,
+    classMaxParticipants,
     notify: options.notify ?? serverNotify,
     noticeIss: issuer,
     superAdmins,
@@ -292,10 +334,23 @@ export function createApp(options: AppOptions = {}) {
     limit: throttle.integrations,
     now,
   });
+  const machineTokens =
+    options.machineTokens === undefined
+      ? serverMachineTokens()
+      : options.machineTokens;
   const built = createBase({
     ...withClavix(options, auth, provision, superAdmins),
     integrations:
       options.integrations ?? ((bearer) => integrations.authenticate(bearer)),
+    ...(machineTokens && {
+      machine: {
+        audience: machineTokens.audience,
+        authenticate: async (token: string) =>
+          integrations.authenticateMachine(
+            await verifyMachine(machineTokens, token),
+          ),
+      },
+    }),
   })
     .plugin(probes(cataloguesReady))
     // Clavix's signed profile events: its own signature, no access token.
@@ -310,6 +365,31 @@ export function createApp(options: AppOptions = {}) {
         const social = servicesOf(viewer, request, ip);
         return { presence: social.presence, events: social.directEvents };
       }, PRESENCE_TOUCH_MS),
+    )
+    // The live events of an integration call, one stream per participant, read
+    // with the call's live token.
+    .plugin(
+      integrationCallLiveRoute(
+        new IntegrationCallsLive({
+          mongo: appMongo,
+          events: callLiveEvents,
+          access: liveAccess,
+        }),
+      ),
+    )
+    // The relay's signed session events (joined, left), stored as the call's
+    // attendance and told to the consumer app.
+    .plugin(
+      integrationRelayEventsRoute(
+        new IntegrationCallsPresence({
+          mongo: appMongo,
+          events: webhookEvents,
+          live: callLiveEvents,
+          warn: (message) => console.warn(message),
+        }),
+        relayEventKeys,
+        (message) => console.warn(message),
+      ),
     )
     // The members' Clavix pictures, beside /media: its own path, read live.
     .plugin(accountPictureRoute(accountPictures))

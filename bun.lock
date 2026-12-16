@@ -19,6 +19,7 @@
         "@softistx/alxia-env": "^0.6.1",
         "@softistx/alxia-graphql": "^0.21.2",
         "@softistx/alxia-i18n": "^0.7.2",
+        "@softistx/alxia-jwt": "^0.11.0",
         "@softistx/alxia-language": "^0.4.2",
         "@softistx/alxia-media": "^0.12.2",
         "@softistx/alxia-redis": "^0.10.1",
@@ -43,7 +44,7 @@
         "@softistx/redis": "^0.24.2",
         "@softistx/s3": "^0.13.2",
         "@softistx/telemetry": "^0.5.1",
-        "@softistx/wavix-server": "^0.2.0",
+        "@softistx/wavix-server": "^0.3.0",
         "dataloader": "^2.2.3",
         "graphql": "^17.1.0",
         "intl-messageformat": "^12.2.1",
@@ -384,7 +385,7 @@
 
     "@softistx/telemetry": ["@softistx/telemetry@0.5.1", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["typescript"] }, "sha512-wYY3DfvvYcM+ufUwbiWRs5FbcrzE0ebKS32p0RtuykpyCHr/vOgTr7rISenmZLMLrfRspgQadxIksWhJ5J+teA=="],
 
-    "@softistx/wavix-server": ["@softistx/wavix-server@0.2.0", "", {}, "sha512-fKQdJGXVoSTon8tuFdu2HR/+U8JCKeeGVEravFlvgyS4SAYtcrNfNk2tH6Jis+5gAd7mRK2BBJWXSWvKjicg6Q=="],
+    "@softistx/wavix-server": ["@softistx/wavix-server@0.3.0", "", {}, "sha512-ku8Ih6rBuM+ZJ/cKM1VsSOmWP0NJf59kRB3qTnN862343ATBPPyZaiQY8+quT81eofmdU//RHNtO30mc+p4xWA=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 

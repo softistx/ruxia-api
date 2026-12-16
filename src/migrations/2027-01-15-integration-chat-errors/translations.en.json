@@ -1,0 +1,5 @@
+{
+  "integration.errors.chat-disabled": "This call has no chat: it was made without the chat option.",
+  "integration.errors.invalid-call-message": "A chat message must be 1 to 2000 characters.",
+  "integration.errors.call-message-not-found": "This message does not exist in this call's chat."
+}

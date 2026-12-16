@@ -77,6 +77,64 @@ Content-Type: application/json
   (`setIntegrationAppStatus`) does the same for all its keys, and enabling it again restores
   them.
 
+### Clavix machine tokens
+
+A consumer app that is a Clavix client can authenticate with a Clavix access token
+instead of a key. The two work side by side on the same routes.
+
+```http
+POST /graphql HTTP/1.1
+Authorization: Bearer <Clavix access token>
+x-ruxia-client: my-consumer-app
+Content-Type: application/json
+```
+
+- **Which token.** A `client_credentials` access token issued by the ruxia Clavix tenant
+  for the integration resource: `aud` contains the integration audience
+  (`CLAVIX_INTEGRATION_AUDIENCE`), `iss` is the tenant, `sub` and `client_id` are the
+  client's id, and `scope` holds the scopes below. ruxia checks the signature (the
+  tenant's published keys), `iss`, `aud` and the expiry on every request.
+- **Bearer only.** A token bound to a DPoP key (`cnf`) is refused 401: the integration API
+  does not read DPoP proofs. Ask Clavix for an unbound token for the integration resource.
+- **Scopes.** `integration:calls` and `integration:messages` map to the app's `calls` and
+  `messages` scopes. The caller holds those of the token that the app also holds. A token
+  with none is 403 `integration.errors.scope-denied`.
+- **Which app.** An administrator links the Clavix client id to the app
+  (`setIntegrationAppClavixClient`, or `bun run integration:set-client <appId> <clientId>`).
+  A client id belongs to one app (409 `integration.errors.client-taken`). A client that is
+  linked to no app, or to a disabled app, is 401 `integration.errors.unauthorized`.
+- **The caller.** `integrationCaller.keyId` is `clavix:<clientId>`. Everything else
+  (namespaces, scopes, webhooks, retention) is the app's, as with a key.
+- **Rate limit.** The same 300 requests a minute, burst 100, counted under `clavix:<clientId>`
+  once the token is proved (see Limits).
+- **One answer for a bad token.** A bad signature, another issuer, an expired, malformed or
+  bound token, or one that is not a client's all get 401 `integration.errors.unauthorized`.
+  Clavix's keys being out of reach is 503 `auth.errors.unavailable`.
+- **Off by default.** Without `CLAVIX_INTEGRATION_AUDIENCE` (and `CLAVIX_ISSUER`) every
+  machine token is refused and the server boots as before; keys still work. A member's own
+  Clavix token (another audience) is never read as a machine token.
+
+#### Migrating a consumer from a key to a Clavix client
+
+1. On Clavix, provision a confidential client for the consumer (client credentials) with
+   the integration resource and the scopes it needs. The ruxia administrators give the
+   resource's audience.
+2. Link it: `setIntegrationAppClavixClient(id, clientId)` as an administrator, or
+   `bun run integration:set-client <appId> <clientId>`. Both keep the app's keys working.
+3. Switch the consumer to fetch a token (client credentials) and send it as the bearer.
+   Check `integrationCaller.keyId` reads `clavix:<clientId>`.
+4. Revoke the keys (`revokeIntegrationKey`, `integration:revoke-key`). To cut the Clavix
+   access instead, clear the link (`clientId: null`, or `-` in the script).
+
+```graphql
+mutation Link($id: ID!) {
+  setIntegrationAppClavixClient(id: $id, clientId: "consumer-client-id") {
+    id
+    clavixClientId
+  }
+}
+```
+
 Who am I:
 
 ```graphql
@@ -133,6 +191,7 @@ From the command line, on a host with the ruxia API's environment:
 bun run integration:create-app consumer-app calls messages   # prints the app id
 bun run integration:create-key <appId> [calls] [messages]    # prints the key once, on stdout
 bun run integration:revoke-key <keyId>                       # revokes at once
+bun run integration:set-client <appId> <clientId|->          # links a Clavix client (- clears it)
 ```
 
 `create-key` with no scope gives all the app's scopes. Run it so that the key reaches a
@@ -368,9 +427,12 @@ mutation CreateCall {
 }
 ```
 
-- `kind` is `AUDIO` or `VIDEO`. Participants are 2 to 8 distinct `(iss, sub)` pairs, each with
-  a name (1 to 80 characters) and a role `HOST` or `GUEST`; otherwise 400
-  `integration.errors.invalid-participants`. `iss` and `sub` are your own identity, 1 to
+- `kind` is `AUDIO` or `VIDEO`. `mode` is `MEETING` (the default) or `CLASS`. A meeting has 2
+  to 8 distinct `(iss, sub)` pairs, each with a name (1 to 80 characters) and a role `HOST` or
+  `GUEST`; otherwise 400 `integration.errors.invalid-participants`. A class has 1 to `INTEGRATION_CLASS_MAX_PARTICIPANTS` such (80 by default, 250 at most; see "Class size")
+  pairs with at least one `HOST`; otherwise 400
+  `integration.errors.invalid-class-participants` (see "Classes" below). Every call shows its
+  `mode` and its `participantCount`. `iss` and `sub` are your own identity, 1 to
   200 characters each: ruxia never resolves them.
 - `ref` (1 to 200 characters) is unique per `(app, namespace)`. Creating again under the same
   `ref` answers the call already made, whatever its state, and ignores the other fields: a
@@ -391,6 +453,8 @@ mutation JoinCall {
     room
     user
     peerUsers
+    publish
+    screenUser
     token {
       webtransport
       websocket
@@ -408,6 +472,8 @@ mutation JoinCall {
       "room": "i-66b0c0ffee0000000000a001-66b0c0ffee0000000000c001",
       "user": "p-0a1b2c3d4e5f60718293a4b5",
       "peerUsers": ["p-b5a4938271605f4e3d2c1b0a"],
+      "publish": ["AUDIO", "VIDEO"],
+      "screenUser": null,
       "token": {
         "webtransport": "<short-lived token>",
         "websocket": "<short-lived token>"
@@ -426,12 +492,270 @@ and subscribes to `peerUsers`.
   calls. A participant's relay id (`user`) is `p-` and 24 hex characters derived from a hash
   of `(iss, sub)`: stable for a person, and it reveals nothing readable.
 - **Tokens.** Each token lasts 60 seconds and is single use; it lets the participant publish
-  their own broadcast and subscribe to the others', capped at 2000 kbit/s. `expiresAt` is
+  their own broadcast and subscribe to the others' (a class differs: see "Classes"), capped at 2000 kbit/s. `expiresAt` is
   when the tokens stop admitting a new connection: to reconnect, join again.
 - Only a listed participant can join (else 403 `integration.errors.not-participant`). The
-  first join of each person is an event (`call.joined`) and sets `firstJoinAt`.
+  first join of each person sets `firstJoinAt`, and is the `call.joined` event unless the
+  relay's session events are on (then see "Presence and attendance").
 - An ended call is 410 `integration.errors.call-ended`. When ruxia has no relay configured,
   or the relay refuses, it is 503 `integration.errors.calls-unavailable`: retry later.
+
+### Classes
+
+A call made with `mode: CLASS` is a lesson, a webinar or a briefing: one or a few people
+speak and many listen. Only the `HOST`s publish; the `GUEST`s listen.
+
+```graphql
+mutation StartClass {
+  createIntegrationCall(
+    input: {
+      namespace: "school"
+      ref: "lesson-2027-01-11"
+      kind: VIDEO
+      mode: CLASS
+      participants: [
+        {
+          iss: "https://id.example"
+          sub: "teacher-1"
+          displayName: "Ms Lee"
+          role: HOST
+        }
+        {
+          iss: "https://id.example"
+          sub: "student-1"
+          displayName: "Sam"
+          role: GUEST
+        }
+      ]
+    }
+  ) {
+    id
+    mode
+    participantCount
+  }
+}
+```
+
+The roster changes while the class is `OPEN`, 100 people at most per call, all or nothing (a
+refused list changes nothing):
+
+```graphql
+mutation AddToClass($callId: ID!) {
+  addIntegrationCallParticipants(
+    callId: $callId
+    participants: [
+      {
+        iss: "https://id.example"
+        sub: "student-2"
+        displayName: "Alex"
+        role: GUEST
+      }
+    ]
+  ) {
+    participantCount
+  }
+}
+
+mutation RemoveFromClass($callId: ID!) {
+  removeIntegrationCallParticipants(
+    callId: $callId
+    people: [{ iss: "https://id.example", sub: "student-1" }]
+  ) {
+    participantCount
+  }
+}
+```
+
+- Adding refuses a person twice, someone already listed, or a roster past the class ceiling (400
+  `integration.errors.invalid-class-participants`). Removing refuses no one, a person twice or
+  someone the call does not list (400 `integration.errors.invalid-call-people`), and never
+  removes the last `HOST` (409 `integration.errors.last-host`).
+- Both are for an `OPEN` class: a meeting is 409 `integration.errors.not-class-call`, an
+  ended call 410 `integration.errors.call-ended`. Neither sends a webhook.
+- A removed person cannot join again. Their raised hand and floor go with them, and their
+  relay sessions are closed (see "Closing a session" below); a token already minted for them
+  lasts its 60 seconds.
+- Join answers each role what it may do. A `HOST` gets `publish: [AUDIO, VIDEO, SCREEN]`, a
+  `screenUser` (the broadcast to publish their screen share, `<user>-screen`) and every other
+  participant in `peerUsers`. A `GUEST` gets `publish: []`, no `screenUser` and the `HOST`s
+  as `peerUsers`: their token publishes nothing. A meeting gets `publish: [AUDIO]`, plus
+  `VIDEO` for a video call, and a null `screenUser`.
+- The relay caps a token at 32 paths, so a class `HOST` token subscribes to the whole room,
+  and so does a `GUEST` token when the class has more than 16 `HOST`s (only hosts publish
+  there). Subscribe the guest's client to `peerUsers` and their `<user>-screen`.
+
+#### Hands and the floor
+
+A `GUEST` asks to speak by raising a hand; a `HOST` gives them the floor, which lets them
+publish. All four are for an `OPEN` class (409 `integration.errors.not-class-call`, 410
+`integration.errors.call-ended`); `by` must be a `HOST` (403 `integration.errors.not-host`).
+
+```graphql
+mutation Raise($callId: ID!) {
+  setIntegrationCallHand(
+    callId: $callId
+    person: { iss: "https://id.example", sub: "student-2" }
+    raised: true
+  ) {
+    hands {
+      iss
+      sub
+      raisedAt
+    }
+  }
+}
+
+mutation Give($callId: ID!) {
+  grantIntegrationCallFloor(
+    callId: $callId
+    by: { iss: "https://id.example", sub: "teacher-1" }
+    to: { iss: "https://id.example", sub: "student-2" }
+    media: [AUDIO, VIDEO]
+  ) {
+    floor {
+      iss
+      sub
+      media
+      since
+    }
+  }
+}
+```
+
+- `setIntegrationCallHand` is idempotent and open to anyone listed. `hands` lists them oldest
+  first; granting the floor lowers the hand.
+- `grantIntegrationCallFloor` takes 1 to 3 media (`AUDIO`, `VIDEO`, `SCREEN`, each once, else
+  400 `integration.errors.invalid-floor-media`). At most 6 `GUEST`s hold the floor (409
+  `integration.errors.floor-full`); a `HOST` always publishes (409
+  `integration.errors.host-has-floor`); `to` must be listed (403
+  `integration.errors.not-participant`). Granting again to the same guest changes their media.
+- `revokeIntegrationCallFloor(callId, by, from)` takes it back (idempotent), and
+  `muteIntegrationCallParticipant(callId, by, person, media)` mutes media of anyone listed: the
+  clients get a `mute` event, and a guest holding the floor loses those media (and the floor
+  with the last one).
+- A guest holding the floor joins with `publish` set to their media, and a token that
+  publishes `<user>` (and `<user>-screen` with `SCREEN`) and subscribes to the `HOST`s and the
+  other holders. Their client **joins again after a `floor` event about itself** to get that
+  token (or to lose it).
+
+#### Closing a session
+
+Taking the floor back, muting and removing a person end their publishing session on the relay,
+through the `RelayAdmin` port (`closeParticipant({ room, participant })`), a call to the
+relay's operations listener at `WAVIX_RELAY_ADMIN_URL` (signed with the wavix key). Unset, the
+port only logs that nothing is closed. A refusal or a failure of the relay is logged and never
+fails the operation. A token already minted lasts its 60 seconds.
+
+#### Presence and attendance
+
+The relay posts a signed event each time a session opens or ends:
+
+```
+POST /integration/relay/events
+wavix-key-id: <kid>
+wavix-timestamp: <unix seconds>
+wavix-signature: <base64url Ed25519 of "<timestamp>.<raw body>">
+
+{ "type": "session.opened" | "session.closed", "room": "i-<appId>-<callId>",
+  "participant": "p-<24 hex>", "sessionId": "...", "at": "<RFC 3339>",
+  "reason": "LEFT" | "DROPPED" | "CLOSED" }   // reason on session.closed only
+```
+
+- The relay's public events key is `WAVIX_RELAY_EVENTS_KEYS`: its base64url `x`, or a
+  comma-separated list of `kid:x` entries. Without a key every event is refused.
+- 200 once the event is stored, and also for a room that is not an integration call or a
+  person the call does not list (the relay stops retrying). 401
+  `integration.errors.relay-event-unauthorized` for a missing header, an unknown key, a bad
+  signature, a timestamp more than 300 seconds old or a malformed body.
+- Events arrive at least once and unordered: a session is keyed by its `sessionId`, an event
+  seen again changes nothing and tells nothing, and a close that arrives before its open is
+  kept (the open then fills its start).
+- Each new fact is told to your webhook (`call.joined`, `call.left`, see "Webhooks") and to the
+  live stream (`presence`). Removing a person from a class tells `call.left` with the reason
+  `REMOVED` too.
+- Attendance: `IntegrationCallParticipant.connected` (a session is open now) and
+  `connectedSeconds` (the sum of the person's sessions, an open one counting up to now).
+  Sessions of a person removed from the roster go with them. At most 200 sessions are kept per
+  person.
+
+```graphql
+query Attendance {
+  integrationCall(id: "66b0c0ffee0000000000c001") {
+    participants {
+      iss
+      sub
+      connected
+      connectedSeconds
+    }
+  }
+}
+```
+
+#### Following a class live
+
+`join` also answers `live { url, token, expiresAt }`: a Server-Sent Events stream of what
+changes in the call.
+
+```
+GET /integration/calls/<callId>/live
+Authorization: Bearer <live.token>
+```
+
+- The token is short-lived (10 minutes), signed, and scoped to the app, the call and the
+  participant; join again for a fresh one. It is sent as a bearer, not a cookie, so no other
+  header is needed. The stream refuses (401 `integration.errors.live-unauthorized`) a missing,
+  invalid or expired token, an ended call, and a person the call no longer lists.
+- Each frame is one JSON `data:` line whose `type` is one of: `hand` (`iss`, `sub`, `on`), `floor` (`iss`, `sub`,
+  `on`, `media`), `mute` (`iss`, `sub`, `media`), `roster` (`iss`, `sub`, `change`: `added` or
+  `removed`; one event per person), `presence`, `message` (`id`, `from`, `text`, `at`: a line of the call's chat) and `ended` (`reason`: `REQUESTED` or `EXPIRED`).
+- `presence` (`iss`, `sub`, `on`, `reason`, `at`) tells that a person's relay session opened
+  (`on: true`, `reason: null`) or ended (`on: false`, `reason`: `LEFT`, `DROPPED`, `CLOSED` or
+  `REMOVED`).
+- The stream ends after `ended`, or when its own participant is removed. Reconnect with a
+  token from a fresh `join`.
+- Events fan out over Redis, so any API instance serves any stream.
+
+### Chat tied to a call
+
+`createIntegrationCall(input: { ..., chat: true })` opens a text chat for the call, a meeting or a
+class (`chat` is false by default). Its members are the call's roster, so people added to or
+removed from a class are members or not at once. The chat closes when the call ends.
+
+```graphql
+mutation {
+  sendIntegrationCallMessage(
+    callId: "..."
+    from: { iss: "https://id.example", sub: "kid" }
+    text: "Hello"
+  ) { id text at from { iss sub displayName } }
+}
+```
+
+- `sendIntegrationCallMessage` needs the sender listed (403 `integration.errors.not-participant`),
+  the call open (410 `integration.errors.call-ended`), the chat on (409
+  `integration.errors.chat-disabled`) and a text of 1 to 2000 characters after trimming (400
+  `integration.errors.invalid-call-message`).
+- Each line is pushed on the call's live stream as `{ "type": "message", "id", "from": { "iss",
+  "sub", "displayName" }, "text", "at" }`. A client opens the stream as above and shows the lines
+  as they arrive.
+- `integrationCallMessages(callId, first, after)` reads the chat, oldest line first, a page at a
+  time (1 to 100, 50 by default; pass `pageInfo.endCursor` as `after`). Lines stay readable after
+  the call ends.
+- `deleteIntegrationCallMessage(callId, by, messageId)` lets a HOST of an open call take a line
+  out (403 `integration.errors.not-host`, 404 `integration.errors.call-message-not-found`). No
+  live event tells of it: read the chat again.
+- No webhook is sent for a line. Messages have no AI and no attachments.
+- All of it needs the `calls` scope and counts against the key's limit.
+
+### Class size and the host's video
+
+The ceiling on one CLASS is the operator's `INTEGRATION_CLASS_MAX_PARTICIPANTS` (80 by default,
+250 at most). `createIntegrationCall` and `addIntegrationCallParticipants` refuse a roster past
+it with 400 `integration.errors.invalid-class-participants`.
+
+The client sets the encoding, so the relay cannot reduce a HOST's video. For a CLASS, publish the
+HOST's camera at a reduced quality profile (a low resolution and frame rate, for example 640x360 at
+15 fps) so that a full class can subscribe to it.
 
 ### End
 
@@ -1047,12 +1371,13 @@ Bun.serve({
 The body is `{ id, type, appId, namespace, createdAt, data }`. `data` holds ids and your own
 references only: never a message text, a display name or a token.
 
-| `type`           | When                                                | `data`                                                                 |
-| ---------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `message.posted` | a new message (never an idempotent replay)          | `conversationId`, `messageId`, `seq`, `ref`, `iss`, `sub` (the sender) |
-| `call.joined`    | a person's first join of a call (not later joins)   | `callId`, `ref`, `iss`, `sub`                                          |
-| `call.ended`     | `endIntegrationCall`, the lazy expiry and the sweep | `callId`, `ref`, `reason` (`REQUESTED` or `EXPIRED`)                   |
-| `ping`           | `sendIntegrationTestWebhook`                        | `{}`                                                                   |
+| `type`           | When                                                                                                                 | `data`                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `message.posted` | a new message (never an idempotent replay)                                                                           | `conversationId`, `messageId`, `seq`, `ref`, `iss`, `sub` (the sender)                                           |
+| `call.joined`    | a person's first join of a call (not later joins); with the relay's session events on, each session the relay admits | `callId`, `ref`, `iss`, `sub`, and with the relay's events `sessionId`, `at`                                     |
+| `call.left`      | a relay session ended, or a person removed from a class                                                              | `callId`, `ref`, `iss`, `sub`, `reason` (`LEFT`, `DROPPED`, `CLOSED` or `REMOVED`), `at`, `sessionId` when known |
+| `call.ended`     | `endIntegrationCall`, the lazy expiry and the sweep                                                                  | `callId`, `ref`, `reason` (`REQUESTED` or `EXPIRED`)                                                             |
+| `ping`           | `sendIntegrationTestWebhook`                                                                                         | `{}`                                                                                                             |
 
 ```json
 {
@@ -1091,41 +1416,52 @@ To read the text of a `message.posted`, query `integrationMessages` with the
 
 Every code starts `integration.errors.`; the first rows are shared codes.
 
-| Code                                 | HTTP | When                                                                                                                                           |
-| ------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                         |
-| `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                         |
-| `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                          |
-| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled                                                                                 |
-| `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                      |
-| `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                          |
-| `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                   |
-| `key-not-found`                      | 404  | revoking an unknown key                                                                                                                        |
-| `scopes-not-allowed`                 | 400  | `createIntegrationKey` asks for a scope its app does not hold                                                                                  |
-| `name-taken`                         | 409  | `createIntegrationApp` with a name already used                                                                                                |
-| `invalid-namespace`                  | 400  | a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`                                                                                             |
-| `invalid-cursor`                     | 400  | an `after` cursor from another list                                                                                                            |
-| `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                               |
-| `call-ended`                         | 410  | joining a call that is over                                                                                                                    |
-| `not-participant`                    | 403  | joining a call as someone it does not list                                                                                                     |
-| `invalid-participants`               | 400  | a call without 2 to 8 distinct participants, each with a name                                                                                  |
-| `calls-unavailable`                  | 503  | no relay is configured, or it refused; retry later                                                                                             |
-| `conversation-not-found`             | 404  | the conversation does not exist for your app, is another's, deleted, or malformed                                                              |
-| `conversation-closed`                | 409  | posting to a closed conversation                                                                                                               |
-| `not-conversation-participant`       | 403  | posting or marking read as someone the conversation does not list                                                                              |
-| `participant-not-found`              | 404  | removing someone the conversation does not list                                                                                                |
-| `invalid-conversation-participants`  | 400  | not 2 to 50 distinct participants with a name and a role, a blank one added, or the last one removed                                           |
-| `message-not-found`                  | 404  | `markIntegrationRead` with an `upTo` that is not in the conversation                                                                           |
-| `invalid-message`                    | 400  | a text of blanks only                                                                                                                          |
-| `invalid-webhook-url`                | 400  | an address that is not https (http only to a local host outside production), has credentials, is over 2000 characters, or is a private address |
-| `webhook-not-configured`             | 409  | rotating the secret or sending a ping for an app with no active webhook                                                                        |
+| Code                                 | HTTP | When                                                                                                                                                               |
+| ------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                                             |
+| `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                                             |
+| `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                                              |
+| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled; a machine token that is invalid, expired, bound, or of a client linked to no active app           |
+| `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                                          |
+| `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                                              |
+| `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                                       |
+| `key-not-found`                      | 404  | revoking an unknown key                                                                                                                                            |
+| `scopes-not-allowed`                 | 400  | `createIntegrationKey` asks for a scope its app does not hold                                                                                                      |
+| `name-taken`                         | 409  | `createIntegrationApp` with a name already used                                                                                                                    |
+| `client-taken`                       | 409  | `setIntegrationAppClavixClient` with a Clavix client id another app already holds                                                                                  |
+| `invalid-client-id`                  | 400  | a Clavix client id that is empty, has a space or is over 200 characters                                                                                            |
+| `invalid-namespace`                  | 400  | a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`                                                                                                                 |
+| `invalid-cursor`                     | 400  | an `after` cursor from another list                                                                                                                                |
+| `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                                                   |
+| `call-ended`                         | 410  | joining a call that is over                                                                                                                                        |
+| `not-participant`                    | 403  | joining a call as someone it does not list                                                                                                                         |
+| `invalid-participants`               | 400  | a meeting without 2 to 8 distinct participants, each with a name                                                                                                   |
+| `invalid-class-participants`         | 400  | a class (or a roster addition) without 1 to the class ceiling (80 by default, 250 at most) distinct participants with names and a host, or a person already listed |
+| `invalid-call-people`                | 400  | a roster removal naming no one, a person twice or someone the call does not list                                                                                   |
+| `not-class-call`                     | 409  | a roster change on a meeting                                                                                                                                       |
+| `last-host`                          | 409  | a removal that would leave a class with no host                                                                                                                    |
+| `not-host`                           | 403  | a floor operation whose `by` is not a host of the class                                                                                                            |
+| `floor-full`                         | 409  | granting the floor while 6 guests hold it                                                                                                                          |
+| `invalid-floor-media`                | 400  | a floor or mute operation with no media or a medium twice                                                                                                          |
+| `host-has-floor`                     | 409  | granting the floor to a host, who always publishes                                                                                                                 |
+| `live-unauthorized`                  | 401  | the live stream with a missing, invalid or expired token, an ended call or a person no longer listed                                                               |
+| `calls-unavailable`                  | 503  | no relay is configured, or it refused; retry later                                                                                                                 |
+| `conversation-not-found`             | 404  | the conversation does not exist for your app, is another's, deleted, or malformed                                                                                  |
+| `conversation-closed`                | 409  | posting to a closed conversation                                                                                                                                   |
+| `not-conversation-participant`       | 403  | posting or marking read as someone the conversation does not list                                                                                                  |
+| `participant-not-found`              | 404  | removing someone the conversation does not list                                                                                                                    |
+| `invalid-conversation-participants`  | 400  | not 2 to 50 distinct participants with a name and a role, a blank one added, or the last one removed                                                               |
+| `message-not-found`                  | 404  | `markIntegrationRead` with an `upTo` that is not in the conversation                                                                                               |
+| `invalid-message`                    | 400  | a text of blanks only                                                                                                                                              |
+| `invalid-webhook-url`                | 400  | an address that is not https (http only to a local host outside production), has credentials, is over 2000 characters, or is a private address                     |
+| `webhook-not-configured`             | 409  | rotating the secret or sending a ping for an app with no active webhook                                                                                            |
 
 Retry guidance: 429 after the wait given, 503 with a backoff, and network errors and 5xx with
 the same idempotent input (`ref`, `clientId`). Do not retry the other 4xx unchanged.
 
 ## Limits and throttles
 
-- **300 requests a minute per key**, with a burst of 100, counted once the key is proved
+- **300 requests a minute per key** (or per Clavix client, as `clavix:<clientId>`), with a burst of 100, counted once the key or token is proved
   (an unknown key is not counted, it is 401). Past it: 429
   `integration.errors.too-many-requests`, with the wait. The limit is per key, not per app:
   give each of your services its own key.

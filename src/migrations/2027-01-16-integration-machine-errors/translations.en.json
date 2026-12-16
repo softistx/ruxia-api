@@ -1,0 +1,4 @@
+{
+  "integration.errors.invalid-client-id": "A client id must be 1 to 200 characters with no space.",
+  "integration.errors.client-taken": "This client already speaks for another integration app."
+}

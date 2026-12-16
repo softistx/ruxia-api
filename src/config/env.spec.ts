@@ -31,6 +31,7 @@ const production = {
   TOTP_KEYS: `2026-10:${key}`,
   API_PROXY_SECRET: "s".repeat(32),
   UI_ORIGIN: "https://app.ruxia.example/",
+  INTEGRATION_LIVE_ORIGIN: "https://api.ruxia.example",
   MAIL_FROM: "noreply@ruxia.example",
   MAIL_URL: "smtps://ruxia:secret@smtp.ruxia.example:465",
   REDIS_URL: "rediss://default:secret@redis.ruxia.example:6380",
@@ -302,4 +303,15 @@ test("SUPER_ADMIN_SUBS refuses a malformed subject", async () => {
   await expect(
     load({ ...production, SUPER_ADMIN_SUBS: "ok,not ok!" }),
   ).rejects.toThrow();
+});
+
+test("INTEGRATION_CLASS_MAX_PARTICIPANTS is 80 by default and at most 250", async () => {
+  expect((await load({})).env.INTEGRATION_CLASS_MAX_PARTICIPANTS).toBe(80);
+  expect(
+    (await load({ INTEGRATION_CLASS_MAX_PARTICIPANTS: "120" })).env
+      .INTEGRATION_CLASS_MAX_PARTICIPANTS,
+  ).toBe(120);
+  await expect(
+    load({ INTEGRATION_CLASS_MAX_PARTICIPANTS: "251" }),
+  ).rejects.toThrow("INTEGRATION_CLASS_MAX_PARTICIPANTS");
 });

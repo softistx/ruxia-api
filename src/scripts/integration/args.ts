@@ -7,6 +7,7 @@ import { InvalidArguments } from "../operator.errors";
 export const usage = `Usage:
   bun run integration:create-app <name> <scope>...      scopes: ${integrationScopes.join(", ")}
   bun run integration:create-key <appId> [scope]...     prints the key once
+  bun run integration:set-client <appId> <clientId|->   links the app's Clavix client ("-" clears it)
   bun run integration:revoke-key <keyId>                revokes a key now
   bun run integration:set-webhook <appId> <https-url>   sets the webhook address;
                                                         prints the secret alone when made
@@ -26,6 +27,7 @@ export type Command =
   | { command: "create-app"; name: string; scopes: IntegrationScope[] }
   | { command: "create-key"; appId: string; scopes: IntegrationScope[] }
   | { command: "revoke-key"; keyId: string }
+  | { command: "set-client"; appId: string; clientId: string | null }
   | { command: "set-webhook"; appId: string; url: string }
   | {
       command: "remove-webhook" | "rotate-webhook-secret" | "test-webhook";
@@ -45,7 +47,7 @@ function scopesOf(values: readonly string[]) {
 export function parseArgs(argv: readonly string[]) {
   const [command, ...rest] = argv;
   if (command === "--help" || command === "-h") return { help: true as const };
-  const flag = rest.find((a) => a.startsWith("-"));
+  const flag = rest.find((a) => a !== "-" && a.startsWith("-"));
   if (flag !== undefined) throw new InvalidArguments(`unknown option ${flag}`);
   const [first, ...more] = rest;
   switch (command) {
@@ -86,6 +88,20 @@ export function parseArgs(argv: readonly string[]) {
         run: { command, keyId: first } satisfies Command,
       };
     }
+    case "set-client": {
+      if (first === undefined || more.length !== 1) {
+        throw new InvalidArguments("an app id and a client id (or - to clear)");
+      }
+      const clientId = more[0] as string;
+      return {
+        help: false as const,
+        run: {
+          command,
+          appId: first,
+          clientId: clientId === "-" ? null : clientId,
+        } satisfies Command,
+      };
+    }
     case "set-webhook": {
       if (first === undefined || more.length !== 1) {
         throw new InvalidArguments("an app id and one https address");
@@ -112,7 +128,7 @@ export function parseArgs(argv: readonly string[]) {
     }
     default:
       throw new InvalidArguments(
-        "a command: create-app, create-key, revoke-key, set-webhook, remove-webhook, rotate-webhook-secret or test-webhook",
+        "a command: create-app, create-key, revoke-key, set-client, set-webhook, remove-webhook, rotate-webhook-secret or test-webhook",
       );
   }
 }

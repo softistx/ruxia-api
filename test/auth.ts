@@ -4,7 +4,9 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import { fixedClock, scryptHasher } from "@softistx/janus";
 import { simpleWebAuthnVerifier } from "@softistx/janus-passkeys";
 import { createMemoryMailer, type MemoryMailer } from "@softistx/mail";
+import type { RelayPublicKey } from "@softistx/wavix-server";
 import { createApp } from "../src/app";
+import type { MachineTokens } from "../src/modules/integration/integration.machine";
 import type { Role, SuperAdmins } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
 import { totp } from "../src/auth/totp";
@@ -73,9 +75,11 @@ export function authApp(
     voice = noVoice,
     wavix = noWavix,
     webhookQueue = recordingQueue().queue,
+    relayEventKeys,
     clavixUsers = noClavixUsers,
     brainCredential,
     superAdmins = () => true,
+    machineTokens,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -106,12 +110,17 @@ export function authApp(
     // Where the webhooks to the consumer apps are queued: a recording queue
     // by default (nothing is delivered).
     webhookQueue?: WebhookQueue;
+    // The relay's events public key(s): none by default (every event refused).
+    relayEventKeys?: readonly RelayPublicKey[];
     clavixUsers?: ClavixUsers;
     // The voice agent's brain: no credential by default (the route is 503),
     // and any voice session.
     brainCredential?: BrainCredential;
     // Who is a super admin: everyone, unless the spec says otherwise.
     superAdmins?: SuperAdmins;
+    // The Clavix machine tokens the integration API takes: none by default
+    // (the audience is unset, as without CLAVIX_INTEGRATION_AUDIENCE).
+    machineTokens?: MachineTokens | null;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -149,8 +158,10 @@ export function authApp(
     voice,
     wavix,
     webhookQueue,
+    relayEventKeys: relayEventKeys ?? [],
     clavixUsers,
     clavixProfiles: specProfiles,
+    machineTokens: machineTokens ?? null,
     ...(brainCredential && { brainCredential }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),

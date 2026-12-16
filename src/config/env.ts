@@ -248,6 +248,22 @@ export const env = defineEnv(
     // (`notifications.errors.push-unavailable`) and everything else works.
     VAPID_KEYS_FILE: unsetIfEmpty,
     PORT: z.coerce.number().default(3000),
+    // INTEGRATION_LIVE_ORIGIN: this API's public origin, which the live stream
+    // address of an integration call starts with (no trailing slash). Unset:
+    // the local address of this process.
+    INTEGRATION_LIVE_ORIGIN: orUnset(z.url()),
+    // INTEGRATION_CLASS_MAX_PARTICIPANTS: the most people one CLASS call
+    // holds, on creation and when people are added (1 to 250).
+    // CLAVIX_INTEGRATION_AUDIENCE: the integration resource's identifier at
+    // Clavix, the `aud` a machine token must carry (with CLAVIX_ISSUER). Unset:
+    // machine tokens are refused and service keys keep working.
+    CLAVIX_INTEGRATION_AUDIENCE: unsetIfEmpty,
+    INTEGRATION_CLASS_MAX_PARTICIPANTS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(250)
+      .default(80),
   },
   {
     secret: [

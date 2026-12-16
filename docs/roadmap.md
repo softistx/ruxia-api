@@ -34,6 +34,12 @@ tracking issue lists the v1 slices.
 
   Next slices: one-to-one conversations, then groups that mix members and personas.
 
+- **Class mode for integration calls** (integration branch `feat/class-mode`, tracking [#207](https://github.com/softistx/ruxia-api/issues/207)). A consumer app can run a class, not only a meeting, on the same call API. It gets:
+  - a call `mode` (`MEETING` by default, or `CLASS`) and a `participantCount`;
+  - classes of 1 to 250 people with at least one host, where hosts publish their camera, microphone and screen and guests only listen;
+  - roster changes while the class is open: add or remove up to 100 people at once, all or nothing, never the last host;
+  - join answers that say what each person may send (`publish`) and where their screen share goes (`screenUser`).
+
 - **Integration API: calls and messages for other in-house apps** (integration branch `feat/integration`, tracking [#183](https://github.com/softistx/ruxia-api/issues/183)). Another application's API, holding a service key, gets:
   - audio and video calls on the wavix relay between its own users: a room per call, a join token per participant, and metadata only (who, when, how long), never a recording;
   - conversations and messages between its users, with read state, closing and retention;

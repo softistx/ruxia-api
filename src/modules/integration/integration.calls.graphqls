@@ -14,6 +14,24 @@ enum IntegrationCallState {
   ENDED
 }
 
+"How many people a call holds and who may send."
+enum IntegrationCallMode {
+  "2 to 8 people who all publish: a meeting. The default."
+  MEETING
+  "1 to 250 people: only the HOSTs publish, the GUESTs listen."
+  CLASS
+}
+
+"What a participant may send on the relay."
+enum CallMedia {
+  "A microphone."
+  AUDIO
+  "A camera."
+  VIDEO
+  "A screen share."
+  SCREEN
+}
+
 "Why an integration call is over."
 enum IntegrationCallEndReason {
   "The consumer app ended it (`endIntegrationCall`)."
@@ -36,6 +54,34 @@ type IntegrationCallParticipant {
   firstJoinAt: DateTime
   "When a token was last minted for them; null before any."
   lastJoinAt: DateTime
+  "Whether a relay session of theirs is open now (from the relay's session events; false when none is configured)."
+  connected: Boolean!
+  "Seconds spent connected, every session added up (reconnections included; an open session counts up to now). 0 without the relay's session events."
+  connectedSeconds: Int!
+}
+
+"One raised hand of a class: a person asking to speak."
+type IntegrationCallHand {
+  "The issuer of their identity, as the consumer gave it."
+  iss: String!
+  "Their subject, as the consumer gave it."
+  sub: String!
+  "When the hand went up."
+  raisedAt: DateTime!
+}
+
+"""
+One GUEST of a class holding the floor: allowed to publish what `media` lists.
+"""
+type IntegrationCallFloor {
+  "The issuer of their identity, as the consumer gave it."
+  iss: String!
+  "Their subject, as the consumer gave it."
+  sub: String!
+  "What they may publish."
+  media: [CallMedia!]!
+  "When the floor was given."
+  since: DateTime!
 }
 
 """
@@ -52,12 +98,18 @@ type IntegrationCall {
   ref: String!
   "Audio or video."
   kind: CallKind!
+  "A meeting (the default) or a class."
+  mode: IntegrationCallMode!
   "Whether it can still be joined."
   state: IntegrationCallState!
   "Why it is over; null while it is OPEN."
   endReason: IntegrationCallEndReason
   "The people of the call."
   participants: [IntegrationCallParticipant!]!
+  "Whether the call has a chat (`integrationCallMessages`)."
+  chat: Boolean!
+  "How many people the call lists."
+  participantCount: Int!
   "When it was made."
   createdAt: DateTime!
   "When the first token was minted, for anyone; null before any."
@@ -69,6 +121,15 @@ type IntegrationCall {
   when nobody joined or it is still open.
   """
   durationSeconds: Int
+  """
+  The raised hands of a class, oldest first; empty for a meeting. Granting
+  the floor lowers the hand.
+  """
+  hands: [IntegrationCallHand!]!
+  """
+  The GUESTs of a class holding the floor (6 at most); empty for a meeting.
+  """
+  floor: [IntegrationCallFloor!]!
 }
 
 "One call of a list."
@@ -99,11 +160,38 @@ type IntegrationCallJoin {
   room: String!
   "The participant's id in the room: the broadcast they publish."
   user: String!
-  "The other participants' ids in the room: the broadcasts to subscribe to."
+  """
+  The ids in the room whose broadcasts to subscribe to: the other participants
+  of a meeting, everyone else for a class HOST, the HOSTs for a class GUEST.
+  """
   peerUsers: [String!]!
+  """
+  What this participant may publish: the microphone, plus the camera of a
+  video meeting; for a class, everything for a HOST and nothing for a GUEST.
+  """
+  publish: [CallMedia!]!
+  "The broadcast of their screen share (`<user>-screen`), for a class HOST; null otherwise."
+  screenUser: String
   "One short-lived token per transport."
   token: CallToken!
   "When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect."
+  expiresAt: DateTime!
+  "The call's live stream for this participant."
+  live: IntegrationCallLive!
+}
+
+"""
+Where a participant follows the call live (Server-Sent Events): `GET url` with
+`Authorization: Bearer <token>`. The events are `hand`, `floor`, `mute`,
+`roster` and `ended` (`message` is reserved); a client joins again after a
+`floor` event about itself to get the token that publishes.
+"""
+type IntegrationCallLive {
+  "The stream's address."
+  url: String!
+  "A short-lived token for this call and this participant."
+  token: String!
+  "When the token stops admitting a new stream; join again for a fresh one."
   expiresAt: DateTime!
 }
 
@@ -127,9 +215,27 @@ input CreateIntegrationCallInput {
   ref: String! @constraint(minLength: 1, maxLength: 200)
   "Audio or video."
   kind: CallKind!
-  "2 to 8 distinct people."
+  "A meeting (the default) or a class."
+  mode: IntegrationCallMode = MEETING
+  """
+  Opens a chat tied to the call (meeting or class): its members are the call's
+  roster, it closes when the call ends. Off by default.
+  """
+  chat: Boolean = false
+  """
+  A meeting: 2 to 8 distinct people. A class: 1 to 250 distinct people with at
+  least one HOST.
+  """
   participants: [IntegrationCallParticipantInput!]!
-    @constraint(minItems: 2, maxItems: 8)
+    @constraint(minItems: 1, maxItems: 250)
+}
+
+"A person of a call, by their identity."
+input IntegrationCallPersonInput {
+  "The issuer of their identity, as given when they were added."
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  "Their subject, as given when they were added."
+  sub: String! @constraint(minLength: 1, maxLength: 200)
 }
 
 "A participant to hand tokens to."
@@ -173,7 +279,9 @@ extend type Mutation {
   """
   Makes a call, or answers the one already made under the same `ref` (idempotent).
   Integration callers with the `calls` scope. 400
-  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  `integration.errors.invalid-participants` (a meeting),
+  `integration.errors.invalid-class-participants` (a class),
+  `integration.errors.invalid-namespace`.
   """
   createIntegrationCall(
     "The call to make."
@@ -192,6 +300,36 @@ extend type Mutation {
   ): IntegrationCallJoin!
 
   """
+  Adds people to an open class (1 to 100 at once, 250 in all), all or nothing.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-class-participants` (a duplicate, someone already
+  listed, past 250), 404 `integration.errors.call-not-found`, 409
+  `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  addIntegrationCallParticipants(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The people to add."
+    participants: [IntegrationCallParticipantInput!]!
+      @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
+
+  """
+  Removes people from an open class (1 to 100 at once), all or nothing; never
+  the last HOST. Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-call-people` (a person twice or not listed), 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  `integration.errors.last-host`, 410 `integration.errors.call-ended`.
+  """
+  removeIntegrationCallParticipants(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The people to remove."
+    people: [IntegrationCallPersonInput!]!
+      @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
+
+  """
   Ends a call: later joins are refused. An ended call is answered as it is.
   Integration callers with the `calls` scope. 404
   `integration.errors.call-not-found`.
@@ -199,5 +337,76 @@ extend type Mutation {
   endIntegrationCall(
     "The call's id."
     callId: ID! @constraint(maxLength: 64)
+  ): IntegrationCall!
+
+  """
+  Raises or lowers a person's hand in an open class (idempotent): anyone
+  listed may ask to speak. Integration callers with the `calls` scope. 403
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  setIntegrationCallHand(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "Whose hand."
+    person: IntegrationCallPersonInput!
+    "Up or down."
+    raised: Boolean!
+  ): IntegrationCall!
+
+  """
+  A HOST lets a listed GUEST publish `media` (at most 6 GUESTs at once; again
+  for the same GUEST changes the media). Their hand goes down; they join again
+  to get the token that publishes. Integration callers with the `calls` scope.
+  400 `integration.errors.invalid-floor-media`, 403 `integration.errors.not-host`
+  (`by`), `integration.errors.not-participant` (`to`), 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  `integration.errors.host-has-floor`, `integration.errors.floor-full`, 410
+  `integration.errors.call-ended`.
+  """
+  grantIntegrationCallFloor(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The HOST giving the floor."
+    by: IntegrationCallPersonInput!
+    "The GUEST receiving it."
+    to: IntegrationCallPersonInput!
+    "What they may publish: AUDIO, VIDEO, SCREEN (1 to 3, once each)."
+    media: [CallMedia!]! @constraint(minItems: 1, maxItems: 3)
+  ): IntegrationCall!
+
+  """
+  A HOST takes the floor back from a GUEST (idempotent); their publishing
+  session is closed. Integration callers with the `calls` scope. 403
+  `integration.errors.not-host`, `integration.errors.not-participant`, 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  410 `integration.errors.call-ended`.
+  """
+  revokeIntegrationCallFloor(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The HOST taking it back."
+    by: IntegrationCallPersonInput!
+    "The GUEST losing it."
+    from: IntegrationCallPersonInput!
+  ): IntegrationCall!
+
+  """
+  A HOST mutes `media` of a person: the clients get a `mute` event, and a GUEST
+  holding the floor loses those media (and the floor with the last one).
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-floor-media`, 403 `integration.errors.not-host`,
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  muteIntegrationCallParticipant(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The HOST muting."
+    by: IntegrationCallPersonInput!
+    "Who is muted."
+    person: IntegrationCallPersonInput!
+    "What is muted: AUDIO, VIDEO, SCREEN (1 to 3, once each)."
+    media: [CallMedia!]! @constraint(minItems: 1, maxItems: 3)
   ): IntegrationCall!
 }

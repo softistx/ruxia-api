@@ -56,6 +56,10 @@ const config: CodegenConfig = {
           Call: "@/modules/calls/calls.model#CallDocument",
           IntegrationCall:
             "@/modules/integration/integration.calls.model#IntegrationCallDocument",
+          IntegrationCallParticipant:
+            "@/modules/integration/integration.calls.model#IntegrationCallParticipantDocument",
+          IntegrationCallMessage:
+            "@/modules/integration/integration.calls.chat.model#IntegrationCallMessageDocument",
           IntegrationConversation:
             "@/modules/integration/integration.messages.model#IntegrationConversationDocument",
           IntegrationMessage:
