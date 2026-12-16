@@ -84,6 +84,14 @@ x-api-env: &api-env
   CLAVIX_AUDIENCE: ${CLAVIX_AUDIENCE:-https://ruxia.softistx.com/}
   CLAVIX_API_ORIGIN: ${CLAVIX_API_ORIGIN:-https://ruxia.softistx.com}
   CLAVIX_SCOPE: ${CLAVIX_SCOPE:-ruxia:api}
+  # Class calls of the integration API: the live stream's public origin, the
+  # participant cap, the relay's ops listener and events keys (unset: only logs,
+  # and every relay event is refused), and the audience of machine tokens.
+  INTEGRATION_LIVE_ORIGIN: ${INTEGRATION_LIVE_ORIGIN:-https://ruxia.softistx.com}
+  INTEGRATION_CLASS_MAX_PARTICIPANTS: ${INTEGRATION_CLASS_MAX_PARTICIPANTS:-80}
+  WAVIX_RELAY_ADMIN_URL: ${WAVIX_RELAY_ADMIN_URL:-}
+  WAVIX_RELAY_EVENTS_KEYS: ${WAVIX_RELAY_EVENTS_KEYS:-}
+  CLAVIX_INTEGRATION_AUDIENCE: ${CLAVIX_INTEGRATION_AUDIENCE:-}
   # The machine client that reads a user's address from Clavix (acceptInvitation),
   # scope clavix:users.read. Its secret is the mounted file, never an env value.
   CLAVIX_MACHINE_CLIENT_ID: ${CLAVIX_MACHINE_CLIENT_ID:-ruxia-machine}
