@@ -50,6 +50,44 @@ export const integrationCalls: Resolvers = {
         people,
       );
     },
+    setIntegrationCallHand: (_, { callId, person, raised }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.setHand(
+        caller,
+        callId,
+        person,
+        raised,
+      );
+    },
+    grantIntegrationCallFloor: (_, { callId, by, to, media }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.grantFloor(
+        caller,
+        callId,
+        by,
+        to,
+        media,
+      );
+    },
+    revokeIntegrationCallFloor: (_, { callId, by, from }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.revokeFloor(
+        caller,
+        callId,
+        by,
+        from,
+      );
+    },
+    muteIntegrationCallParticipant: (_, { callId, by, person, media }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.muteParticipant(
+        caller,
+        callId,
+        by,
+        person,
+        media,
+      );
+    },
     endIntegrationCall: (_, { callId }, ctx) => {
       const caller = requireIntegration(ctx, "calls");
       return ctx.services.integrationCalls.end(caller, callId);

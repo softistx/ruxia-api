@@ -370,7 +370,7 @@ mutation CreateCall {
 
 - `kind` is `AUDIO` or `VIDEO`. `mode` is `MEETING` (the default) or `CLASS`. A meeting has 2
   to 8 distinct `(iss, sub)` pairs, each with a name (1 to 80 characters) and a role `HOST` or
-  `GUEST`; otherwise 400 `integration.errors.invalid-participants`. A class has 1 to 250 such
+  `GUEST`; otherwise 400 `integration.errors.invalid-participants`. A class has 1 to `INTEGRATION_CLASS_MAX_PARTICIPANTS` such (80 by default, 250 at most; see "Class size")
   pairs with at least one `HOST`; otherwise 400
   `integration.errors.invalid-class-participants` (see "Classes" below). Every call shows its
   `mode` and its `participantCount`. `iss` and `sub` are your own identity, 1 to
@@ -506,14 +506,15 @@ mutation RemoveFromClass($callId: ID!) {
 }
 ```
 
-- Adding refuses a person twice, someone already listed, or a roster past 250 (400
+- Adding refuses a person twice, someone already listed, or a roster past the class ceiling (400
   `integration.errors.invalid-class-participants`). Removing refuses no one, a person twice or
   someone the call does not list (400 `integration.errors.invalid-call-people`), and never
   removes the last `HOST` (409 `integration.errors.last-host`).
 - Both are for an `OPEN` class: a meeting is 409 `integration.errors.not-class-call`, an
   ended call 410 `integration.errors.call-ended`. Neither sends a webhook.
-- A removed person cannot join again, but a token already minted for them lasts its 60
-  seconds, and the connection they already hold is not closed yet.
+- A removed person cannot join again. Their raised hand and floor go with them, and their
+  relay sessions are closed (see "Closing a session" below); a token already minted for them
+  lasts its 60 seconds.
 - Join answers each role what it may do. A `HOST` gets `publish: [AUDIO, VIDEO, SCREEN]`, a
   `screenUser` (the broadcast to publish their screen share, `<user>-screen`) and every other
   participant in `peerUsers`. A `GUEST` gets `publish: []`, no `screenUser` and the `HOST`s
@@ -522,6 +523,99 @@ mutation RemoveFromClass($callId: ID!) {
 - The relay caps a token at 32 paths, so a class `HOST` token subscribes to the whole room,
   and so does a `GUEST` token when the class has more than 16 `HOST`s (only hosts publish
   there). Subscribe the guest's client to `peerUsers` and their `<user>-screen`.
+
+#### Hands and the floor
+
+A `GUEST` asks to speak by raising a hand; a `HOST` gives them the floor, which lets them
+publish. All four are for an `OPEN` class (409 `integration.errors.not-class-call`, 410
+`integration.errors.call-ended`); `by` must be a `HOST` (403 `integration.errors.not-host`).
+
+```graphql
+mutation Raise($callId: ID!) {
+  setIntegrationCallHand(
+    callId: $callId
+    person: { iss: "https://id.example", sub: "student-2" }
+    raised: true
+  ) {
+    hands {
+      iss
+      sub
+      raisedAt
+    }
+  }
+}
+
+mutation Give($callId: ID!) {
+  grantIntegrationCallFloor(
+    callId: $callId
+    by: { iss: "https://id.example", sub: "teacher-1" }
+    to: { iss: "https://id.example", sub: "student-2" }
+    media: [AUDIO, VIDEO]
+  ) {
+    floor {
+      iss
+      sub
+      media
+      since
+    }
+  }
+}
+```
+
+- `setIntegrationCallHand` is idempotent and open to anyone listed. `hands` lists them oldest
+  first; granting the floor lowers the hand.
+- `grantIntegrationCallFloor` takes 1 to 3 media (`AUDIO`, `VIDEO`, `SCREEN`, each once, else
+  400 `integration.errors.invalid-floor-media`). At most 6 `GUEST`s hold the floor (409
+  `integration.errors.floor-full`); a `HOST` always publishes (409
+  `integration.errors.host-has-floor`); `to` must be listed (403
+  `integration.errors.not-participant`). Granting again to the same guest changes their media.
+- `revokeIntegrationCallFloor(callId, by, from)` takes it back (idempotent), and
+  `muteIntegrationCallParticipant(callId, by, person, media)` mutes media of anyone listed: the
+  clients get a `mute` event, and a guest holding the floor loses those media (and the floor
+  with the last one).
+- A guest holding the floor joins with `publish` set to their media, and a token that
+  publishes `<user>` (and `<user>-screen` with `SCREEN`) and subscribes to the `HOST`s and the
+  other holders. Their client **joins again after a `floor` event about itself** to get that
+  token (or to lose it).
+
+#### Closing a session
+
+Taking the floor back, muting and removing a person end their publishing session on the relay,
+through the `RelayAdmin` port (`closeParticipant({ room, participant })`). Until the relay
+offers the operation, the port only logs; the relay's operations address is the optional
+`WAVIX_RELAY_ADMIN_URL`. A token already minted lasts its 60 seconds.
+
+#### Following a class live
+
+`join` also answers `live { url, token, expiresAt }`: a Server-Sent Events stream of what
+changes in the call.
+
+```
+GET /integration/calls/<callId>/live
+Authorization: Bearer <live.token>
+```
+
+- The token is short-lived (10 minutes), signed, and scoped to the app, the call and the
+  participant; join again for a fresh one. It is sent as a bearer, not a cookie, so no other
+  header is needed. The stream refuses (401 `integration.errors.live-unauthorized`) a missing,
+  invalid or expired token, an ended call, and a person the call no longer lists.
+- Each frame is one JSON `data:` line whose `type` is one of: `hand` (`iss`, `sub`, `on`), `floor` (`iss`, `sub`,
+  `on`, `media`), `mute` (`iss`, `sub`, `media`), `roster` (`iss`, `sub`, `change`: `added` or
+  `removed`; one event per person) and `ended` (`reason`: `REQUESTED` or `EXPIRED`). `message`
+  is reserved for later and not sent yet.
+- The stream ends after `ended`, or when its own participant is removed. Reconnect with a
+  token from a fresh `join`.
+- Events fan out over Redis, so any API instance serves any stream.
+
+### Class size and the host's video
+
+The ceiling on one CLASS is the operator's `INTEGRATION_CLASS_MAX_PARTICIPANTS` (80 by default,
+250 at most). `createIntegrationCall` and `addIntegrationCallParticipants` refuse a roster past
+it with 400 `integration.errors.invalid-class-participants`.
+
+The client sets the encoding, so the relay cannot reduce a HOST's video. For a CLASS, publish the
+HOST's camera at a reduced quality profile (a low resolution and frame rate, for example 640x360 at
+15 fps) so that a full class can subscribe to it.
 
 ### End
 
@@ -1181,38 +1275,43 @@ To read the text of a `message.posted`, query `integrationMessages` with the
 
 Every code starts `integration.errors.`; the first rows are shared codes.
 
-| Code                                 | HTTP | When                                                                                                                                           |
-| ------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                         |
-| `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                         |
-| `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                          |
-| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled                                                                                 |
-| `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                      |
-| `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                          |
-| `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                   |
-| `key-not-found`                      | 404  | revoking an unknown key                                                                                                                        |
-| `scopes-not-allowed`                 | 400  | `createIntegrationKey` asks for a scope its app does not hold                                                                                  |
-| `name-taken`                         | 409  | `createIntegrationApp` with a name already used                                                                                                |
-| `invalid-namespace`                  | 400  | a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`                                                                                             |
-| `invalid-cursor`                     | 400  | an `after` cursor from another list                                                                                                            |
-| `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                               |
-| `call-ended`                         | 410  | joining a call that is over                                                                                                                    |
-| `not-participant`                    | 403  | joining a call as someone it does not list                                                                                                     |
-| `invalid-participants`               | 400  | a meeting without 2 to 8 distinct participants, each with a name                                                                               |
-| `invalid-class-participants`         | 400  | a class (or a roster addition) without 1 to 250 distinct participants with names and a host, or a person already listed                        |
-| `invalid-call-people`                | 400  | a roster removal naming no one, a person twice or someone the call does not list                                                               |
-| `not-class-call`                     | 409  | a roster change on a meeting                                                                                                                   |
-| `last-host`                          | 409  | a removal that would leave a class with no host                                                                                                |
-| `calls-unavailable`                  | 503  | no relay is configured, or it refused; retry later                                                                                             |
-| `conversation-not-found`             | 404  | the conversation does not exist for your app, is another's, deleted, or malformed                                                              |
-| `conversation-closed`                | 409  | posting to a closed conversation                                                                                                               |
-| `not-conversation-participant`       | 403  | posting or marking read as someone the conversation does not list                                                                              |
-| `participant-not-found`              | 404  | removing someone the conversation does not list                                                                                                |
-| `invalid-conversation-participants`  | 400  | not 2 to 50 distinct participants with a name and a role, a blank one added, or the last one removed                                           |
-| `message-not-found`                  | 404  | `markIntegrationRead` with an `upTo` that is not in the conversation                                                                           |
-| `invalid-message`                    | 400  | a text of blanks only                                                                                                                          |
-| `invalid-webhook-url`                | 400  | an address that is not https (http only to a local host outside production), has credentials, is over 2000 characters, or is a private address |
-| `webhook-not-configured`             | 409  | rotating the secret or sending a ping for an app with no active webhook                                                                        |
+| Code                                 | HTTP | When                                                                                                                                                               |
+| ------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                                             |
+| `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                                             |
+| `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                                              |
+| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled                                                                                                     |
+| `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                                          |
+| `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                                              |
+| `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                                       |
+| `key-not-found`                      | 404  | revoking an unknown key                                                                                                                                            |
+| `scopes-not-allowed`                 | 400  | `createIntegrationKey` asks for a scope its app does not hold                                                                                                      |
+| `name-taken`                         | 409  | `createIntegrationApp` with a name already used                                                                                                                    |
+| `invalid-namespace`                  | 400  | a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`                                                                                                                 |
+| `invalid-cursor`                     | 400  | an `after` cursor from another list                                                                                                                                |
+| `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                                                   |
+| `call-ended`                         | 410  | joining a call that is over                                                                                                                                        |
+| `not-participant`                    | 403  | joining a call as someone it does not list                                                                                                                         |
+| `invalid-participants`               | 400  | a meeting without 2 to 8 distinct participants, each with a name                                                                                                   |
+| `invalid-class-participants`         | 400  | a class (or a roster addition) without 1 to the class ceiling (80 by default, 250 at most) distinct participants with names and a host, or a person already listed |
+| `invalid-call-people`                | 400  | a roster removal naming no one, a person twice or someone the call does not list                                                                                   |
+| `not-class-call`                     | 409  | a roster change on a meeting                                                                                                                                       |
+| `last-host`                          | 409  | a removal that would leave a class with no host                                                                                                                    |
+| `not-host`                           | 403  | a floor operation whose `by` is not a host of the class                                                                                                            |
+| `floor-full`                         | 409  | granting the floor while 6 guests hold it                                                                                                                          |
+| `invalid-floor-media`                | 400  | a floor or mute operation with no media or a medium twice                                                                                                          |
+| `host-has-floor`                     | 409  | granting the floor to a host, who always publishes                                                                                                                 |
+| `live-unauthorized`                  | 401  | the live stream with a missing, invalid or expired token, an ended call or a person no longer listed                                                               |
+| `calls-unavailable`                  | 503  | no relay is configured, or it refused; retry later                                                                                                                 |
+| `conversation-not-found`             | 404  | the conversation does not exist for your app, is another's, deleted, or malformed                                                                                  |
+| `conversation-closed`                | 409  | posting to a closed conversation                                                                                                                                   |
+| `not-conversation-participant`       | 403  | posting or marking read as someone the conversation does not list                                                                                                  |
+| `participant-not-found`              | 404  | removing someone the conversation does not list                                                                                                                    |
+| `invalid-conversation-participants`  | 400  | not 2 to 50 distinct participants with a name and a role, a blank one added, or the last one removed                                                               |
+| `message-not-found`                  | 404  | `markIntegrationRead` with an `upTo` that is not in the conversation                                                                                               |
+| `invalid-message`                    | 400  | a text of blanks only                                                                                                                                              |
+| `invalid-webhook-url`                | 400  | an address that is not https (http only to a local host outside production), has credentials, is over 2000 characters, or is a private address                     |
+| `webhook-not-configured`             | 409  | rotating the secret or sending a ping for an app with no active webhook                                                                                            |
 
 Retry guidance: 429 after the wait given, 503 with a backoff, and network errors and 5xx with
 the same idempotent input (`ref`, `clientId`). Do not retry the other 4xx unchanged.

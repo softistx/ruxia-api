@@ -14,6 +14,7 @@ import type {
   ModelAdapters,
   WebSearchTools,
 } from "../conversations";
+import type { CallLiveEvents, LiveAccess, RelayAdmin } from "../integration";
 import type { WebhookEvents } from "../integration/integration.webhook.publisher";
 import type { McpConnector } from "../mcp-servers";
 import { oncePerMinute, type StatusStore } from "../models";
@@ -68,6 +69,12 @@ export type ServiceDeps = {
   clavixProfiles: ClavixProfiles;
   // The direct messages' live events (Redis, or this process).
   directEvents: DirectEvents;
+  // The integration calls' live events, the token and address of their
+  // stream, and what ends a participant's relay sessions.
+  callLiveEvents: CallLiveEvents;
+  liveAccess: LiveAccess;
+  relayAdmin: RelayAdmin;
+  classMaxParticipants: number;
   // The notices' delivery (store, queues, Web Push) and the issuer their
   // recipients are keyed under.
   notify: Notify<NoticeType>;

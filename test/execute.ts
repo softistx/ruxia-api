@@ -5,11 +5,13 @@ import { noClavixUsers } from "../src/config/clavix-users";
 import { schema } from "../src/http/schema";
 import { unthrottled } from "../src/limits/throttle";
 import { conversationsRuntime } from "../src/modules/conversations";
+import { localCallLiveEvents } from "../src/modules/integration";
 import { noStatuses } from "../src/modules/models";
 import { services } from "../src/modules/services";
 import { localDirectEvents } from "../src/modules/social";
 import { noVoice, noWavix } from "../src/modules/voice";
 import type { AuthApp } from "./auth";
+import { noRelayAdmin, specLiveAccess } from "./call-live";
 import { fakeAdapters } from "./conversations";
 import { janusViewer } from "./janus-viewer";
 import { noMcpConnector } from "./mcp";
@@ -59,6 +61,10 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         clavixUsers: noClavixUsers,
         clavixProfiles: specProfiles,
         directEvents: localDirectEvents(),
+        callLiveEvents: localCallLiveEvents(),
+        liveAccess: specLiveAccess,
+        relayAdmin: noRelayAdmin,
+        classMaxParticipants: 250,
         notify: testNotify().notify,
         noticeIss: SPEC_ISS,
         now: () => new Date(),

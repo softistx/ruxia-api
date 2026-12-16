@@ -14,6 +14,7 @@ import { type SuperAdmins, superAdminsOf } from "./auth/access";
 import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
+import { serverLiveAccess, serverRelayAdmin } from "./config/call-live";
 import { withClavix } from "./config/clavix";
 import {
   type AccountPictures,
@@ -34,6 +35,7 @@ import { serverModels } from "./config/models";
 import { issuer, serverNotify } from "./config/notify";
 import {
   redis,
+  serverCallLiveEvents,
   serverDirectEvents,
   serverStatuses,
   serverThrottle,
@@ -62,6 +64,13 @@ import {
   runTransport,
   type WebSearchTools,
 } from "./modules/conversations";
+import type {
+  CallLiveEvents,
+  LiveAccess,
+  RelayAdmin,
+} from "./modules/integration";
+import { integrationCallLiveRoute } from "./modules/integration/integration.calls.live.route";
+import { IntegrationCallsLive } from "./modules/integration/integration.calls.live.service";
 import { IntegrationService } from "./modules/integration/integration.service";
 import {
   WebhookPublisher,
@@ -183,6 +192,13 @@ export type AppOptions = BaseOptions &
     accountPictures?: AccountPictures;
     // The direct messages' live events: `serverDirectEvents` by default.
     directEvents?: DirectEvents;
+    // The integration calls' live events, the live tokens and the relay's
+    // session closing: the server's by default (`src/config/redis.ts`,
+    // `src/config/call-live.ts`).
+    callLiveEvents?: CallLiveEvents;
+    liveAccess?: LiveAccess;
+    relayAdmin?: RelayAdmin;
+    classMaxParticipants?: number;
     // The notices' delivery: `serverNotify` by default.
     notify?: Notify<NoticeType>;
     // Clavix's signed events (a member's name or picture changed): the route
@@ -232,6 +248,11 @@ export function createApp(options: AppOptions = {}) {
   const clavixProfiles =
     options.clavixProfiles ?? serverClavixProfiles(clavixUsers);
   const directEvents = options.directEvents ?? serverDirectEvents;
+  const callLiveEvents = options.callLiveEvents ?? serverCallLiveEvents;
+  const liveAccess = options.liveAccess ?? serverLiveAccess;
+  const relayAdmin = options.relayAdmin ?? serverRelayAdmin;
+  const classMaxParticipants =
+    options.classMaxParticipants ?? env.INTEGRATION_CLASS_MAX_PARTICIPANTS;
   // A member's Clavix picture, served from the API's origin (`GET
   // /media/accounts/:accountId/picture`), to the members who may see it.
   const pictureAccess = new PictureAccess(appMongo);
@@ -261,6 +282,10 @@ export function createApp(options: AppOptions = {}) {
     clavixUsers,
     clavixProfiles,
     directEvents,
+    callLiveEvents,
+    liveAccess,
+    relayAdmin,
+    classMaxParticipants,
     notify: options.notify ?? serverNotify,
     noticeIss: issuer,
     superAdmins,
@@ -310,6 +335,17 @@ export function createApp(options: AppOptions = {}) {
         const social = servicesOf(viewer, request, ip);
         return { presence: social.presence, events: social.directEvents };
       }, PRESENCE_TOUCH_MS),
+    )
+    // The live events of an integration call, one stream per participant, read
+    // with the call's live token.
+    .plugin(
+      integrationCallLiveRoute(
+        new IntegrationCallsLive({
+          mongo: appMongo,
+          events: callLiveEvents,
+          access: liveAccess,
+        }),
+      ),
     )
     // The members' Clavix pictures, beside /media: its own path, read live.
     .plugin(accountPictureRoute(accountPictures))

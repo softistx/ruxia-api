@@ -4,6 +4,10 @@ import * as caches from "../limits/caches";
 import * as limits from "../limits/limits";
 import { redisThrottle, type Throttle, unthrottled } from "../limits/throttle";
 import {
+  type CallLiveEvents,
+  localCallLiveEvents,
+} from "../modules/integration/integration.calls.live";
+import {
   noStatuses,
   redisStatuses,
   type StatusStore,
@@ -12,6 +16,7 @@ import {
   type DirectEvents,
   localDirectEvents,
 } from "../modules/social/direct.events";
+import { redisCallLiveEvents } from "./call-live-events";
 import * as channels from "./channels";
 import { redisDirectEvents } from "./direct-events";
 import { env } from "./env";
@@ -90,3 +95,10 @@ export const serverDirectEvents: DirectEvents =
   redis === undefined
     ? localDirectEvents()
     : redisDirectEvents(redis.channels.directEvents);
+
+// The integration calls' live events: over Redis (every API instance), or,
+// with no `REDIS_URL` (development), in this process.
+export const serverCallLiveEvents: CallLiveEvents =
+  redis === undefined
+    ? localCallLiveEvents()
+    : redisCallLiveEvents(redis.channels.callLiveEvents);

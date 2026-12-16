@@ -114,6 +114,11 @@ export function services(deps: ServiceDeps) {
       mongo: appMongo,
       wavix: deps.wavix,
       events: deps.webhookEvents,
+      live: deps.callLiveEvents,
+      access: deps.liveAccess,
+      relay: deps.relayAdmin,
+      warn: (message) => console.warn(message),
+      classMax: deps.classMaxParticipants,
       now: deps.now,
     }),
     integrationMessages: new IntegrationMessagesService({

@@ -1,0 +1,7 @@
+{
+  "integration.errors.not-host": "Only a host of this class can give, take back or mute the floor.",
+  "integration.errors.floor-full": "Six guests already hold the floor. Take it back from one first.",
+  "integration.errors.invalid-floor-media": "Name 1 to 3 media, each once: AUDIO, VIDEO or SCREEN.",
+  "integration.errors.host-has-floor": "A host always publishes; the floor is for guests.",
+  "integration.errors.live-unauthorized": "This live stream is not available: the token is invalid or expired, or the person is no longer in the call."
+}

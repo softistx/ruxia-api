@@ -151,11 +151,13 @@ describe("what a join grants", () => {
   const meeting = (kind: "AUDIO" | "VIDEO") => ({
     kind,
     mode: "MEETING" as const,
+    floor: [],
     participants: normalParticipants([host("t"), person("a")]) ?? [],
   });
   const klass = (hosts: number) => ({
     kind: "VIDEO" as const,
     mode: "CLASS" as const,
+    floor: [],
     participants:
       normalParticipants(
         [
@@ -208,5 +210,56 @@ describe("what a join grants", () => {
     const grant = joinGrant(klass(17), key("s"));
     expect(grant.subs).toEqual(["*"]);
     expect(grant.peerUsers).toHaveLength(17);
+  });
+
+  test("a guest holding the floor publishes what it grants and hears the other holders", () => {
+    const call = {
+      ...klass(1),
+      participants:
+        normalParticipants([host("h0"), person("s"), person("u")], "CLASS") ??
+        [],
+      floor: [
+        {
+          key: key("s"),
+          iss: "i",
+          sub: "s",
+          media: ["AUDIO" as const, "SCREEN" as const],
+          since: new Date(),
+        },
+        {
+          key: key("u"),
+          iss: "i",
+          sub: "u",
+          media: ["AUDIO" as const],
+          since: new Date(),
+        },
+      ],
+    };
+    const grant = joinGrant(call, key("s"));
+    expect(grant.pubs).toEqual([key("s"), `${key("s")}-screen`]);
+    expect(grant.publish).toEqual(["AUDIO", "SCREEN"]);
+    expect(grant.screenUser).toBe(`${key("s")}-screen`);
+    expect(grant.subs).toEqual([
+      key("h0"),
+      `${key("h0")}-screen`,
+      key("u"),
+      `${key("u")}-screen`,
+    ]);
+    expect(grant.peerUsers).toEqual([key("h0"), key("u")]);
+  });
+});
+
+describe("the configured class ceiling", () => {
+  test("a class and its additions stop at it", () => {
+    expect(
+      normalParticipants([host("t"), ...crowd(2)], "CLASS", 3),
+    ).toHaveLength(3);
+    expect(normalParticipants([host("t"), ...crowd(3)], "CLASS", 3)).toBeNull();
+    const current =
+      normalParticipants([host("t"), person("a")], "CLASS", 3) ?? [];
+    expect(addedParticipants(current, [person("b")], 3)).toHaveLength(1);
+    expect(
+      addedParticipants(current, [person("b"), person("c")], 3),
+    ).toBeNull();
   });
 });

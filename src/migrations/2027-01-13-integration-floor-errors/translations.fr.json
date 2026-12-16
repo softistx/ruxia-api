@@ -1,0 +1,7 @@
+{
+  "integration.errors.not-host": "Seul un animateur de ce cours peut donner, reprendre ou couper la parole.",
+  "integration.errors.floor-full": "Six invités ont déjà la parole. Reprenez-la à l'un d'eux d'abord.",
+  "integration.errors.invalid-floor-media": "Indiquez de 1 à 3 médias, chacun une fois : AUDIO, VIDEO ou SCREEN.",
+  "integration.errors.host-has-floor": "Un animateur publie toujours ; la parole est réservée aux invités.",
+  "integration.errors.live-unauthorized": "Ce flux en direct n'est pas disponible : le jeton est invalide ou expiré, ou la personne n'est plus dans l'appel."
+}

@@ -33,6 +33,28 @@ export type IntegrationCallParticipant = z.infer<
   typeof integrationCallParticipant
 >;
 
+export const callMedia = ["AUDIO", "VIDEO", "SCREEN"] as const;
+export type CallMedia = (typeof callMedia)[number];
+
+// A raised hand of a class, oldest first.
+export const integrationCallHand = z.object({
+  key: z.string().min(1),
+  iss: z.string().min(1).max(200),
+  sub: z.string().min(1).max(200),
+  raisedAt: z.date(),
+});
+export type IntegrationCallHand = z.infer<typeof integrationCallHand>;
+
+// A GUEST a HOST let publish: what they may send, and since when.
+export const integrationCallFloor = z.object({
+  key: z.string().min(1),
+  iss: z.string().min(1).max(200),
+  sub: z.string().min(1).max(200),
+  media: z.array(z.enum(callMedia)).min(1).max(3),
+  since: z.date(),
+});
+export type IntegrationCallFloor = z.infer<typeof integrationCallFloor>;
+
 // A call between users of a consumer app, run on the Wavix relay in a room of
 // its own (`i-<appId>-<callId>`). Metadata only: who, when each joined, when it
 // ended. No media and no recording is stored. `(appId, namespace, ref)` is
@@ -49,6 +71,10 @@ export const integrationCalls = defineCollection({
     state: z.enum(integrationCallStates).default("OPEN"),
     endReason: z.enum(integrationCallEndReasons).nullable().default(null),
     participants: z.array(integrationCallParticipant).min(1).max(250),
+    // A CLASS only: who asks to speak (oldest first) and which GUESTs hold the
+    // floor (6 at most). Empty for a MEETING and for older calls.
+    hands: z.array(integrationCallHand).max(250).default([]),
+    floor: z.array(integrationCallFloor).max(6).default([]),
     // The first token minted for any participant; null before any.
     firstJoinAt: z.date().nullable().default(null),
     // The last token minted, or the creation: what the 24 h expiry counts from.
