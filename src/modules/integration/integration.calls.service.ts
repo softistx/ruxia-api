@@ -266,7 +266,7 @@ export class IntegrationCallsService {
 
   // Removes people from an open CLASS, all or nothing, never the last HOST.
   // 409 `not-class-call` or `last-host`, 410 `call-ended`, 400
-  // `invalid-call-people`. TODO(wavix#61): close the removed people's open
+  // `invalid-call-people`. Temporary, until the relay can close a participant's sessions: close the removed people's open
   // relay sessions; until then a removed person's token lapses on its own.
   async removeParticipants(
     viewer: IntegrationViewer,
