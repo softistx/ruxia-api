@@ -1,0 +1,89 @@
+"One line of a call's chat."
+type IntegrationCallMessage {
+  "The line's id."
+  id: ID!
+  "Who wrote it, by their identity."
+  from: IntegrationCallMessageSender!
+  "The text, 1 to 2000 characters."
+  text: String!
+  "When it was sent."
+  at: DateTime!
+}
+
+"Who wrote a line of a call's chat, as the call named them when they wrote."
+type IntegrationCallMessageSender {
+  "The issuer of their identity."
+  iss: String!
+  "Their subject."
+  sub: String!
+  "The name the call gave them."
+  displayName: String!
+}
+
+"One line of a page."
+type IntegrationCallMessageEdge {
+  "The line."
+  node: IntegrationCallMessage!
+}
+
+"A page of a call's chat."
+type IntegrationCallMessageConnection {
+  "The lines of the page, oldest first."
+  edges: [IntegrationCallMessageEdge!]!
+  "Where the page stops."
+  pageInfo: PageInfo!
+  "How many lines the chat holds."
+  totalCount: Int!
+}
+
+extend type Query {
+  """
+  The chat of a call (`chat: true`), oldest line first, a page at a time; it
+  stays readable after the call ends. Integration callers with the `calls`
+  scope. 400 `integration.errors.invalid-cursor`, 404
+  `integration.errors.call-not-found`, 409 `integration.errors.chat-disabled`.
+  """
+  integrationCallMessages(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "How many lines (1 to 100, 50 by default)."
+    first: Int = 50 @constraint(min: 1, max: 100)
+    "The cursor of the end of the previous page."
+    after: String @constraint(maxLength: 500)
+  ): IntegrationCallMessageConnection!
+}
+
+extend type Mutation {
+  """
+  Sends a line to a call's chat as a listed person, a MEETING's or a CLASS's;
+  it is also pushed on the call's live stream as a `message` event. Integration
+  callers with the `calls` scope. 400 `integration.errors.invalid-call-message`
+  (blank or past 2000 characters once trimmed), 403
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.chat-disabled`, 410 `integration.errors.call-ended`.
+  """
+  sendIntegrationCallMessage(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "Who writes."
+    from: IntegrationCallPersonInput!
+    "The text."
+    text: String! @constraint(maxLength: 8000)
+  ): IntegrationCallMessage!
+
+  """
+  A HOST takes a line out of an open call's chat. Integration callers with the
+  `calls` scope. 403 `integration.errors.not-host`,
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  `integration.errors.call-message-not-found`, 409
+  `integration.errors.chat-disabled`, 410 `integration.errors.call-ended`.
+  """
+  deleteIntegrationCallMessage(
+    "The call's id."
+    callId: ID! @constraint(maxLength: 64)
+    "The HOST taking it out."
+    by: IntegrationCallPersonInput!
+    "The line's id."
+    messageId: ID! @constraint(maxLength: 64)
+  ): Boolean!
+}

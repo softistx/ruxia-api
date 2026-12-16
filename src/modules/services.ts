@@ -5,6 +5,7 @@ import { serverWebhookSealer } from "../config/webhooks";
 import { i18n } from "../i18n";
 import { TeamDefaults } from "./admin";
 import { ArtifactsService } from "./artifacts";
+import { IntegrationCallsChat } from "./integration/integration.calls.chat.service";
 import { IntegrationCallsService } from "./integration/integration.calls.service";
 import { IntegrationMessagesService } from "./integration/integration.messages.service";
 import { IntegrationService } from "./integration/integration.service";
@@ -120,6 +121,12 @@ export function services(deps: ServiceDeps) {
       relayEvents: deps.relayEvents,
       warn: (message) => console.warn(message),
       classMax: deps.classMaxParticipants,
+      now: deps.now,
+    }),
+    integrationCallsChat: new IntegrationCallsChat({
+      mongo: appMongo,
+      live: deps.callLiveEvents,
+      warn: (message) => console.warn(message),
       now: deps.now,
     }),
     integrationMessages: new IntegrationMessagesService({

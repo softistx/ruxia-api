@@ -67,6 +67,26 @@ export const presenceLive = (
   at: at.toISOString(),
 });
 
+// A line of the call's chat, as sent.
+export const messageLive = (
+  message: {
+    id: string;
+    sender: { iss: string; sub: string; displayName: string };
+    text: string;
+  },
+  at: Date,
+): CallLiveEventInput => ({
+  type: "message",
+  id: message.id,
+  from: {
+    iss: message.sender.iss,
+    sub: message.sender.sub,
+    displayName: message.sender.displayName,
+  },
+  text: message.text,
+  at: at.toISOString(),
+});
+
 export const endedLive = (
   reason: "REQUESTED" | "EXPIRED",
   at: Date,
