@@ -1492,6 +1492,10 @@ A consumer app that reaches ruxia with a service key (`Authorization: Bearer
 rx_…`) instead of a member's sign-in. It is no member and no tenant.
 """
 type IntegrationApp {
+  """
+  The Clavix client whose machine tokens speak for this app (`integration:<scope>` scopes); null when none is linked.
+  """
+  clavixClientId: String
   """When it was created."""
   createdAt: DateTime!
   """The app's id."""
@@ -1783,7 +1787,9 @@ type IntegrationCaller {
   appId: ID!
   """The app's name."""
   appName: String!
-  """The key's public id."""
+  """
+  The key's public id, or `clavix:<clientId>` for a Clavix machine token.
+  """
   keyId: String!
   """
   The namespace asked about, when valid: the app's own partition of records.
@@ -4428,6 +4434,22 @@ type Mutation {
     """Started or stopped."""
     on: Boolean!
   ): Boolean!
+  """
+  Links the Clavix client of an app, whose machine tokens (client credentials,
+  scopes `integration:calls`, `integration:messages`) then speak for it, or
+  clears the link with null (that client's tokens are refused at once). One
+  client belongs to one app. Administrators only. 404
+  `integration.errors.app-not-found`, 400 `integration.errors.invalid-client-id`,
+  409 `integration.errors.client-taken`.
+  """
+  setIntegrationAppClavixClient(
+    """
+    The Clavix client id (1 to 200 characters, no space); null clears the link.
+    """
+    clientId: String @constraint(maxLength: 200)
+    """The app's id."""
+    id: ID! @constraint(maxLength: 64)
+  ): IntegrationApp!
   """
   Sets how long the app's conversations are kept after their last message
   (1 to 3650 days), or keeps them until the app deletes them (null). The

@@ -60,6 +60,18 @@ describe("parseArgs", () => {
     }
   });
 
+  test("set-client takes an app id and a client id, or - to clear", () => {
+    expect(parseArgs(["set-client", "a1", "client-a"])).toEqual({
+      help: false,
+      run: { command: "set-client", appId: "a1", clientId: "client-a" },
+    });
+    expect(parseArgs(["set-client", "a1", "-"])).toEqual({
+      help: false,
+      run: { command: "set-client", appId: "a1", clientId: null },
+    });
+    expect(() => parseArgs(["set-client", "a1"])).toThrow(InvalidArguments);
+  });
+
   test("--help answers the usage", () => {
     expect(parseArgs(["--help"])).toEqual({ help: true });
   });
@@ -100,6 +112,43 @@ describe("runCommand", () => {
       extensions: { code: "integration.errors.unauthorized" },
     });
     await appMongo.db.integrationKeys.raw.deleteMany({});
+    await appMongo.db.integrationApps.raw.deleteMany({});
+  });
+
+  test("set-client links a Clavix client, then clears it", async () => {
+    await appMongo.db.integrationApps.raw.deleteMany({});
+    const service = new IntegrationService({
+      mongo: appMongo,
+      limit: unthrottled.integrations,
+      now: () => new Date(),
+    });
+    const none = {} as never;
+    const [appLine] = (
+      await runCommand(service, none, {
+        command: "create-app",
+        name: "client-app",
+        scopes: ["calls"],
+      })
+    ).out;
+    const appId = /^app (\w+) /.exec(appLine as string)?.[1] as string;
+    expect(
+      (
+        await runCommand(service, none, {
+          command: "set-client",
+          appId,
+          clientId: "client-a",
+        })
+      ).out[0],
+    ).toContain("client-a linked");
+    expect(
+      (
+        await runCommand(service, none, {
+          command: "set-client",
+          appId,
+          clientId: null,
+        })
+      ).out[0],
+    ).toContain("no Clavix client");
     await appMongo.db.integrationApps.raw.deleteMany({});
   });
 });

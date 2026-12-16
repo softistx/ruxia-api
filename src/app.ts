@@ -30,6 +30,7 @@ import {
   serverClavixProfiles,
 } from "./config/clavix-profiles";
 import { type ClavixUsers, serverClavixUsers } from "./config/clavix-users";
+import { serverMachineTokens } from "./config/machine-tokens";
 import { serverClavixWebhooks } from "./config/clavix-webhooks";
 import { appMongo, closeDatabases } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
@@ -78,6 +79,7 @@ import { integrationCallLiveRoute } from "./modules/integration/integration.call
 import { IntegrationCallsLive } from "./modules/integration/integration.calls.live.service";
 import { integrationRelayEventsRoute } from "./modules/integration/integration.calls.presence.route";
 import { IntegrationCallsPresence } from "./modules/integration/integration.calls.presence.service";
+import { type MachineTokens, verifyMachine } from "./modules/integration/integration.machine";
 import { IntegrationService } from "./modules/integration/integration.service";
 import {
   WebhookPublisher,
@@ -192,6 +194,9 @@ export type AppOptions = BaseOptions &
     brainCredential?: BrainCredential;
     // What Clavix says of a user: its machine client by default.
     clavixUsers?: ClavixUsers;
+    // The Clavix machine tokens the integration API accepts: the
+    // `CLAVIX_INTEGRATION_AUDIENCE` resource's by default, none when unset.
+    machineTokens?: MachineTokens | null;
     // Members' names and photos, read live from Clavix: over `clavixUsers`
     // with a five-minute cache by default.
     clavixProfiles?: ClavixProfiles;
@@ -329,10 +334,23 @@ export function createApp(options: AppOptions = {}) {
     limit: throttle.integrations,
     now,
   });
+  const machineTokens =
+    options.machineTokens === undefined
+      ? serverMachineTokens()
+      : options.machineTokens;
   const built = createBase({
     ...withClavix(options, auth, provision, superAdmins),
     integrations:
       options.integrations ?? ((bearer) => integrations.authenticate(bearer)),
+    ...(machineTokens && {
+      machine: {
+        audience: machineTokens.audience,
+        authenticate: async (token: string) =>
+          integrations.authenticateMachine(
+            await verifyMachine(machineTokens, token),
+          ),
+      },
+    }),
   })
     .plugin(probes(cataloguesReady))
     // Clavix's signed profile events: its own signature, no access token.
