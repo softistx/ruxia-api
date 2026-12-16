@@ -34,6 +34,22 @@ export const integrationCalls: Resolvers = {
         input.sub,
       );
     },
+    addIntegrationCallParticipants: (_, { callId, participants }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.addParticipants(
+        caller,
+        callId,
+        participants,
+      );
+    },
+    removeIntegrationCallParticipants: (_, { callId, people }, ctx) => {
+      const caller = requireIntegration(ctx, "calls");
+      return ctx.services.integrationCalls.removeParticipants(
+        caller,
+        callId,
+        people,
+      );
+    },
     endIntegrationCall: (_, { callId }, ctx) => {
       const caller = requireIntegration(ctx, "calls");
       return ctx.services.integrationCalls.end(caller, callId);
@@ -41,6 +57,7 @@ export const integrationCalls: Resolvers = {
   },
   IntegrationCall: {
     id: (call) => String(call._id),
+    participantCount: (call) => call.participants.length,
     durationSeconds: (call) => durationOf(call),
   },
 };

@@ -12,7 +12,12 @@ import { fail, retryParams } from "../../shared/errors";
 // its limit. The calls' (`integration.calls.service.ts`): `call-not-found`: no
 // such call for the app. `call-ended`: the call is over (410). `not-participant`:
 // the person is not listed in the call (403). `invalid-participants`: not 2 to 8
-// distinct people with a name. `calls-unavailable`: live media is not
+// distinct people with a name (a MEETING). `invalid-class-participants`: not 1
+// to 250 distinct people with a name and a HOST (a CLASS, or a roster change
+// that breaks it). `not-class-call`: a roster change on a MEETING (409).
+// `invalid-call-people`: removing someone the call does not list, or naming a
+// person twice or no one. `last-host`: removing the last HOST of a CLASS (409).
+// `calls-unavailable`: live media is not
 // configured, or the relay refused (503). `invalid-cursor`: a page cursor of
 // another list. The conversations' (`integration.messages.service.ts`):
 // `conversation-not-found`: no such conversation for the app (or deleted).
@@ -40,6 +45,10 @@ export const codes = defineCodes("integration", [
   "call-ended",
   "not-participant",
   "invalid-participants",
+  "invalid-class-participants",
+  "not-class-call",
+  "invalid-call-people",
+  "last-host",
   "calls-unavailable",
   "invalid-cursor",
   "conversation-not-found",
@@ -94,6 +103,24 @@ export const invalidParticipants = () =>
     status: 400,
     field: "participants",
   });
+
+export const invalidClassParticipants = () =>
+  fail("integration.errors.invalid-class-participants", {
+    status: 400,
+    field: "participants",
+  });
+
+export const notClassCall = () =>
+  fail("integration.errors.not-class-call", { status: 409 });
+
+export const invalidCallPeople = () =>
+  fail("integration.errors.invalid-call-people", {
+    status: 400,
+    field: "people",
+  });
+
+export const lastHost = () =>
+  fail("integration.errors.last-host", { status: 409, field: "people" });
 
 export const callsUnavailable = () =>
   fail("integration.errors.calls-unavailable", { status: 503 });

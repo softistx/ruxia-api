@@ -492,6 +492,16 @@ enum CallKind {
   VIDEO
 }
 
+"""What a participant may send on the relay."""
+enum CallMedia {
+  """A microphone."""
+  AUDIO
+  """A screen share."""
+  SCREEN
+  """A camera."""
+  VIDEO
+}
+
 """Where a call stands."""
 enum CallState {
   """Answered and in progress."""
@@ -817,12 +827,17 @@ scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes
 input CreateIntegrationCallInput {
   """Audio or video."""
   kind: CallKind!
+  """A meeting (the default) or a class."""
+  mode: IntegrationCallMode = MEETING
   """
   The consumer's own partition (1 to 64 characters of `A-Z a-z 0-9 . _ -`).
   """
   namespace: String!
-  """2 to 8 distinct people."""
-  participants: [IntegrationCallParticipantInput!]! @constraint(minItems: 2, maxItems: 8)
+  """
+  A meeting: 2 to 8 distinct people. A class: 1 to 250 distinct people with at
+  least one HOST.
+  """
+  participants: [IntegrationCallParticipantInput!]! @constraint(minItems: 1, maxItems: 250)
   """The consumer's own reference, unique per app and namespace."""
   ref: String! @constraint(minLength: 1, maxLength: 200)
 }
@@ -1523,8 +1538,12 @@ type IntegrationCall {
   id: ID!
   """Audio or video."""
   kind: CallKind!
+  """A meeting (the default) or a class."""
+  mode: IntegrationCallMode!
   """The consumer's own partition of its records."""
   namespace: String!
+  """How many people the call lists."""
+  participantCount: Int!
   """The people of the call."""
   participants: [IntegrationCallParticipant!]!
   """The consumer's own reference (an appointment id, for example)."""
@@ -1568,17 +1587,35 @@ type IntegrationCallJoin {
   """
   expiresAt: DateTime!
   """
-  The other participants' ids in the room: the broadcasts to subscribe to.
+  The ids in the room whose broadcasts to subscribe to: the other participants
+  of a meeting, everyone else for a class HOST, the HOSTs for a class GUEST.
   """
   peerUsers: [String!]!
+  """
+  What this participant may publish: the microphone, plus the camera of a
+  video meeting; for a class, everything for a HOST and nothing for a GUEST.
+  """
+  publish: [CallMedia!]!
   """The relay room, `i-<app id>-<call id>`."""
   room: String!
+  """
+  The broadcast of their screen share (`<user>-screen`), for a class HOST; null otherwise.
+  """
+  screenUser: String
   """One short-lived token per transport."""
   token: CallToken!
   """The relay address to dial, without a token."""
   url: String!
   """The participant's id in the room: the broadcast they publish."""
   user: String!
+}
+
+"""How many people a call holds and who may send."""
+enum IntegrationCallMode {
+  """1 to 250 people: only the HOSTs publish, the GUESTs listen."""
+  CLASS
+  """2 to 8 people who all publish: a meeting. The default."""
+  MEETING
 }
 
 """One person of a call, as the consumer app named them. Metadata only."""
@@ -1606,6 +1643,14 @@ input IntegrationCallParticipantInput {
   """Their role."""
   role: IntegrationCallRole!
   """Their subject."""
+  sub: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+"""A person of a call, by their identity."""
+input IntegrationCallPersonInput {
+  """The issuer of their identity, as given when they were added."""
+  iss: String! @constraint(minLength: 1, maxLength: 200)
+  """Their subject, as given when they were added."""
   sub: String! @constraint(minLength: 1, maxLength: 200)
 }
 
@@ -2745,6 +2790,19 @@ type Mutation {
     respondsToAll: Boolean = false
   ): [GroupPersona!]!
   """
+  Adds people to an open class (1 to 100 at once, 250 in all), all or nothing.
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-class-participants` (a duplicate, someone already
+  listed, past 250), 404 `integration.errors.call-not-found`, 409
+  `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  addIntegrationCallParticipants(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """The people to add."""
+    participants: [IntegrationCallParticipantInput!]! @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
+  """
   Adds people to a conversation; someone already in it is left as they are.
   Integration callers with the `messages` scope. 404
   `integration.errors.conversation-not-found`, 400
@@ -2963,7 +3021,9 @@ type Mutation {
   """
   Makes a call, or answers the one already made under the same `ref` (idempotent).
   Integration callers with the `calls` scope. 400
-  `integration.errors.invalid-participants`, `integration.errors.invalid-namespace`.
+  `integration.errors.invalid-participants` (a meeting),
+  `integration.errors.invalid-class-participants` (a class),
+  `integration.errors.invalid-namespace`.
   """
   createIntegrationCall(
     """The call to make."""
@@ -3674,6 +3734,19 @@ type Mutation {
     """The persona's id."""
     personaId: ID! @constraint(maxLength: 40)
   ): [GroupPersona!]!
+  """
+  Removes people from an open class (1 to 100 at once), all or nothing; never
+  the last HOST. Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-call-people` (a person twice or not listed), 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  `integration.errors.last-host`, 410 `integration.errors.call-ended`.
+  """
+  removeIntegrationCallParticipants(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """The people to remove."""
+    people: [IntegrationCallPersonInput!]! @constraint(minItems: 1, maxItems: 100)
+  ): IntegrationCall!
   """
   Removes one person from a conversation; their messages stay. Integration
   callers with the `messages` scope. 404

@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addedParticipants,
   durationOf,
   EXPIRE_AFTER_MS,
   expired,
+  joinGrant,
   normalParticipants,
   othersOf,
   participantKey,
+  removedKeys,
   roomOf,
 } from "./integration.calls.rules";
 
@@ -90,5 +93,120 @@ describe("duration and expiry", () => {
       false,
     );
     expect(expired(t0, new Date(t0.getTime() + EXPIRE_AFTER_MS))).toBe(true);
+  });
+});
+
+const host = (sub: string) => ({ ...person(sub), role: "HOST" as const });
+const crowd = (n: number, from = 0) =>
+  Array.from({ length: n }, (_, i) => person(`g${from + i}`));
+
+describe("class participants", () => {
+  test("a class holds 1 to 250 distinct people with a host", () => {
+    expect(normalParticipants([host("t")], "CLASS")).toHaveLength(1);
+    expect(
+      normalParticipants([host("t"), ...crowd(249)], "CLASS"),
+    ).toHaveLength(250);
+    expect(normalParticipants([host("t"), ...crowd(250)], "CLASS")).toBeNull();
+    expect(normalParticipants(crowd(3), "CLASS")).toBeNull();
+    expect(normalParticipants([host("t"), host("t")], "CLASS")).toBeNull();
+    expect(normalParticipants([], "CLASS")).toBeNull();
+  });
+
+  test("a meeting keeps 2 to 8 whatever the roles", () => {
+    expect(normalParticipants([host("t")])).toBeNull();
+    expect(normalParticipants(crowd(2), "MEETING")).toHaveLength(2);
+  });
+});
+
+describe("roster changes", () => {
+  const current = normalParticipants([host("t"), person("a")], "CLASS") ?? [];
+
+  test("adding refuses none, over 100, repeats, people already listed and past 250", () => {
+    expect(addedParticipants(current, crowd(2, 10))).toHaveLength(2);
+    expect(addedParticipants(current, [])).toBeNull();
+    expect(addedParticipants(current, crowd(101))).toBeNull();
+    expect(addedParticipants(current, [person("b"), person("b")])).toBeNull();
+    expect(addedParticipants(current, [person("a")])).toBeNull();
+    const full = normalParticipants([host("t"), ...crowd(249)], "CLASS") ?? [];
+    expect(addedParticipants(full, [person("x")])).toBeNull();
+    expect(addedParticipants(full.slice(1), [person("x")])).toHaveLength(1);
+  });
+
+  test("removing names listed people once and keeps a host", () => {
+    const a = { iss: person("a").iss, sub: "a" };
+    const t = { iss: person("t").iss, sub: "t" };
+    expect(removedKeys(current, [a])).toEqual({
+      keys: [participantKey(a.iss, "a")],
+    });
+    expect(removedKeys(current, [t])).toEqual({ refused: "last-host" });
+    expect(removedKeys(current, [])).toEqual({ refused: "unknown" });
+    expect(removedKeys(current, [a, a])).toEqual({ refused: "unknown" });
+    expect(removedKeys(current, [{ iss: a.iss, sub: "zz" }])).toEqual({
+      refused: "unknown",
+    });
+  });
+});
+
+describe("what a join grants", () => {
+  const meeting = (kind: "AUDIO" | "VIDEO") => ({
+    kind,
+    mode: "MEETING" as const,
+    participants: normalParticipants([host("t"), person("a")]) ?? [],
+  });
+  const klass = (hosts: number) => ({
+    kind: "VIDEO" as const,
+    mode: "CLASS" as const,
+    participants:
+      normalParticipants(
+        [
+          ...Array.from({ length: hosts }, (_, i) => host(`h${i}`)),
+          person("s"),
+        ],
+        "CLASS",
+      ) ?? [],
+  });
+  const key = (sub: string) => participantKey(person(sub).iss, sub);
+
+  test("a meeting publishes the microphone, and the camera when video", () => {
+    const call = meeting("VIDEO");
+    expect(joinGrant(call, key("t"))).toEqual({
+      pubs: [key("t")],
+      subs: [key("a")],
+      publish: ["AUDIO", "VIDEO"],
+      screenUser: null,
+      peerUsers: [key("a")],
+    });
+    expect(joinGrant(meeting("AUDIO"), key("t")).publish).toEqual(["AUDIO"]);
+  });
+
+  test("a class host publishes camera and screen and hears the room", () => {
+    expect(joinGrant(klass(2), key("h0"))).toEqual({
+      pubs: [key("h0"), `${key("h0")}-screen`],
+      subs: ["*"],
+      publish: ["AUDIO", "VIDEO", "SCREEN"],
+      screenUser: `${key("h0")}-screen`,
+      peerUsers: [key("h1"), key("s")],
+    });
+  });
+
+  test("a class guest publishes nothing and hears the hosts", () => {
+    expect(joinGrant(klass(2), key("s"))).toEqual({
+      pubs: [],
+      subs: [
+        key("h0"),
+        `${key("h0")}-screen`,
+        key("h1"),
+        `${key("h1")}-screen`,
+      ],
+      publish: [],
+      screenUser: null,
+      peerUsers: [key("h0"), key("h1")],
+    });
+  });
+
+  test("past 16 hosts a guest hears the room, to stay under the relay's 32 paths", () => {
+    const grant = joinGrant(klass(17), key("s"));
+    expect(grant.subs).toEqual(["*"]);
+    expect(grant.peerUsers).toHaveLength(17);
   });
 });

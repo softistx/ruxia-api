@@ -1,0 +1,6 @@
+{
+  "integration.errors.invalid-class-participants": "Un cours demande de 1 à 250 participants distincts, chacun avec un nom, dont au moins un animateur.",
+  "integration.errors.not-class-call": "Seul un appel de cours a une liste de participants modifiable.",
+  "integration.errors.invalid-call-people": "Nommez chaque personne une seule fois, parmi les participants de cet appel (100 au plus).",
+  "integration.errors.last-host": "Un cours garde toujours au moins un animateur."
+}
