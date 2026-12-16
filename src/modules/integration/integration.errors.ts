@@ -49,6 +49,11 @@ export const codes = defineCodes("integration", [
   "not-class-call",
   "invalid-call-people",
   "last-host",
+  "not-host",
+  "floor-full",
+  "invalid-floor-media",
+  "host-has-floor",
+  "live-unauthorized",
   "calls-unavailable",
   "invalid-cursor",
   "conversation-not-found",
@@ -122,6 +127,24 @@ export const invalidCallPeople = () =>
 export const lastHost = () =>
   fail("integration.errors.last-host", { status: 409, field: "people" });
 
+export const notHost = () =>
+  fail("integration.errors.not-host", { status: 403, field: "by" });
+
+export const floorFull = () =>
+  fail("integration.errors.floor-full", { status: 409, field: "to" });
+
+export const invalidFloorMedia = () =>
+  fail("integration.errors.invalid-floor-media", {
+    status: 400,
+    field: "media",
+  });
+
+export const hostHasFloor = () =>
+  fail("integration.errors.host-has-floor", { status: 409, field: "to" });
+
+export const liveUnauthorized = () =>
+  fail("integration.errors.live-unauthorized", { status: 401 });
+
 export const callsUnavailable = () =>
   fail("integration.errors.calls-unavailable", { status: 503 });
 
@@ -176,3 +199,21 @@ export async function limitedKey(limit: () => Promise<void>) {
     throw error;
   }
 }
+
+// The refusal a floor change comes to (`planGrant`'s `refused`).
+export const floorRefusal = (
+  refused: "not-host" | "not-listed" | "host" | "media" | "full",
+) => {
+  switch (refused) {
+    case "not-host":
+      return notHost();
+    case "not-listed":
+      return notParticipant();
+    case "host":
+      return hostHasFloor();
+    case "media":
+      return invalidFloorMedia();
+    case "full":
+      return floorFull();
+  }
+};

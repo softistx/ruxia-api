@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { floorPubs, guestSubs } from "./integration.calls.floor.rules";
 import type {
+  CallMedia,
   IntegrationCallDocument,
   IntegrationCallMode,
   IntegrationCallParticipant,
@@ -10,12 +12,12 @@ import type {
 // Between 2 and 8 people in a meeting; 1 to 250 (with a host) in a class.
 export const MIN_PARTICIPANTS = 2;
 export const MAX_PARTICIPANTS = 8;
-export const MAX_CLASS_PARTICIPANTS = 250;
+export const MAX_CLASS_PARTICIPANTS = 250; // the hard ceiling of the config
 // The most people one roster change names.
 export const MAX_ROSTER_CHANGE = 100;
 // The relay caps a token at 32 paths: past this many hosts, a guest listens
 // to the whole room (only hosts publish there) instead of naming each host.
-const MAX_LISTED_HOSTS = 16;
+export const MAX_LISTED_HOSTS = 16;
 // An open call nobody joined for this long ends itself (`EXPIRED`).
 export const EXPIRE_AFTER_MS = 24 * 60 * 60 * 1000;
 // The most a participant sends, all tracks together (kbit/s), as member calls.
@@ -54,15 +56,14 @@ const distinctNamed = (people: readonly IntegrationCallParticipant[]) =>
   new Set(people.map((p) => p.key)).size === people.length;
 
 // The participants as stored, or null when they do not fit the mode: a
-// MEETING is 2 to 8 distinct named people, a CLASS 1 to 250 with a HOST.
+// MEETING is 2 to 8 distinct named people, a CLASS 1 to `classMax` with a HOST.
 export function normalParticipants(
   input: readonly RosterPersonInput[],
   mode: IntegrationCallMode = "MEETING",
+  classMax: number = MAX_CLASS_PARTICIPANTS,
 ): IntegrationCallParticipant[] | null {
   const [min, max] =
-    mode === "CLASS"
-      ? [1, MAX_CLASS_PARTICIPANTS]
-      : [MIN_PARTICIPANTS, MAX_PARTICIPANTS];
+    mode === "CLASS" ? [1, classMax] : [MIN_PARTICIPANTS, MAX_PARTICIPANTS];
   if (input.length < min || input.length > max) return null;
   const people = stored(input);
   if (!distinctNamed(people)) return null;
@@ -71,13 +72,14 @@ export function normalParticipants(
 }
 
 // The people a class gains, or null when they are none, 100 at most, not
-// distinct and named, already listed, or would take it past 250.
+// distinct and named, already listed, or would take it past `classMax`.
 export function addedParticipants(
   current: readonly IntegrationCallParticipant[],
   input: readonly RosterPersonInput[],
+  classMax: number = MAX_CLASS_PARTICIPANTS,
 ): IntegrationCallParticipant[] | null {
   if (input.length < 1 || input.length > MAX_ROSTER_CHANGE) return null;
-  if (current.length + input.length > MAX_CLASS_PARTICIPANTS) return null;
+  if (current.length + input.length > classMax) return null;
   const added = stored(input);
   if (!distinctNamed(added)) return null;
   const listed = new Set(current.map((p) => p.key));
@@ -130,7 +132,7 @@ export const durationOf = (
 export const expired = (activeAt: Date, now: Date) =>
   now.getTime() - activeAt.getTime() >= EXPIRE_AFTER_MS;
 
-export type CallMedia = "AUDIO" | "VIDEO" | "SCREEN";
+export type { CallMedia };
 
 // What a listed participant's relay token grants and what the client is told.
 export type JoinGrant = {
@@ -144,9 +146,15 @@ export type JoinGrant = {
 // A MEETING: everyone publishes their own broadcast and hears the others. A
 // CLASS: a HOST publishes `<user>` and `<user>-screen` and hears everyone (a
 // whole-room path, since the relay caps a token at 32 paths); a GUEST publishes
-// nothing and hears the HOSTs, whose broadcasts and screens are all there is.
+// nothing and hears the HOSTs, whose broadcasts and screens are all there is,
+// unless a HOST gave them the floor: they then publish what it grants, and
+// hear the other floor holders too (a token minted at the join, so a floor
+// change is heard after a new join).
 export function joinGrant(
-  call: Pick<IntegrationCallDocument, "participants" | "mode" | "kind">,
+  call: Pick<
+    IntegrationCallDocument,
+    "participants" | "mode" | "kind" | "floor"
+  >,
   user: string,
 ): JoinGrant {
   const peers = othersOf(call, user);
@@ -170,14 +178,20 @@ export function joinGrant(
     };
   }
   const hosts = call.participants.filter((p) => p.role === "HOST");
+  const holders = call.floor.map((f) => f.key);
+  const mine = call.floor.find((f) => f.key === user);
   return {
-    pubs: [],
-    subs:
-      hosts.length > MAX_LISTED_HOSTS
-        ? ["*"]
-        : hosts.flatMap((h) => [h.key, `${h.key}-screen`]),
-    publish: [],
-    screenUser: null,
-    peerUsers: hosts.map((h) => h.key),
+    pubs: mine ? floorPubs(user, mine.media) : [],
+    subs: guestSubs(
+      hosts.map((h) => h.key),
+      holders.filter((k) => k !== user),
+      MAX_LISTED_HOSTS,
+    ),
+    publish: mine ? mine.media : [],
+    screenUser: mine?.media.includes("SCREEN") ? `${user}-screen` : null,
+    peerUsers: [
+      ...hosts.map((h) => h.key),
+      ...holders.filter((k) => k !== user),
+    ],
   };
 }

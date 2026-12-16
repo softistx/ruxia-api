@@ -1534,6 +1534,15 @@ type IntegrationCall {
   endedAt: DateTime
   """When the first token was minted, for anyone; null before any."""
   firstJoinAt: DateTime
+  """
+  The GUESTs of a class holding the floor (6 at most); empty for a meeting.
+  """
+  floor: [IntegrationCallFloor!]!
+  """
+  The raised hands of a class, oldest first; empty for a meeting. Granting
+  the floor lowers the hand.
+  """
+  hands: [IntegrationCallHand!]!
   """The call's id."""
   id: ID!
   """Audio or video."""
@@ -1577,6 +1586,30 @@ enum IntegrationCallEndReason {
 }
 
 """
+One GUEST of a class holding the floor: allowed to publish what `media` lists.
+"""
+type IntegrationCallFloor {
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """What they may publish."""
+  media: [CallMedia!]!
+  """When the floor was given."""
+  since: DateTime!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+}
+
+"""One raised hand of a class: a person asking to speak."""
+type IntegrationCallHand {
+  """The issuer of their identity, as the consumer gave it."""
+  iss: String!
+  """When the hand went up."""
+  raisedAt: DateTime!
+  """Their subject, as the consumer gave it."""
+  sub: String!
+}
+
+"""
 What a participant dials the relay with: the address without a token, one
 short-lived token per transport (60 seconds, single use), who they are in the
 room (publish your own broadcast `user`) and who to subscribe to.
@@ -1586,6 +1619,8 @@ type IntegrationCallJoin {
   When the tokens stop admitting a new connection; call `joinIntegrationCall` again to reconnect.
   """
   expiresAt: DateTime!
+  """The call's live stream for this participant."""
+  live: IntegrationCallLive!
   """
   The ids in the room whose broadcasts to subscribe to: the other participants
   of a meeting, everyone else for a class HOST, the HOSTs for a class GUEST.
@@ -1608,6 +1643,23 @@ type IntegrationCallJoin {
   url: String!
   """The participant's id in the room: the broadcast they publish."""
   user: String!
+}
+
+"""
+Where a participant follows the call live (Server-Sent Events): `GET url` with
+`Authorization: Bearer <token>`. The events are `hand`, `floor`, `mute`,
+`roster` and `ended` (`message` is reserved); a client joins again after a
+`floor` event about itself to get the token that publishes.
+"""
+type IntegrationCallLive {
+  """
+  When the token stops admitting a new stream; join again for a fresh one.
+  """
+  expiresAt: DateTime!
+  """A short-lived token for this call and this participant."""
+  token: String!
+  """The stream's address."""
+  url: String!
 }
 
 """How many people a call holds and who may send."""
@@ -3393,6 +3445,26 @@ type Mutation {
     input: GeneratePersonaDraftInput!
   ): PersonaDraft!
   """
+  A HOST lets a listed GUEST publish `media` (at most 6 GUESTs at once; again
+  for the same GUEST changes the media). Their hand goes down; they join again
+  to get the token that publishes. Integration callers with the `calls` scope.
+  400 `integration.errors.invalid-floor-media`, 403 `integration.errors.not-host`
+  (`by`), `integration.errors.not-participant` (`to`), 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  `integration.errors.host-has-floor`, `integration.errors.floor-full`, 410
+  `integration.errors.call-ended`.
+  """
+  grantIntegrationCallFloor(
+    """The HOST giving the floor."""
+    by: IntegrationCallPersonInput!
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """What they may publish: AUDIO, VIDEO, SCREEN (1 to 3, once each)."""
+    media: [CallMedia!]! @constraint(minItems: 1, maxItems: 3)
+    """The GUEST receiving it."""
+    to: IntegrationCallPersonInput!
+  ): IntegrationCall!
+  """
   Writes an improved draft of the member's own persona, from its current
   fields and `instruction`. The persona is not changed: the member applies the
   draft with `updatePersona`. The same refusals as `generatePersonaDraft`, and
@@ -3554,6 +3626,24 @@ type Mutation {
     """Mute or unmute."""
     muted: Boolean!
   ): Group!
+  """
+  A HOST mutes `media` of a person: the clients get a `mute` event, and a GUEST
+  holding the floor loses those media (and the floor with the last one).
+  Integration callers with the `calls` scope. 400
+  `integration.errors.invalid-floor-media`, 403 `integration.errors.not-host`,
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  muteIntegrationCallParticipant(
+    """The HOST muting."""
+    by: IntegrationCallPersonInput!
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """What is muted: AUDIO, VIDEO, SCREEN (1 to 3, once each)."""
+    media: [CallMedia!]! @constraint(minItems: 1, maxItems: 3)
+    """Who is muted."""
+    person: IntegrationCallPersonInput!
+  ): IntegrationCall!
   """
   Opens the member's one conversation with a COMPANION persona: the existing
   thread, or a new one when there is none (its first run opens with the
@@ -3937,6 +4027,21 @@ type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): Boolean!
   """
+  A HOST takes the floor back from a GUEST (idempotent); their publishing
+  session is closed. Integration callers with the `calls` scope. 403
+  `integration.errors.not-host`, `integration.errors.not-participant`, 404
+  `integration.errors.call-not-found`, 409 `integration.errors.not-class-call`,
+  410 `integration.errors.call-ended`.
+  """
+  revokeIntegrationCallFloor(
+    """The HOST taking it back."""
+    by: IntegrationCallPersonInput!
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """The GUEST losing it."""
+    from: IntegrationCallPersonInput!
+  ): IntegrationCall!
+  """
   Revokes a key at once. Administrators only. 404 `integration.errors.key-not-found`.
   """
   revokeIntegrationKey(
@@ -4271,6 +4376,20 @@ type Mutation {
     """The address, or null to remove the webhook."""
     url: String @constraint(maxLength: 2000)
   ): IntegrationWebhookSecret!
+  """
+  Raises or lowers a person's hand in an open class (idempotent): anyone
+  listed may ask to speak. Integration callers with the `calls` scope. 403
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.not-class-call`, 410 `integration.errors.call-ended`.
+  """
+  setIntegrationCallHand(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """Whose hand."""
+    person: IntegrationCallPersonInput!
+    """Up or down."""
+    raised: Boolean!
+  ): IntegrationCall!
   """
   Turns a server on or off for the personas. Administrators only; no test is required first.
   """

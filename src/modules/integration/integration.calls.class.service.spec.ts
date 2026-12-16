@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { noWebhookEvents } from "~/webhooks";
+import { quietLive } from "../../../test/call-live";
 import { appMongo } from "../../config/db";
 import { noWavix, type WavixPorts } from "../voice/voice.wavix";
 import { participantKey } from "./integration.calls.rules";
@@ -41,6 +42,7 @@ const service = new IntegrationCallsService({
   mongo: appMongo,
   wavix,
   events: noWebhookEvents,
+  ...quietLive,
   now: () => new Date(),
 });
 
@@ -249,5 +251,36 @@ describe("changing the roster", () => {
     expect(
       await codeOf(service.removeParticipants(app, id, [who("kid")])),
     ).toBe("integration.errors.call-ended");
+  });
+});
+
+describe("the configured class ceiling", () => {
+  test("creating and adding stop at it", async () => {
+    const small = new IntegrationCallsService({
+      mongo: appMongo,
+      wavix,
+      events: noWebhookEvents,
+      ...quietLive,
+      classMax: 3,
+      now: () => new Date(),
+    });
+    const make = (participants: ReturnType<typeof person>[]) =>
+      small.create(app, {
+        namespace: "school",
+        ref: `cap-${++n}`,
+        kind: "VIDEO",
+        mode: "CLASS",
+        participants,
+      });
+    expect(await codeOf(make([person("t", "HOST"), ...crowd(3)]))).toBe(
+      "integration.errors.invalid-class-participants",
+    );
+    const call = await make([person("t", "HOST"), ...crowd(1)]);
+    const id = String(call._id);
+    expect(await codeOf(small.addParticipants(app, id, crowd(2, 50)))).toBe(
+      "integration.errors.invalid-class-participants",
+    );
+    const grown = await small.addParticipants(app, id, crowd(1, 50));
+    expect(grown.participants).toHaveLength(3);
   });
 });

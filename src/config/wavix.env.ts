@@ -37,6 +37,11 @@ export const wavixEnv = {
   // WAVIX_RELAY_URL: the relay's public origin the browser dials, e.g.
   // https://relay.example.com (also the tokens' audience).
   WAVIX_RELAY_URL: httpUrl,
+  // WAVIX_RELAY_ADMIN_URL: the relay's operations listener, separate from its
+  // public address (e.g. http://wavix-relay:7452), reached from the server only.
+  // Unset by default: the sessions of a person removed from a class are then
+  // not closed (their token lapses on its own).
+  WAVIX_RELAY_ADMIN_URL: httpUrl,
   // WAVIX_AGENT_URL: the agent's control API, reached from the server only,
   // e.g. http://ruxia-wavix-agent:7451.
   WAVIX_AGENT_URL: httpUrl,

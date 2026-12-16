@@ -13,6 +13,7 @@ import { ollamaFetch } from "./config/models";
 import { issuer, notifyQueues, serverNotify } from "./config/notify";
 import {
   redis,
+  serverCallLiveEvents,
   serverDirectEvents,
   serverQueues,
   serverStatuses,
@@ -256,6 +257,7 @@ webhooks.start();
 new IntegrationCallsSweep({
   mongo: appMongo,
   events: webhookEvents,
+  live: serverCallLiveEvents,
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: INTEGRATION_CALLS_SWEEP_INTERVAL_MS,

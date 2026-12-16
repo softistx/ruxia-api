@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { recordingEvents } from "~/webhooks";
+import { quietLive } from "../../../test/call-live";
 import { appMongo } from "../../config/db";
 import { noWavix, type WavixPorts } from "../voice/voice.wavix";
 import { EXPIRE_AFTER_MS } from "./integration.calls.rules";
@@ -98,6 +99,7 @@ describe("calls", () => {
       mongo: appMongo,
       wavix,
       events,
+      ...quietLive,
       now,
     });
     return { events, published, service };
@@ -138,6 +140,7 @@ describe("calls", () => {
     const sweep = new IntegrationCallsSweep({
       mongo: appMongo,
       events,
+      live: quietLive.live,
       now,
       ticker: () => () => {},
       intervalMs: 1,
