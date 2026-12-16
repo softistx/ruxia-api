@@ -37,7 +37,10 @@ import { fail, retryParams } from "../../shared/errors";
 // chat (`integration.calls.chat.service.ts`): `chat-disabled`: the call was
 // made without `chat` (409). `invalid-call-message`: a text that is blank or
 // past 2000 characters (400). `call-message-not-found`: no such message in the
-// call's chat (404).
+// call's chat (404). The machine tokens' (`integration.machine.ts`):
+// `invalid-client-id`: a Clavix client id that is blank, past 200 characters
+// or holds a space (400). `client-taken`: that client already speaks for
+// another app (409).
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -75,6 +78,8 @@ export const codes = defineCodes("integration", [
   "invalid-message",
   "invalid-webhook-url",
   "webhook-not-configured",
+  "invalid-client-id",
+  "client-taken",
 ]);
 
 export const unauthorized = () =>
@@ -205,6 +210,15 @@ export const invalidWebhookUrl = () =>
 
 export const webhookNotConfigured = () =>
   fail("integration.errors.webhook-not-configured", { status: 409 });
+
+export const invalidClientId = () =>
+  fail("integration.errors.invalid-client-id", {
+    status: 400,
+    field: "clientId",
+  });
+
+export const clientTaken = () =>
+  fail("integration.errors.client-taken", { status: 409, field: "clientId" });
 
 export const tooManyRequests = (retryAfter: number) => {
   const params = retryParams(retryAfter);

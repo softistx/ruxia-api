@@ -6,6 +6,7 @@ import { simpleWebAuthnVerifier } from "@softistx/janus-passkeys";
 import { createMemoryMailer, type MemoryMailer } from "@softistx/mail";
 import type { RelayPublicKey } from "@softistx/wavix-server";
 import { createApp } from "../src/app";
+import type { MachineTokens } from "../src/modules/integration/integration.machine";
 import type { Role, SuperAdmins } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
 import { totp } from "../src/auth/totp";
@@ -78,6 +79,7 @@ export function authApp(
     clavixUsers = noClavixUsers,
     brainCredential,
     superAdmins = () => true,
+    machineTokens,
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -116,6 +118,9 @@ export function authApp(
     brainCredential?: BrainCredential;
     // Who is a super admin: everyone, unless the spec says otherwise.
     superAdmins?: SuperAdmins;
+    // The Clavix machine tokens the integration API takes: none by default
+    // (the audience is unset, as without CLAVIX_INTEGRATION_AUDIENCE).
+    machineTokens?: MachineTokens | null;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -156,6 +161,7 @@ export function authApp(
     relayEventKeys: relayEventKeys ?? [],
     clavixUsers,
     clavixProfiles: specProfiles,
+    machineTokens: machineTokens ?? null,
     ...(brainCredential && { brainCredential }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),

@@ -1,0 +1,4 @@
+{
+  "integration.errors.invalid-client-id": "Un identifiant de client compte de 1 à 200 caractères, sans espace.",
+  "integration.errors.client-taken": "Ce client parle déjà au nom d'une autre application d'intégration."
+}

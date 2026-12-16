@@ -77,6 +77,64 @@ Content-Type: application/json
   (`setIntegrationAppStatus`) does the same for all its keys, and enabling it again restores
   them.
 
+### Clavix machine tokens
+
+A consumer app that is a Clavix client can authenticate with a Clavix access token
+instead of a key. The two work side by side on the same routes.
+
+```http
+POST /graphql HTTP/1.1
+Authorization: Bearer <Clavix access token>
+x-ruxia-client: my-consumer-app
+Content-Type: application/json
+```
+
+- **Which token.** A `client_credentials` access token issued by the ruxia Clavix tenant
+  for the integration resource: `aud` contains the integration audience
+  (`CLAVIX_INTEGRATION_AUDIENCE`), `iss` is the tenant, `sub` and `client_id` are the
+  client's id, and `scope` holds the scopes below. ruxia checks the signature (the
+  tenant's published keys), `iss`, `aud` and the expiry on every request.
+- **Bearer only.** A token bound to a DPoP key (`cnf`) is refused 401: the integration API
+  does not read DPoP proofs. Ask Clavix for an unbound token for the integration resource.
+- **Scopes.** `integration:calls` and `integration:messages` map to the app's `calls` and
+  `messages` scopes. The caller holds those of the token that the app also holds. A token
+  with none is 403 `integration.errors.scope-denied`.
+- **Which app.** An administrator links the Clavix client id to the app
+  (`setIntegrationAppClavixClient`, or `bun run integration:set-client <appId> <clientId>`).
+  A client id belongs to one app (409 `integration.errors.client-taken`). A client that is
+  linked to no app, or to a disabled app, is 401 `integration.errors.unauthorized`.
+- **The caller.** `integrationCaller.keyId` is `clavix:<clientId>`. Everything else
+  (namespaces, scopes, webhooks, retention) is the app's, as with a key.
+- **Rate limit.** The same 300 requests a minute, burst 100, counted under `clavix:<clientId>`
+  once the token is proved (see Limits).
+- **One answer for a bad token.** A bad signature, another issuer, an expired, malformed or
+  bound token, or one that is not a client's all get 401 `integration.errors.unauthorized`.
+  Clavix's keys being out of reach is 503 `auth.errors.unavailable`.
+- **Off by default.** Without `CLAVIX_INTEGRATION_AUDIENCE` (and `CLAVIX_ISSUER`) every
+  machine token is refused and the server boots as before; keys still work. A member's own
+  Clavix token (another audience) is never read as a machine token.
+
+#### Migrating a consumer from a key to a Clavix client
+
+1. On Clavix, provision a confidential client for the consumer (client credentials) with
+   the integration resource and the scopes it needs. The ruxia administrators give the
+   resource's audience.
+2. Link it: `setIntegrationAppClavixClient(id, clientId)` as an administrator, or
+   `bun run integration:set-client <appId> <clientId>`. Both keep the app's keys working.
+3. Switch the consumer to fetch a token (client credentials) and send it as the bearer.
+   Check `integrationCaller.keyId` reads `clavix:<clientId>`.
+4. Revoke the keys (`revokeIntegrationKey`, `integration:revoke-key`). To cut the Clavix
+   access instead, clear the link (`clientId: null`, or `-` in the script).
+
+```graphql
+mutation Link($id: ID!) {
+  setIntegrationAppClavixClient(id: $id, clientId: "consumer-client-id") {
+    id
+    clavixClientId
+  }
+}
+```
+
 Who am I:
 
 ```graphql
@@ -133,6 +191,7 @@ From the command line, on a host with the ruxia API's environment:
 bun run integration:create-app consumer-app calls messages   # prints the app id
 bun run integration:create-key <appId> [calls] [messages]    # prints the key once, on stdout
 bun run integration:revoke-key <keyId>                       # revokes at once
+bun run integration:set-client <appId> <clientId|->          # links a Clavix client (- clears it)
 ```
 
 `create-key` with no scope gives all the app's scopes. Run it so that the key reaches a
@@ -1362,13 +1421,15 @@ Every code starts `integration.errors.`; the first rows are shared codes.
 | `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                                             |
 | `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                                             |
 | `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                                              |
-| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled                                                                                                     |
+| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled; a machine token that is invalid, expired, bound, or of a client linked to no active app           |
 | `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                                          |
 | `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                                              |
 | `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                                       |
 | `key-not-found`                      | 404  | revoking an unknown key                                                                                                                                            |
 | `scopes-not-allowed`                 | 400  | `createIntegrationKey` asks for a scope its app does not hold                                                                                                      |
 | `name-taken`                         | 409  | `createIntegrationApp` with a name already used                                                                                                                    |
+| `client-taken`                       | 409  | `setIntegrationAppClavixClient` with a Clavix client id another app already holds                                                                                  |
+| `invalid-client-id`                  | 400  | a Clavix client id that is empty, has a space or is over 200 characters                                                                                            |
 | `invalid-namespace`                  | 400  | a namespace outside 1 to 64 of `A-Z a-z 0-9 . _ -`                                                                                                                 |
 | `invalid-cursor`                     | 400  | an `after` cursor from another list                                                                                                                                |
 | `call-not-found`                     | 404  | the call does not exist for your app, belongs to another, or its id is malformed                                                                                   |
@@ -1400,7 +1461,7 @@ the same idempotent input (`ref`, `clientId`). Do not retry the other 4xx unchan
 
 ## Limits and throttles
 
-- **300 requests a minute per key**, with a burst of 100, counted once the key is proved
+- **300 requests a minute per key** (or per Clavix client, as `clavix:<clientId>`), with a burst of 100, counted once the key or token is proved
   (an unknown key is not counted, it is 401). Past it: 429
   `integration.errors.too-many-requests`, with the wait. The limit is per key, not per app:
   give each of your services its own key.

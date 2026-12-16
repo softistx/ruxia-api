@@ -38,9 +38,21 @@ export const integrationApps = defineCollection({
     // When the consumer answered 410 Gone: no event is sent until the
     // administrator sets the address again.
     webhookDisabledAt: z.date().nullable().default(null),
+    // The Clavix client (client credentials) that speaks for this app, or null
+    // for none: a machine token whose `client_id` is this one is the app (see
+    // `integration.machine.ts`). One client belongs to one app.
+    clavixClientId: z.string().min(1).max(200).nullable().default(null),
   }),
   timestamps: true,
-  indexes: [{ key: { name: 1 }, name: "integration_apps_name", unique: true }],
+  indexes: [
+    { key: { name: 1 }, name: "integration_apps_name", unique: true },
+    {
+      key: { clavixClientId: 1 },
+      name: "integration_apps_clavix_client",
+      unique: true,
+      partialFilterExpression: { clavixClientId: { $type: "string" } },
+    },
+  ],
 });
 
 // A service key of an app. The full key `rx_<keyId>_<secret>` is shown once at

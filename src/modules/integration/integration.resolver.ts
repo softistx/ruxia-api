@@ -38,6 +38,10 @@ export const integration: Resolvers = {
       requireAdmin(ctx);
       return ctx.services.integrations.setMessageRetention(id, days ?? null);
     },
+    setIntegrationAppClavixClient: (_, { id, clientId }, ctx) => {
+      requireAdmin(ctx);
+      return ctx.services.integrations.setClavixClient(id, clientId ?? null);
+    },
     createIntegrationKey: async (_, { appId, scopes }, ctx) => {
       requireAdmin(ctx);
       const made = await ctx.services.integrations.createKey(appId, scopes);

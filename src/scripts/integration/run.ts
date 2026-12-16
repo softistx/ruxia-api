@@ -10,7 +10,7 @@ export type Output = { out: string[]; err: string[] };
 export async function runCommand(
   service: Pick<
     IntegrationService,
-    "createApp" | "createKey" | "revokeByKeyId"
+    "createApp" | "createKey" | "revokeByKeyId" | "setClavixClient"
   >,
   webhooks: Pick<IntegrationWebhookService, "set" | "rotate" | "test">,
   run: Command,
@@ -33,6 +33,17 @@ export async function runCommand(
     case "revoke-key": {
       const key = await service.revokeByKeyId(run.keyId);
       return { out: [`key ${key.keyId} revoked`], err: [] };
+    }
+    case "set-client": {
+      const app = await service.setClavixClient(run.appId, run.clientId);
+      return {
+        out: [
+          app.clavixClientId === null
+            ? `app ${run.appId}: no Clavix client linked`
+            : `app ${run.appId}: Clavix client ${app.clavixClientId} linked`,
+        ],
+        err: [],
+      };
     }
     case "set-webhook": {
       const { secret } = await webhooks.set(run.appId, run.url);

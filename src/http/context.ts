@@ -6,7 +6,10 @@ import { GraphQLError } from "graphql";
 import { anonymous, type ResolveViewer, type Viewer } from "../auth/viewer";
 import { env } from "../config/env";
 import { i18n } from "../i18n";
-import { serviceBearer } from "../modules/integration/integration.rules";
+import {
+  machineBearer,
+  serviceBearer,
+} from "../modules/integration/integration.rules";
 import type { IntegrationViewer } from "../modules/integration/integration.service";
 import type { Services } from "../modules/services";
 import { unavailable } from "../shared/errors";
@@ -52,12 +55,24 @@ export function createBase(options: BaseOptions = {}) {
   // viewer, so a service key and a member never combine. An unknown, revoked
   // or disabled key, or one past its limit, ends the request here.
   const integrationOf = defineMiddleware(async ({ request, reply }, next) => {
-    const bearer = serviceBearer(request.headers.get("authorization"));
-    if (bearer === null || !options.integrations) {
+    const authorization = request.headers.get("authorization");
+    const bearer = serviceBearer(authorization);
+    // A Clavix machine token: a `Bearer` access token whose audience is the
+    // integration resource (a member's DPoP token never is).
+    const machineToken = options.machine
+      ? machineBearer(authorization, options.machine.audience)
+      : null;
+    const resolve =
+      bearer !== null && options.integrations
+        ? () => options.integrations?.(bearer)
+        : machineToken !== null && options.machine
+          ? () => options.machine?.authenticate(machineToken)
+          : null;
+    if (resolve === null) {
       return next({ integration: null as IntegrationViewer | null });
     }
     try {
-      return next({ integration: await options.integrations(bearer) });
+      return next({ integration: (await resolve()) ?? null });
     } catch (error) {
       if (error instanceof StoreFailure) {
         return reply(503, { errors: [unavailable().toJSON()] });
@@ -106,6 +121,13 @@ export interface BaseOptions {
   // `integration.errors.unauthorized` when it is not valid. Without it a
   // service key is read as any other bearer (and refused).
   integrations?: (bearer: string) => Promise<IntegrationViewer>;
+  // Resolves a Clavix machine token (`Bearer <jwt>` for the integration
+  // resource's `audience`) to its app: 401 `integration.errors.unauthorized`
+  // when it is not valid. Without it such a token is read as any other.
+  machine?: {
+    audience: string;
+    authenticate: (token: string) => Promise<IntegrationViewer>;
+  };
 }
 
 export type Base = ReturnType<typeof createBase>;

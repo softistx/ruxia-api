@@ -40,6 +40,7 @@ export const AUDITED_MUTATIONS: Readonly<Record<string, AuditTarget>> = {
   sendIntegrationTestWebhook: arg("appId"),
   revokeInvitation: arg("id"),
   setDefaultBudget: none,
+  setIntegrationAppClavixClient: arg("id"),
   setIntegrationAppMessageRetention: arg("id"),
   setIntegrationAppStatus: arg("id"),
   setIntegrationAppWebhook: arg("id"),

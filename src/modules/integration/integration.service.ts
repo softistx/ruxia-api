@@ -2,9 +2,12 @@ import { ConflictError } from "@softistx/mongo";
 import type { AppMongo } from "../../config/db";
 import {
   appNotFound,
+  clientTaken,
+  invalidClientId,
   keyNotFound,
   limitedKey,
   nameTaken,
+  scopeDenied,
   scopesNotAllowed,
   unauthorized,
 } from "./integration.errors";
@@ -15,7 +18,14 @@ import type {
   IntegrationScope,
   IntegrationStatus,
 } from "./integration.model";
-import { holdsScopes, normalScopes, parseKey } from "./integration.rules";
+import type { MachineIdentity } from "./integration.machine";
+import {
+  holdsScopes,
+  isClientId,
+  machineScopes,
+  normalScopes,
+  parseKey,
+} from "./integration.rules";
 
 // Who a service key speaks for: its app and the scopes the key holds (the
 // key's, within the app's).
@@ -90,6 +100,43 @@ export class IntegrationService {
     };
   }
 
+  // The viewer of a verified Clavix machine token: the app that linked the
+  // token's client, with the scopes the token holds within the app's. An
+  // unlinked client and a disabled app are the same 401 as a bad key; a token
+  // holding none of the app's scopes is 403. It is counted against the same
+  // limit as a key, under `clavix:<clientId>`.
+  async authenticateMachine(
+    identity: MachineIdentity,
+  ): Promise<IntegrationViewer> {
+    const app = await this.apps.findFirst({ clavixClientId: identity.clientId });
+    if (!app || app.status !== "active") throw unauthorized();
+    const keyId = `clavix:${identity.clientId}`;
+    await limitedKey(this.ports.limit(keyId));
+    const scopes = machineScopes(identity.scopes).filter((scope) =>
+      app.scopes.includes(scope),
+    );
+    if (scopes.length === 0) throw scopeDenied();
+    return { appId: String(app._id), appName: app.name, keyId, scopes };
+  }
+
+  // Links the Clavix client of an app (null clears the link, which refuses
+  // that client's tokens at once). A client speaks for one app only.
+  async setClavixClient(id: string, clientId: string | null) {
+    const app = await this.appById(id);
+    const wanted = clientId === null ? null : clientId.trim();
+    if (wanted !== null && !isClientId(wanted)) throw invalidClientId();
+    try {
+      await this.apps.raw.updateOne(
+        { _id: app._id },
+        { $set: { clavixClientId: wanted, updatedAt: this.ports.now() } },
+      );
+    } catch (error) {
+      if (isDuplicate(error)) throw clientTaken();
+      throw error;
+    }
+    return this.appById(id);
+  }
+
   // `lastUsedAt`, written when it is over a minute old (or never set).
   private async touch(key: IntegrationKeyDocument) {
     const now = this.ports.now();
@@ -112,6 +159,7 @@ export class IntegrationService {
         scopes: normalScopes(scopes),
         status: "active",
         messageRetentionDays: null,
+        clavixClientId: null,
       });
     } catch (error) {
       if (isDuplicate(error)) throw nameTaken();
