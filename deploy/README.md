@@ -4,6 +4,11 @@
 component `mongot`, redis, minio, `ollama-embed`, `searxng`, `whisper`, `piper`, the API and its
 migration one-shot; the optional `voice` profile adds the Wavix relay, agent and certificate). Fill `deploy/.env` from `.env.example` first (mode 600).
 
+The build and the start hold the host-wide lock `/var/lock/softistx-deploy.lock`
+(`flock`, waiting up to 15 minutes), so the host runs one deploy at a time. The API
+and the UI healthchecks give a 120 s `start_period`, and `deploy.sh` waits (up to 4
+minutes) for a service still `starting` before it judges the stack.
+
 ## Pinned images and where the tags come from
 
 Checked on 2026-12-02 on Docker Hub.
