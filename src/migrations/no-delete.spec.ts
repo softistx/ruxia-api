@@ -45,6 +45,7 @@ const exceptions = new Set([
   "src/migrations/2027-01-12-integration-class-errors.migration.ts",
   "src/migrations/2027-01-13-integration-floor-errors.migration.ts",
   "src/migrations/2027-01-14-integration-presence-errors.migration.ts",
+  "src/migrations/2027-01-15-integration-chat-errors.migration.ts",
   "src/migrations/2026-12-22-generation-templates.migration.ts",
   "src/migrations/2026-12-28-social-errors.migration.ts",
   "src/migrations/2026-12-29-direct-errors.migration.ts",

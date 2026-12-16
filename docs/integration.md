@@ -648,14 +648,45 @@ Authorization: Bearer <live.token>
   invalid or expired token, an ended call, and a person the call no longer lists.
 - Each frame is one JSON `data:` line whose `type` is one of: `hand` (`iss`, `sub`, `on`), `floor` (`iss`, `sub`,
   `on`, `media`), `mute` (`iss`, `sub`, `media`), `roster` (`iss`, `sub`, `change`: `added` or
-  `removed`; one event per person), `presence` and `ended` (`reason`: `REQUESTED` or `EXPIRED`). `message`
-  is reserved for later and not sent yet.
+  `removed`; one event per person), `presence`, `message` (`id`, `from`, `text`, `at`: a line of the call's chat) and `ended` (`reason`: `REQUESTED` or `EXPIRED`).
 - `presence` (`iss`, `sub`, `on`, `reason`, `at`) tells that a person's relay session opened
   (`on: true`, `reason: null`) or ended (`on: false`, `reason`: `LEFT`, `DROPPED`, `CLOSED` or
   `REMOVED`).
 - The stream ends after `ended`, or when its own participant is removed. Reconnect with a
   token from a fresh `join`.
 - Events fan out over Redis, so any API instance serves any stream.
+
+### Chat tied to a call
+
+`createIntegrationCall(input: { ..., chat: true })` opens a text chat for the call, a meeting or a
+class (`chat` is false by default). Its members are the call's roster, so people added to or
+removed from a class are members or not at once. The chat closes when the call ends.
+
+```graphql
+mutation {
+  sendIntegrationCallMessage(
+    callId: "..."
+    from: { iss: "https://id.example", sub: "kid" }
+    text: "Hello"
+  ) { id text at from { iss sub displayName } }
+}
+```
+
+- `sendIntegrationCallMessage` needs the sender listed (403 `integration.errors.not-participant`),
+  the call open (410 `integration.errors.call-ended`), the chat on (409
+  `integration.errors.chat-disabled`) and a text of 1 to 2000 characters after trimming (400
+  `integration.errors.invalid-call-message`).
+- Each line is pushed on the call's live stream as `{ "type": "message", "id", "from": { "iss",
+  "sub", "displayName" }, "text", "at" }`. A client opens the stream as above and shows the lines
+  as they arrive.
+- `integrationCallMessages(callId, first, after)` reads the chat, oldest line first, a page at a
+  time (1 to 100, 50 by default; pass `pageInfo.endCursor` as `after`). Lines stay readable after
+  the call ends.
+- `deleteIntegrationCallMessage(callId, by, messageId)` lets a HOST of an open call take a line
+  out (403 `integration.errors.not-host`, 404 `integration.errors.call-message-not-found`). No
+  live event tells of it: read the chat again.
+- No webhook is sent for a line. Messages have no AI and no attachments.
+- All of it needs the `calls` scope and counts against the key's limit.
 
 ### Class size and the host's video
 

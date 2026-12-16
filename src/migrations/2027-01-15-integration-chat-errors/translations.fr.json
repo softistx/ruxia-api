@@ -1,0 +1,5 @@
+{
+  "integration.errors.chat-disabled": "Cet appel n'a pas de discussion : il a été créé sans l'option de discussion.",
+  "integration.errors.invalid-call-message": "Un message de discussion doit faire de 1 à 2000 caractères.",
+  "integration.errors.call-message-not-found": "Ce message n'existe pas dans la discussion de cet appel."
+}

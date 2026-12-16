@@ -74,6 +74,8 @@ export type CreateCallInput = {
   kind: CallKind;
   // MEETING when left out.
   mode?: IntegrationCallMode | null;
+  // A chat tied to the call; false when left out.
+  chat?: boolean | null;
   participants: CallParticipantInput[];
 };
 
@@ -165,6 +167,7 @@ export class IntegrationCallsService {
         ref: input.ref,
         kind: input.kind,
         mode,
+        chat: input.chat ?? false,
         state: "OPEN",
         endReason: null,
         participants,

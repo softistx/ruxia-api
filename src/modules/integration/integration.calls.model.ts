@@ -99,6 +99,8 @@ export const integrationCalls = defineCollection({
     state: z.enum(integrationCallStates).default("OPEN"),
     endReason: z.enum(integrationCallEndReasons).nullable().default(null),
     participants: z.array(integrationCallParticipant).min(1).max(250),
+    // Whether the call has a chat (`integration.calls.chat.service.ts`).
+    chat: z.boolean().default(false),
     // A CLASS only: who asks to speak (oldest first) and which GUESTs hold the
     // floor (6 at most). Empty for a MEETING and for older calls.
     hands: z.array(integrationCallHand).max(250).default([]),

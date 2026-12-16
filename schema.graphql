@@ -825,6 +825,11 @@ scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes
 
 """A call to make."""
 input CreateIntegrationCallInput {
+  """
+  Opens a chat tied to the call (meeting or class): its members are the call's
+  roster, it closes when the call ends. Off by default.
+  """
+  chat: Boolean = false
   """Audio or video."""
   kind: CallKind!
   """A meeting (the default) or a class."""
@@ -1521,6 +1526,8 @@ keeps its own screens: it gets a URL and a token per participant. Only
 metadata is kept: no recording, no media.
 """
 type IntegrationCall {
+  """Whether the call has a chat (`integrationCallMessages`)."""
+  chat: Boolean!
   """When it was made."""
   createdAt: DateTime!
   """
@@ -1660,6 +1667,46 @@ type IntegrationCallLive {
   token: String!
   """The stream's address."""
   url: String!
+}
+
+"""One line of a call's chat."""
+type IntegrationCallMessage {
+  """When it was sent."""
+  at: DateTime!
+  """Who wrote it, by their identity."""
+  from: IntegrationCallMessageSender!
+  """The line's id."""
+  id: ID!
+  """The text, 1 to 2000 characters."""
+  text: String!
+}
+
+"""A page of a call's chat."""
+type IntegrationCallMessageConnection {
+  """The lines of the page, oldest first."""
+  edges: [IntegrationCallMessageEdge!]!
+  """Where the page stops."""
+  pageInfo: PageInfo!
+  """How many lines the chat holds."""
+  totalCount: Int!
+}
+
+"""One line of a page."""
+type IntegrationCallMessageEdge {
+  """The line."""
+  node: IntegrationCallMessage!
+}
+
+"""
+Who wrote a line of a call's chat, as the call named them when they wrote.
+"""
+type IntegrationCallMessageSender {
+  """The name the call gave them."""
+  displayName: String!
+  """The issuer of their identity."""
+  iss: String!
+  """Their subject."""
+  sub: String!
 }
 
 """How many people a call holds and who may send."""
@@ -3255,6 +3302,21 @@ type Mutation {
     id: ID! @constraint(maxLength: 40)
   ): DirectMessage!
   """
+  A HOST takes a line out of an open call's chat. Integration callers with the
+  `calls` scope. 403 `integration.errors.not-host`,
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  `integration.errors.call-message-not-found`, 409
+  `integration.errors.chat-disabled`, 410 `integration.errors.call-ended`.
+  """
+  deleteIntegrationCallMessage(
+    """The HOST taking it out."""
+    by: IntegrationCallPersonInput!
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """The line's id."""
+    messageId: ID! @constraint(maxLength: 64)
+  ): Boolean!
+  """
   Deletes a conversation with its messages: they vanish for the app at once and
   are removed for good a week later. Answers the conversation's id. Integration
   callers with the `messages` scope. 404
@@ -4179,6 +4241,22 @@ type Mutation {
     """
     viewOnce: Boolean
   ): DirectMessage!
+  """
+  Sends a line to a call's chat as a listed person, a MEETING's or a CLASS's;
+  it is also pushed on the call's live stream as a `message` event. Integration
+  callers with the `calls` scope. 400 `integration.errors.invalid-call-message`
+  (blank or past 2000 characters once trimmed), 403
+  `integration.errors.not-participant`, 404 `integration.errors.call-not-found`,
+  409 `integration.errors.chat-disabled`, 410 `integration.errors.call-ended`.
+  """
+  sendIntegrationCallMessage(
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """Who writes."""
+    from: IntegrationCallPersonInput!
+    """The text."""
+    text: String! @constraint(maxLength: 8000)
+  ): IntegrationCallMessage!
   """
   Sends a `ping` event to the app's webhook and answers its delivery (its
   outcome comes later: read `integrationWebhookDeliveries`). Administrators
@@ -5926,6 +6004,20 @@ type Query {
     """The call's id."""
     id: ID! @constraint(maxLength: 64)
   ): IntegrationCall!
+  """
+  The chat of a call (`chat: true`), oldest line first, a page at a time; it
+  stays readable after the call ends. Integration callers with the `calls`
+  scope. 400 `integration.errors.invalid-cursor`, 404
+  `integration.errors.call-not-found`, 409 `integration.errors.chat-disabled`.
+  """
+  integrationCallMessages(
+    """The cursor of the end of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """The call's id."""
+    callId: ID! @constraint(maxLength: 64)
+    """How many lines (1 to 100, 50 by default)."""
+    first: Int = 50 @constraint(min: 1, max: 100)
+  ): IntegrationCallMessageConnection!
   """
   Who the service key of the request is, and the namespace it asked about. For
   integration callers only: a member gets 403 `auth.errors.forbidden`; an

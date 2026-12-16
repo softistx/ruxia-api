@@ -12,6 +12,7 @@ import { branches } from "./conversations/resolvers/branches.resolver";
 import { conversations } from "./conversations/resolvers/conversations.resolver";
 import { messages } from "./conversations/resolvers/messages.resolver";
 import { runs } from "./conversations/resolvers/runs.resolver";
+import { integrationCallsChat } from "./integration/integration.calls.chat.resolver";
 import { integrationCalls } from "./integration/integration.calls.resolver";
 import { integrationMessages } from "./integration/integration.messages.resolver";
 import { integration } from "./integration/integration.resolver";
@@ -79,6 +80,7 @@ export const resolvers = auditedResolvers(
     calls,
     integration,
     integrationCalls,
+    integrationCallsChat,
     integrationMessages,
     integrationWebhooks,
   ]) as Resolvers,

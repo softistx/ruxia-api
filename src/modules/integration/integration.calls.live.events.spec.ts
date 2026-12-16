@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { localCallLiveEvents } from "./integration.calls.live";
+import {
+  callLiveEventSchema,
+  localCallLiveEvents,
+} from "./integration.calls.live";
 import {
   closesStream,
   endedLive,
   floorLive,
   handLive,
+  messageLive,
   muteLive,
   rosterLive,
   tellLive,
@@ -31,6 +35,27 @@ describe("live events", () => {
       reason: "EXPIRED",
       at: at.toISOString(),
     });
+  });
+
+  test("a chat line builds a message event that ends no stream", () => {
+    const line = messageLive(
+      {
+        id: "m1",
+        sender: { iss: "i", sub: "ada", displayName: "Ada" },
+        text: "hi",
+      },
+      at,
+    );
+    expect(line).toEqual({
+      type: "message",
+      id: "m1",
+      from: { iss: "i", sub: "ada", displayName: "Ada" },
+      text: "hi",
+      at: at.toISOString(),
+    });
+    expect(closesStream(callLiveEventSchema.parse(line), "i/ada", keyOf)).toBe(
+      false,
+    );
   });
 
   test("a stream ends with the call or with its own removal only", () => {

@@ -33,7 +33,11 @@ import { fail, retryParams } from "../../shared/errors";
 // (400). `webhook-not-configured`: the app has no active webhook
 // (none set, or turned off by a 410) (409). `live-unauthorized`: a live stream
 // opened with a bad token (401). `relay-event-unauthorized`: a relay session
-// event with a missing, unknown, invalid or stale signature (401).
+// event with a missing, unknown, invalid or stale signature (401). The calls'
+// chat (`integration.calls.chat.service.ts`): `chat-disabled`: the call was
+// made without `chat` (409). `invalid-call-message`: a text that is blank or
+// past 2000 characters (400). `call-message-not-found`: no such message in the
+// call's chat (404).
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -58,6 +62,9 @@ export const codes = defineCodes("integration", [
   "live-unauthorized",
   "relay-event-unauthorized",
   "calls-unavailable",
+  "chat-disabled",
+  "invalid-call-message",
+  "call-message-not-found",
   "invalid-cursor",
   "conversation-not-found",
   "conversation-closed",
@@ -153,6 +160,18 @@ export const liveUnauthorized = () =>
 
 export const callsUnavailable = () =>
   fail("integration.errors.calls-unavailable", { status: 503 });
+
+export const chatDisabled = () =>
+  fail("integration.errors.chat-disabled", { status: 409 });
+
+export const invalidCallMessage = () =>
+  fail("integration.errors.invalid-call-message", {
+    status: 400,
+    field: "text",
+  });
+
+export const callMessageNotFound = () =>
+  fail("integration.errors.call-message-not-found", { status: 404 });
 
 export const invalidCursor = () =>
   fail("integration.errors.invalid-cursor", { status: 400, field: "after" });
