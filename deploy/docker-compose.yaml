@@ -693,6 +693,25 @@ services:
       - ruxia-webhook-secret
       - ruxia-push-vapid
     networks: [data, search, voice, embed, proxy]
+    # Only the integration API is public, on the UI's host (owner, 2026-12-16):
+    # /integration/graphql (rewritten to /graphql) for a request that carries
+    # `Authorization: Bearer` (a service key or a Clavix machine token; members'
+    # tokens come as DPoP through the BFF), and the calls' live streams. The
+    # relay's events and the rest of the API stay on the private networks.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.ruxia-api.loadbalancer.server.port=3000
+      - traefik.http.middlewares.ruxia-integration-graphql.replacepath.path=/graphql
+      - traefik.http.routers.ruxia-integration-graphql.rule=Host(`${UI_HOSTNAME:-ruxia.softistx.com}`) && Path(`/integration/graphql`) && HeaderRegexp(`Authorization`, `^Bearer `)
+      - traefik.http.routers.ruxia-integration-graphql.middlewares=ruxia-integration-graphql
+      - traefik.http.routers.ruxia-integration-graphql.entrypoints=${TRAEFIK_HTTP_ENTRYPOINTS:-websecure}
+      - traefik.http.routers.ruxia-integration-graphql.tls=${TRAEFIK_USE_TLS:-true}
+      - traefik.http.routers.ruxia-integration-graphql.service=ruxia-api
+      - traefik.http.routers.ruxia-integration-live.rule=Host(`${UI_HOSTNAME:-ruxia.softistx.com}`) && PathRegexp(`^/integration/calls/[^/]+/live$`)
+      - traefik.http.routers.ruxia-integration-live.entrypoints=${TRAEFIK_HTTP_ENTRYPOINTS:-websecure}
+      - traefik.http.routers.ruxia-integration-live.tls=${TRAEFIK_USE_TLS:-true}
+      - traefik.http.routers.ruxia-integration-live.service=ruxia-api
     volumes:
       # The Wavix key and agent secret (read-only; absent files leave live voice off).
       - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/api:/run/wavix:ro

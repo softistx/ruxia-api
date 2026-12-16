@@ -19,7 +19,10 @@ Contents: [Authentication](#authentication), [Namespaces](#namespaces),
 
 ## Conventions
 
-- One endpoint: `POST /graphql`, JSON body `{ "query": …, "variables": … }`.
+- One endpoint: `POST /graphql`, JSON body `{ "query": …, "variables": … }`. Behind a
+  deployment that publishes only the integration API, it is `POST /integration/graphql` on the
+  public host, reached only with `Authorization: Bearer <key or machine token>`; the live
+  streams keep their path (`/integration/calls/<callId>/live`).
 - Every request carries an `x-ruxia-client` header, any non-empty value (your app's name).
   Without it the request is refused with 403 `auth.errors.client-header-required`.
 - Ids are opaque strings. Dates are ISO 8601 strings in UTC.
