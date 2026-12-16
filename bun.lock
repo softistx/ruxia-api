@@ -14,7 +14,7 @@
         "@softistx/ai-memory": "^0.7.2",
         "@softistx/ai-ollama": "^0.5.3",
         "@softistx/ai-telemetry": "^0.3.9",
-        "@softistx/alxia": "^0.29.1",
+        "@softistx/alxia": "^0.29.2",
         "@softistx/alxia-clavix": "^0.14.0",
         "@softistx/alxia-env": "^0.6.1",
         "@softistx/alxia-graphql": "^0.21.2",
@@ -28,17 +28,17 @@
         "@softistx/graxia-graphiql": "^0.5.2",
         "@softistx/i18n": "^3.2.3",
         "@softistx/image": "^0.6.2",
-        "@softistx/janus": "^0.90.0",
-        "@softistx/janus-graphql": "^0.38.14",
-        "@softistx/janus-mail": "^0.26.36",
-        "@softistx/janus-mongo": "^0.35.8",
-        "@softistx/janus-passkeys": "^0.3.40",
-        "@softistx/janus-webhooks": "^0.18.7",
+        "@softistx/janus": "^0.96.0",
+        "@softistx/janus-graphql": "^0.39.1",
+        "@softistx/janus-mail": "^0.26.42",
+        "@softistx/janus-mongo": "^0.36.4",
+        "@softistx/janus-passkeys": "^0.3.47",
+        "@softistx/janus-webhooks": "^0.19.3",
         "@softistx/mail": "^1.8.1",
         "@softistx/mail-smtp": "^1.2.2",
         "@softistx/mongo": "^0.33.1",
-        "@softistx/notify": "0.1.0",
-        "@softistx/notify-mongo": "0.1.0",
+        "@softistx/notify": "0.2.0",
+        "@softistx/notify-mongo": "0.2.0",
         "@softistx/push": "0.1.0",
         "@softistx/redis": "^0.24.2",
         "@softistx/s3": "^0.13.2",
@@ -57,7 +57,7 @@
         "@biomejs/biome": "2.6.11",
         "@graphql-codegen/cli": "8.0.0",
         "@graphql-codegen/client-preset": "7.0.1",
-        "@graphql-codegen/typescript": "7.0.1",
+        "@graphql-codegen/typescript": "7.0.2",
         "@graphql-codegen/typescript-resolvers": "7.0.1",
         "@graphql-tools/utils": "^13.2.3",
         "@graphql-typed-document-node/core": "^3.2.0",
@@ -65,7 +65,7 @@
         "@softistx/graphql-codegen-zod": "^0.6.2",
         "@types/bun": "^1.4.5",
         "@types/nodemailer": "^8.0.2",
-        "mongodb-memory-server-core": "^11.4.0",
+        "mongodb-memory-server-core": "^11.5.0",
         "redis-memory-server": "^0.18.1",
         "typescript": "^7.0.2",
       },
@@ -158,7 +158,7 @@
 
     "@graphql-codegen/typed-document-node": ["@graphql-codegen/typed-document-node@8.0.0", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-codegen/visitor-plugin-common": "^8.0.0", "auto-bind": "^5.0.0", "change-case-all": "^2.1.0", "tslib": "^2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-g7XaZRAzCSv742JpM73y1cX/6F9fWLb9C8gWQk72KawmIVr6dR3tJJol+Xv6FuuX39xGkFIkeXUfgZ61kYPpSQ=="],
 
-    "@graphql-codegen/typescript": ["@graphql-codegen/typescript@7.0.1", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-codegen/schema-ast": "^7.0.0", "@graphql-codegen/visitor-plugin-common": "^8.0.1", "auto-bind": "^5.0.0", "tslib": "~2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-e0e2H+RSpA/UVl3GYYeJQoFwlXO0WGudLZ3AqvVXK9711vmkxc16g+CfHRb+3odtDSZHkIOMwvxVbioJJnzY/w=="],
+    "@graphql-codegen/typescript": ["@graphql-codegen/typescript@7.0.2", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-codegen/schema-ast": "^7.0.0", "@graphql-codegen/visitor-plugin-common": "^8.0.5", "auto-bind": "^5.0.0", "tslib": "~2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-UqVMqwqp/J0O4BYi7BSd0MM6/vA+R7GUsgq8oXgMUqBhLkniQLnIDaWOnKEw9HXr3LlvSsyETNpceVii8S0aoQ=="],
 
     "@graphql-codegen/typescript-operations": ["@graphql-codegen/typescript-operations@7.0.3", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-codegen/schema-ast": "^7.0.0", "@graphql-codegen/visitor-plugin-common": "^8.0.3", "auto-bind": "^5.0.0", "tslib": "^2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0", "graphql-sock": "^1.0.0" }, "optionalPeers": ["graphql-sock"] }, "sha512-V7q39rKqDCtfijBOJCEu64T4yX+OhTDzUUkRehv0TYYrfZnoiFs+B/qYM1qG1ciyG7cxHmpk8C/o/ygAr3TZEw=="],
 
@@ -304,7 +304,7 @@
 
     "@repeaterjs/repeater": ["@repeaterjs/repeater@3.1.0", "", {}, "sha512-TaoVksZRSx2KWYYpyLQtMQXXeS98VsgZImzW65xmiVgbYhXLk+aEsmzPLirqVuE4/XuUapH2iMtxUzaBNDzdSQ=="],
 
-    "@simplewebauthn/server": ["@simplewebauthn/server@14.2.0", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/asn1-x509-post-quantum": "^2.9.4", "@peculiar/x509": "^2.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-PxdSgEtVECr8UVuPMuH5h8dfbywrd8uw+daU/q8mx/Aoxr2dLmd/PIIuXmf9t4gKBKlDn6hX4DfsBTsVF03AjQ=="],
+    "@simplewebauthn/server": ["@simplewebauthn/server@14.2.1", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/asn1-x509-post-quantum": "^2.9.4", "@peculiar/x509": "^2.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-SXV9oOVsVoS22waxI5QvOVjUSZ+n7BTIbbMkl2MoAJ2D+EoCLaTUOVm454wVScLDmu//H3SpNfvDWrwZfsM2eA=="],
 
     "@softistx/ai-alxia": ["@softistx/ai-alxia@0.6.2", "", { "peerDependencies": { "@softistx/ai-core": "^0.9.2", "@softistx/ai-graphql": "^0.8.6", "@softistx/alxia": "^0.29.0", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/ai-graphql"] }, "sha512-eaANpjQ94LSg4CG+PG4vG0JSuNYSdhQNkLO2r3MwcWaL5Pk2kz92z8g/6ZXMo6fmt2Qk/FbZQXyEnwqcNgR8vg=="],
 
@@ -322,7 +322,7 @@
 
     "@softistx/ai-testing": ["@softistx/ai-testing@0.4.2", "", { "peerDependencies": { "@softistx/ai-core": "^0.9.2", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-laoHRxWqr/++yqX69QY3eyjkEJ6pWGtEYNNp5ENelSnM1CZWr4YRulsmM0Iu/8ltVF8PDjoRrtvD520q7WZzbQ=="],
 
-    "@softistx/alxia": ["@softistx/alxia@0.29.1", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-/ojqCwpzcjQjrea8tbYm9Eaz+hDVryLsyYH54ZQMdbk3AStElW69+iZAPn8rYUtsyIBsr218l4XbeeQ+BXvLTQ=="],
+    "@softistx/alxia": ["@softistx/alxia@0.29.2", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-atPP38HFwJLvvl6lF1Mx/OYtjdK4he/xYR6iBXys6vtqegPRqiiZHKMN4JhqOe2BGcXJOmi2Ko0jpVNxnmWg5w=="],
 
     "@softistx/alxia-clavix": ["@softistx/alxia-clavix@0.14.0", "", { "peerDependencies": { "@softistx/alxia": "^0.29.1", "@softistx/alxia-jwt": "^0.11.0", "@softistx/janus-webhooks": "^0.18.6", "typescript": "^6.0.3 || ^7.0.0", "zod": "^4.2.0" }, "optionalPeers": ["@softistx/janus-webhooks", "zod"] }, "sha512-j2+YwTq/Qxx9d5iunLWSnXuSoa5ejCDj4WayWGExPBaB6bO8J6OJHo0FR/nMwgRxFr/yGnMgCuxFFlkGOGWYiA=="],
 
@@ -354,17 +354,17 @@
 
     "@softistx/image": ["@softistx/image@0.6.2", "", { "peerDependencies": { "@napi-rs/canvas": "^1.1.0", "@softistx/s3": "^0.13.2", "pdfjs-dist": "^6.5.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@napi-rs/canvas", "@softistx/s3", "pdfjs-dist"] }, "sha512-KYsnE5WPySiHxniptyJzu5wf+6lNzuL5ht0eyMriucaXQg7FM6RUsvQaEA8OzdqOXMF3pcRX/XDBoKZbzXw9VA=="],
 
-    "@softistx/janus": ["@softistx/janus@0.90.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-r557kMdSKlg6f/WTB5feDE/u/m0DEoz6iz97KqbwFQn+GejPswjLLVuNMyNpBRJ7xkcAxv/RFBClkvrmI5GZug=="],
+    "@softistx/janus": ["@softistx/janus@0.96.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-9/3/gOYnzjJwPal6oqL30nMEJIVrPlSRmpZUe3qd3DXkJRgoQejJGdEYF+dp/sHrm4a9ePtJePKSkaYC/0FbRA=="],
 
-    "@softistx/janus-graphql": ["@softistx/janus-graphql@0.38.14", "", { "peerDependencies": { "@envelop/core": "^5.0.0 || ^6.0.0", "@graphql-tools/utils": ">=10.0.0 <14", "@softistx/graxia": "^0.15.0 || ^0.16.0 || ^0.17.0 || ^0.18.0 || ^0.19.0 || ^0.20.0", "@softistx/janus": "^0.90.0", "graphql": "^16.9.0 || ^17.0.0", "graphql-ws": "^6.0.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@softistx/graxia", "graphql-ws"] }, "sha512-E3Ja9b+rdT8EENQp89ALACgZBknXgRxvgRdOlSfLqiuN3DGmIB84oOJM+TDMBIenGZIYkbbONQb92tI4mt3+TA=="],
+    "@softistx/janus-graphql": ["@softistx/janus-graphql@0.39.1", "", { "peerDependencies": { "@envelop/core": "^5.0.0 || ^6.0.0", "@graphql-tools/utils": ">=10.0.0 <14", "@softistx/graxia": "^0.15.0 || ^0.16.0 || ^0.17.0 || ^0.18.0 || ^0.19.0 || ^0.20.0", "@softistx/janus": "^0.96.0", "graphql": "^16.9.0 || ^17.0.0", "graphql-ws": "^6.0.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@softistx/graxia", "graphql-ws"] }, "sha512-8JTnuU7EaADnKKgL/jSRnHsP4yZsW4icPIfK1BNkgHV34TtPUTdxuq+67D4WwJ6CsfXBaaL/bQmO8DTxMXbNOw=="],
 
-    "@softistx/janus-mail": ["@softistx/janus-mail@0.26.36", "", { "peerDependencies": { "@softistx/janus": "^0.90.0", "@softistx/mail": ">=1.5.0 <2", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-eryuNjTqNJYyhFTUioiFldKnSpbsOwk5l9dqV0k34T/KuwQfcd1uKfshJHS26dCPSfMSoPImY+MYCHrx7IvxBA=="],
+    "@softistx/janus-mail": ["@softistx/janus-mail@0.26.42", "", { "peerDependencies": { "@softistx/janus": "^0.96.0", "@softistx/mail": ">=1.5.0 <2", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-HuiFor8QvGKIsZfCbShmmKao/xu2moeujkl9XrpeK+CoeIcRjZnXFZEuvZMczkSifZfD03+O9ZQMZSnyo30/6w=="],
 
-    "@softistx/janus-mongo": ["@softistx/janus-mongo@0.35.8", "", { "peerDependencies": { "@softistx/janus": "^0.90.0", "@softistx/mongo": ">=0.27.0 <1", "mongodb": ">=7.0.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-8Tb4QhKcnJPngnSRX4t8Lv52YTix7gEIKaywL/vMfEMYynBTuzRgV9h6AYojDGZCt+5qCYT06gsg9XECMTZj7Q=="],
+    "@softistx/janus-mongo": ["@softistx/janus-mongo@0.36.4", "", { "peerDependencies": { "@softistx/janus": "^0.96.0", "@softistx/mongo": ">=0.27.0 <1", "mongodb": ">=7.0.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-9LqUaEKXAI2qRCft65hlnWP76nCkvCzuIDpLGRUVPqTpZRFhlZYdBsimExOhECKnUIfAEZV5MpFJxqn0pi7aqQ=="],
 
-    "@softistx/janus-passkeys": ["@softistx/janus-passkeys@0.3.40", "", { "dependencies": { "@simplewebauthn/server": "^14.2.0" }, "peerDependencies": { "@softistx/janus": "^0.90.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-mnaRr4QYZenDkatrRNOAZ1OXqGGkxHSZ1dKiVO58devkbJR7yxN89lmLBV75JMxVoTQqTlyGdMcDVeuaoCRuhw=="],
+    "@softistx/janus-passkeys": ["@softistx/janus-passkeys@0.3.47", "", { "dependencies": { "@simplewebauthn/server": "^14.2.1" }, "peerDependencies": { "@softistx/janus": "^0.96.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-vydnPNoBoMsGg3KnUmBW/p9CYQpyf0r1vr6VS1uYD1/rm+0b645EMug14u3R0PedNMDIqPE6SiAbQ3H1YralGA=="],
 
-    "@softistx/janus-webhooks": ["@softistx/janus-webhooks@0.18.7", "", { "peerDependencies": { "@softistx/janus": "^0.90.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-Lk5NX+bjSyny3SHvaDzEy1dYqW22GWNOugwJKOK0WexoUpjuaLbp6vbvWikLzIY5jSwPffxBAELYrzcsdANK9w=="],
+    "@softistx/janus-webhooks": ["@softistx/janus-webhooks@0.19.3", "", { "peerDependencies": { "@softistx/janus": "^0.96.0", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-ox8U94cEeZU7cSoF0Cml1jUrkQDTVnGFFZ7/l76nCN4pU45nJ5lNlAMHt01D6zbBv1DUUFZTQT07l00BajoJ0w=="],
 
     "@softistx/mail": ["@softistx/mail@1.8.1", "", { "peerDependencies": { "@opentelemetry/api": "^1.9.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-8bkvPkeUjBHdhaIEP/eTkkjqRMku0gtRl7J3HvHZLZIo2fK6aOLCe303tz0WBJbbgmkMnL2VapLdnsDmimEBTg=="],
 
@@ -372,9 +372,9 @@
 
     "@softistx/mongo": ["@softistx/mongo@0.33.1", "", { "peerDependencies": { "mongodb": ">=7.6.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-z1p3pi15o5T1ltaq1SldfaFvc9mgvOOaj72EDoMrl1UttgBziFFGVJKoDkvvrJppMEKu/+ZigQS4OPv2IYhI2A=="],
 
-    "@softistx/notify": ["@softistx/notify@0.1.0", "", { "peerDependencies": { "@softistx/redis": ">=0.24.0 <1", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/redis", "zod"] }, "sha512-Fsvt0GaWcObpAHbjlZ6ZcqhDoojXsTYBKYYaFBILmFw8ndUXBI2p3AKD3Yjf+U+gAh/HBVpzW6V/iE7Sw84f8w=="],
+    "@softistx/notify": ["@softistx/notify@0.2.0", "", { "peerDependencies": { "@softistx/redis": ">=0.24.0 <1", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/redis", "zod"] }, "sha512-uApYxPAz8WK+1++RBauJPsakj7AN4ppLyKACqcvHy+Ti+MS4Dp1YHIqUcKp45FfjBmVuwW+78WgGfzULgAhTIQ=="],
 
-    "@softistx/notify-mongo": ["@softistx/notify-mongo@0.1.0", "", { "peerDependencies": { "@softistx/mongo": ">=0.27.0 <1", "@softistx/notify": "^0.1.0", "mongodb": ">=7.0.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-YtG7uvnDRq2D9LtoXEq4P1lkCdRMKv2VbIXJ+1oYwxW9YbH9SDG4edctcHC/YQy276j788jaNN5m2eO6xVkUOg=="],
+    "@softistx/notify-mongo": ["@softistx/notify-mongo@0.2.0", "", { "peerDependencies": { "@softistx/mongo": ">=0.27.0 <1", "@softistx/notify": "^0.2.0", "mongodb": ">=7.0.0 <8", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-BsiIfQVHi8qhnZYpZTQUGymUanAVCPkdFVkUk4+FXNI1zOpY1PE6wqTb2aaU55bof/xPJxwvxTIFoXY7wM7Kzw=="],
 
     "@softistx/push": ["@softistx/push@0.1.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "bin": { "push-keys": "dist/cli/main.js" } }, "sha512-HJfsbK3Zs+L5T3MpJDJYiU/mUx0aoZGot/9kPSnkyEqYqRycsr5OaMQza0V5BDxJ5qLLxdnWjnFCGVfqR2/biw=="],
 
@@ -790,7 +790,7 @@
 
     "mongodb-connection-string-url": ["mongodb-connection-string-url@7.0.3", "", { "dependencies": { "@types/whatwg-url": "^13.0.0", "whatwg-url": "^15.0.1" } }, "sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw=="],
 
-    "mongodb-memory-server-core": ["mongodb-memory-server-core@11.4.0", "", { "dependencies": { "async-mutex": "^0.5.0", "camelcase": "^6.3.0", "debug": "^4.4.3", "find-cache-dir": "^3.3.2", "follow-redirects": "^1.16.3", "https-proxy-agent": "^7.0.6", "mongodb": "~7.5.0", "new-find-package-json": "^2.0.0", "semver": "^7.8.5", "tar-stream": "^3.2.1", "tslib": "^2.9.1", "yauzl": "^3.4.0" } }, "sha512-I4pmBybIQeTzeIfVO/CGyrgqVMZM/rBeYSvVgJTcYD9W+AUj4G8vNHvTPyX89/qI1ip1GiQoaqZxySylRbBHxQ=="],
+    "mongodb-memory-server-core": ["mongodb-memory-server-core@11.5.0", "", { "dependencies": { "async-mutex": "^0.5.0", "camelcase": "^6.3.0", "debug": "^4.4.3", "find-cache-dir": "^3.3.2", "follow-redirects": "^1.16.3", "https-proxy-agent": "^7.0.6", "mongodb": "~7.5.0", "new-find-package-json": "^2.0.0", "semver": "^7.8.5", "tar-stream": "^3.2.1", "tslib": "^2.9.1", "yauzl": "^3.4.0" } }, "sha512-pxZhfIe5mLdQM4Jfo2LLd98vgYftI4g+lfjPmpFjz1cb2F8rMdlQNWSJkrqnMltU25FaLuMqIps0x22AincK2A=="],
 
     "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
 
@@ -1052,7 +1052,7 @@
 
     "@graphql-codegen/typed-document-node/@graphql-codegen/visitor-plugin-common": ["@graphql-codegen/visitor-plugin-common@8.0.2", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-tools/optimize": "^3.0.0", "@graphql-tools/relay-operation-optimizer": "^8.0.2", "@graphql-tools/utils": "^13.0.2", "auto-bind": "^5.0.0", "change-case-all": "^2.1.0", "dependency-graph": "^1.0.0", "graphql-tag": "^2.12.7", "parse-filepath": "^1.0.2", "tslib": "^2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-yaVQA8WNl2pLCjplSfWbUgTMP9tp1X5Do4GLYDhnskZCU/rCU2zirJLzQ483nriE9Hlv1fPMVaCJHmAeuZxskg=="],
 
-    "@graphql-codegen/typescript/@graphql-codegen/visitor-plugin-common": ["@graphql-codegen/visitor-plugin-common@8.0.2", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-tools/optimize": "^3.0.0", "@graphql-tools/relay-operation-optimizer": "^8.0.2", "@graphql-tools/utils": "^13.0.2", "auto-bind": "^5.0.0", "change-case-all": "^2.1.0", "dependency-graph": "^1.0.0", "graphql-tag": "^2.12.7", "parse-filepath": "^1.0.2", "tslib": "^2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-yaVQA8WNl2pLCjplSfWbUgTMP9tp1X5Do4GLYDhnskZCU/rCU2zirJLzQ483nriE9Hlv1fPMVaCJHmAeuZxskg=="],
+    "@graphql-codegen/typescript/@graphql-codegen/visitor-plugin-common": ["@graphql-codegen/visitor-plugin-common@8.0.5", "", { "dependencies": { "@graphql-codegen/plugin-helpers": "^8.0.0", "@graphql-tools/optimize": "^3.0.0", "@graphql-tools/relay-operation-optimizer": "^8.0.2", "@graphql-tools/utils": "^13.0.2", "auto-bind": "^5.0.0", "change-case-all": "^2.1.0", "dependency-graph": "^1.0.0", "graphql-tag": "^2.12.7", "parse-filepath": "^1.0.2", "tslib": "^2.8.0" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-d30afqFrIdlnMBuWWQWPVAzOkN4lBRmsDtxTUV3jJ2WCOQ0UjtVf9Dt4mdFke5mFHmd5+vhTbw9YVa0BE9BktQ=="],
 
     "@graphql-codegen/typescript/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
