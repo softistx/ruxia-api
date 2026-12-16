@@ -117,6 +117,7 @@ export function services(deps: ServiceDeps) {
       live: deps.callLiveEvents,
       access: deps.liveAccess,
       relay: deps.relayAdmin,
+      relayEvents: deps.relayEvents,
       warn: (message) => console.warn(message),
       classMax: deps.classMaxParticipants,
       now: deps.now,

@@ -10,11 +10,16 @@ import {
   janusGraxiaMaskError,
 } from "@softistx/janus-graphql/graxia";
 import type { Notify } from "@softistx/notify";
+import type { RelayPublicKey } from "@softistx/wavix-server";
 import { type SuperAdmins, superAdminsOf } from "./auth/access";
 import type { Auth } from "./auth/auth";
 import type { Viewer } from "./auth/viewer";
 import { serverAuth } from "./config/auth";
-import { serverLiveAccess, serverRelayAdmin } from "./config/call-live";
+import {
+  serverLiveAccess,
+  serverRelayAdmin,
+  serverRelayEventKeys,
+} from "./config/call-live";
 import { withClavix } from "./config/clavix";
 import {
   type AccountPictures,
@@ -71,6 +76,8 @@ import type {
 } from "./modules/integration";
 import { integrationCallLiveRoute } from "./modules/integration/integration.calls.live.route";
 import { IntegrationCallsLive } from "./modules/integration/integration.calls.live.service";
+import { integrationRelayEventsRoute } from "./modules/integration/integration.calls.presence.route";
+import { IntegrationCallsPresence } from "./modules/integration/integration.calls.presence.service";
 import { IntegrationService } from "./modules/integration/integration.service";
 import {
   WebhookPublisher,
@@ -198,6 +205,9 @@ export type AppOptions = BaseOptions &
     callLiveEvents?: CallLiveEvents;
     liveAccess?: LiveAccess;
     relayAdmin?: RelayAdmin;
+    // The relay's events public key(s): its signed session events
+    // (`POST /integration/relay/events`) are refused without one.
+    relayEventKeys?: readonly RelayPublicKey[];
     classMaxParticipants?: number;
     // The notices' delivery: `serverNotify` by default.
     notify?: Notify<NoticeType>;
@@ -251,6 +261,7 @@ export function createApp(options: AppOptions = {}) {
   const callLiveEvents = options.callLiveEvents ?? serverCallLiveEvents;
   const liveAccess = options.liveAccess ?? serverLiveAccess;
   const relayAdmin = options.relayAdmin ?? serverRelayAdmin;
+  const relayEventKeys = options.relayEventKeys ?? serverRelayEventKeys;
   const classMaxParticipants =
     options.classMaxParticipants ?? env.INTEGRATION_CLASS_MAX_PARTICIPANTS;
   // A member's Clavix picture, served from the API's origin (`GET
@@ -285,6 +296,7 @@ export function createApp(options: AppOptions = {}) {
     callLiveEvents,
     liveAccess,
     relayAdmin,
+    relayEvents: relayEventKeys.length > 0,
     classMaxParticipants,
     notify: options.notify ?? serverNotify,
     noticeIss: issuer,
@@ -345,6 +357,20 @@ export function createApp(options: AppOptions = {}) {
           events: callLiveEvents,
           access: liveAccess,
         }),
+      ),
+    )
+    // The relay's signed session events (joined, left), stored as the call's
+    // attendance and told to the consumer app.
+    .plugin(
+      integrationRelayEventsRoute(
+        new IntegrationCallsPresence({
+          mongo: appMongo,
+          events: webhookEvents,
+          live: callLiveEvents,
+          warn: (message) => console.warn(message),
+        }),
+        relayEventKeys,
+        (message) => console.warn(message),
       ),
     )
     // The members' Clavix pictures, beside /media: its own path, read live.

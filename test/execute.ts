@@ -64,6 +64,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         callLiveEvents: localCallLiveEvents(),
         liveAccess: specLiveAccess,
         relayAdmin: noRelayAdmin,
+        relayEvents: false,
         classMaxParticipants: 250,
         notify: testNotify().notify,
         noticeIss: SPEC_ISS,

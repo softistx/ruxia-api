@@ -30,6 +30,7 @@ import type {
   IntegrationCallParticipant,
   IntegrationCallRole,
 } from "./integration.calls.model";
+import { openSession } from "./integration.calls.presence.rules";
 import type { RelayAdmin } from "./integration.calls.relay";
 import {
   addedParticipants,
@@ -60,7 +61,11 @@ import {
 } from "./integration.errors";
 import type { IntegrationViewer } from "./integration.service";
 import { recordScope } from "./integration.utils";
-import { callEndedEvent, callJoinedEvent } from "./integration.webhook.events";
+import {
+  callEndedEvent,
+  callJoinedEvent,
+  callLeftEvent,
+} from "./integration.webhook.events";
 import type { WebhookEvents } from "./integration.webhook.publisher";
 
 export type CreateCallInput = {
@@ -100,13 +105,17 @@ export type IntegrationCallJoinView = {
 type Ports = {
   mongo: Pick<AppMongo, "db">;
   wavix: WavixPorts;
-  // Tells the consumer (`call.joined`, `call.ended`), after the change.
+  // Tells the consumer (`call.joined`, `call.left`, `call.ended`), after the change.
   events: WebhookEvents;
   // The call's live stream: its events, the token and address it is read at.
   live: CallLiveEvents;
   access: LiveAccess;
   // Ends a participant's relay sessions (floor taken back, person removed).
   relay: RelayAdmin;
+  // Whether the relay tells us its sessions (`WAVIX_RELAY_EVENTS_KEYS`): then
+  // `call.joined` / `call.left` come from them, one per session; otherwise
+  // `call.joined` is a person's first join (a token minted) and nothing else.
+  relayEvents: boolean;
   warn: (message: string) => void;
   // The most people a CLASS holds (the config, 1 to 250).
   classMax: number;
@@ -258,7 +267,7 @@ export class IntegrationCallsService {
     if (!(await this.markJoined(call, user, now))) throw callEnded();
     // The first join of each participant is told, not every reconnection.
     const first = call.participants.find((p) => p.key === user)?.firstJoinAt;
-    if (first === null) {
+    if (first === null && !this.ports.relayEvents) {
       await this.ports.events.publish(callJoinedEvent(call, { iss, sub }));
     }
     return {
@@ -358,7 +367,31 @@ export class IntegrationCallsService {
       people.map((p) => rosterLive(p, "removed", at)),
     );
     await this.closeSessions(call, plan.keys);
+    await this.tellRemoved(call, plan.keys, at);
     return this.find(viewer, callId);
+  }
+
+  // `call.left` with reason REMOVED for each person taken off the roster (the
+  // relay's own `session.closed` for them is ignored: they are no longer
+  // listed), carrying their open session's id when the relay told of one.
+  private async tellRemoved(
+    call: IntegrationCallDocument,
+    keys: string[],
+    at: Date,
+  ) {
+    for (const who of call.participants.filter((p) => keys.includes(p.key))) {
+      await this.ports.events.publish(
+        callLeftEvent(
+          call,
+          { iss: who.iss, sub: who.sub },
+          {
+            sessionId: openSession(who.sessions)?.id ?? null,
+            at,
+            reason: "REMOVED",
+          },
+        ),
+      );
+    }
   }
 
   // The app's open CLASS call: 404, 410 once over, 409 `not-class-call`.

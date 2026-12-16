@@ -49,6 +49,7 @@ const service = new IntegrationCallsService({
   live,
   access: specLiveAccess,
   relay: relay.relay,
+  relayEvents: false,
   warn: () => {},
   classMax: 250,
   now: () => new Date(),

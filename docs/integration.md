@@ -436,7 +436,8 @@ and subscribes to `peerUsers`.
   their own broadcast and subscribe to the others' (a class differs: see "Classes"), capped at 2000 kbit/s. `expiresAt` is
   when the tokens stop admitting a new connection: to reconnect, join again.
 - Only a listed participant can join (else 403 `integration.errors.not-participant`). The
-  first join of each person is an event (`call.joined`) and sets `firstJoinAt`.
+  first join of each person sets `firstJoinAt`, and is the `call.joined` event unless the
+  relay's session events are on (then see "Presence and attendance").
 - An ended call is 410 `integration.errors.call-ended`. When ruxia has no relay configured,
   or the relay refuses, it is 503 `integration.errors.calls-unavailable`: retry later.
 
@@ -581,9 +582,55 @@ mutation Give($callId: ID!) {
 #### Closing a session
 
 Taking the floor back, muting and removing a person end their publishing session on the relay,
-through the `RelayAdmin` port (`closeParticipant({ room, participant })`). Until the relay
-offers the operation, the port only logs; the relay's operations address is the optional
-`WAVIX_RELAY_ADMIN_URL`. A token already minted lasts its 60 seconds.
+through the `RelayAdmin` port (`closeParticipant({ room, participant })`), a call to the
+relay's operations listener at `WAVIX_RELAY_ADMIN_URL` (signed with the wavix key). Unset, the
+port only logs that nothing is closed. A refusal or a failure of the relay is logged and never
+fails the operation. A token already minted lasts its 60 seconds.
+
+#### Presence and attendance
+
+The relay posts a signed event each time a session opens or ends:
+
+```
+POST /integration/relay/events
+wavix-key-id: <kid>
+wavix-timestamp: <unix seconds>
+wavix-signature: <base64url Ed25519 of "<timestamp>.<raw body>">
+
+{ "type": "session.opened" | "session.closed", "room": "i-<appId>-<callId>",
+  "participant": "p-<24 hex>", "sessionId": "...", "at": "<RFC 3339>",
+  "reason": "LEFT" | "DROPPED" | "CLOSED" }   // reason on session.closed only
+```
+
+- The relay's public events key is `WAVIX_RELAY_EVENTS_KEYS`: its base64url `x`, or a
+  comma-separated list of `kid:x` entries. Without a key every event is refused.
+- 200 once the event is stored, and also for a room that is not an integration call or a
+  person the call does not list (the relay stops retrying). 401
+  `integration.errors.relay-event-unauthorized` for a missing header, an unknown key, a bad
+  signature, a timestamp more than 300 seconds old or a malformed body.
+- Events arrive at least once and unordered: a session is keyed by its `sessionId`, an event
+  seen again changes nothing and tells nothing, and a close that arrives before its open is
+  kept (the open then fills its start).
+- Each new fact is told to your webhook (`call.joined`, `call.left`, see "Webhooks") and to the
+  live stream (`presence`). Removing a person from a class tells `call.left` with the reason
+  `REMOVED` too.
+- Attendance: `IntegrationCallParticipant.connected` (a session is open now) and
+  `connectedSeconds` (the sum of the person's sessions, an open one counting up to now).
+  Sessions of a person removed from the roster go with them. At most 200 sessions are kept per
+  person.
+
+```graphql
+query Attendance {
+  integrationCall(id: "66b0c0ffee0000000000c001") {
+    participants {
+      iss
+      sub
+      connected
+      connectedSeconds
+    }
+  }
+}
+```
 
 #### Following a class live
 
@@ -601,8 +648,11 @@ Authorization: Bearer <live.token>
   invalid or expired token, an ended call, and a person the call no longer lists.
 - Each frame is one JSON `data:` line whose `type` is one of: `hand` (`iss`, `sub`, `on`), `floor` (`iss`, `sub`,
   `on`, `media`), `mute` (`iss`, `sub`, `media`), `roster` (`iss`, `sub`, `change`: `added` or
-  `removed`; one event per person) and `ended` (`reason`: `REQUESTED` or `EXPIRED`). `message`
+  `removed`; one event per person), `presence` and `ended` (`reason`: `REQUESTED` or `EXPIRED`). `message`
   is reserved for later and not sent yet.
+- `presence` (`iss`, `sub`, `on`, `reason`, `at`) tells that a person's relay session opened
+  (`on: true`, `reason: null`) or ended (`on: false`, `reason`: `LEFT`, `DROPPED`, `CLOSED` or
+  `REMOVED`).
 - The stream ends after `ended`, or when its own participant is removed. Reconnect with a
   token from a fresh `join`.
 - Events fan out over Redis, so any API instance serves any stream.
@@ -1231,12 +1281,13 @@ Bun.serve({
 The body is `{ id, type, appId, namespace, createdAt, data }`. `data` holds ids and your own
 references only: never a message text, a display name or a token.
 
-| `type`           | When                                                | `data`                                                                 |
-| ---------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `message.posted` | a new message (never an idempotent replay)          | `conversationId`, `messageId`, `seq`, `ref`, `iss`, `sub` (the sender) |
-| `call.joined`    | a person's first join of a call (not later joins)   | `callId`, `ref`, `iss`, `sub`                                          |
-| `call.ended`     | `endIntegrationCall`, the lazy expiry and the sweep | `callId`, `ref`, `reason` (`REQUESTED` or `EXPIRED`)                   |
-| `ping`           | `sendIntegrationTestWebhook`                        | `{}`                                                                   |
+| `type`           | When                                                                                                                 | `data`                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `message.posted` | a new message (never an idempotent replay)                                                                           | `conversationId`, `messageId`, `seq`, `ref`, `iss`, `sub` (the sender)                                           |
+| `call.joined`    | a person's first join of a call (not later joins); with the relay's session events on, each session the relay admits | `callId`, `ref`, `iss`, `sub`, and with the relay's events `sessionId`, `at`                                     |
+| `call.left`      | a relay session ended, or a person removed from a class                                                              | `callId`, `ref`, `iss`, `sub`, `reason` (`LEFT`, `DROPPED`, `CLOSED` or `REMOVED`), `at`, `sessionId` when known |
+| `call.ended`     | `endIntegrationCall`, the lazy expiry and the sweep                                                                  | `callId`, `ref`, `reason` (`REQUESTED` or `EXPIRED`)                                                             |
+| `ping`           | `sendIntegrationTestWebhook`                                                                                         | `{}`                                                                                                             |
 
 ```json
 {

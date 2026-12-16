@@ -31,7 +31,9 @@ import { fail, retryParams } from "../../shared/errors";
 // https address (http only to a local host outside production), with
 // credentials, or a private, loopback, link-local, shared or metadata address
 // (400). `webhook-not-configured`: the app has no active webhook
-// (none set, or turned off by a 410) (409).
+// (none set, or turned off by a 410) (409). `live-unauthorized`: a live stream
+// opened with a bad token (401). `relay-event-unauthorized`: a relay session
+// event with a missing, unknown, invalid or stale signature (401).
 export const codes = defineCodes("integration", [
   "unauthorized",
   "scope-denied",
@@ -54,6 +56,7 @@ export const codes = defineCodes("integration", [
   "invalid-floor-media",
   "host-has-floor",
   "live-unauthorized",
+  "relay-event-unauthorized",
   "calls-unavailable",
   "invalid-cursor",
   "conversation-not-found",
@@ -141,6 +144,9 @@ export const invalidFloorMedia = () =>
 
 export const hostHasFloor = () =>
   fail("integration.errors.host-has-floor", { status: 409, field: "to" });
+
+export const relayEventUnauthorized = () =>
+  fail("integration.errors.relay-event-unauthorized", { status: 401 });
 
 export const liveUnauthorized = () =>
   fail("integration.errors.live-unauthorized", { status: 401 });

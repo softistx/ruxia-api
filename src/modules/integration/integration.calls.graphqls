@@ -54,6 +54,10 @@ type IntegrationCallParticipant {
   firstJoinAt: DateTime
   "When a token was last minted for them; null before any."
   lastJoinAt: DateTime
+  "Whether a relay session of theirs is open now (from the relay's session events; false when none is configured)."
+  connected: Boolean!
+  "Seconds spent connected, every session added up (reconnections included; an open session counts up to now). 0 without the relay's session events."
+  connectedSeconds: Int!
 }
 
 "One raised hand of a class: a person asking to speak."

@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { createMinter } from "@softistx/wavix-server";
+import { createMinter, type Minter } from "@softistx/wavix-server";
 import {
   httpAgent,
   noWavix,
@@ -26,7 +26,10 @@ export function checkSecretFile(path: string, uid = process.getuid?.()) {
 // and `WAVIX_AGENT_SECRET_FILE`. With any of them unset, or a file absent, the
 // agent is unavailable (`voice.errors.unavailable`) and everything else works;
 // a file that is there but unsafe or malformed stops the start.
-async function build(): Promise<WavixPorts> {
+async function build(): Promise<{
+  ports: WavixPorts;
+  minter: Minter | null;
+}> {
   const { WAVIX_KEY_FILE, WAVIX_RELAY_URL, WAVIX_AGENT_URL } = env;
   const secretFile = env.WAVIX_AGENT_SECRET_FILE;
   if (
@@ -35,13 +38,13 @@ async function build(): Promise<WavixPorts> {
     WAVIX_AGENT_URL === undefined ||
     secretFile === undefined
   ) {
-    return noWavix;
+    return { ports: noWavix, minter: null };
   }
   const keyFile = Bun.file(WAVIX_KEY_FILE);
   const agentFile = Bun.file(secretFile);
   if (!(await keyFile.exists()) || !(await agentFile.exists())) {
     console.warn("wavix: key or agent secret file absent, live voice is off");
-    return noWavix;
+    return { ports: noWavix, minter: null };
   }
   checkSecretFile(WAVIX_KEY_FILE);
   checkSecretFile(secretFile);
@@ -56,12 +59,19 @@ async function build(): Promise<WavixPorts> {
   if (secret === "") throw new Error("the agent secret file is empty");
   return {
     minter,
-    agent: httpAgent({ baseUrl: WAVIX_AGENT_URL, secret }),
-    relayUrl: (room) =>
-      `${origin}/wavix/${encodeURIComponent(env.WAVIX_APP)}/${room}`,
-    brain: env.WAVIX_BRAIN,
-    tokenSeconds: Math.min(60, VOICE_SESSION_SECONDS),
+    ports: {
+      minter,
+      agent: httpAgent({ baseUrl: WAVIX_AGENT_URL, secret }),
+      relayUrl: (room) =>
+        `${origin}/wavix/${encodeURIComponent(env.WAVIX_APP)}/${room}`,
+      brain: env.WAVIX_BRAIN,
+      tokenSeconds: Math.min(60, VOICE_SESSION_SECONDS),
+    },
   };
 }
 
-export const serverWavix: WavixPorts = await build();
+const built = await build();
+export const serverWavix: WavixPorts = built.ports;
+// The same minter, whole: the relay admin adapter signs its admin tokens with
+// it (null when the live voice agent is not configured).
+export const serverWavixMinter: Minter | null = built.minter;

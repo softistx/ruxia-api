@@ -18,6 +18,7 @@ const person = (key: string, role: "HOST" | "GUEST") => ({
   role,
   firstJoinAt: null,
   lastJoinAt: null,
+  sessions: [],
 });
 const call = (
   floor: IntegrationCallDocument["floor"] = [],
