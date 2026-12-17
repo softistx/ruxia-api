@@ -206,8 +206,7 @@ export function jsonOf(answerText: string): unknown {
 }
 
 export type ParsedDraft =
-  | { ok: true; draft: Draft }
-  | { ok: false; issue: string };
+  { ok: true; draft: Draft } | { ok: false; issue: string };
 
 // Reads a model's answer as a draft: JSON, then the schema, then the mature
 // floor (an adult persona is at least 18: a younger or missing age becomes 18).

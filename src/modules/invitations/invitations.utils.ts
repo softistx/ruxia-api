@@ -2,10 +2,7 @@ import type { Invitation } from "@softistx/janus";
 import { isRole, type Role } from "../../auth/access";
 
 export type InvitationStatusName =
-  | "PENDING"
-  | "ACCEPTED"
-  | "REVOKED"
-  | "EXPIRED";
+  "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
 
 // An invitation as the GraphQL type shows it: janus keeps `pending`,
 // `accepted` and `revoked`; a pending one past its date is EXPIRED.

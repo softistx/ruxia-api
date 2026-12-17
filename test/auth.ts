@@ -6,7 +6,6 @@ import { simpleWebAuthnVerifier } from "@softistx/janus-passkeys";
 import { createMemoryMailer, type MemoryMailer } from "@softistx/mail";
 import type { RelayPublicKey } from "@softistx/wavix-server";
 import { createApp } from "../src/app";
-import type { MachineTokens } from "../src/modules/integration/integration.machine";
 import type { Role, SuperAdmins } from "../src/auth/access";
 import { createAuth } from "../src/auth/auth";
 import { totp } from "../src/auth/totp";
@@ -22,6 +21,7 @@ import {
   type ModelAdapters,
   type WebSearchTools,
 } from "../src/modules/conversations";
+import type { MachineTokens } from "../src/modules/integration/integration.machine";
 import type { WebhookQueue } from "../src/modules/integration/integration.webhook.publisher";
 import type { McpConnector } from "../src/modules/mcp-servers";
 import { memberJoiner } from "../src/modules/members/members.joiner";

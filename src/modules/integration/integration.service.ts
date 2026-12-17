@@ -12,13 +12,13 @@ import {
   unauthorized,
 } from "./integration.errors";
 import { hashSecret, makeKey, secretMatches } from "./integration.keys";
+import type { MachineIdentity } from "./integration.machine";
 import type {
   IntegrationAppDocument,
   IntegrationKeyDocument,
   IntegrationScope,
   IntegrationStatus,
 } from "./integration.model";
-import type { MachineIdentity } from "./integration.machine";
 import {
   holdsScopes,
   isClientId,
@@ -108,7 +108,9 @@ export class IntegrationService {
   async authenticateMachine(
     identity: MachineIdentity,
   ): Promise<IntegrationViewer> {
-    const app = await this.apps.findFirst({ clavixClientId: identity.clientId });
+    const app = await this.apps.findFirst({
+      clavixClientId: identity.clientId,
+    });
     if (!app || app.status !== "active") throw unauthorized();
     const keyId = `clavix:${identity.clientId}`;
     await limitedKey(this.ports.limit(keyId));

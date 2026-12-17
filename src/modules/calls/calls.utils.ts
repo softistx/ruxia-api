@@ -4,12 +4,7 @@ import type { DirectEvents } from "../social/direct.events";
 import type { CallDocument } from "./calls.model";
 
 export type CallChange =
-  | "ringing"
-  | "answered"
-  | "declined"
-  | "ended"
-  | "missed"
-  | "cancelled";
+  "ringing" | "answered" | "declined" | "ended" | "missed" | "cancelled";
 
 export interface CallEventPorts {
   mongo: Pick<AppMongo, "as" | "db">;
