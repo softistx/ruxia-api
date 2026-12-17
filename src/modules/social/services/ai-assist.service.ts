@@ -36,10 +36,7 @@ export interface CatchUpView {
 }
 
 export type TranslationStatus =
-  | "TRANSLATED"
-  | "SAME"
-  | "SKIPPED"
-  | "UNAVAILABLE";
+  "TRANSLATED" | "SAME" | "SKIPPED" | "UNAVAILABLE";
 
 export interface TranslationView {
   messageId: string;

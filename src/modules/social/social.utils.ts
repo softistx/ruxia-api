@@ -2,12 +2,7 @@ import type { FriendshipDocument } from "./models";
 
 // How the viewer stands with a member.
 export type FriendState =
-  | "SELF"
-  | "NONE"
-  | "FRIEND"
-  | "REQUEST_SENT"
-  | "REQUEST_RECEIVED"
-  | "BLOCKED";
+  "SELF" | "NONE" | "FRIEND" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "BLOCKED";
 
 // A member as the GraphQL `Profile` shows them. `handle` is null for a member
 // who has not chosen a pseudo yet (a friend made by an invitation).

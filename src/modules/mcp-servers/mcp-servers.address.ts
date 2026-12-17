@@ -36,10 +36,7 @@ export function checkUrl(
 
 // Why a request was refused, for the test's answer.
 export type GuardCode =
-  | "ADDRESS_REFUSED"
-  | "REDIRECT_REFUSED"
-  | "RESPONSE_TOO_LARGE"
-  | "TIMEOUT";
+  "ADDRESS_REFUSED" | "REDIRECT_REFUSED" | "RESPONSE_TOO_LARGE" | "TIMEOUT";
 
 export class McpGuardError extends Error {
   constructor(readonly code: GuardCode) {

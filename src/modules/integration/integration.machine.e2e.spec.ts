@@ -147,9 +147,7 @@ describe("Clavix machine tokens over /graphql", () => {
     const kit = authApp(undefined, { machineTokens: tokens });
     const { zoe, app } = await linked(kit);
     expect(
-      codeOf(
-        await kit.client(await machineToken("client-z")).query(CALLER),
-      ),
+      codeOf(await kit.client(await machineToken("client-z")).query(CALLER)),
     ).toBe("integration.errors.unauthorized");
     const token = await machineToken("client-a");
     await zoe.query(SET_STATUS, {
@@ -216,9 +214,8 @@ describe("Clavix machine tokens over /graphql", () => {
   test("a service key keeps working beside machine tokens", async () => {
     const kit = authApp(undefined, { machineTokens: tokens });
     const { zoe, app } = await linked(kit);
-    const key = (
-      await zoe.query(CREATE_KEY, { variables: { appId: app.id } })
-    ).data?.createIntegrationKey.key as string;
+    const key = (await zoe.query(CREATE_KEY, { variables: { appId: app.id } }))
+      .data?.createIntegrationKey.key as string;
     const caller = await kit.client(key).query(CALLER);
     expect(caller.data?.integrationCaller.appName).toBe("consumer-a");
     expect(caller.data?.integrationCaller.keyId).not.toStartWith("clavix:");
@@ -240,9 +237,8 @@ describe("Clavix machine tokens over /graphql", () => {
     const { zoe, app } = await linked(kit);
     const token = await machineToken("client-a");
     expect(codeOf(await kit.client(token).query(CALLER))).toBeDefined();
-    const key = (
-      await zoe.query(CREATE_KEY, { variables: { appId: app.id } })
-    ).data?.createIntegrationKey.key as string;
+    const key = (await zoe.query(CREATE_KEY, { variables: { appId: app.id } }))
+      .data?.createIntegrationKey.key as string;
     expect(codeOf(await kit.client(key).query(CALLER))).toBeUndefined();
   });
 });

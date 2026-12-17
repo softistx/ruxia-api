@@ -730,7 +730,16 @@ mutation {
     callId: "..."
     from: { iss: "https://id.example", sub: "kid" }
     text: "Hello"
-  ) { id text at from { iss sub displayName } }
+  ) {
+    id
+    text
+    at
+    from {
+      iss
+      sub
+      displayName
+    }
+  }
 }
 ```
 
@@ -1424,7 +1433,7 @@ Every code starts `integration.errors.`; the first rows are shared codes.
 | `auth.errors.client-header-required` | 403  | the `x-ruxia-client` header is missing                                                                                                                             |
 | `auth.errors.forbidden`              | 403  | a service key on a member operation, or a member on an integration one                                                                                             |
 | `validation.errors.invalid-input`    | 400  | an input outside its limits (lengths, counts, ranges), with the failing fields listed                                                                              |
-| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled; a machine token that is invalid, expired, bound, or of a client linked to no active app           |
+| `unauthorized`                       | 401  | the key is unknown, malformed, revoked, or its app is disabled; a machine token that is invalid, expired, bound, or of a client linked to no active app            |
 | `scope-denied`                       | 403  | the operation needs a scope the key lacks                                                                                                                          |
 | `too-many-requests`                  | 429  | the key is past 300 requests a minute; the wait, in minutes, is in the error's params                                                                              |
 | `app-not-found`                      | 404  | an administrator operation on an unknown app                                                                                                                       |

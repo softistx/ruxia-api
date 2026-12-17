@@ -33,8 +33,7 @@ export function fakeTool(
 
 // What a fake server answers to a connection: its tools, or a failure.
 export type FakeServer =
-  | { tools: readonly AnyTool[] }
-  | { failure: McpFailure; tool?: string };
+  { tools: readonly AnyTool[] } | { failure: McpFailure; tool?: string };
 
 // A connector scripted by address: it applies the target's allow-list and
 // prefix as the real one does, and records every connection and closing, so a
