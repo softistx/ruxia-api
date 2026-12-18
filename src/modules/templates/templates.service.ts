@@ -1,4 +1,5 @@
 import { NotFoundError, OptimisticLockError } from "@softistx/mongo";
+import { searchFilter } from "@softistx/mongo/search";
 import type { Viewer } from "../../auth/viewer";
 import type { AppMongo } from "../../config/db";
 import type {
@@ -9,7 +10,6 @@ import type {
 } from "../../generated/graphql/resolvers";
 import { invalidInput } from "../../shared/errors";
 import { anySexualMinorContent } from "../../shared/minors";
-import { infixFilter } from "../../shared/text";
 import {
   minorContent,
   notFound,
@@ -67,8 +67,10 @@ export class MessageTemplatesService {
       scope === "MINE" ? mine : scope === "TEAM" ? team : { $or: [mine, team] };
     const text = search?.trim().slice(0, SEARCH_LIMIT) ?? "";
     // Every typed word anywhere in the name or body.
-    const found = infixFilter(text, ["name", "body"]);
-    const filter = found.$and ? { $and: [readable, ...found.$and] } : readable;
+    const found = searchFilter(text, { field: ["name", "body"], mode: "raw" });
+    const filter = Object.keys(found).length
+      ? { $and: [readable, found] }
+      : readable;
     return this.templates.findMany({
       filter,
       sort: { updatedAt: -1, _id: -1 },

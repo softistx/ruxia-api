@@ -80,11 +80,8 @@ describe("personas utils", () => {
     expect(and("  ")).toBeUndefined();
     expect(and("dupont marie")).toHaveLength(2);
     expect(and("a b c d e f")).toHaveLength(4);
-    const re = new RegExp(
-      (and("eleve") as { $or: { name: { $regex: string } }[] }[])[0]?.$or[0]
-        ?.name.$regex ?? "",
-      "i",
-    );
+    const re = (and("eleve") as { $or: { name: RegExp }[] }[])[0]?.$or[0]
+      ?.name as RegExp;
     expect(re.test("Un Élève")).toBe(true);
     expect(re.test("Martin")).toBe(false);
   });
@@ -103,7 +100,7 @@ describe("personas utils", () => {
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
-    expect(featured.filter.$and).toHaveLength(1);
+    expect((featured.filter as { $and?: unknown[] }).$and).toHaveLength(1);
     expect(all.filter).not.toHaveProperty("mature");
     expect(catalogueQuery(undefined, false).filter).toMatchObject({
       mature: { $ne: true },

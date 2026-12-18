@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  boundedText,
-  boundedUtf8,
-  cleanName,
-  foldedPattern,
-  infixFilter,
-} from "./text";
+import { boundedText, boundedUtf8, cleanName } from "./text";
 
 describe("cleanName", () => {
   test("decodes, strips control characters and bounds the name", () => {
@@ -69,47 +63,5 @@ describe("boundedUtf8", () => {
     expect(
       await boundedUtf8(streamOf(Uint8Array.of(0x68, 0, 0x69)), 100),
     ).toBeUndefined();
-  });
-});
-
-describe("infixFilter", () => {
-  const matches = (typed: string, ...texts: string[]) => {
-    const filter = infixFilter(typed, ["name"]);
-    return (filter.$and ?? []).every((clause) =>
-      clause.$or.some((entry) => {
-        const { $regex, $options } = entry["name"] ?? {
-          $regex: "",
-          $options: "i",
-        };
-        return texts.some((text) => new RegExp($regex, $options).test(text));
-      }),
-    );
-  };
-
-  test("matches inside a word", () => {
-    expect(matches("artin", "Martin")).toBe(true);
-  });
-
-  test("matches words in any order and needs every word", () => {
-    const dupont = "Marie Dupont";
-    expect(matches("dupont marie", dupont)).toBe(true);
-    expect(matches("dupont jean", dupont)).toBe(false);
-  });
-
-  test("folds accents, case and ligatures of the stored text", () => {
-    expect(matches("eleve", "Élève")).toBe(true);
-    expect(matches("ECOLE", "école")).toBe(true);
-    expect(matches("coeur", "Cœur")).toBe(true);
-    expect(matches("strasse", "Straße")).toBe(true);
-  });
-
-  test("keeps four words, and nothing searchable gives no filter", () => {
-    expect(infixFilter("a b c d e", ["x"]).$and).toHaveLength(4);
-    expect(infixFilter("  ", ["x"])).toEqual({});
-    expect(infixFilter(null, ["x"])).toEqual({});
-  });
-
-  test("a pattern is literal for non-letters", () => {
-    expect(foldedPattern("a1")).toBe("[aàáâãäåāăą]1");
   });
 });
