@@ -10,6 +10,8 @@ import {
 } from "./search.rules";
 
 // The words of a text as the index keeps them: keyed hashes, never the words.
+// Whole words only, by design: matching inside a word would need the words
+// stored in plain text, and the index must never hold them (privacy).
 export const termsOf = (text: string, max = SEARCH_TERMS_PER_MESSAGE) =>
   wordsOf(text, max).map(blindWord);
 

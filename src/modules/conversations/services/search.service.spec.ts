@@ -59,6 +59,23 @@ describe("SearchService", () => {
     expect(await idsOf(bea, "aardvark")).toEqual([]);
   });
 
+  test("matches inside words, in any order, accents folded, own conversations only", async () => {
+    const ada = await memberOf(kit, { adapters: scripted("Fine") });
+    const bea = await memberOf(kit, { adapters: scripted("Fine") });
+    const mine = await ask(
+      kit,
+      ada,
+      await startedBy(ada),
+      "Parlons de Martin et de l'Élève Dupont",
+    );
+    await ask(kit, bea, await startedBy(bea), "Martin chez moi");
+    const id = String(mine.conversation._id);
+    expect(await idsOf(ada, "artin")).toEqual([id]);
+    expect(await idsOf(ada, "dupont martin")).toEqual([id]);
+    expect(await idsOf(ada, "eleve")).toEqual([id]);
+    expect(await idsOf(ada, "artin zzqx")).toEqual([]);
+  });
+
   test("operators are not read, and a search with nothing in it narrows nothing", async () => {
     const ada = await memberOf(kit, { adapters: scripted("Okapi") });
     await ask(kit, ada, await startedBy(ada), "okapi facts");

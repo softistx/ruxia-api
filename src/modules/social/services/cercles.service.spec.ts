@@ -55,6 +55,18 @@ describe("CerclesService", () => {
     expect((await bob.cercles.view(open.id)).myRole).toBe("MEMBER");
   });
 
+  test("explore matches each word inside the name, in any order, accents folded", async () => {
+    const ada = await person();
+    const bob = await person();
+    const cercle = await ada.cercles.create({ name: "Club Élève Martin" });
+    const ids = async (search: string) =>
+      (await bob.cercles.explore(search, null, null)).nodes.map((c) => c.id);
+    expect(await ids("artin")).toContain(cercle.id);
+    expect(await ids("martin club")).toContain(cercle.id);
+    expect(await ids("eleve")).toContain(cercle.id);
+    expect(await ids("martin zzqx")).not.toContain(cercle.id);
+  });
+
   test("an 18+ Cercle is hidden from members who are not adults", async () => {
     const ada = await person();
     const bob = await person();

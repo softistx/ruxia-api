@@ -2,6 +2,7 @@ import type { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import type { ConversationFilter } from "../../../generated/graphql/resolvers";
+import { infixFilter } from "../../../shared/text";
 import { searchTerms, textQuery } from "../conversations.search.utils";
 import type { ConversationsService } from "./conversations.service";
 
@@ -42,7 +43,7 @@ export class SearchService {
     }
     return this.conversations.list({
       ...args,
-      only: await this.matching(textQuery(terms)),
+      only: await this.matching(textQuery(terms), terms.join(" ")),
       searched: terms.join(" "),
     });
   }
@@ -50,22 +51,31 @@ export class SearchService {
   // The ids of the live conversations whose title or messages match, the most
   // recently written first, at most `cap` of them: deleted ones are dropped
   // before the cap, and the cap keeps the latest.
-  private async matching(query: string) {
+  //
+  // `$text` finds whole words only, so a substring read of the same titles and
+  // message texts (each typed word anywhere inside, accents folded) is merged
+  // in: "artin" finds "Martin". A `$text` clause cannot sit in an `$or` with
+  // unindexed ones, so these are separate queries. All stay bound to the
+  // viewer's `ownerId`.
+  private async matching(query: string, typed: string) {
     const db = this.mongo.as(this.actor).db;
-    const search = { $text: { $search: query } };
     const owned = { ownerId: this.actor };
-    const [titles, texts] = await Promise.all([
+    const text = { $text: { $search: query } };
+    const inTitle = infixFilter(typed, ["title"]);
+    const inText = infixFilter(typed, ["searchText"]);
+    const titlesOf = (match: object) =>
       db.conversations.raw
         .find(
-          { ...owned, deletedAt: null, ...search },
+          { ...owned, deletedAt: null, ...match },
           { projection: { _id: 1, lastMessageAt: 1 } },
         )
         .sort({ lastMessageAt: -1 })
         .limit(this.cap)
-        .toArray(),
+        .toArray();
+    const textsOf = (match: object) =>
       db.messages.raw
         .aggregate<{ _id: ObjectId; lastMessageAt: Date }>([
-          { $match: { ...owned, deletedAt: null, ...search } },
+          { $match: { ...owned, deletedAt: null, ...match } },
           { $group: { _id: "$conversationId" } },
           {
             $lookup: {
@@ -86,14 +96,17 @@ export class SearchService {
             $project: { lastMessageAt: "$conversation.lastMessageAt" },
           },
         ])
-        .toArray(),
+        .toArray();
+    const found = await Promise.all([
+      titlesOf(text),
+      textsOf(text),
+      inTitle.$and ? titlesOf(inTitle) : [],
+      inText.$and ? textsOf(inText) : [],
     ]);
-    const latest = new Map(
-      [...titles, ...texts].map((found) => [String(found._id), found]),
-    );
+    const latest = new Map(found.flat().map((hit) => [String(hit._id), hit]));
     return [...latest.values()]
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
       .slice(0, this.cap)
-      .map((found) => found._id);
+      .map((hit) => hit._id);
   }
 }

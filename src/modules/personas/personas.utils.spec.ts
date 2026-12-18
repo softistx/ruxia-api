@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { escapeRegex } from "../../shared/text";
 import {
   catalogueQuery,
   copyName,
@@ -75,8 +74,19 @@ describe("personas utils", () => {
     expect(uniqueIds(["x", "y", "x"])).toEqual(["x", "y"]);
   });
 
-  test("a search is matched literally", () => {
-    expect(escapeRegex("a.b*(c)")).toBe("a\\.b\\*\\(c\\)");
+  test("the catalogue search ANDs every word, inside words, accents folded", () => {
+    const and = (search: string) =>
+      (catalogueQuery({ search }, true).filter as { $and?: unknown[] }).$and;
+    expect(and("  ")).toBeUndefined();
+    expect(and("dupont marie")).toHaveLength(2);
+    expect(and("a b c d e f")).toHaveLength(4);
+    const re = new RegExp(
+      (and("eleve") as { $or: { name: { $regex: string } }[] }[])[0]?.$or[0]
+        ?.name.$regex ?? "",
+      "i",
+    );
+    expect(re.test("Un Élève")).toBe(true);
+    expect(re.test("Martin")).toBe(false);
   });
 
   test("the catalogue query narrows and orders, one scope per list", () => {
@@ -93,7 +103,7 @@ describe("personas utils", () => {
       filter: { visibility: "team", featured: true },
       orderBy: "featuredRank",
     });
-    expect(featured.filter.$or).toHaveLength(3);
+    expect(featured.filter.$and).toHaveLength(1);
     expect(all.filter).not.toHaveProperty("mature");
     expect(catalogueQuery(undefined, false).filter).toMatchObject({
       mature: { $ne: true },

@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
+import { infixFilter } from "../../../shared/text";
 import type { CerclePorts } from "../cercles.integrity";
 import {
   CERCLE_CHANNELS_MAX,
@@ -11,7 +12,6 @@ import {
   cercleInviteExpiry,
   cleanChannelName,
   EXPLORE_PAGE,
-  escapeRegex,
   isModerator,
   mayRemove,
 } from "../cercles.rules";
@@ -244,17 +244,14 @@ export class CerclesService {
     const size = Math.min(Math.max(first ?? EXPLORE_PAGE, 1), EXPLORE_PAGE);
     const adult = (await this.ports.adults([me])).has(me);
     const text = search?.trim() ?? "";
-    const pattern =
-      text === "" ? null : { $regex: escapeRegex(text), $options: "i" };
     const found = await this.mongo.db.cercles.findMany({
       filter: {
         visibility: "PUBLIC",
         closedAt: null,
         bannedIds: { $ne: me },
         ...(adult ? {} : { adultsOnly: false }),
-        ...(pattern
-          ? { $or: [{ name: pattern }, { description: pattern }] }
-          : {}),
+        // Every typed word anywhere in the name or description.
+        ...infixFilter(text, ["name", "description"]),
         ...(after ? { _id: { $lt: after } } : {}),
       } as never,
       sort: { _id: -1 },

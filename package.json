@@ -56,15 +56,15 @@
     "@softistx/graxia-graphiql": "^0.5.2",
     "@softistx/i18n": "^3.2.3",
     "@softistx/image": "^0.7.0",
-    "@softistx/janus": "^0.97.0",
-    "@softistx/janus-graphql": "^0.39.2",
-    "@softistx/janus-mail": "^0.26.43",
-    "@softistx/janus-mongo": "^0.36.5",
-    "@softistx/janus-passkeys": "^0.3.48",
-    "@softistx/janus-webhooks": "^0.19.4",
+    "@softistx/janus": "^0.98.0",
+    "@softistx/janus-graphql": "^0.39.3",
+    "@softistx/janus-mail": "^0.26.44",
+    "@softistx/janus-mongo": "^0.37.0",
+    "@softistx/janus-passkeys": "^0.3.49",
+    "@softistx/janus-webhooks": "^0.19.5",
     "@softistx/mail": "^1.8.1",
     "@softistx/mail-smtp": "^1.2.2",
-    "@softistx/mongo": "^0.33.1",
+    "@softistx/mongo": "^0.34.0",
     "@softistx/notify": "0.2.0",
     "@softistx/notify-mongo": "0.2.0",
     "@softistx/push": "0.1.0",
@@ -95,6 +95,6 @@
     "@types/nodemailer": "^8.0.2",
     "mongodb-memory-server-core": "^11.5.0",
     "redis-memory-server": "^0.18.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

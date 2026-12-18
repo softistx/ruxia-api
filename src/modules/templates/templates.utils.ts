@@ -52,7 +52,3 @@ export const textsOf = (input: {
   name?: string | null | undefined;
   body?: string | null | undefined;
 }) => [input.name, input.body];
-
-// A case-insensitive literal match, for the list's search.
-export const escapeRegex = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
