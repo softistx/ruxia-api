@@ -60,7 +60,7 @@ describe("MessageTemplatesService", () => {
     ).not.toContain(String(shared._id));
   });
 
-  test("search matches the name or the body, literally and without case", async () => {
+  test("search matches each word inside the name or the body, in any order, accents and case folded", async () => {
     const ada = await memberOf(kit);
     const a = await ada.templates.create({ name: "Invoice", body: "Pay {x}" });
     await ada.templates.create({ name: "Hello", body: "Hi (there) a.b" });
@@ -70,8 +70,17 @@ describe("MessageTemplatesService", () => {
     expect(await names("PAY")).toEqual(["Invoice"]);
     expect(await names("(there)")).toEqual(["Hello"]);
     expect(await names("a.b")).toEqual(["Hello"]);
-    expect(await names("a.*")).toEqual([]);
-    expect(await names("   ")).toHaveLength(2);
+    // Regex characters are never operators.
+    expect(await names("a.*")).toHaveLength(2);
+    expect(await names("(")).toHaveLength(2);
+    // Inside a word, words in any order, every word needed.
+    expect(await names("nvoi")).toEqual(["Invoice"]);
+    expect(await names("pay invoi")).toEqual(["Invoice"]);
+    expect(await names("invoice zzz")).toEqual([]);
+    await ada.templates.create({ name: "Élève absent", body: "Bonjour" });
+    expect(await names("eleve")).toEqual(["Élève absent"]);
+    expect(await names("ABSENT eLEVE")).toEqual(["Élève absent"]);
+    expect(await names("   ")).toHaveLength(3);
     expect(String(a._id)).toBeTruthy();
   });
 

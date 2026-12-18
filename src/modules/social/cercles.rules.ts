@@ -99,6 +99,3 @@ export function decisionFits(
       return report.cercleId !== null && report.subjectId !== null;
   }
 }
-
-export const escapeRegex = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

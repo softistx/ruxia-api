@@ -6,7 +6,7 @@ import type {
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
-import { escapeRegex } from "../../shared/text";
+import { infixFilter } from "../../shared/text";
 import type {
   Heat,
   PersonaDocument,
@@ -194,20 +194,14 @@ export function catalogueQuery(
 ) {
   const search = filter?.search?.trim() ?? "";
   const featuredOnly = filter?.featuredOnly === true;
-  const pattern = { $regex: escapeRegex(search), $options: "i" };
   return {
     filter: {
       visibility: "team" as const,
       // A mature persona is listed only to a viewer who may open it.
       ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
-      ...(search !== "" && {
-        $or: [
-          { name: pattern },
-          { tagline: pattern },
-          { description: pattern },
-        ],
-      }),
+      // Every typed word anywhere in the name, tagline or description.
+      ...infixFilter(search, ["name", "tagline", "description"]),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
     scope: cursorScopeOf("catalogue", [

@@ -9,6 +9,7 @@ import type {
 } from "../../generated/graphql/resolvers";
 import { invalidInput } from "../../shared/errors";
 import { anySexualMinorContent } from "../../shared/minors";
+import { infixFilter } from "../../shared/text";
 import {
   minorContent,
   notFound,
@@ -25,7 +26,6 @@ import {
 } from "./templates.rules";
 import {
   createDoc,
-  escapeRegex,
   isTemplateId,
   ownedBy,
   readableBy,
@@ -66,16 +66,9 @@ export class MessageTemplatesService {
     const readable =
       scope === "MINE" ? mine : scope === "TEAM" ? team : { $or: [mine, team] };
     const text = search?.trim().slice(0, SEARCH_LIMIT) ?? "";
-    const matching = {
-      $regex: escapeRegex(text),
-      $options: "i",
-    };
-    const filter =
-      text === ""
-        ? readable
-        : {
-            $and: [readable, { $or: [{ name: matching }, { body: matching }] }],
-          };
+    // Every typed word anywhere in the name or body.
+    const found = infixFilter(text, ["name", "body"]);
+    const filter = found.$and ? { $and: [readable, ...found.$and] } : readable;
     return this.templates.findMany({
       filter,
       sort: { updatedAt: -1, _id: -1 },
