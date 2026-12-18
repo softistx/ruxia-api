@@ -64,7 +64,7 @@
     "@softistx/janus-webhooks": "^0.19.5",
     "@softistx/mail": "^1.8.1",
     "@softistx/mail-smtp": "^1.2.2",
-    "@softistx/mongo": "^0.34.0",
+    "@softistx/mongo": "^0.35.0",
     "@softistx/notify": "0.2.0",
     "@softistx/notify-mongo": "0.2.0",
     "@softistx/push": "0.1.0",

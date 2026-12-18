@@ -1,7 +1,7 @@
+import { searchFilter } from "@softistx/mongo/search";
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
-import { infixFilter } from "../../../shared/text";
 import type { CerclePorts } from "../cercles.integrity";
 import {
   CERCLE_CHANNELS_MAX,
@@ -251,7 +251,7 @@ export class CerclesService {
         bannedIds: { $ne: me },
         ...(adult ? {} : { adultsOnly: false }),
         // Every typed word anywhere in the name or description.
-        ...infixFilter(text, ["name", "description"]),
+        ...searchFilter(text, { field: ["name", "description"], mode: "raw" }),
         ...(after ? { _id: { $lt: after } } : {}),
       } as never,
       sort: { _id: -1 },

@@ -1,8 +1,8 @@
+import { searchFilter } from "@softistx/mongo/search";
 import type { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
 import type { ConversationFilter } from "../../../generated/graphql/resolvers";
-import { infixFilter } from "../../../shared/text";
 import { searchTerms, textQuery } from "../conversations.search.utils";
 import type { ConversationsService } from "./conversations.service";
 
@@ -19,6 +19,9 @@ type Page = {
 // message text (MongoDB text indexes), for one request. Both reads are bound
 // to the viewer's `ownerId`: another member's titles and messages never match,
 // the admin's included.
+// Whether a search filter holds anything (`{}` when nothing was typed).
+const hasFilter = (filter: object) => Object.keys(filter).length > 0;
+
 export class SearchService {
   constructor(
     private readonly mongo: Pick<AppMongo, "as" | "db">,
@@ -61,8 +64,8 @@ export class SearchService {
     const db = this.mongo.as(this.actor).db;
     const owned = { ownerId: this.actor };
     const text = { $text: { $search: query } };
-    const inTitle = infixFilter(typed, ["title"]);
-    const inText = infixFilter(typed, ["searchText"]);
+    const inTitle = searchFilter(typed, { field: "title", mode: "raw" });
+    const inText = searchFilter(typed, { field: "searchText", mode: "raw" });
     const titlesOf = (match: object) =>
       db.conversations.raw
         .find(
@@ -100,8 +103,8 @@ export class SearchService {
     const found = await Promise.all([
       titlesOf(text),
       textsOf(text),
-      inTitle.$and ? titlesOf(inTitle) : [],
-      inText.$and ? textsOf(inText) : [],
+      hasFilter(inTitle) ? titlesOf(inTitle) : [],
+      hasFilter(inText) ? textsOf(inText) : [],
     ]);
     const latest = new Map(found.flat().map((hit) => [String(hit._id), hit]));
     return [...latest.values()]

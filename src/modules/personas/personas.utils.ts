@@ -1,4 +1,5 @@
 import { isObjectIdString } from "@softistx/mongo";
+import { searchFilter } from "@softistx/mongo/search";
 import type {
   CreatePersonaInput,
   PersonaCatalogueFilter,
@@ -6,7 +7,6 @@ import type {
   UpdatePersonaInput,
 } from "../../generated/graphql/resolvers";
 import { cursorScopeOf } from "../../shared/pagination";
-import { infixFilter } from "../../shared/text";
 import type {
   Heat,
   PersonaDocument,
@@ -201,7 +201,10 @@ export function catalogueQuery(
       ...(!matureOpen && { mature: { $ne: true } }),
       ...(featuredOnly && { featured: true }),
       // Every typed word anywhere in the name, tagline or description.
-      ...infixFilter(search, ["name", "tagline", "description"]),
+      ...searchFilter(search, {
+        field: ["name", "tagline", "description"],
+        mode: "raw",
+      }),
     },
     orderBy: featuredOnly ? ("featuredRank" as const) : ("name" as const),
     scope: cursorScopeOf("catalogue", [
