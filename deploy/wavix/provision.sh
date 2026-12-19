@@ -15,4 +15,4 @@ docker run --rm --network none --user 0:0 \
   -e WAVIX_KEY_ID="${WAVIX_KEY_ID:-}" -e WAVIX_APP="${WAVIX_APP:-}" \
   -v "$dir:/secrets" \
   -v "$PWD/provision.ts:/provision.ts:ro" \
-  oven/bun:1.4.5-alpine bun /provision.ts
+  oven/bun:1.5.0-alpine bun /provision.ts

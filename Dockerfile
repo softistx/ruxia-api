@@ -3,14 +3,14 @@
 # image holds dist/ (the server and the operator scripts, run with
 # `bun dist/scripts/<name>.js`) and the src/**/*.graphqls files, the schema it reads at
 # startup: no node_modules, no TypeScript (janus-mail's mails travel inside
-# the bundle). Pinned to Bun 1.4.5 exactly (a major alxia
+# the bundle). Pinned to Bun 1.5.0 exactly (a major alxia
 # supports), moved together with ci.yml's setup-bun and @types/bun.
 
 # Every dependency, then bun run build (build.ts): dist/server.js and one
 # dist/scripts/<name>.js per operator script (picked up by convention from
 # src/scripts, minified, without source maps), and /sdl, the SDL files alone,
 # in their src/ tree.
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.5.0 AS build
 WORKDIR /app
 # The in-memory Mongo and Redis are for the specs only: no binary download
 # (redis-memory-server would compile Redis, and the image has no make).
@@ -28,8 +28,8 @@ RUN mkdir /sdl && find src -name "*.graphqls" | tar -cf - -T - | tar -xf - -C /s
 # the registry at startup, where this fails. The server listens on PORT
 # (3000). On Alpine, about 200 MB lighter: the bundle is JavaScript, which
 # runs the same on musl. A native addon built for glibc alone needs
-# oven/bun:1.4.5 here.
-FROM oven/bun:1.4.5-alpine
+# oven/bun:1.5.0 here.
+FROM oven/bun:1.5.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
