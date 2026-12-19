@@ -486,7 +486,7 @@ services:
     build:
       context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-ddb20b38636a8c7ffc23c1eddbeb1e1f463277c2}
       dockerfile_inline: |
-        FROM oven/bun:1.4.5-alpine
+        FROM oven/bun:1.5.0-alpine
         COPY scripts/fetch-models.ts /fetch-models.ts
     image: ruxia-wavix-models:local
     container_name: ruxia-wavix-models
