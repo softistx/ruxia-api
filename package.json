@@ -93,7 +93,7 @@
     "@softistx/graphql-codegen-zod": "^0.6.2",
     "@types/bun": "^1.5.0",
     "@types/nodemailer": "^8.0.2",
-    "mongodb-memory-server-core": "^11.5.0",
+    "mongodb-memory-server-core": "^11.6.0",
     "redis-memory-server": "^0.18.1",
     "typescript": "^7.1.2"
   }
