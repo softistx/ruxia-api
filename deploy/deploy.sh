@@ -62,6 +62,11 @@ if [ -f "$WAVIX_DNS_TOKEN_FILE" ]; then
     voice=1
     # Idempotent: creates the key and the agent secret only when absent.
     ./wavix/provision.sh
+    # The public half of the relay's events key: the API checks the events with it.
+    if [ -z "${WAVIX_RELAY_EVENTS_KEYS:-}" ] && ! grep -Eq '^WAVIX_RELAY_EVENTS_KEYS=.+' .env 2>/dev/null; then
+      WAVIX_RELAY_EVENTS_KEYS="$(cat "$WAVIX_SECRETS_DIR/relay/events-public")"
+      export WAVIX_RELAY_EVENTS_KEYS
+    fi
   fi
 fi
 

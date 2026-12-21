@@ -13,6 +13,7 @@ docker run --rm --network none --user 0:0 \
   --read-only --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges:true \
   -e WAVIX_KEY_ID="${WAVIX_KEY_ID:-}" -e WAVIX_APP="${WAVIX_APP:-}" \
+  -e WAVIX_EVENTS_URL="${WAVIX_EVENTS_URL:-}" \
   -v "$dir:/secrets" \
   -v "$PWD/provision.ts:/provision.ts:ro" \
   oven/bun:1.5.0-alpine bun /provision.ts

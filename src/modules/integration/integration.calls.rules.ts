@@ -20,8 +20,10 @@ export const MAX_ROSTER_CHANGE = 100;
 export const MAX_LISTED_HOSTS = 16;
 // An open call nobody joined for this long ends itself (`EXPIRED`).
 export const EXPIRE_AFTER_MS = 24 * 60 * 60 * 1000;
-// The most a participant sends, all tracks together (kbit/s), as member calls.
-export const INTEGRATION_CALL_MAX_KBPS = 2000;
+// The most a participant sends, all tracks together (kbit/s). The relay closes a
+// session that stays above it for 5 s, and a class host may send a microphone
+// (24), a camera (1200) and a screen (800) at once: 3000 leaves them headroom.
+export const INTEGRATION_CALL_MAX_KBPS = 3000;
 
 // The relay room of a call: its own space, never met by the member calls
 // (`c-<id>`) or the voice sessions (`conversation-<id>`).

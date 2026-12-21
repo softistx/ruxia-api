@@ -212,7 +212,7 @@ describe("joining a call", () => {
       room,
       pubs: [pat],
       subs: [doc, nurse],
-      lim: { maxKbps: 2000 },
+      lim: { maxKbps: 3000 },
     });
   });
 
