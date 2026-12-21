@@ -167,10 +167,22 @@ never replaced. The directory is `WAVIX_SECRETS_DIR` (default
 | `api/wavix-agent-secret` | 1000, 0600   | the API (control, brain)    |
 | `agent/agent-secret`     | 10001, 0600  | the agent (same value)      |
 | `relay/jwks.json`        | root, 0644   | the relay (public key only) |
+| `relay/events-key.json`  | 65532, 0600  | the relay (signs its events) |
+| `relay/events-public`    | root, 0644   | deploy.sh (public half)     |
 | `cloudflare.ini`         | the owner's  | `wavix-cert`                |
 
 To rotate the key, add the new public key to `jwks.json`, change `WAVIX_KEY_ID`
 and the key file, and remove the old entry after a minute (see the Wavix docs).
+
+**Session events.** The relay posts who joined and left a room, signed, to
+`http://ruxia-api:3000/integration/relay/events` (the `events_url` of
+`jwks.json`, on the `proxy` network; `WAVIX_EVENTS_URL` of provision.sh changes
+it). `deploy.sh` passes the public half to the API as `WAVIX_RELAY_EVENTS_KEYS`
+unless `.env` sets it, so start the stack with `deploy.sh`: a bare `docker
+compose up` leaves it empty, and the API then refuses every event. The API closes
+a participant's session through the relay's ops listener, `WAVIX_RELAY_ADMIN_URL`
+(default `http://ruxia-wavix-relay:9100` once the hostname is set, never
+published).
 
 **Network.** The relay publishes UDP 443 (WebTransport). The WebSocket fallback is
 TCP 443 on the same hostname: traefik routes `Host(WAVIX_RELAY_HOSTNAME)` to the

@@ -86,10 +86,11 @@ x-api-env: &api-env
   CLAVIX_SCOPE: ${CLAVIX_SCOPE:-ruxia:api}
   # Class calls of the integration API: the live stream's public origin, the
   # participant cap, the relay's ops listener and events keys (unset: only logs,
-  # and every relay event is refused), and the audience of machine tokens.
+  # and every relay event is refused), and the audience of machine tokens. With
+  # live voice on, the admin URL follows the hostname and deploy.sh sets the keys.
   INTEGRATION_LIVE_ORIGIN: ${INTEGRATION_LIVE_ORIGIN:-https://ruxia.softistx.com}
   INTEGRATION_CLASS_MAX_PARTICIPANTS: ${INTEGRATION_CLASS_MAX_PARTICIPANTS:-80}
-  WAVIX_RELAY_ADMIN_URL: ${WAVIX_RELAY_ADMIN_URL:-}
+  WAVIX_RELAY_ADMIN_URL: ${WAVIX_RELAY_ADMIN_URL:-${WAVIX_RELAY_HOSTNAME:+http://ruxia-wavix-relay:9100}}
   WAVIX_RELAY_EVENTS_KEYS: ${WAVIX_RELAY_EVENTS_KEYS:-}
   CLAVIX_INTEGRATION_AUDIENCE: ${CLAVIX_INTEGRATION_AUDIENCE:-}
   # The machine client that reads a user's address from Clavix (acceptInvitation),
@@ -484,7 +485,7 @@ services:
   wavix-models:
     profiles: [voice]
     build:
-      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-ddb20b38636a8c7ffc23c1eddbeb1e1f463277c2}
+      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-db298803d18c9e5074cddcd0fa08d82b06996f89}
       dockerfile_inline: |
         FROM oven/bun:1.5.0-alpine
         COPY scripts/fetch-models.ts /fetch-models.ts
@@ -553,7 +554,8 @@ services:
   # The relay: WebTransport on UDP 443, and the WebSocket fallback on TCP 443
   # through traefik (plain HTTP on 8080 inside the `proxy` network, never
   # published). It verifies the session tokens offline against the public key
-  # in WAVIX_SECRETS_DIR/relay/jwks.json (reloaded when it changes).
+  # in WAVIX_SECRETS_DIR/relay/jwks.json (reloaded when it changes: the folder is
+  # mounted, since a file replaced by rename is not seen through a file mount).
   wavix-relay:
     profiles: [voice]
     build:
@@ -567,20 +569,23 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
-      WAVIX_RELAY_JWKS: /etc/wavix/jwks.json
+      WAVIX_RELAY_JWKS: /etc/wavix/keys/jwks.json
+      # Signs the session events posted to the jwks entry's `events_url`.
+      WAVIX_RELAY_EVENTS_KEY: /etc/wavix/keys/events-key.json
       WAVIX_RELAY_AUDIENCE: https://${WAVIX_RELAY_HOSTNAME:-}
       WAVIX_RELAY_TLS_CERT: /etc/wavix/tls/fullchain.pem
       WAVIX_RELAY_TLS_KEY: /etc/wavix/tls/privkey.pem
       # Traefik forwards the WebSocket sessions: they skip the per-address rate.
       WAVIX_RELAY_TRUSTED_PROXIES: 172.16.0.0/12
-      # Person-to-person calls: a party sends 2000 kbit/s at most (the API asks
-      # for it in the token); the relay caps a session above that.
-      WAVIX_RELAY_MAX_KBPS: "2500"
+      # The API asks for each party's cap in its token: 2000 kbit/s in a member
+      # call, 3000 in an integration call (camera and screen together); the relay
+      # caps a session above that.
+      WAVIX_RELAY_MAX_KBPS: "3500"
     ports:
       - "443:4443/udp"
     networks: [proxy]
     volumes:
-      - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/relay/jwks.json:/etc/wavix/jwks.json:ro
+      - ${WAVIX_SECRETS_DIR:-${HOME}/.config/secrets/ruxia-wavix}/relay:/etc/wavix/keys:ro
       - wavix-tls:/etc/wavix/tls:ro
     depends_on:
       wavix-cert:

@@ -6,7 +6,9 @@
 //   api/wavix-key.json       the Ed25519 private JWK (the API signs session tokens), 0600, uid 1000
 //   api/wavix-agent-secret   the agent's bearer secret (control API and brain route), 0600, uid 1000
 //   agent/agent-secret       the same secret for the agent's own user, 0600, uid 10001
-//   relay/jwks.json          the public key, 0644 (public by nature), read by the relay
+//   relay/jwks.json          the public key and where the relay posts its events, 0644, read by the relay
+//   relay/events-key.json    the relay's own Ed25519 private JWK (it signs its events), 0600, uid 65532
+//   relay/events-public      its public half as `kid:x`, 0644 (deploy.sh hands it to the API)
 
 import { webcrypto } from "node:crypto";
 import {
@@ -22,8 +24,13 @@ import {
 const ROOT = "/secrets";
 const API_UID = 1000;
 const AGENT_UID = 10001;
+const RELAY_UID = 65532;
 const kid = process.env["WAVIX_KEY_ID"] || "main";
 const app = process.env["WAVIX_APP"] || "ruxia";
+const eventsKid = "relay";
+const eventsUrl =
+  process.env["WAVIX_EVENTS_URL"] ||
+  "http://ruxia-api:3000/integration/relay/events";
 
 function put(path: string, content: string, mode: number, uid: number) {
   const tmp = `${path}.new`;
@@ -31,6 +38,15 @@ function put(path: string, content: string, mode: number, uid: number) {
   chownSync(tmp, uid, uid);
   chmodSync(tmp, mode);
   renameSync(tmp, path);
+}
+
+async function newPrivateJwk() {
+  const pair = (await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, [
+    "sign",
+    "verify",
+  ])) as unknown as CryptoKeyPair;
+  const { d, x } = await webcrypto.subtle.exportKey("jwk", pair.privateKey);
+  return { kty: "OKP", crv: "Ed25519", d, x };
 }
 
 function fix(path: string, mode: number, uid: number) {
@@ -45,17 +61,7 @@ for (const dir of ["api", "agent", "relay"]) {
 
 const keyPath = `${ROOT}/api/wavix-key.json`;
 if (!existsSync(keyPath)) {
-  const pair = (await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, [
-    "sign",
-    "verify",
-  ])) as unknown as CryptoKeyPair;
-  const jwk = await webcrypto.subtle.exportKey("jwk", pair.privateKey);
-  put(
-    keyPath,
-    JSON.stringify({ kty: "OKP", crv: "Ed25519", d: jwk.d, x: jwk.x }),
-    0o600,
-    API_UID,
-  );
+  put(keyPath, JSON.stringify(await newPrivateJwk()), 0o600, API_UID);
 }
 fix(keyPath, 0o600, API_UID);
 
@@ -83,7 +89,32 @@ put(
 const { x } = JSON.parse(readFileSync(keyPath, "utf8")) as { x: string };
 put(
   `${ROOT}/relay/jwks.json`,
-  `${JSON.stringify({ keys: [{ kty: "OKP", crv: "Ed25519", x, kid, app }] })}\n`,
+  `${JSON.stringify({
+    keys: [{ kty: "OKP", crv: "Ed25519", x, kid, app, events_url: eventsUrl }],
+  })}\n`,
+  0o644,
+  0,
+);
+
+// The relay signs its session events with a key of its own; the API gets the
+// public half only.
+const eventsKeyPath = `${ROOT}/relay/events-key.json`;
+if (!existsSync(eventsKeyPath)) {
+  put(
+    eventsKeyPath,
+    JSON.stringify({ ...(await newPrivateJwk()), kid: eventsKid }),
+    0o600,
+    RELAY_UID,
+  );
+}
+fix(eventsKeyPath, 0o600, RELAY_UID);
+const events = JSON.parse(readFileSync(eventsKeyPath, "utf8")) as {
+  x: string;
+  kid?: string;
+};
+put(
+  `${ROOT}/relay/events-public`,
+  `${events.kid ?? eventsKid}:${events.x}\n`,
   0o644,
   0,
 );

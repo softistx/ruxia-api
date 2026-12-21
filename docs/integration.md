@@ -495,7 +495,7 @@ and subscribes to `peerUsers`.
   calls. A participant's relay id (`user`) is `p-` and 24 hex characters derived from a hash
   of `(iss, sub)`: stable for a person, and it reveals nothing readable.
 - **Tokens.** Each token lasts 60 seconds and is single use; it lets the participant publish
-  their own broadcast and subscribe to the others' (a class differs: see "Classes"), capped at 2000 kbit/s. `expiresAt` is
+  their own broadcast and subscribe to the others' (a class differs: see "Classes"), capped at 3000 kbit/s. `expiresAt` is
   when the tokens stop admitting a new connection: to reconnect, join again.
 - Only a listed participant can join (else 403 `integration.errors.not-participant`). The
   first join of each person sets `firstJoinAt`, and is the `call.joined` event unless the
