@@ -32,12 +32,12 @@
     "verify": "bun run generate && bun run schema:check && bun run check:ci && bun run typecheck && bun run test"
   },
   "dependencies": {
-    "@graphql-tools/load-files": "^8.0.10",
-    "@graphql-tools/merge": "^10.0.10",
+    "@graphql-tools/load-files": "^8.0.11",
+    "@graphql-tools/merge": "^10.0.11",
     "@softistx/ai-alxia": "^0.7.0",
     "@softistx/ai-anthropic": "^0.6.3",
     "@softistx/ai-core": "^0.10.0",
-    "@softistx/ai-mcp": "^0.6.4",
+    "@softistx/ai-mcp": "^0.7.0",
     "@softistx/ai-memory": "^0.7.3",
     "@softistx/ai-ollama": "^0.5.4",
     "@softistx/ai-telemetry": "^0.4.0",
@@ -76,7 +76,7 @@
     "graphql": "^17.1.0",
     "intl-messageformat": "^12.2.2",
     "mongodb": "^7.10.1",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^10.6.10",
     "reflect-metadata": "0.2.2",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
@@ -87,7 +87,7 @@
     "@graphql-codegen/client-preset": "7.0.1",
     "@graphql-codegen/typescript": "7.0.2",
     "@graphql-codegen/typescript-resolvers": "7.0.1",
-    "@graphql-tools/utils": "^13.2.3",
+    "@graphql-tools/utils": "^13.2.4",
     "@graphql-typed-document-node/core": "^3.3.0",
     "@softistx/ai-testing": "^0.5.0",
     "@softistx/graphql-codegen-zod": "^0.6.2",
