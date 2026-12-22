@@ -6,10 +6,14 @@ import {
   callNotActive,
   callNotFound,
   callNotRinging,
+  callRemoved,
   callsInvalidCursor,
   callsUnavailable,
   codes,
   limitedStart,
+  notInCall,
+  notModerator,
+  roomFull,
   tooManyStarts,
 } from "./calls.errors";
 
@@ -30,6 +34,10 @@ describe("calls errors", () => {
         callsInvalidCursor(),
         tooManyStarts(61),
         callsUnavailable(),
+        roomFull(),
+        callRemoved(),
+        notModerator(),
+        notInCall(),
       ].map((error) => [code(error), status(error)]),
     ).toEqual([
       ["calls.errors.not-found", { status: 404 }],
@@ -40,6 +48,10 @@ describe("calls errors", () => {
       ["calls.errors.invalid-cursor", { status: 400 }],
       ["calls.errors.too-many-starts", { status: 429 }],
       ["calls.errors.unavailable", { status: 503 }],
+      ["calls.errors.room-full", { status: 409 }],
+      ["calls.errors.removed", { status: 403 }],
+      ["calls.errors.not-moderator", { status: 403 }],
+      ["calls.errors.not-participant", { status: 404 }],
     ]);
   });
 
@@ -68,6 +80,10 @@ describe("calls errors", () => {
       "calls.errors.invalid-cursor",
       "calls.errors.too-many-starts",
       "calls.errors.unavailable",
+      "calls.errors.room-full",
+      "calls.errors.removed",
+      "calls.errors.not-moderator",
+      "calls.errors.not-participant",
     ]);
   });
 });

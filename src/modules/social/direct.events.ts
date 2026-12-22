@@ -17,11 +17,13 @@ export const directEventSchema = z.object({
     "group",
     "conversation",
     "call",
+    "room",
   ]),
   conversationId: z.string().nullable().default(null),
   messageId: z.string().nullable().default(null),
   // For `message`: what happened to it.
   // For `call`: how the call moved.
+  // For `room` (a group call): what happened in it.
   change: z
     .enum([
       "new",
@@ -37,10 +39,17 @@ export const directEventSchema = z.object({
       "ended",
       "missed",
       "cancelled",
+      "started",
+      "joined",
+      "left",
+      "muted",
+      "removed",
+      "room-ended",
     ])
     .nullable()
     .default(null),
-  // `call`: the call concerned (both parties get the same event).
+  // `call`: the call concerned (both parties get the same event); `room`: the
+  // group call, `memberId` being whom the change is about.
   callId: z.string().nullable().default(null),
   // For `typing`, `presence`, `read` and `call` (who acted): who.
   memberId: z.string().nullable().default(null),

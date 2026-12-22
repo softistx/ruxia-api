@@ -65,6 +65,18 @@ describe("render", () => {
     expect(hrefOf("group-message", "g 1")).toBe("/g/g%201");
   });
 
+  test("a group call opens its group or channel, naming the starter", async () => {
+    expect(hrefOf("group-call", "g 1")).toBe("/g/g%201");
+    expect(hrefOf("group-call", "c1/ch1")).toBe("/c/c1/ch1");
+    const call = notice("group-call", "g1");
+    expect(await titleOf(call, ctx("inApp", true))).toBe(
+      "Ada a lancé un appel de groupe",
+    );
+    expect(await titleOf(call, ctx("push", false, "en"))).toBe(
+      "Group call in progress",
+    );
+  });
+
   test("a moved persona names itself and opens the companions", async () => {
     const moved = {
       type: "persona-moved",

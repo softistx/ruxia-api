@@ -1,0 +1,6 @@
+{
+  "calls.errors.room-full": "Cet appel est complet : 8 personnes au maximum.",
+  "calls.errors.removed": "Vous avez été retiré de cet appel.",
+  "calls.errors.not-moderator": "Seuls les administrateurs et les modérateurs peuvent faire cela.",
+  "calls.errors.not-participant": "Cette personne n'est pas dans l'appel."
+}

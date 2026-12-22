@@ -161,15 +161,15 @@ mode 0600 and owned by the uid of the container that reads it. Existing files ar
 never replaced. The directory is `WAVIX_SECRETS_DIR` (default
 `~/.config/secrets/ruxia-wavix`):
 
-| File                     | Owner / mode | Read by                     |
-| ------------------------ | ------------ | --------------------------- |
-| `api/wavix-key.json`     | 1000, 0600   | the API (signs the tokens)  |
-| `api/wavix-agent-secret` | 1000, 0600   | the API (control, brain)    |
-| `agent/agent-secret`     | 10001, 0600  | the agent (same value)      |
-| `relay/jwks.json`        | root, 0644   | the relay (public key only) |
+| File                     | Owner / mode | Read by                      |
+| ------------------------ | ------------ | ---------------------------- |
+| `api/wavix-key.json`     | 1000, 0600   | the API (signs the tokens)   |
+| `api/wavix-agent-secret` | 1000, 0600   | the API (control, brain)     |
+| `agent/agent-secret`     | 10001, 0600  | the agent (same value)       |
+| `relay/jwks.json`        | root, 0644   | the relay (public key only)  |
 | `relay/events-key.json`  | 65532, 0600  | the relay (signs its events) |
-| `relay/events-public`    | root, 0644   | deploy.sh (public half)     |
-| `cloudflare.ini`         | the owner's  | `wavix-cert`                |
+| `relay/events-public`    | root, 0644   | deploy.sh (public half)      |
+| `cloudflare.ini`         | the owner's  | `wavix-cert`                 |
 
 To rotate the key, add the new public key to `jwks.json`, change `WAVIX_KEY_ID`
 and the key file, and remove the old entry after a minute (see the Wavix docs).

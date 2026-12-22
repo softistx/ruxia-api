@@ -7,6 +7,7 @@ import { artifacts } from "./artifacts/artifacts.resolver";
 import { attachments } from "./attachments/resolvers/attachments.resolver";
 import { budgets } from "./budgets/budgets.resolver";
 import { calls } from "./calls/calls.resolver";
+import { callRooms } from "./calls/calls.rooms.resolver";
 import { actions } from "./conversations/resolvers/actions.resolver";
 import { branches } from "./conversations/resolvers/branches.resolver";
 import { conversations } from "./conversations/resolvers/conversations.resolver";
@@ -78,6 +79,7 @@ export const resolvers = auditedResolvers(
     translationResolvers,
     voice,
     calls,
+    callRooms,
     integration,
     integrationCalls,
     integrationCallsChat,

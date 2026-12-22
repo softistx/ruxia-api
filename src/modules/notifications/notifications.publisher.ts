@@ -52,7 +52,10 @@ export class NoticePublisher implements NoticePort {
         iss: this.ports.iss,
         sub: notice.to,
         type: notice.type,
-        ref: notice.callId,
+        ref:
+          notice.type === "group-call"
+            ? channelRef(notice.cercleId, notice.conversationId)
+            : notice.callId,
       });
     } catch (error) {
       this.ports.log(
@@ -122,14 +125,18 @@ const dataOf = (event: NoticeEvent) =>
     ? { fromId: event.from, kind: event.kind }
     : { fromId: event.from };
 
+// A conversation's reference, a channel's as `cercle/channel`.
+const channelRef = (cercleId: string | null, conversationId: string) =>
+  cercleId === null ? conversationId : `${cercleId}/${conversationId}`;
+
 // What a notice refers to: its thread (a channel's as `cercle/channel`), the
 // report, or the member who caused it.
 const refOf = (event: NoticeEvent) => {
   if (event.type === "call-incoming" || event.type === "call-missed") {
     return event.callId;
   }
-  if (event.type === "cercle-mention") {
-    return `${event.cercleId}/${event.conversationId}`;
+  if (event.type === "cercle-mention" || event.type === "group-call") {
+    return channelRef(event.cercleId, event.conversationId);
   }
   if (event.type === "report-decided") return event.reportId;
   return isThread(event) ? event.conversationId : event.from;
