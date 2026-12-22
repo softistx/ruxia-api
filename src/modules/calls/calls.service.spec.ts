@@ -128,11 +128,13 @@ describe("CallsService", () => {
     expect(join.room).toBe(`c-${join.call._id}`);
     expect(join.user).toBe(`u-${a}`);
     expect(join.peerUser).toBe(`u-${b}`);
+    expect(join.screenUser).toBe(`u-${a}-screen`);
+    expect(join.peerScreenUser).toBe(`u-${b}-screen`);
     expect(join.token).toEqual({ webtransport: "wt", websocket: "ws" });
     expect(minted[0]).toMatchObject({
       sub: `u-${a}`,
-      pubs: [`u-${a}`],
-      subs: [`u-${b}`],
+      pubs: [`u-${a}`, `u-${a}-screen`],
+      subs: [`u-${b}`, `u-${b}-screen`],
       lim: { maxKbps: 2000 },
     });
     await Bun.sleep(5);
@@ -170,6 +172,40 @@ describe("CallsService", () => {
     expect(await code(as(a).start(b, "AUDIO"))).toBe("calls.errors.busy");
     await as(a).end(String(join.call._id));
     expect((await as(c).start(b, "AUDIO")).call.state).toBe("RINGING");
+  });
+
+  test("one screen share at a time, replaced on demand, gone with the call", async () => {
+    at(0);
+    const { as, heard } = kit();
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    const id = String((await as(a).start(b, "VIDEO")).call._id);
+    expect(await code(as(a).startShare(id, false))).toBe(
+      "calls.errors.not-active",
+    );
+    await as(b).answer(id);
+    const listening = heard(b);
+    expect(await as(a).startShare(id, false)).toMatchObject({
+      sharerId: a,
+      sharingSince: now(),
+    });
+    expect((await as(a).startShare(id, false)).sharerId).toBe(a);
+    expect(await code(as(b).startShare(id, false))).toBe(
+      "calls.errors.share-taken",
+    );
+    expect((await as(b).stopShare(id)).sharerId).toBe(a);
+    expect((await as(b).startShare(id, true)).sharerId).toBe(b);
+    expect((await as(b).stopShare(id)).sharerId ?? null).toBeNull();
+    await as(a).startShare(id, false);
+    const over = await as(b).end(id);
+    expect(over.sharerId ?? null).toBeNull();
+    expect(over.sharingSince ?? null).toBeNull();
+    expect(await code(as(a).startShare(id, false))).toBe("calls.errors.ended");
+    await Bun.sleep(5);
+    listening.stop();
+    expect(
+      listening.seen.filter((e) => e.change === "share").map((e) => e.memberId),
+    ).toEqual([a, b, b, a]);
   });
 
   test("a party in a group call is busy", async () => {

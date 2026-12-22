@@ -20,11 +20,13 @@ describe("CallRoomsService", () => {
     expect(String(second.room._id)).toBe(id);
     expect(first.relayRoom).toBe(`r-${id}`);
     expect(first.user).toBe(`u-${a}`);
+    expect(first.screenUser).toBe(`u-${a}-screen`);
     expect(second.room.present).toEqual([a, b]);
     expect(second.room.attendees.map((x) => x.memberId)).toEqual([a, b]);
     expect(kit.minted.at(-1)).toMatchObject({
       sub: `u-${b}`,
-      pubs: [`u-${b}`],
+      pubs: [`u-${b}`, `u-${b}-screen`],
+      subs: ["*"],
       lim: { maxKbps: 1000 },
     });
     await Bun.sleep(5);
@@ -84,12 +86,12 @@ describe("CallRoomsService", () => {
     const id = String((await as(a).start(g, "AUDIO")).room._id);
     await as(b).join(id);
     for (const refused of [
-      as(b).mute(id, a),
-      as(b).remove(id, a),
-      as(b).end(id),
-      as(a).mute(id, a),
+      () => as(b).mute(id, a),
+      () => as(b).remove(id, a),
+      () => as(b).end(id),
+      () => as(a).mute(id, a),
     ]) {
-      expect(await codeOf(refused)).toBe("calls.errors.not-moderator");
+      expect(await codeOf(refused())).toBe("calls.errors.not-moderator");
     }
     expect(await codeOf(as(a).mute(id, c))).toBe(
       "calls.errors.not-participant",
@@ -134,6 +136,65 @@ describe("CallRoomsService", () => {
     expect(await as(moderator).canModerate(first.room)).toBe(true);
     expect(await as(other).canModerate(first.room)).toBe(false);
     expect((await as(moderator).remove(id, other)).present).toEqual([owner]);
+  });
+
+  test("one screen share at a time; a moderator stops anyone's", async () => {
+    at(0);
+    const [a, b, c] = people(3) as [string, string, string];
+    const g = await group([a, b, c]);
+    const id = String((await as(a).start(g, "VIDEO")).room._id);
+    expect(await codeOf(as(b).startShare(id, false))).toBe(
+      "calls.errors.not-participant",
+    );
+    await as(b).join(id);
+    await as(c).join(id);
+    const listening = kit.heard(a);
+    expect(await as(b).startShare(id, false)).toMatchObject({
+      sharerId: b,
+      sharingSince: expect.any(Date),
+    });
+    expect((await as(b).startShare(id, false)).sharerId).toBe(b);
+    expect(await codeOf(as(c).startShare(id, false))).toBe(
+      "calls.errors.share-taken",
+    );
+    expect(await codeOf(as(c).stopShare(id))).toBe(
+      "calls.errors.not-moderator",
+    );
+    expect((await as(c).startShare(id, true)).sharerId).toBe(c);
+    expect((await as(a).stopShare(id)).sharerId ?? null).toBeNull();
+    expect((await as(b).stopShare(id)).sharerId ?? null).toBeNull();
+    await Bun.sleep(5);
+    listening.stop();
+    expect(
+      listening.seen.filter((e) => e.change === "share").map((e) => e.memberId),
+    ).toEqual([b, c, a]);
+  });
+
+  test("a share ends when its sharer leaves, is removed or the room ends", async () => {
+    at(0);
+    const [a, b, c] = people(3) as [string, string, string];
+    const g = await group([a, b, c]);
+    const id = String((await as(a).start(g, "VIDEO")).room._id);
+    await as(b).join(id);
+    await as(c).join(id);
+    await as(b).startShare(id, false);
+    // Another leaving keeps it.
+    expect((await as(c).leave(id)).sharerId).toBe(b);
+    const left = await as(b).leave(id);
+    expect(left.sharerId ?? null).toBeNull();
+    expect(left.sharingSince ?? null).toBeNull();
+    await as(c).join(id);
+    await as(c).startShare(id, false);
+    const removed = await as(a).remove(id, c);
+    expect(removed.sharerId ?? null).toBeNull();
+    expect(removed.removedIds).toEqual([c]);
+    await as(a).startShare(id, false);
+    const over = await as(a).end(id);
+    expect(over.sharerId ?? null).toBeNull();
+    expect(await codeOf(as(a).startShare(id, false))).toBe(
+      "calls.errors.ended",
+    );
+    expect((await as(a).stopShare(id)).state).toBe("ENDED");
   });
 
   test("a stranger and a closed Cercle find nothing", async () => {

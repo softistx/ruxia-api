@@ -4,7 +4,13 @@ import type { DirectEvents } from "../social/direct.events";
 import type { CallDocument } from "./calls.model";
 
 export type CallChange =
-  "ringing" | "answered" | "declined" | "ended" | "missed" | "cancelled";
+  | "ringing"
+  | "answered"
+  | "declined"
+  | "ended"
+  | "missed"
+  | "cancelled"
+  | "share";
 
 export interface CallEventPorts {
   mongo: Pick<AppMongo, "as" | "db">;
@@ -64,7 +70,8 @@ export async function publishCall(
 }
 
 // Moves a call out of `from` only if it is still there: null when another
-// request got there first (two answers, an answer racing the sweep).
+// request got there first (two answers, an answer racing the sweep). A screen
+// share does not outlive the move.
 export async function moveFrom(
   ports: Pick<CallEventPorts, "mongo" | "now">,
   call: CallDocument,
@@ -73,7 +80,10 @@ export async function moveFrom(
 ): Promise<CallDocument | null> {
   const done = await ports.mongo.db.calls.raw.updateOne(
     { _id: call._id, state: from },
-    { $set: { ...patch, updatedAt: ports.now() } },
+    {
+      $set: { ...patch, updatedAt: ports.now() },
+      $unset: { sharerId: "", sharingSince: "" },
+    },
   );
   if (done.modifiedCount === 0) return null;
   return (await ports.mongo.db.calls.findById(call._id)) ?? null;

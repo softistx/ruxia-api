@@ -12,7 +12,7 @@ import { fail, retryParams } from "../../shared/errors";
 // relay refused. Group call rooms add `room-full` (8 people are in it),
 // `removed` (a moderator removed the member from it), `not-moderator` (the
 // member may not mute, remove or end) and `not-participant` (nobody of that id
-// is in the room).
+// is in the room). `share-taken`: someone else is sharing their screen.
 export const codes = defineCodes("calls", [
   "not-found",
   "busy",
@@ -26,6 +26,7 @@ export const codes = defineCodes("calls", [
   "removed",
   "not-moderator",
   "not-participant",
+  "share-taken",
 ]);
 
 export const callNotFound = () =>
@@ -53,6 +54,9 @@ export const notModerator = () =>
 
 export const notInCall = () =>
   fail("calls.errors.not-participant", { status: 404 });
+
+export const shareTaken = () =>
+  fail("calls.errors.share-taken", { status: 409 });
 
 // A cursor that does not belong to the calls list.
 export const callsInvalidCursor = () =>

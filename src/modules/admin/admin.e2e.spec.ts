@@ -349,6 +349,17 @@ const MEMBER_MUTATIONS = [
   "updateMessageTemplate",
   "updateSkill",
   "updateStudioDraft",
+  "endCallRoom",
+  "joinCallRoom",
+  "leaveCallRoom",
+  "muteCallRoomParticipant",
+  "pingCallRoom",
+  "removeCallRoomParticipant",
+  "startCallRoom",
+  "startRoomScreenShare",
+  "startScreenShare",
+  "stopRoomScreenShare",
+  "stopScreenShare",
 ];
 
 // The mutations of an integration caller (a service key): its own, never an

@@ -24,6 +24,10 @@ export class CallsPurge {
         $unset: { [`seen.${memberId}`]: "" },
       },
     );
+    await this.mongo.db.callRooms.raw.updateMany(
+      { sharerId: memberId },
+      { $unset: { sharerId: "", sharingSince: "" } },
+    );
     return done.deletedCount;
   }
 }

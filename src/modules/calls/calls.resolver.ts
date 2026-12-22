@@ -39,6 +39,14 @@ export const calls: Resolvers = {
       requireMember(ctx);
       return ctx.services.calls.token(callId);
     },
+    startScreenShare: (_, { callId, replace }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.startShare(callId, replace ?? false);
+    },
+    stopScreenShare: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.calls.stopShare(callId);
+    },
   },
   Call: {
     id: (call) => String(call._id),

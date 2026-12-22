@@ -40,6 +40,9 @@ export const calls = defineCollection({
     endReason: z.enum(callEndReasons).nullable().default(null),
     answeredAt: z.date().nullable().default(null),
     endedAt: z.date().nullable().default(null),
+    // Who shares their screen, and since when; unset once the call is over.
+    sharerId: accountId.nullable().default(null),
+    sharingSince: z.date().nullable().default(null),
   }),
   timestamps: true,
   actors,

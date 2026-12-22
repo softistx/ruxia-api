@@ -79,6 +79,29 @@ test("start, join, leave, end a group call over /graphql", async () => {
     joinCallRoom: { room: { participantCount: 2, canModerate: false } },
   });
 
+  const share = (replace: boolean, token: string) =>
+    post(
+      "mutation($id: ID!, $r: Boolean) { startRoomScreenShare(roomId: $id, replace: $r) { sharerId sharingSince } }",
+      { id, r: replace },
+      token,
+    );
+  const shared = await share(false, ada.token);
+  expect(shared.data).toMatchObject({
+    startRoomScreenShare: { sharerId: ada.userId },
+  });
+  const taken = await share(false, bob.token);
+  expect(taken.errors?.[0]?.extensions?.code).toBe("calls.errors.share-taken");
+  const replaced = await share(true, bob.token);
+  expect(replaced.data).toMatchObject({
+    startRoomScreenShare: { sharerId: bob.userId },
+  });
+  const stopped = await post(
+    "mutation($id: ID!) { stopRoomScreenShare(roomId: $id) { sharerId } }",
+    { id },
+    bob.token,
+  );
+  expect(stopped.data).toEqual({ stopRoomScreenShare: { sharerId: null } });
+
   const refused = await post(
     "mutation($id: ID!) { endCallRoom(id: $id) { id } }",
     { id },

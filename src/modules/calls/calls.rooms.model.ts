@@ -34,6 +34,9 @@ export const callRooms = defineCollection({
     endReason: z.enum(roomEndReasons).nullable().default(null),
     endedBy: accountId.nullable().default(null),
     endedAt: z.date().nullable().default(null),
+    // Who shares their screen (one at a time), and since when.
+    sharerId: accountId.nullable().default(null),
+    sharingSince: z.date().nullable().default(null),
   }),
   timestamps: true,
   indexes: [

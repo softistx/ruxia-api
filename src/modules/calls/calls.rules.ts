@@ -34,6 +34,31 @@ export const participantsOf = (
   peerUser: participantOf(peerIdOf(call, me)),
 });
 
+// The broadcast a participant publishes their shared screen on.
+export const screenOf = (user: string) => `${user}-screen`;
+
+// What asking to share a screen comes to: take the free (or, with `replace`,
+// another's) share, keep the one already held, or find it taken.
+export const shareClaim = (
+  sharerId: string | null | undefined,
+  me: string,
+  replace: boolean,
+): "claim" | "keep" | "taken" => {
+  if (sharerId === me) return "keep";
+  return !sharerId || replace ? "claim" : "taken";
+};
+
+// What asking to stop a share comes to: end it (one's own, or anyone's for a
+// moderator), nothing to end, or not the member's to end.
+export const shareStop = (
+  sharerId: string | null | undefined,
+  me: string,
+  moderator: boolean,
+): "stop" | "none" | "refused" => {
+  if (!sharerId) return "none";
+  return sharerId === me || moderator ? "stop" : "refused";
+};
+
 // Whether a ringing call has rung long enough to be missed.
 export const ringExpired = (createdAt: Date, now: Date) =>
   now.getTime() - createdAt.getTime() >= RING_SECONDS * 1000;

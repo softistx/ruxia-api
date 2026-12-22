@@ -45,6 +45,7 @@ export const directEventSchema = z.object({
       "muted",
       "removed",
       "room-ended",
+      "share",
     ])
     .nullable()
     .default(null),

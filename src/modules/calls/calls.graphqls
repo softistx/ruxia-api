@@ -66,6 +66,10 @@ type Call {
   call that was never answered or is still going.
   """
   durationSeconds: Int
+  "Who is sharing their screen, or null."
+  sharerId: ID
+  "Since when the screen is shared; null when nobody shares."
+  sharingSince: DateTime
 }
 
 "One call of the viewer's history."
@@ -98,7 +102,9 @@ type CallToken {
 """
 What a party needs to join a call's media room (Wavix): the relay address
 without a token, the tokens that admit them, who they and the other party are
-in the room (publish your own broadcast `user`, subscribe to `peerUser`).
+in the room (publish your own broadcast `user`, subscribe to `peerUser`; a
+shared screen is published on `screenUser`, the other's read on
+`peerScreenUser`).
 """
 type CallJoin {
   "The call."
@@ -111,6 +117,10 @@ type CallJoin {
   user: String!
   "The other party's participant id in the room."
   peerUser: String!
+  "The viewer's screen broadcast, `<user>-screen`."
+  screenUser: String!
+  "The other party's screen broadcast, `<peerUser>-screen`."
+  peerScreenUser: String!
   "The other party, as the viewer sees them."
   peer: Profile!
   "One short-lived token per transport."
@@ -196,4 +206,24 @@ extend type Mutation {
     "The active call to reconnect to."
     callId: ID! @constraint(maxLength: 64)
   ): CallJoin!
+
+  """
+  Shares the viewer's screen in an active call, one share at a time: publish it
+  on `CallJoin.screenUser`. Already sharing, the call is returned as it is.
+  Refusals: 404 `calls.errors.not-found`; 409 `calls.errors.share-taken` (the
+  other party shares and `replace` is false) or `calls.errors.not-active`
+  (still ringing); 410 `calls.errors.ended`.
+  """
+  startScreenShare(
+    "The active call."
+    callId: ID! @constraint(maxLength: 64)
+    "Take over the other party's share."
+    replace: Boolean = false
+  ): Call!
+
+  """
+  Stops the viewer's own screen share. When the viewer is not sharing, the call
+  is returned as it is. 404 for a call that is not the viewer's.
+  """
+  stopScreenShare("The call." callId: ID! @constraint(maxLength: 64)): Call!
 }
