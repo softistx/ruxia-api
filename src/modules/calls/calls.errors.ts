@@ -9,7 +9,10 @@ import { fail, retryParams } from "../../shared/errors";
 // answer. `not-active`: the call is not in progress yet. `ended`: the call is
 // over. `invalid-cursor`: a page cursor of another list. `too-many-starts`:
 // more than 10 calls started in a minute. `unavailable`: live media is not configured (no relay or key), or the
-// relay refused.
+// relay refused. Group call rooms add `room-full` (8 people are in it),
+// `removed` (a moderator removed the member from it), `not-moderator` (the
+// member may not mute, remove or end) and `not-participant` (nobody of that id
+// is in the room).
 export const codes = defineCodes("calls", [
   "not-found",
   "busy",
@@ -19,6 +22,10 @@ export const codes = defineCodes("calls", [
   "invalid-cursor",
   "too-many-starts",
   "unavailable",
+  "room-full",
+  "removed",
+  "not-moderator",
+  "not-participant",
 ]);
 
 export const callNotFound = () =>
@@ -36,6 +43,16 @@ export const callEnded = () => fail("calls.errors.ended", { status: 410 });
 
 export const callsUnavailable = () =>
   fail("calls.errors.unavailable", { status: 503 });
+
+export const roomFull = () => fail("calls.errors.room-full", { status: 409 });
+
+export const callRemoved = () => fail("calls.errors.removed", { status: 403 });
+
+export const notModerator = () =>
+  fail("calls.errors.not-moderator", { status: 403 });
+
+export const notInCall = () =>
+  fail("calls.errors.not-participant", { status: 404 });
 
 // A cursor that does not belong to the calls list.
 export const callsInvalidCursor = () =>

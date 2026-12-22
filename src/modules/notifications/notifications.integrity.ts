@@ -32,16 +32,28 @@ export type NoticeEvent =
       from: string;
       callId: string;
       kind: "AUDIO" | "VIDEO";
+    }
+  | {
+      type: "group-call";
+      to: string;
+      from: string;
+      conversationId: string;
+      cercleId: string | null;
+      callId: string;
     };
 
 // A notice that no longer holds once what it announced is over: a call's
 // incoming notice when the call stops ringing (answered, declined, cancelled
-// or missed), so that a missed call leaves one notice, not two.
-export type NoticeWithdrawal = {
-  type: "call-incoming";
-  to: string;
-  callId: string;
-};
+// or missed), so that a missed call leaves one notice, not two; a group call's
+// once the room ends.
+export type NoticeWithdrawal =
+  | { type: "call-incoming"; to: string; callId: string }
+  | {
+      type: "group-call";
+      to: string;
+      conversationId: string;
+      cercleId: string | null;
+    };
 
 export interface NoticePort {
   publish: (event: NoticeEvent) => Promise<void>;

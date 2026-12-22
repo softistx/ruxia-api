@@ -25,6 +25,8 @@ export const catalogue = defineNotices({
     // and a call nobody answered (missed, or cancelled while it rang).
     "call-incoming": { sensitive: true },
     "call-missed": {},
+    // A group call started (quiet: in the app only; withdrawn when it ends).
+    "group-call": { sensitive: true, defaults: { push: false } },
   },
 });
 

@@ -106,6 +106,12 @@ export class CallsService {
       ],
     });
     if (busy) throw callBusy();
+    // Nor while either of them is in a group call.
+    const inRoom = await this.ports.mongo.db.callRooms.findFirst({
+      state: "OPEN",
+      present: { $in: [me, memberId] },
+    });
+    if (inRoom) throw callBusy();
     const call = await this.calls.create({
       callerId: me,
       calleeId: memberId,

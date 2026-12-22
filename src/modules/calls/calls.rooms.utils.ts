@@ -1,0 +1,140 @@
+import type { AppMongo } from "../../config/db";
+import type { RelayAdmin } from "../integration";
+import type { NoticePort } from "../notifications";
+import type { DirectEvents } from "../social/direct.events";
+import { participantOf } from "../voice/voice.rules";
+import type { CallRoomDocument, RoomEndReason } from "./calls.rooms.model";
+
+export type RoomChange =
+  "started" | "joined" | "left" | "muted" | "removed" | "room-ended";
+
+export interface RoomPorts {
+  mongo: Pick<AppMongo, "db">;
+  events: DirectEvents;
+  notices: NoticePort;
+  relayAdmin: RelayAdmin;
+  now: () => Date;
+}
+
+// Who a conversation's room concerns: the members of the group, or of the
+// Cercle for a channel, and those of them who muted it.
+export async function audienceOf(
+  mongo: Pick<AppMongo, "db">,
+  conversationId: string,
+) {
+  const group = await mongo.db.groups.findById(conversationId);
+  if (group) {
+    return {
+      members: group.members.map((m) => m.memberId),
+      mutedBy: group.mutedBy,
+    };
+  }
+  const channel = await mongo.db.cercleChannels.findById(conversationId);
+  if (!channel) return { members: [], mutedBy: [] };
+  const cercle = await mongo.db.cercles.findById(channel.cercleId);
+  return {
+    members: cercle?.members.map((m) => m.memberId) ?? [],
+    mutedBy: channel.mutedBy,
+  };
+}
+
+// Tells the members (all of the conversation's, or `to`) how a room moved:
+// ids and the change, never more. The state is already written, so a failed
+// publish is dropped.
+export async function publishRoom(
+  ports: Pick<RoomPorts, "mongo" | "events" | "now">,
+  room: Pick<CallRoomDocument, "_id" | "conversationId">,
+  change: RoomChange,
+  memberId: string | null,
+  to?: readonly string[],
+) {
+  const members =
+    to ?? (await audienceOf(ports.mongo, room.conversationId)).members;
+  const event = {
+    type: "room" as const,
+    conversationId: room.conversationId,
+    callId: String(room._id),
+    change,
+    memberId,
+    at: ports.now().toISOString(),
+  };
+  await Promise.allSettled(
+    members.map((id) => ports.events.publish(id, event)),
+  );
+}
+
+// Ends a member's relay sessions of a room (never throws).
+export const closeSession = (
+  ports: Pick<RoomPorts, "relayAdmin">,
+  roomId: string,
+  memberId: string,
+) =>
+  ports.relayAdmin.closeParticipant({
+    room: `r-${roomId}`,
+    participant: participantOf(memberId),
+  });
+
+// Ends an open room once: null when it was over already, or (`EMPTY`) when
+// somebody came in meanwhile. Closes the relay sessions of those still in,
+// tells the members and takes back the room's notices.
+export async function endRoom(
+  ports: RoomPorts,
+  room: CallRoomDocument,
+  reason: RoomEndReason,
+  by: string | null,
+): Promise<CallRoomDocument | null> {
+  const done = await ports.mongo.db.callRooms.raw.findOneAndUpdate(
+    {
+      _id: room._id,
+      state: "OPEN",
+      ...(reason === "EMPTY" ? { present: { $size: 0 } } : {}),
+    },
+    {
+      $set: {
+        state: "ENDED",
+        present: [],
+        endReason: reason,
+        endedBy: by,
+        endedAt: ports.now(),
+        updatedAt: ports.now(),
+      },
+    },
+    { returnDocument: "before" },
+  );
+  if (!done) return null;
+  const roomId = String(room._id);
+  for (const memberId of done.present) {
+    await closeSession(ports, roomId, memberId);
+  }
+  const { members } = await audienceOf(ports.mongo, room.conversationId);
+  await publishRoom(ports, room, "room-ended", by, members);
+  for (const to of members) {
+    await ports.notices.withdraw({
+      type: "group-call",
+      to,
+      conversationId: room.conversationId,
+      cercleId: room.cercleId,
+    });
+  }
+  return (await ports.mongo.db.callRooms.findById(room._id)) ?? null;
+}
+
+// Takes a member out of an open room; false when they were not in it (or, with
+// `seenBefore`, when they pinged since).
+export async function takeOut(
+  ports: Pick<RoomPorts, "mongo" | "now">,
+  room: CallRoomDocument,
+  memberId: string,
+  seenBefore?: Date,
+): Promise<boolean> {
+  const done = await ports.mongo.db.callRooms.raw.updateOne(
+    {
+      _id: room._id,
+      state: "OPEN",
+      present: memberId,
+      ...(seenBefore ? { [`seen.${memberId}`]: { $lte: seenBefore } } : {}),
+    },
+    { $pull: { present: memberId }, $set: { updatedAt: ports.now() } },
+  );
+  return done.modifiedCount > 0;
+}

@@ -502,6 +502,95 @@ enum CallMedia {
   VIDEO
 }
 
+"""
+A call of a group or a Cercle's channel: any member joins while it is open, 8
+at most. The media runs through the Wavix relay (see `CallRoomJoin`); this is
+the signalling. Every member of the conversation hears of changes on their live
+stream (`GET /direct/events`, `type: "room"`).
+"""
+type CallRoom {
+  """Whether the viewer may mute, remove and end for all."""
+  canModerate: Boolean!
+  """The Cercle, when the conversation is a channel."""
+  cercleId: ID
+  """The group or channel."""
+  conversationId: ID!
+  """When it started."""
+  createdAt: DateTime!
+  """How long it lasted, in whole seconds; null while it is open."""
+  durationSeconds: Int
+  """Why it is over; null while it is open."""
+  endReason: CallRoomEndReason
+  """When it ended; null while it is open."""
+  endedAt: DateTime
+  """The room's id."""
+  id: ID!
+  """Audio or video."""
+  kind: CallKind!
+  """The most it takes."""
+  maxParticipants: Int!
+  """How many are in it now."""
+  participantCount: Int!
+  """Who is in it now, as the viewer sees them."""
+  participants: [Profile!]!
+  """Where it stands."""
+  state: CallRoomState!
+}
+
+"""A page of a conversation's calls."""
+type CallRoomConnection {
+  """The calls of the page."""
+  edges: [CallRoomEdge!]!
+  """Where the page stands."""
+  pageInfo: PageInfo!
+  """How many calls the conversation had in all."""
+  totalCount: Int!
+}
+
+"""One call of a conversation's history."""
+type CallRoomEdge {
+  """The call."""
+  node: CallRoom!
+}
+
+"""Why a group call is over."""
+enum CallRoomEndReason {
+  """The last participant left."""
+  EMPTY
+  """A moderator ended it for everyone."""
+  ENDED_FOR_ALL
+  """It ran the longest session (2 hours)."""
+  EXPIRED
+}
+
+"""
+What a participant needs to enter the room's media: publish your own broadcast
+`user`, subscribe to the others' (`u-<memberId>`) in `relayRoom`. Join again
+for fresh tokens.
+"""
+type CallRoomJoin {
+  """When the relay session ends at the latest."""
+  expiresAt: DateTime!
+  """The relay room, `r-<call id>`."""
+  relayRoom: String!
+  """The call."""
+  room: CallRoom!
+  """One short-lived token per transport."""
+  token: CallToken!
+  """The relay address to dial, without a token."""
+  url: String!
+  """The viewer's participant id in the room."""
+  user: String!
+}
+
+"""Where a group call stands."""
+enum CallRoomState {
+  """Over."""
+  ENDED
+  """Somebody is in it: members may join."""
+  OPEN
+}
+
 """Where a call stands."""
 enum CallState {
   """Answered and in progress."""
@@ -1325,6 +1414,8 @@ A private group of up to 100 members, in the member's inbox beside the conversat
 type Group {
   """Whether only members who confirmed being 18 or older see and join it."""
   adultsOnly: Boolean!
+  """The open call of the conversation, or null."""
+  callRoom: CallRoom
   """Its colour (the group has no photo)."""
   color: GroupColor!
   """The disappearing-message timer applied to the new messages."""
@@ -3478,6 +3569,11 @@ type Mutation {
     """The call to hang up or cancel."""
     callId: ID! @constraint(maxLength: 64)
   ): Call!
+  """Ends the call for everyone (moderators only)."""
+  endCallRoom(
+    """The call to end."""
+    id: ID! @constraint(maxLength: 64)
+  ): CallRoom!
   """
   Ends a call: later joins are refused. An ended call is answered as it is.
   Integration callers with the `calls` scope. 404
@@ -3576,6 +3672,15 @@ type Mutation {
     role: Role!
   ): Invitation!
   """
+  Joins an open call; for someone already in it, fresh tokens. 404
+  `calls.errors.not-found`; 410 `calls.errors.ended`; otherwise as
+  `startCallRoom`.
+  """
+  joinCallRoom(
+    """The call to join."""
+    id: ID! @constraint(maxLength: 64)
+  ): CallRoomJoin!
+  """
   Joins a public Cercle. 403 `social.errors.suspended`, 409 `social.errors.cercle-full`, 403 `social.errors.adults-only`.
   """
   joinCercle(
@@ -3613,6 +3718,13 @@ type Mutation {
     """The member to remove."""
     memberId: ID! @constraint(maxLength: 64)
   ): Cercle!
+  """
+  Leaves the call; the last one out ends it. Leaving again changes nothing.
+  """
+  leaveCallRoom(
+    """The call to leave."""
+    id: ID! @constraint(maxLength: 64)
+  ): CallRoom!
   """Leaves a Cercle (not its owner, unless alone: then it is deleted)."""
   leaveCercle(
     """The Cercle's id."""
@@ -3677,6 +3789,17 @@ type Mutation {
     """The time the bell opened."""
     upTo: DateTime!
   ): Boolean!
+  """
+  Asks a participant to mute (their client does, and may unmute). Admins and a
+  Cercle's moderators only, never on themselves or the Cercle's owner: 403
+  `calls.errors.not-moderator`; 404 `calls.errors.not-participant`; 410.
+  """
+  muteCallRoomParticipant(
+    """The call."""
+    id: ID! @constraint(maxLength: 64)
+    """The participant."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
   """Mutes a channel or unmutes it."""
   muteCercleChannel(
     """The channel's id."""
@@ -3781,6 +3904,15 @@ type Mutation {
     pinned: Boolean!
   ): Message!
   """
+  Says the viewer is still in the call: send it every 30 seconds, a participant
+  silent for 90 is dropped. 404 `calls.errors.not-participant` (join again);
+  403 `calls.errors.removed`; 410 `calls.errors.ended`.
+  """
+  pingCallRoom(
+    """The call the viewer is in."""
+    id: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Posts a message of a participant. The same `clientId` of the same sender
   answers the message already posted. Integration callers with the `messages`
   scope. 403 `integration.errors.not-conversation-participant`, 404
@@ -3868,6 +4000,16 @@ type Mutation {
     """The action's id."""
     id: ID!
   ): ProposedAction!
+  """
+  Puts a participant out of the call for good. Same rights and refusals as
+  `muteCallRoomParticipant`.
+  """
+  removeCallRoomParticipant(
+    """The call."""
+    id: ID! @constraint(maxLength: 64)
+    """The participant."""
+    memberId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
   """
   Ends a friendship and answers the friend's id. 404 `social.errors.not-found`.
   """
@@ -4647,6 +4789,18 @@ type Mutation {
     """The friend to call."""
     memberId: ID! @constraint(maxLength: 64)
   ): CallJoin!
+  """
+  Starts the conversation's call, or joins the one already open (of any kind).
+  Refusals: 404 (not a member); 409 `calls.errors.busy` (the viewer is in a 1:1
+  call) or `calls.errors.room-full`; 403 `calls.errors.removed`; 429
+  `calls.errors.too-many-starts`; 503 `calls.errors.unavailable`.
+  """
+  startCallRoom(
+    """The group or channel."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """Audio only, or audio and video."""
+    kind: CallKind!
+  ): CallRoomJoin!
   """
   Starts an empty conversation with a persona the member may read. 404
   `personas.errors.not-found` for an unknown one or someone else's PRIVATE one,
@@ -5881,6 +6035,18 @@ type Query {
     """The conversation."""
     conversationId: ID!
   ): [Artifact!]!
+  """
+  A conversation's group calls, newest first. 404 for a conversation the viewer
+  is not in; 400 `calls.errors.invalid-cursor`.
+  """
+  conversationCalls(
+    """The `endCursor` of the previous page."""
+    after: String @constraint(maxLength: 500)
+    """The group or channel."""
+    conversationId: ID! @constraint(maxLength: 64)
+    """How many calls to read."""
+    first: Int = 20 @constraint(min: 1, max: 100)
+  ): CallRoomConnection!
   """
   The signed-in member's conversations, the pinned ones first and then the
   others, each group most recently written first, with the empty ones left out. 400 `conversations.errors.invalid-cursor` for a cursor

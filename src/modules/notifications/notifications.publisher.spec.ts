@@ -103,6 +103,31 @@ describe("NoticePublisher", () => {
     expect(await noticesOf(bob.id)).toHaveLength(0);
   });
 
+  test("a group call's notice is withdrawn when its room ends", async () => {
+    const { ada, bob } = await friends();
+    const p = publisher();
+    await p.publish({
+      type: "group-call",
+      to: bob.id,
+      from: ada.id,
+      conversationId: "chan-1",
+      cercleId: "club-1",
+      callId: "room-1",
+    });
+    expect((await noticesOf(bob.id)).map((n) => n["ref"])).toContain(
+      "club-1/chan-1",
+    );
+    await p.withdraw({
+      type: "group-call",
+      to: bob.id,
+      conversationId: "chan-1",
+      cercleId: "club-1",
+    });
+    expect((await noticesOf(bob.id)).map((n) => n["ref"])).not.toContain(
+      "club-1/chan-1",
+    );
+  });
+
   test("withdrawing a call's incoming notice removes it, and only it", async () => {
     const { ada, bob } = await friends();
     const p = publisher();

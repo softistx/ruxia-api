@@ -57,6 +57,13 @@ themselves). Services never deliver: they tell a `WebhookEvents` port (`WebhookP
 logs no content. The secret is sealed with `sealerFor(env.TOTP_KEYS, "ruxia/integration-webhook-secret")` under the app's
 id and is returned by `set` (first time) and `rotate` only; neither it nor a body is logged or put in an error.
 
+The **group call rooms** (`calls.rooms.*`, same module) add `CallRoomsSweep` (same ticker
+port and interval): it reads the open `callRooms` across members, drops the participants
+silent for 90 seconds and ends the empty rooms and those past `CALL_SECONDS`; ids only.
+The cap of 8 and one open room per conversation are held by the database (one conditional
+write, a unique partial index), never by a read before a write. Membership is the social
+module's (`GroupsService.require`); a room id of another conversation is `calls.errors.not-found`.
+
 - **Single-item deletes**: `deleteMcpServer(id)` answers the id of the one server it soft-deletes (an admin's one-at-a-time list; the slug stays taken). `deleteConversation(id)` and `restoreConversation(id)`
   return the conversation (an app departure from the bulk form of the stack
   skills: soft delete with a 30-day restore, one item at a time, the UI needs the

@@ -5,6 +5,7 @@ import { startNotifyWorkers } from "@softistx/notify/redis";
 import { syncNoticeStore } from "@softistx/notify-mongo";
 import { app } from "./app";
 import { viewerOf } from "./auth/viewer";
+import { serverRelayAdmin } from "./config/call-live";
 import { appMongo, databaseOf } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -31,7 +32,11 @@ import { MigrationsOutOfSyncError } from "./migrations/status";
 import { TeamDefaults } from "./modules/admin";
 import { ArtifactsPurge } from "./modules/artifacts";
 import { AttachmentsPurge } from "./modules/attachments";
-import { CALLS_SWEEP_INTERVAL_MS, CallsSweep } from "./modules/calls";
+import {
+  CALLS_SWEEP_INTERVAL_MS,
+  CallRoomsSweep,
+  CallsSweep,
+} from "./modules/calls";
 import {
   ConversationsPurge,
   PURGE_BATCH,
@@ -233,6 +238,21 @@ const callsSweep = new CallsSweep({
   log: (message) => console.warn(message),
 });
 callsSweep.start();
+// Every few seconds: the group calls drop who went silent, and the empty or
+// too long ones end.
+new CallRoomsSweep({
+  mongo: appMongo,
+  events: serverDirectEvents,
+  notices: new NoticePublisher(
+    { notify: serverNotify, mongo: appMongo, db: databaseOf(appMongo) },
+    { iss: issuer, now: () => new Date(), log: (m) => console.warn(m) },
+  ),
+  relayAdmin: serverRelayAdmin,
+  now: () => new Date(),
+  ticker: intervalTicker,
+  intervalMs: CALLS_SWEEP_INTERVAL_MS,
+  log: (message) => console.warn(message),
+}).start();
 // The signed webhooks to the consumer apps: the worker delivers them, and the
 // sweep below queues the `call.ended` of the calls it ends.
 const webhookEvents = new WebhookPublisher({

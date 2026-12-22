@@ -7,11 +7,23 @@ import type { AppMongo } from "../../config/db";
 export class CallsPurge {
   constructor(private readonly mongo: Pick<AppMongo, "db">) {}
 
-  // Deletes every call the member rang or was rung by; answers how many.
+  // Deletes every call the member rang or was rung by and takes them out of
+  // the group calls; answers how many 1:1 calls went.
   async ofMember(memberId: string): Promise<number> {
     const done = await this.mongo.db.calls.raw.deleteMany({
       $or: [{ callerId: memberId }, { calleeId: memberId }],
     });
+    await this.mongo.db.callRooms.raw.updateMany(
+      { "attendees.memberId": memberId },
+      {
+        $pull: {
+          present: memberId,
+          removedIds: memberId,
+          attendees: { memberId },
+        },
+        $unset: { [`seen.${memberId}`]: "" },
+      },
+    );
     return done.deletedCount;
   }
 }

@@ -49,6 +49,10 @@ const words = {
       name === null
         ? "Appel manqué"
         : `Appel ${kind === "VIDEO" ? "vidéo" : "audio"} manqué de ${name}`,
+    "group-call": (name: string | null) =>
+      name === null
+        ? "Appel de groupe en cours"
+        : `${name} a lancé un appel de groupe`,
   },
   en: {
     generic: "You have a notification",
@@ -85,6 +89,8 @@ const words = {
       name === null
         ? "Missed call"
         : `Missed ${kind === "VIDEO" ? "video" : "audio"} call from ${name}`,
+    "group-call": (name: string | null) =>
+      name === null ? "Group call in progress" : `${name} started a group call`,
   },
 } as const;
 
@@ -96,7 +102,11 @@ export function hrefOf(type: NoticeType, ref: string | null): string {
   if ((type === "group-message" || type === "group-mention") && ref) {
     return `/g/${encodeURIComponent(ref)}`;
   }
-  if (type === "cercle-mention" && ref) {
+  // A group call opens its thread: a group's, or a channel's.
+  if (type === "group-call" && ref && !ref.includes("/")) {
+    return `/g/${encodeURIComponent(ref)}`;
+  }
+  if ((type === "cercle-mention" || type === "group-call") && ref) {
     const [cercleId, channelId] = ref.split("/");
     return `/c/${encodeURIComponent(cercleId ?? "")}/${encodeURIComponent(channelId ?? "")}`;
   }
@@ -151,7 +161,8 @@ export const createRender =
       (notice.type === "direct-message" ||
         notice.type === "group-message" ||
         notice.type === "group-mention" ||
-        notice.type === "cercle-mention")
+        notice.type === "cercle-mention" ||
+        notice.type === "group-call")
     ) {
       return { title: text[notice.type](null), href };
     }

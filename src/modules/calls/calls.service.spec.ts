@@ -172,6 +172,22 @@ describe("CallsService", () => {
     expect((await as(c).start(b, "AUDIO")).call.state).toBe("RINGING");
   });
 
+  test("a party in a group call is busy", async () => {
+    at(0);
+    const { as } = kit();
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    const room = await appMongo.db.callRooms.create({
+      conversationId: crypto.randomUUID(),
+      kind: "AUDIO",
+      startedBy: b,
+      present: [b],
+    });
+    expect(await code(as(a).start(b, "AUDIO"))).toBe("calls.errors.busy");
+    await appMongo.db.callRooms.raw.deleteOne({ _id: room._id });
+    expect((await as(a).start(b, "AUDIO")).call.state).toBe("RINGING");
+  });
+
   test("answer: callee only, ringing only, then active and reconnectable", async () => {
     at(0);
     const { as } = kit();
