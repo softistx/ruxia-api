@@ -428,6 +428,10 @@ type Call {
   kind: CallKind!
   """The other party, as the viewer sees them."""
   peer: Profile!
+  """Who is sharing their screen, or null."""
+  sharerId: ID
+  """Since when the screen is shared; null when nobody shares."""
+  sharingSince: DateTime
   """Where it stands."""
   state: CallState!
 }
@@ -463,7 +467,9 @@ enum CallEndReason {
 """
 What a party needs to join a call's media room (Wavix): the relay address
 without a token, the tokens that admit them, who they and the other party are
-in the room (publish your own broadcast `user`, subscribe to `peerUser`).
+in the room (publish your own broadcast `user`, subscribe to `peerUser`; a
+shared screen is published on `screenUser`, the other's read on
+`peerScreenUser`).
 """
 type CallJoin {
   """The call."""
@@ -472,10 +478,14 @@ type CallJoin {
   expiresAt: DateTime!
   """The other party, as the viewer sees them."""
   peer: Profile!
+  """The other party's screen broadcast, `<peerUser>-screen`."""
+  peerScreenUser: String!
   """The other party's participant id in the room."""
   peerUser: String!
   """The relay room, `c-<call id>`."""
   room: String!
+  """The viewer's screen broadcast, `<user>-screen`."""
+  screenUser: String!
   """One short-lived token per transport."""
   token: CallToken!
   """The relay address to dial, without a token."""
@@ -533,6 +543,10 @@ type CallRoom {
   participantCount: Int!
   """Who is in it now, as the viewer sees them."""
   participants: [Profile!]!
+  """Who is sharing their screen, or null."""
+  sharerId: ID
+  """Since when the screen is shared; null when nobody shares."""
+  sharingSince: DateTime
   """Where it stands."""
   state: CallRoomState!
 }
@@ -565,8 +579,9 @@ enum CallRoomEndReason {
 
 """
 What a participant needs to enter the room's media: publish your own broadcast
-`user`, subscribe to the others' (`u-<memberId>`) in `relayRoom`. Join again
-for fresh tokens.
+`user`, subscribe to the others' (`u-<memberId>`) in `relayRoom`. A shared
+screen is published on `screenUser`; another's is `u-<memberId>-screen`, the
+one of `CallRoom.sharerId`. Join again for fresh tokens.
 """
 type CallRoomJoin {
   """When the relay session ends at the latest."""
@@ -575,6 +590,8 @@ type CallRoomJoin {
   relayRoom: String!
   """The call."""
   room: CallRoom!
+  """The viewer's screen broadcast, `u-<memberId>-screen`."""
+  screenUser: String!
   """One short-lived token per transport."""
   token: CallToken!
   """The relay address to dial, without a token."""
@@ -4815,6 +4832,32 @@ type Mutation {
     input: StartConversationInput!
   ): Conversation!
   """
+  Shares the viewer's screen in the call, one share at a time: publish it on
+  `CallRoomJoin.screenUser`. Already sharing, the room is returned as it is.
+  Refusals: 404 `calls.errors.not-found` or `calls.errors.not-participant` (not
+  in the call); 409 `calls.errors.share-taken` (another shares and `replace` is
+  false); 410 `calls.errors.ended`.
+  """
+  startRoomScreenShare(
+    """Take over another's share."""
+    replace: Boolean = false
+    """The call the viewer is in."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
+  Shares the viewer's screen in an active call, one share at a time: publish it
+  on `CallJoin.screenUser`. Already sharing, the call is returned as it is.
+  Refusals: 404 `calls.errors.not-found`; 409 `calls.errors.share-taken` (the
+  other party shares and `replace` is false) or `calls.errors.not-active`
+  (still ringing); 410 `calls.errors.ended`.
+  """
+  startScreenShare(
+    """The active call."""
+    callId: ID! @constraint(maxLength: 64)
+    """Take over the other party's share."""
+    replace: Boolean = false
+  ): Call!
+  """
   Starts the live voice agent of one of the member's conversations, or keeps
   the one already running when `reconnect` is true, and answers what the
   browser dials with. A fresh start stops the agent the room had. Refusals: 404
@@ -4832,6 +4875,15 @@ type Mutation {
     reconnect: Boolean = false
   ): VoiceSession!
   """
+  Stops the viewer's screen share; a moderator stops anyone's. With nobody
+  sharing, the room is returned as it is. 403 `calls.errors.not-moderator` for
+  another's share; 404 `calls.errors.not-found`.
+  """
+  stopRoomScreenShare(
+    """The call."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Stops the run of an answer being written: the reply keeps what was written
   and becomes STOPPED. Stopping a run that already ended returns its message
   unchanged. 404 `conversations.errors.run-not-found` for an unknown run or
@@ -4841,6 +4893,14 @@ type Mutation {
     """The run's id (the reply message's id)."""
     runId: ID! @constraint(maxLength: 64)
   ): Message!
+  """
+  Stops the viewer's own screen share. When the viewer is not sharing, the call
+  is returned as it is. 404 for a call that is not the viewer's.
+  """
+  stopScreenShare(
+    """The call."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
   """
   Registers this browser for Web Push. 503 `notifications.errors.push-unavailable`
   when the server holds no key; 400 `notifications.errors.invalid-subscription`

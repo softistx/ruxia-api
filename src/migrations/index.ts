@@ -69,6 +69,7 @@ import { integrationChatErrors } from "./2027-01-15-integration-chat-errors.migr
 import { integrationMachineErrors } from "./2027-01-16-integration-machine-errors.migration";
 import { modelsClaude56 } from "./2027-01-17-models-claude-5-6.migration";
 import { callRoomsErrors } from "./2027-01-18-call-rooms-errors.migration";
+import { callShareErrors } from "./2027-01-19-call-share-errors.migration";
 
 // Every data migration, in execution order. A migration only grows: a new one
 // is appended, none is edited once it ran.
@@ -143,4 +144,5 @@ export const migrations: Migration[] = [
   integrationMachineErrors,
   modelsClaude56,
   callRoomsErrors,
+  callShareErrors,
 ];

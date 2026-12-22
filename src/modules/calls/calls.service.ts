@@ -18,6 +18,7 @@ import {
   callsInvalidCursor,
   callsUnavailable,
   limitedStart,
+  shareTaken,
 } from "./calls.errors";
 import type { CallDocument, CallKind } from "./calls.model";
 import {
@@ -28,6 +29,9 @@ import {
   peerIdOf,
   ringExpired,
   roomOf,
+  screenOf,
+  shareClaim,
+  shareStop,
 } from "./calls.rules";
 import {
   type CallChange,
@@ -46,6 +50,8 @@ export type CallJoinView = {
   url: string;
   user: string;
   peerUser: string;
+  screenUser: string;
+  peerScreenUser: string;
   peer: ProfileView;
   token: { webtransport: string; websocket: string };
   expiresAt: Date;
@@ -175,6 +181,44 @@ export class CallsService {
     return call;
   }
 
+  // Claims the call's one screen share: 409 `share-taken` while the other
+  // party shares, unless `replace`. Sharing already changes nothing.
+  async startShare(callId: string, replace: boolean): Promise<CallDocument> {
+    const call = await this.find(callId);
+    if (!this.claimsShare(call, replace)) return call;
+    const me = this.me;
+    const now = this.ports.now();
+    const done = await this.ports.mongo.db.calls.raw.updateOne(
+      {
+        _id: call._id,
+        state: "ACTIVE",
+        sharerId: replace ? { $ne: me } : null,
+      },
+      { $set: { sharerId: me, sharingSince: now, updatedAt: now } },
+    );
+    const current = await this.find(callId);
+    if (done.modifiedCount > 0) await this.emit(current, "share");
+    // Somebody got there first: the same rules say why.
+    else if (this.claimsShare(current, replace)) throw shareTaken();
+    return current;
+  }
+
+  // Ends the viewer's own share; anything else is answered as it is.
+  async stopShare(callId: string): Promise<CallDocument> {
+    const call = await this.find(callId);
+    if (shareStop(call.sharerId, this.me, false) !== "stop") return call;
+    const done = await this.ports.mongo.db.calls.raw.updateOne(
+      { _id: call._id, sharerId: this.me },
+      {
+        $set: { updatedAt: this.ports.now() },
+        $unset: { sharerId: "", sharingSince: "" },
+      },
+    );
+    const current = await this.find(callId);
+    if (done.modifiedCount > 0) await this.emit(current, "share");
+    return current;
+  }
+
   // Fresh tokens to reconnect to an active call (or, for the caller, to a call
   // still ringing). 409 `not-active` for the callee of a ringing call; 410
   // `ended` for a call that is over.
@@ -250,6 +294,16 @@ export class CallsService {
     return call;
   }
 
+  // Whether there is a share to claim (false when the viewer holds it), on a
+  // call in progress only.
+  private claimsShare(call: CallDocument, replace: boolean): boolean {
+    if (call.state === "RINGING") throw callNotActive();
+    if (call.state !== "ACTIVE") throw callEnded();
+    const claim = shareClaim(call.sharerId, this.me, replace);
+    if (claim === "taken") throw shareTaken();
+    return claim === "claim";
+  }
+
   // Moves a call to its end state and tells both parties.
   private async close(
     call: CallDocument,
@@ -295,18 +349,20 @@ export class CallsService {
   }
 
   // The tokens of the viewer for this call's room: they publish their own
-  // broadcast and subscribe to the other party's.
+  // broadcast and screen, and subscribe to the other party's.
   private async join(call: CallDocument): Promise<CallJoinView> {
     const me = this.me;
     const room = roomOf(String(call._id));
     const { user, peerUser } = participantsOf(call, me);
+    const screenUser = screenOf(user);
+    const peerScreenUser = screenOf(peerUser);
     const { wavix } = this.ports;
     try {
       const token = await wavix.minter.mintForTransports({
         sub: user,
         room,
-        pubs: [user],
-        subs: [peerUser],
+        pubs: [user, screenUser],
+        subs: [peerUser, peerScreenUser],
         lim: { maxKbps: CALL_MAX_KBPS },
       });
       return {
@@ -315,6 +371,8 @@ export class CallsService {
         url: wavix.relayUrl(room),
         user,
         peerUser,
+        screenUser,
+        peerScreenUser,
         peer: await this.peerOf(call),
         token,
         expiresAt: callEndsAt(call),

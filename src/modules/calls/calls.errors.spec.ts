@@ -14,6 +14,7 @@ import {
   notInCall,
   notModerator,
   roomFull,
+  shareTaken,
   tooManyStarts,
 } from "./calls.errors";
 
@@ -38,6 +39,7 @@ describe("calls errors", () => {
         callRemoved(),
         notModerator(),
         notInCall(),
+        shareTaken(),
       ].map((error) => [code(error), status(error)]),
     ).toEqual([
       ["calls.errors.not-found", { status: 404 }],
@@ -52,6 +54,7 @@ describe("calls errors", () => {
       ["calls.errors.removed", { status: 403 }],
       ["calls.errors.not-moderator", { status: 403 }],
       ["calls.errors.not-participant", { status: 404 }],
+      ["calls.errors.share-taken", { status: 409 }],
     ]);
   });
 
@@ -84,6 +87,7 @@ describe("calls errors", () => {
       "calls.errors.removed",
       "calls.errors.not-moderator",
       "calls.errors.not-participant",
+      "calls.errors.share-taken",
     ]);
   });
 });

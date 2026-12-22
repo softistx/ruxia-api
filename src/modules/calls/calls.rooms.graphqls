@@ -49,12 +49,17 @@ type CallRoom {
   endedAt: DateTime
   "How long it lasted, in whole seconds; null while it is open."
   durationSeconds: Int
+  "Who is sharing their screen, or null."
+  sharerId: ID
+  "Since when the screen is shared; null when nobody shares."
+  sharingSince: DateTime
 }
 
 """
 What a participant needs to enter the room's media: publish your own broadcast
-`user`, subscribe to the others' (`u-<memberId>`) in `relayRoom`. Join again
-for fresh tokens.
+`user`, subscribe to the others' (`u-<memberId>`) in `relayRoom`. A shared
+screen is published on `screenUser`; another's is `u-<memberId>-screen`, the
+one of `CallRoom.sharerId`. Join again for fresh tokens.
 """
 type CallRoomJoin {
   "The call."
@@ -65,6 +70,8 @@ type CallRoomJoin {
   url: String!
   "The viewer's participant id in the room."
   user: String!
+  "The viewer's screen broadcast, `u-<memberId>-screen`."
+  screenUser: String!
   "One short-lived token per transport."
   token: CallToken!
   "When the relay session ends at the latest."
@@ -172,4 +179,28 @@ extend type Mutation {
 
   "Ends the call for everyone (moderators only)."
   endCallRoom("The call to end." id: ID! @constraint(maxLength: 64)): CallRoom!
+
+  """
+  Shares the viewer's screen in the call, one share at a time: publish it on
+  `CallRoomJoin.screenUser`. Already sharing, the room is returned as it is.
+  Refusals: 404 `calls.errors.not-found` or `calls.errors.not-participant` (not
+  in the call); 409 `calls.errors.share-taken` (another shares and `replace` is
+  false); 410 `calls.errors.ended`.
+  """
+  startRoomScreenShare(
+    "The call the viewer is in."
+    roomId: ID! @constraint(maxLength: 64)
+    "Take over another's share."
+    replace: Boolean = false
+  ): CallRoom!
+
+  """
+  Stops the viewer's screen share; a moderator stops anyone's. With nobody
+  sharing, the room is returned as it is. 403 `calls.errors.not-moderator` for
+  another's share; 404 `calls.errors.not-found`.
+  """
+  stopRoomScreenShare(
+    "The call."
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
 }

@@ -42,6 +42,14 @@ export const callRooms: Resolvers = {
       requireMember(ctx);
       return ctx.services.callRooms.end(id);
     },
+    startRoomScreenShare: (_, { roomId, replace }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callRooms.startShare(roomId, replace ?? false);
+    },
+    stopRoomScreenShare: (_, { roomId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callRooms.stopShare(roomId);
+    },
   },
   // Groups are only answered to their members.
   Group: {

@@ -10,6 +10,9 @@ import {
   RING_SECONDS,
   ringExpired,
   roomOf,
+  screenOf,
+  shareClaim,
+  shareStop,
 } from "./calls.rules";
 
 const call = { callerId: "a", calleeId: "b" };
@@ -58,5 +61,26 @@ describe("calls rules", () => {
     ).toBe(65);
     expect(durationOf({ answeredAt, endedAt: null })).toBeNull();
     expect(durationOf({ answeredAt: null, endedAt: answeredAt })).toBeNull();
+  });
+});
+
+describe("screen share", () => {
+  test("the screen has its own broadcast", () => {
+    expect(screenOf("u-a")).toBe("u-a-screen");
+  });
+
+  test("a free share is taken, one's own kept, another's only replaced", () => {
+    expect(shareClaim(null, "a", false)).toBe("claim");
+    expect(shareClaim(undefined, "a", false)).toBe("claim");
+    expect(shareClaim("a", "a", true)).toBe("keep");
+    expect(shareClaim("b", "a", false)).toBe("taken");
+    expect(shareClaim("b", "a", true)).toBe("claim");
+  });
+
+  test("the sharer or a moderator stops a share", () => {
+    expect(shareStop(null, "a", true)).toBe("none");
+    expect(shareStop("a", "a", false)).toBe("stop");
+    expect(shareStop("b", "a", false)).toBe("refused");
+    expect(shareStop("b", "a", true)).toBe("stop");
   });
 });

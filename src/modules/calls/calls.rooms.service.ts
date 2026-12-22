@@ -26,6 +26,7 @@ import {
   notInCall,
   notModerator,
   roomFull,
+  shareTaken,
 } from "./calls.errors";
 import type { CallKind } from "./calls.model";
 import type { CallRoomDocument } from "./calls.rooms.model";
@@ -43,8 +44,9 @@ import {
   publishRoom,
   type RoomPorts,
   takeOut,
+  withoutMember,
 } from "./calls.rooms.utils";
-import { RING_SECONDS } from "./calls.rules";
+import { RING_SECONDS, screenOf, shareClaim, shareStop } from "./calls.rules";
 
 // What a participant needs to enter a room's media.
 export type CallRoomJoinView = {
@@ -52,6 +54,7 @@ export type CallRoomJoinView = {
   relayRoom: string;
   url: string;
   user: string;
+  screenUser: string;
   token: { webtransport: string; websocket: string };
   expiresAt: Date;
 };
@@ -163,17 +166,69 @@ export class CallRoomsService {
   // Puts a participant out, for good: they cannot come back to this room.
   async remove(roomId: string, memberId: string): Promise<CallRoomDocument> {
     const room = await this.moderated(roomId, memberId);
-    await this.rooms.raw.updateOne(
-      { _id: room._id, state: "OPEN" },
+    await this.rooms.raw.updateOne({ _id: room._id, state: "OPEN" }, [
       {
-        $pull: { present: memberId },
-        $addToSet: { removedIds: memberId },
-        $set: { updatedAt: this.ports.now() },
+        $set: {
+          ...withoutMember(memberId),
+          removedIds: { $setUnion: ["$removedIds", [memberId]] },
+          updatedAt: this.ports.now(),
+        },
       },
-    );
+    ]);
     await closeSession(this.ports, String(room._id), memberId);
     await publishRoom(this.ports, room, "removed", memberId);
     await endRoom(this.ports, room, "EMPTY", null);
+    return this.reread(room);
+  }
+
+  // Claims the room's one screen share: 409 `share-taken` while another
+  // participant shares, unless `replace`. Sharing already changes nothing.
+  async startShare(
+    roomId: string,
+    replace: boolean,
+  ): Promise<CallRoomDocument> {
+    const room = await this.find(roomId);
+    if (!this.claimsShare(room, replace)) return room;
+    const me = this.me;
+    const now = this.ports.now();
+    const done = await this.rooms.raw.updateOne(
+      {
+        _id: room._id,
+        state: "OPEN",
+        present: me,
+        sharerId: replace ? { $ne: me } : null,
+      },
+      { $set: { sharerId: me, sharingSince: now, updatedAt: now } },
+    );
+    const current = await this.reread(room);
+    if (done.modifiedCount > 0) {
+      await publishRoom(this.ports, current, "share", me);
+    }
+    // Somebody got there first: the same rules say why.
+    else if (this.claimsShare(current, replace)) throw shareTaken();
+    return current;
+  }
+
+  // Ends the viewer's share, or anyone's for a moderator (403 `not-moderator`
+  // otherwise); with nobody sharing, the room is answered as it is.
+  async stopShare(roomId: string): Promise<CallRoomDocument> {
+    const room = await this.find(roomId);
+    const me = this.me;
+    const { sharerId } = room;
+    const moderator = sharerId !== me && (await this.canModerate(room));
+    const stop = shareStop(sharerId, me, moderator);
+    if (stop === "refused") throw notModerator();
+    if (stop === "none") return room;
+    const done = await this.rooms.raw.updateOne(
+      { _id: room._id, sharerId },
+      {
+        $set: { updatedAt: this.ports.now() },
+        $unset: { sharerId: "", sharingSince: "" },
+      },
+    );
+    if (done.modifiedCount > 0) {
+      await publishRoom(this.ports, room, "share", me);
+    }
     return this.reread(room);
   }
 
@@ -316,6 +371,16 @@ export class CallRoomsService {
     throw roomFull();
   }
 
+  // Whether there is a share to claim (false when the viewer holds it), for a
+  // participant of an open room only.
+  private claimsShare(room: CallRoomDocument, replace: boolean): boolean {
+    if (room.state === "ENDED") throw callEnded();
+    if (!room.present.includes(this.me)) throw notInCall();
+    const claim = shareClaim(room.sharerId, this.me, replace);
+    if (claim === "taken") throw shareTaken();
+    return claim === "claim";
+  }
+
   private async requireModerator(room: CallRoomDocument) {
     if (!(await this.canModerate(room))) throw notModerator();
   }
@@ -343,7 +408,8 @@ export class CallRoomsService {
         me: this.me,
         publish: true,
         listen: "all",
-        listenScreens: false,
+        screen: true,
+        listenScreens: true,
         lim: { maxKbps: roomKbps(room.kind) },
       });
       return {
@@ -351,6 +417,7 @@ export class CallRoomsService {
         relayRoom: tokens.room,
         url: wavix.relayUrl(tokens.room),
         user: participantOf(this.me),
+        screenUser: screenOf(participantOf(this.me)),
         token: {
           webtransport: tokens.webtransport,
           websocket: tokens.websocket,

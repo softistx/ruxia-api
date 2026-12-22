@@ -6,7 +6,7 @@ import { participantOf } from "../voice/voice.rules";
 import type { CallRoomDocument, RoomEndReason } from "./calls.rooms.model";
 
 export type RoomChange =
-  "started" | "joined" | "left" | "muted" | "removed" | "room-ended";
+  "started" | "joined" | "left" | "muted" | "removed" | "room-ended" | "share";
 
 export interface RoomPorts {
   mongo: Pick<AppMongo, "db">;
@@ -98,6 +98,7 @@ export async function endRoom(
         endedAt: ports.now(),
         updatedAt: ports.now(),
       },
+      $unset: { sharerId: "", sharingSince: "" },
     },
     { returnDocument: "before" },
   );
@@ -119,6 +120,21 @@ export async function endRoom(
   return (await ports.mongo.db.callRooms.findById(room._id)) ?? null;
 }
 
+// The fields of a pipeline `$set` that take a member out of the room, ending
+// their screen share in the same write.
+export const withoutMember = (memberId: string) => {
+  const unlessTheirs = (field: "sharerId" | "sharingSince") => ({
+    $cond: [{ $eq: ["$sharerId", memberId] }, "$$REMOVE", `$${field}`],
+  });
+  return {
+    present: {
+      $filter: { input: "$present", cond: { $ne: ["$$this", memberId] } },
+    },
+    sharerId: unlessTheirs("sharerId"),
+    sharingSince: unlessTheirs("sharingSince"),
+  };
+};
+
 // Takes a member out of an open room; false when they were not in it (or, with
 // `seenBefore`, when they pinged since).
 export async function takeOut(
@@ -134,7 +150,7 @@ export async function takeOut(
       present: memberId,
       ...(seenBefore ? { [`seen.${memberId}`]: { $lte: seenBefore } } : {}),
     },
-    { $pull: { present: memberId }, $set: { updatedAt: ports.now() } },
+    [{ $set: { ...withoutMember(memberId), updatedAt: ports.now() } }],
   );
   return done.modifiedCount > 0;
 }
