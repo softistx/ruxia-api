@@ -485,7 +485,7 @@ services:
   wavix-models:
     profiles: [voice]
     build:
-      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-db298803d18c9e5074cddcd0fa08d82b06996f89}
+      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-347c46e5f8848303c27a678d5aef6c44fbb3e243}
       dockerfile_inline: |
         FROM oven/bun:1.5.0-alpine
         COPY scripts/fetch-models.ts /fetch-models.ts
@@ -613,7 +613,8 @@ services:
 
   # The voice agent (VAD, speech to text, text to speech on the CPU). Its control
   # API (7451) answers the API on the internal `voice` network only; its brain is
-  # the API's POST /voice/brain. It joins the relay at the host's gateway
+  # the API's POST /voice/brain (its transcript sink: POST /calls/transcripts).
+  # It joins the relay at the host's gateway
   # address (the published UDP 443), over `egress`.
   wavix-agent:
     profiles: [voice]
@@ -635,6 +636,11 @@ services:
       # to go to this host name only (never an IP, never a public URL).
       WAVIX_AGENT_BRAIN_PLAINTEXT_HOSTS: ruxia-api
       WAVIX_AGENT_BRAIN_SECRETS: main=/run/wavix/agent-secret
+      # Call transcription: the sentences go to the API, with the same bearer,
+      # over plain http to this host name only.
+      WAVIX_AGENT_SINKS: captions=http://ruxia-api:3000/calls/transcripts
+      WAVIX_AGENT_SINK_PLAINTEXT_HOSTS: ruxia-api
+      WAVIX_AGENT_SINK_SECRETS: captions=/run/wavix/agent-secret
     extra_hosts:
       - "${WAVIX_RELAY_HOSTNAME:-relay.invalid}:host-gateway"
     networks: [voice, egress]

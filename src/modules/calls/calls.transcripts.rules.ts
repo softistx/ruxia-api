@@ -1,3 +1,4 @@
+import { transcriptSegmentProblem } from "@softistx/wavix-server";
 import { z } from "zod";
 import { languageOf } from "../social/ai-assist.rules";
 
@@ -10,14 +11,14 @@ const segmentSchema = z.object({
   session: z.string().min(1).max(200),
   room: z.string().min(1).max(100),
   speaker: z.string().min(1).max(100),
-  segment: z
-    .union([z.string().min(1).max(100), z.number().int().nonnegative()])
-    .transform(String),
+  segment: z.number().int().nonnegative().transform(String),
+  // The agent sends what the session asked for: `auto` is kept as `und`
+  // (BCP 47, undetermined).
   language: z
     .string()
     .max(12)
     .transform((value, ctx) => {
-      const tag = languageOf(value);
+      const tag = value === "auto" ? "und" : languageOf(value);
       if (tag !== null) return tag;
       ctx.addIssue({ code: "custom", message: "language" });
       return z.NEVER;
@@ -29,8 +30,10 @@ const segmentSchema = z.object({
 
 export type TranscriptSegment = z.infer<typeof segmentSchema>;
 
-// The sentence, or null when the body is not one.
+// The sentence, or null when the body is not one: the agent's wire shape
+// first, then the bounds kept here.
 export function segmentOf(body: unknown): TranscriptSegment | null {
+  if (transcriptSegmentProblem(body) !== null) return null;
   const parsed = segmentSchema.safeParse(body);
   if (!parsed.success || parsed.data.endMs < parsed.data.startMs) return null;
   return parsed.data;

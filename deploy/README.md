@@ -193,6 +193,14 @@ get `WAVIX_RELAY_URL` / `VOICE_RELAY_URL` from the same hostname. The agent
 reaches the relay at the host's gateway address (`extra_hosts`) and the API at
 `http://ruxia-api:3000/voice/brain` on `voice`.
 
+**Call transcription.** The API asks the same agent for a transcribe-only
+session (`mode: "transcribe"`), and the agent posts each sentence to its sink
+`captions`, `http://ruxia-api:3000/calls/transcripts`, with the same bearer as
+the brain (`WAVIX_AGENT_SINKS`, `WAVIX_AGENT_SINK_SECRETS`,
+`WAVIX_AGENT_SINK_PLAINTEXT_HOSTS`). It shares the speech-to-text model with the
+voice conversations and runs two transcribe sessions at once by default
+(`WAVIX_AGENT_MAX_TRANSCRIBE_SESSIONS`); a third is 503.
+
 **Healthchecks** use the images' own `health` subcommands (the relay's image has
 no shell, `wget` or `curl`), every 30 s.
 

@@ -1,14 +1,24 @@
-import { type AgentControl, WavixUnavailable } from "./voice.wavix";
+import {
+  type AgentControl,
+  type CallTranscriber,
+  WavixUnavailable,
+} from "./voice.wavix";
 
-// The agent's control API over HTTP: `POST /sessions` and `DELETE
-// /sessions/<id>`, a bearer secret, no redirect, a short deadline. What the
-// agent answers never reaches an error or a log (its body can echo a token).
-export function httpAgent(options: {
+// The sink name the agent is configured with (`WAVIX_AGENT_SINKS`): where a
+// transcribe session posts its sentences, `POST /calls/transcripts`.
+export const TRANSCRIPT_SINK = "captions";
+
+type Options = {
   baseUrl: string;
   secret: string;
   timeoutMs?: number;
   fetcher?: typeof fetch;
-}): AgentControl {
+};
+
+// The agent's control API over HTTP: `POST /sessions` and `DELETE
+// /sessions/<id>`, a bearer secret, no redirect, a short deadline. What the
+// agent answers never reaches an error or a log (its body can echo a token).
+function sessions(options: Options) {
   const { baseUrl, secret, timeoutMs = 10_000, fetcher = fetch } = options;
   const base = baseUrl.replace(/\/+$/, "");
   const call = async (path: string, init: RequestInit, signal: AbortSignal) => {
@@ -27,7 +37,7 @@ export function httpAgent(options: {
     }
   };
   return {
-    async start(request, signal) {
+    async start(request: object, signal: AbortSignal) {
       const answer = await call(
         "/sessions",
         {
@@ -48,7 +58,7 @@ export function httpAgent(options: {
       }
       return { id };
     },
-    async stop(id, signal) {
+    async stop(id: string, signal: AbortSignal) {
       const answer = await call(
         `/sessions/${encodeURIComponent(id)}`,
         { method: "DELETE" },
@@ -61,5 +71,23 @@ export function httpAgent(options: {
         );
       }
     },
+  };
+}
+
+export function httpAgent(options: Options): AgentControl {
+  return sessions(options);
+}
+
+// Transcribe-only sessions of the same agent: it listens to a room, publishes
+// nothing and posts each sentence to the `captions` sink.
+export function httpTranscriber(options: Options): CallTranscriber {
+  const agent = sessions(options);
+  return {
+    start: (request, signal) =>
+      agent.start(
+        { mode: "transcribe", ...request, sink: TRANSCRIPT_SINK },
+        signal,
+      ),
+    stop: agent.stop,
   };
 }

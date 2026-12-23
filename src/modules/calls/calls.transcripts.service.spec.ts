@@ -53,7 +53,7 @@ async function live() {
     session: "s-1",
     room: `c-${id}`,
     speaker: `u-${a}`,
-    segment,
+    segment: Number(segment),
     language: "fr",
     text: "Bonjour",
     startMs: 0,
