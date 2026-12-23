@@ -44,6 +44,9 @@ export const directMessages = defineCollection({
     threadReplies: z.number().int().min(0).default(0),
     mentions: z.array(z.string().max(40)).default([]),
     personaId: z.string().max(40).nullable().default(null),
+    // The name of the call's assistant that wrote it: it may be its inviter's
+    // own persona, which the others cannot read, and it leaves with the call.
+    personaName: z.string().nullable().default(null),
     // An ephemeral message is deleted for good at `expiresAt` (the
     // conversation's timer when it was sent, at most a week for a view-once
     // one) and is kept out of the AI helpers, the search and the memories.

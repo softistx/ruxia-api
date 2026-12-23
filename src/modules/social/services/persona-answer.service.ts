@@ -210,7 +210,9 @@ async function historyOf(
       own: message.personaId === own,
       from:
         message.personaId !== null
-          ? (personas.get(message.personaId) ?? "A character")
+          ? (personas.get(message.personaId) ??
+            message.personaName ??
+            "A character")
           : (names.get(message.senderId) ?? "Someone"),
       body: bodyOf(ports, message),
     })),

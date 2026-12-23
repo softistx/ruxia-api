@@ -84,8 +84,10 @@ type DirectMessage {
   threadReplies: Int!
   "In a group: the ids of the members and personas the text names with @handle."
   mentions: [ID!]!
-  "In a group: the invited persona that wrote it (the message is marked AI); null for a member's message."
+  "The persona that wrote it: one invited into a group, or the call's assistant (in a group or a 1:1); the message is marked AI. Null for a member's message."
   personaId: ID
+  "The name of the call's assistant that wrote it; null for any other message."
+  personaName: String
   "When the message disappears (its conversation's timer, or a view-once message's longest life); null when it stays."
   expiresAt: DateTime
   "Whether it is a view-once message: shown once to each recipient, then gone for them."

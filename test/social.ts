@@ -6,6 +6,7 @@ import {
 import type { DirectPorts } from "../src/modules/social/direct.integrity";
 import { MessageIndex } from "../src/modules/social/search.index";
 import {
+  type AfterDirectSend,
   type AfterGroupSend,
   BlocksService,
   CerclesService,
@@ -68,6 +69,7 @@ export async function personOf(
     { now: ports.now, events },
     viewer,
   );
+  const afterDirect: { run: AfterDirectSend } = { run: () => undefined };
   const direct = new DirectService(
     appMongo,
     graph,
@@ -90,6 +92,7 @@ export async function personOf(
       notices: ports.notices,
       now: ports.now,
     },
+    afterDirect,
     viewer,
   );
   const groupPorts = {
@@ -186,6 +189,7 @@ export async function personOf(
     groupPorts,
     afterGroup,
     direct,
+    afterDirect,
     presence,
     events,
     graph,

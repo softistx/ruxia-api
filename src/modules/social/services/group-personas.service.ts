@@ -204,8 +204,13 @@ export class GroupPersonasService {
   }
 
   // After a member's message: the personas that answer it write in the
-  // background, one at a time per persona and group.
-  react(group: GroupDocument, message: DirectMessageDocument) {
+  // background, one at a time per persona and group. `skip` already answers it
+  // as the call's assistant.
+  react(
+    group: GroupDocument,
+    message: DirectMessageDocument,
+    skip: string | null = null,
+  ) {
     // A view-once message never reaches a persona.
     if (
       group.personas.length === 0 ||
@@ -222,7 +227,7 @@ export class GroupPersonasService {
         humans,
         fromPersona: message.personaId !== null,
       });
-      if (!answers) continue;
+      if (!answers || entry.personaId === skip) continue;
       const key = `${group._id}:${entry.personaId}`;
       if (running.has(key)) continue;
       running.add(key);

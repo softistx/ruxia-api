@@ -1259,9 +1259,13 @@ type DirectMessage {
   """Whether the viewer wrote it."""
   mine: Boolean!
   """
-  In a group: the invited persona that wrote it (the message is marked AI); null for a member's message.
+  The persona that wrote it: one invited into a group, or the call's assistant (in a group or a 1:1); the message is marked AI. Null for a member's message.
   """
   personaId: ID
+  """
+  The name of the call's assistant that wrote it; null for any other message.
+  """
+  personaName: String
   """Whether it is pinned in the conversation."""
   pinned: Boolean!
   """The poll of a `POLL` message; null for any other."""

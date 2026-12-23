@@ -332,6 +332,7 @@ export class GroupMessagesService {
           | "threadRootId"
           | "mentions"
           | "personaId"
+          | "personaName"
           | "viewOnce"
         >
       > & { indexed?: string },

@@ -68,6 +68,10 @@ The **call assistant** (`calls.assistant.*`, same module) invites one assistant 
 call or room. Its fields live on the call and the room, and every write that ends one clears
 them with `assistantUnset`; a new end path must too. The voice agent is the `AssistantAgent`
 port (`noAssistantAgent` until the voice agent can listen to everyone).
+Its written answers (`CallAssistantChatService`) go through `personaAnswer`, shared with the
+group personas, from the message's after-send hook in the background; the turn is taken by one
+conditional write, and the answer is stored under the inviter with `personaId`, so any reader of
+`directMessages` tells a persona's words from a member's by `personaId`, never by `senderId`.
 The cap of 8 and one open room per conversation are held by the database (one conditional
 write, a unique partial index), never by a read before a write. Membership is the social
 module's (`GroupsService.require`); a room id of another conversation is `calls.errors.not-found`.

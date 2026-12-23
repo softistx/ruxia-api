@@ -49,6 +49,12 @@ import type { PresenceService } from "./presence.service";
 const objectId = (id: string) =>
   ObjectId.isValid(id) && id.length === 24 ? new ObjectId(id) : null;
 
+// Told of each message a member wrote in a 1:1.
+export type AfterDirectSend = (
+  conversation: DirectConversationDocument,
+  message: DirectMessageDocument,
+) => void;
+
 // The viewer's one-to-one conversations with their friends, for one request:
 // the resolver ran the member guard first. A conversation belongs to its two
 // members; anyone else, and a pair where one blocked the other, gets
@@ -60,6 +66,7 @@ export class DirectService {
     private readonly graph: SocialGraph,
     private readonly presence: PresenceService,
     private readonly ports: DirectPorts,
+    private readonly after: { run: AfterDirectSend },
     private readonly viewer: Viewer | null,
   ) {}
 
@@ -182,7 +189,10 @@ export class DirectService {
       convs.map((c) =>
         this.mongo.db.directMessages.count({
           conversationId: c._id,
-          senderId: { $ne: me },
+          // A persona's answer is unread for its inviter too.
+          $and: [
+            { $or: [{ senderId: { $ne: me } }, { personaId: { $ne: null } }] },
+          ],
           deletedAt: null,
           ...liveFilter(now),
           ...(c.reads[me] ? { createdAt: { $gt: c.reads[me] } } : {}),
@@ -267,6 +277,7 @@ export class DirectService {
       reveal,
       readByOther:
         message.senderId === me &&
+        message.personaId === null &&
         allowed &&
         otherRead !== undefined &&
         otherRead.getTime() >= message.createdAt.getTime(),
@@ -443,6 +454,27 @@ export class DirectService {
     }
   }
 
+  // The call assistant's answer, stored under the member who invited it (and
+  // pays for it). It raises no notice: the two are in the call.
+  async answer(
+    conversationId: string,
+    values: {
+      _id: ObjectId;
+      body: string;
+      personaId: string;
+      personaName: string;
+    },
+    invitedBy: string,
+  ) {
+    const { conv, other } = await this.requireSendable(conversationId);
+    return this.store(
+      conv,
+      other,
+      { ...values, kind: "TEXT", replyToId: null },
+      invitedBy,
+    );
+  }
+
   private async store(
     conv: DirectConversationDocument,
     other: string,
@@ -450,39 +482,48 @@ export class DirectService {
       Partial<
         Pick<
           DirectMessageDocument,
-          "voiceKey" | "voiceSeconds" | "transcript" | "viewOnce"
+          | "voiceKey"
+          | "voiceSeconds"
+          | "transcript"
+          | "viewOnce"
+          | "personaId"
+          | "personaName"
         >
       > & { indexed?: string },
+    senderId: string = this.actor,
   ) {
-    const me = this.actor;
     const now = this.ports.now();
     const { indexed, ...values } = input;
-    const message = await this.mongo.as(me).db.directMessages.create({
+    const message = await this.mongo.as(senderId).db.directMessages.create({
       conversationId: conv._id,
-      senderId: me,
+      senderId,
       expiresAt: expiryOf(conv.ephemeral, values.viewOnce === true, now),
       ...values,
     });
     if (indexed) await this.ports.search.index(message, indexed);
     const updated = await this.mongo
-      .as(me)
+      .as(senderId)
       .db.directConversations.update(conv._id, {
         lastMessageAt: now,
         lastMessageId: String(message._id),
       });
-    await this.ports.notices.publish({
-      type: "direct-message",
-      to: other,
-      from: me,
-      conversationId: conv._id,
-    });
     await this.emit(conv.memberIds, {
       type: "message",
       conversationId: conv._id,
       messageId: String(message._id),
       change: "new",
-      memberId: me,
+      // The persona that wrote it, else the member.
+      memberId: message.personaId ?? senderId,
     });
+    if (message.personaId === null) {
+      await this.ports.notices.publish({
+        type: "direct-message",
+        to: other,
+        from: senderId,
+        conversationId: conv._id,
+      });
+      this.after.run(updated, message);
+    }
     return this.messageView(message, updated, other);
   }
 
@@ -515,6 +556,7 @@ export class DirectService {
     const { message, conv, other } = await this.requireMessage(id);
     if (
       message.senderId !== this.actor ||
+      message.personaId !== null ||
       message.deletedAt !== null ||
       message.kind !== "TEXT"
     ) {

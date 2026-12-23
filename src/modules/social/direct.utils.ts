@@ -46,6 +46,8 @@ export type DirectMessageView = {
   mentions: string[];
   // The invited persona that wrote it (the message is marked AI), else null.
   personaId: string | null;
+  // The name of a call assistant that wrote it, else null.
+  personaName: string | null;
   // When it disappears (null: it stays), whether it is view-once, and whether
   // the viewer already opened it (a view-once message the viewer did not write
   // shows no content in a list: only `openViewOnce` returns it, once).
@@ -148,6 +150,7 @@ export function messageViewOf(
     threadReplies: message.threadReplies,
     mentions: live ? message.mentions : [],
     personaId: message.personaId,
+    personaName: message.personaName,
     expiresAt: message.expiresAt,
     viewOnce: message.viewOnce,
     viewOnceOpened: hasOpened(message, parts.viewerId),
