@@ -139,7 +139,7 @@ export class AiAssistService {
       return [
         promptLine({
           id: String(row._id),
-          name: names.get(row.senderId) ?? "?",
+          name: row.personaName ?? names.get(row.senderId) ?? "?",
           text,
           mentionsReader: row.mentions.includes(me),
         }),
@@ -303,7 +303,8 @@ export class AiAssistService {
         const text = textOf(row, this.ports.unseal);
         if (text === "") return [];
         const name =
-          row.senderId === me ? "Me" : (names.get(row.senderId) ?? "?");
+          row.personaName ??
+          (row.senderId === me ? "Me" : (names.get(row.senderId) ?? "?"));
         return [`${name}: ${clip(text.replace(/\s+/g, " "), 400)}`];
       });
     if (lines.length === 0) return [];

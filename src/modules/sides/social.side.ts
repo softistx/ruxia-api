@@ -2,6 +2,7 @@ import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
 import type { BudgetsService } from "../budgets";
+import { CallAssistantChatService } from "../calls/calls.assistant.chat.service";
 import { dismissRoomAssistant } from "../calls/calls.rooms.utils";
 import { SpendRecorder } from "../conversations";
 import type { MembersService } from "../members";
@@ -10,6 +11,7 @@ import type { NoticePort } from "../notifications";
 import { isEphemeral } from "../social/ephemeral.rules";
 import { MessageIndex } from "../social/search.index";
 import {
+  type AfterDirectSend,
   type AfterGroupSend,
   AiAssistService,
   AiRunner,
@@ -90,11 +92,15 @@ export function socialSide(
     notices: shared.notices,
     now: deps.now,
   };
+  // The call assistant is made after the services it answers through, and
+  // fills this hook and the groups' one.
+  const afterDirect: { run: AfterDirectSend } = { run: () => undefined };
   const direct = new DirectService(
     appMongo,
     graph,
     presence,
     directPorts,
+    afterDirect,
     deps.viewer,
   );
   const groupPorts = {
@@ -141,21 +147,25 @@ export function socialSide(
     after,
     deps.viewer,
   );
+  const answering = {
+    models: {
+      requireAvailable: (id: string) =>
+        shared.modelCatalogue.requireAvailable(id),
+      firstFiltered: () => shared.modelCatalogue.firstFiltered(),
+    },
+    adapters: deps.adapters,
+    spend: recorder.record.bind(recorder),
+    withinBudget: (memberId: string, provider: string) =>
+      shared.budgets.withinBudget(memberId, provider),
+    warn,
+  };
   const groupPersonas = new GroupPersonasService(
     appMongo,
     groups,
     groupMessages,
     groupPorts,
     {
-      models: {
-        requireAvailable: (id) => shared.modelCatalogue.requireAvailable(id),
-        firstFiltered: () => shared.modelCatalogue.firstFiltered(),
-      },
-      adapters: deps.adapters,
-      spend: (ownerId, model, usage) => recorder.record(ownerId, model, usage),
-      withinBudget: (memberId, provider) =>
-        shared.budgets.withinBudget(memberId, provider),
-      warn,
+      ...answering,
       dismissCallAssistant: (groupId, personaId) =>
         dismissRoomAssistant(
           { mongo: appMongo, events: deps.directEvents, now: deps.now },
@@ -165,8 +175,29 @@ export function socialSide(
     },
     deps.viewer,
   );
-  after.run = (group, message) => groupPersonas.react(group, message);
   const aiSettings = new AiSettingsService(appMongo, deps.viewer);
+  const assistantChat = new CallAssistantChatService({
+    mongo: appMongo,
+    answering: { ...groupPorts, ...answering },
+    seal: directSealer.seal,
+    background: deps.auth.background,
+    optedOut: (ids) => aiSettings.optedOut(ids),
+    groups,
+    groupMessages,
+    direct,
+  });
+  // A persona the message called as the call's assistant answers once.
+  after.run = (group, message) =>
+    deps.auth.background.run("group reactions", async () => {
+      const called = await assistantChat
+        .inGroup(group, message)
+        .catch(() => null);
+      groupPersonas.react(group, message, called);
+    });
+  afterDirect.run = (conversation, message) =>
+    deps.auth.background.run("direct reactions", () =>
+      assistantChat.inDirect(conversation, message),
+    );
   const aiRunner = new AiRunner({
     models: {
       candidates: () => shared.modelCatalogue.assistCandidates(),

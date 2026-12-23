@@ -1,4 +1,6 @@
 export * from "./calls.assistant.agent";
+export * from "./calls.assistant.chat.service";
+export * from "./calls.assistant.chat.utils";
 export * from "./calls.assistant.rules";
 export * from "./calls.assistant.service";
 export * from "./calls.assistant.utils";
