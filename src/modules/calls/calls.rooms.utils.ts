@@ -194,6 +194,34 @@ export async function takeOut(
   return true;
 }
 
+// Takes somebody who left, or was taken out of, a group or a Cercle out of its
+// open calls: their relay sessions are closed, the others hear `left` (they do
+// too), the call ends with its last participant and their ring is taken back.
+export async function leaveRoomsOf(
+  ports: RoomPorts,
+  scope: { conversationId: string } | { cercleId: string },
+  memberId: string,
+): Promise<void> {
+  const rooms = await ports.mongo.db.callRooms.findMany({
+    filter: { ...scope, state: "OPEN" },
+  });
+  for (const room of rooms) {
+    await ports.notices.withdraw({
+      type: "group-call",
+      to: memberId,
+      conversationId: room.conversationId,
+      cercleId: room.cercleId,
+    });
+    if (!(await takeOut(ports, room, memberId))) continue;
+    await closeSession(ports, String(room._id), memberId);
+    const { members } = await audienceOf(ports.mongo, room.conversationId);
+    await publishRoom(ports, room, "left", memberId, [
+      ...new Set([...members, memberId]),
+    ]);
+    await endRoom(ports, room, "EMPTY", null);
+  }
+}
+
 // Ends the assistant of a conversation's open room when its persona is taken out
 // of the conversation.
 export async function dismissRoomAssistant(

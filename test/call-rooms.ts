@@ -199,6 +199,7 @@ export function roomsKit(t0 = new Date()) {
 
   return {
     events,
+    ports,
     summarised,
     as,
     at,

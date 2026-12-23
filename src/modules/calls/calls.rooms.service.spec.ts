@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { codeOf, roomsKit } from "~/call-rooms";
 import { appMongo } from "../../config/db";
 
@@ -286,5 +286,32 @@ describe("CallRoomsService", () => {
       conversationId: g,
       cercleId: null,
     });
+  });
+});
+
+describe("CallRoomsService.shownIn", () => {
+  test("reads the open rooms of many conversations at once", async () => {
+    at(0);
+    const [a] = people(1) as [string];
+    const [open, quiet, over] = [
+      await group([a]),
+      await group([a]),
+      await group([a]),
+    ];
+    const id = String((await as(a).start(open, "AUDIO")).room._id);
+    await as(a).leave(String((await as(a).start(over, "AUDIO")).room._id));
+    const service = as(a);
+    const reads = spyOn(appMongo.db.callRooms, "findMany");
+    const shown = await Promise.all(
+      [open, quiet, over, open].map((g) => service.shownIn(g)),
+    );
+    expect(reads).toHaveBeenCalledTimes(1);
+    reads.mockRestore();
+    expect(shown.map((room) => room && String(room._id))).toEqual([
+      id,
+      null,
+      null,
+      id,
+    ]);
   });
 });

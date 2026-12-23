@@ -17,7 +17,8 @@ const deps = (chosen: string | null, known: Record<string, ModelDocument>) => ({
     },
     firstUnfiltered: async () =>
       Object.values(known).find((m) => m.unfiltered === true) ?? null,
-    firstAvailable: async () => null,
+    firstAvailable: async () =>
+      Object.values(known).find((m) => m.unfiltered !== true) ?? null,
   },
   settings: { personaGeneratorModelId: async () => chosen },
 });
@@ -30,11 +31,21 @@ describe("generatorFor", () => {
     expect((await generatorFor(deps("a", known), false, warn))._id).toBe("a");
   });
 
-  test("falls back to the first unfiltered local model", async () => {
-    const known = { b: model("b", true) };
+  test("a text that is not mature falls back to a filtered model only", async () => {
+    const known = { b: model("b", true), c: model("c", false) };
     expect((await generatorFor(deps("gone", known), false, warn))._id).toBe(
-      "b",
+      "c",
     );
+    await expect(
+      generatorFor(deps("gone", { b: model("b", true) }), false, warn),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
+  });
+
+  test("a mature text falls back to the first unfiltered local model", async () => {
+    const known = { c: model("c", false), b: model("b", true) };
+    expect((await generatorFor(deps("gone", known), true, warn))._id).toBe("b");
   });
 
   test("a mature text moves off a filtered model", async () => {
@@ -98,6 +109,27 @@ describe("generatorFor with no unfiltered model", () => {
     expect((await generatorFor(deps, false, warn))._id).toBe("local");
     const played = await generatorFor(deps, false, warn, null, true);
     expect(played._id).toBe("local");
+  });
+
+  test("never gives an unfiltered model for a text that is not mature", async () => {
+    const unfiltered = { ...catalogued("ollama", "raw"), unfiltered: true };
+    const up = ollamaUp(["raw"]);
+    await expect(
+      generatorFor(catalogue([unfiltered], up), false, warn),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
+    const mature = await generatorFor(catalogue([unfiltered], up), true, warn);
+    expect(mature._id).toBe("raw");
+  });
+
+  test("skips an offline unfiltered model for a mature text", async () => {
+    const unfiltered = { ...catalogued("ollama", "raw"), unfiltered: true };
+    await expect(
+      generatorFor(catalogue([unfiltered], ollamaDown), true, warn),
+    ).rejects.toMatchObject({
+      extensions: { code: "personas.errors.draft-unavailable" },
+    });
   });
 
   test("is unavailable with nothing enabled, and for a mature text", async () => {

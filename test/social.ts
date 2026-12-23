@@ -95,7 +95,11 @@ export async function personOf(
     afterDirect,
     viewer,
   );
+  const leftCalls: { scope: object; memberId: string }[] = [];
   const groupPorts = {
+    leaveCalls: async (scope: object, memberId: string) => {
+      leftCalls.push({ scope, memberId });
+    },
     search: new MessageIndex(appMongo),
     seal: (id: string, text: string) => `sealed:${id}:${text}`,
     unseal: (id: string, sealed: string) =>
@@ -187,6 +191,7 @@ export async function personOf(
     reports,
     groupMessages,
     groupPorts,
+    leftCalls,
     afterGroup,
     direct,
     afterDirect,

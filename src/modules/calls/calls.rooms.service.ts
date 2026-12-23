@@ -4,6 +4,7 @@ import {
   isObjectIdString,
 } from "@softistx/mongo";
 import { mintRoomTokens } from "@softistx/wavix-server";
+import DataLoader from "dataloader";
 import { GraphQLError } from "graphql";
 import type { Viewer } from "../../auth/viewer";
 import type { CallStartLimit } from "../../limits/ports";
@@ -73,6 +74,20 @@ export type CallRoomsPorts = RoomPorts & {
 // Cercle's owner and moderators) mute, remove and end for all. A conversation
 // the viewer is not in, or a closed Cercle, is 404.
 export class CallRoomsService {
+  private readonly openRooms = new DataLoader(
+    async (conversationIds: readonly string[]) => {
+      const found = await this.rooms.findMany({
+        filter: {
+          conversationId: { $in: [...conversationIds] },
+          state: "OPEN",
+        },
+        limit: conversationIds.length,
+      });
+      const byConversation = new Map(found.map((r) => [r.conversationId, r]));
+      return conversationIds.map((id) => byConversation.get(id) ?? null);
+    },
+  );
+
   constructor(
     private readonly ports: CallRoomsPorts,
     private readonly viewer: Viewer | null,
@@ -251,6 +266,11 @@ export class CallRoomsService {
       state: "OPEN",
     });
     return found ?? null;
+  }
+
+  // `openOf` for `Group.callRoom`: one read for the groups of one request.
+  shownIn(conversationId: string): Promise<CallRoomDocument | null> {
+    return this.openRooms.load(conversationId);
   }
 
   // The conversation's calls, newest first.

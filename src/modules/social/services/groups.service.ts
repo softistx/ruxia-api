@@ -378,6 +378,7 @@ export class GroupsService {
       throw notFound();
     }
     await this.drop(group, memberId);
+    await this.ports.leaveCalls({ conversationId: id }, memberId);
     await this.emit(group, "members");
     return this.view(id);
   }
@@ -418,6 +419,7 @@ export class GroupsService {
     const me = this.actor;
     if (!mayLeave(group.members, me)) throw lastAdmin();
     if (group.members.length === 1) {
+      await this.ports.leaveCalls({ conversationId: id }, me);
       await Promise.all([
         this.mongo.db.directMessages.raw.deleteMany({ conversationId: id }),
         this.mongo.db.groupMemories.raw.deleteMany({ groupId: id }),
@@ -427,6 +429,7 @@ export class GroupsService {
       return true;
     }
     await this.drop(group, me);
+    await this.ports.leaveCalls({ conversationId: id }, me);
     await this.emit(group, "members");
     await this.ports.events.publish(me, {
       type: "group",

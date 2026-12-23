@@ -116,12 +116,16 @@ describe("CerclesService", () => {
       refused("social.errors.not-moderator"),
     );
     await bob.cercles.kick(c.id, cy.id);
+    expect(bob.leftCalls).toEqual([
+      { scope: { cercleId: c.id }, memberId: cy.id },
+    ]);
     expect(
       (await ada.cercles.members(c.id)).map((m) => m.member.memberId),
     ).not.toContain(cy.id);
     // A kicked member may come back; a suspended one may not.
     await cy.cercles.join(c.id);
     await bob.cercles.suspend(c.id, cy.id);
+    expect(bob.leftCalls).toHaveLength(2);
     await expect(cy.cercles.join(c.id)).rejects.toMatchObject(
       refused("social.errors.suspended"),
     );
@@ -135,6 +139,9 @@ describe("CerclesService", () => {
     await expect(ada.cercles.leave(c.id)).rejects.toBeDefined();
     await bob.cercles.leave(c.id);
     await ada.cercles.leave(c.id);
+    const scope = { cercleId: c.id };
+    expect(bob.leftCalls).toEqual([{ scope, memberId: bob.id }]);
+    expect(ada.leftCalls).toEqual([{ scope, memberId: ada.id }]);
     expect(await ada.cercles.list()).toEqual([]);
   });
 

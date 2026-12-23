@@ -36,6 +36,11 @@ const filtered = {
   provider: "anthropic",
   unfiltered: false,
 } as unknown as ModelDocument;
+const plain = {
+  ...local,
+  _id: "plain",
+  unfiltered: false,
+} as unknown as ModelDocument;
 const viewer = { id: "u1", locale: "en", superAdmin: true } as Viewer;
 
 function setup(
@@ -43,6 +48,7 @@ function setup(
   options: {
     chosen?: ModelDocument | null;
     first?: ModelDocument | null;
+    available?: ModelDocument | null;
     limit?: () => Promise<void>;
     openable?: () => Promise<void>;
     persona?: Partial<PersonaDocument>;
@@ -55,6 +61,7 @@ function setup(
   const stopped: string[] = [];
   const warnings: string[] = [];
   const first = "first" in options ? options.first : local;
+  const available = "available" in options ? options.available : plain;
   const service = new DraftsService(
     {
       requireAvailable: async () => {
@@ -62,7 +69,7 @@ function setup(
         return options.chosen;
       },
       firstUnfiltered: async () => first ?? null,
-      firstAvailable: async () => null,
+      firstAvailable: async () => available ?? null,
     },
     { personaGeneratorModelId: async () => (options.chosen ? "chosen" : null) },
     { requireWithin: async (provider) => void stopped.push(provider) },
@@ -107,6 +114,7 @@ describe("DraftsService in Mode Play", () => {
       play: true,
       chosen: null,
       first: local,
+      available: null,
     });
     await expect(run.service.generate(asked)).rejects.toMatchObject({
       extensions: { code: "personas.errors.draft-unavailable" },
@@ -131,6 +139,7 @@ describe("DraftsService in Mode Play", () => {
     const run = setup([{ text: draftJson, usage }], {
       play: true,
       chosen: local,
+      available: null,
     });
     await expect(run.service.generate(asked)).rejects.toMatchObject({
       extensions: { code: "personas.errors.draft-unavailable" },
@@ -221,7 +230,7 @@ describe("DraftsService", () => {
     const withChoice = setup([{ text: draftJson, usage }], { chosen });
     await withChoice.service.generate(asked);
     expect(withChoice.stopped).toEqual(["anthropic"]);
-    const none = setup([{ text: draftJson, usage }], { first: null });
+    const none = setup([{ text: draftJson, usage }], { available: null });
     await expect(none.service.generate(asked)).rejects.toMatchObject({
       extensions: { code: "personas.errors.draft-unavailable" },
     });

@@ -63,6 +63,25 @@ describe("ModelsService: usage", () => {
   });
 });
 
+describe("ModelsService: firstUnfiltered", () => {
+  const raw = { ...ollama("raw", true), unfiltered: true };
+  const found = { db: { models: { findMany: async () => [raw] } } } as never;
+  const firstWith = (status: OllamaStatus) =>
+    new ModelsService(
+      found,
+      memoryStatuses(status),
+      () => {},
+    ).firstUnfiltered();
+
+  test("skips a model the local server cannot answer with", async () => {
+    expect(await firstWith(ollamaUp(["spec-raw:1"]))).toMatchObject({
+      _id: "spec-svc:raw",
+    });
+    expect(await firstWith(ollamaUp([]))).toBeNull();
+    expect(await firstWith(ollamaDown)).toBeNull();
+  });
+});
+
 describe("ModelsService: unfiltered", () => {
   test("is false until an administrator marks it, and marks it once", async () => {
     const service = serviceOf();
