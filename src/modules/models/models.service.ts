@@ -194,13 +194,18 @@ export class ModelsService {
   }
 
   // The first enabled, unfiltered model that runs on the team's own server
-  // (Ollama), in catalogue order: the generator of persona drafts when no
-  // administrator chose one. Null when there is none.
+  // (Ollama) and can answer now, in catalogue order: the generator of a mature
+  // persona draft when no administrator chose one. Null when there is none.
   async firstUnfiltered(): Promise<ModelDocument | null> {
-    const found = await this.mongo.db.models.findMany({
-      filter: { enabled: true, unfiltered: true, provider: "ollama" },
-    });
-    return found.sort(inCatalogueOrder)[0] ?? null;
+    const [found, status] = await Promise.all([
+      this.mongo.db.models.findMany({
+        filter: { enabled: true, unfiltered: true, provider: "ollama" },
+      }),
+      this.status(),
+    ]);
+    return (
+      found.sort(inCatalogueOrder).find((m) => isAvailable(m, status)) ?? null
+    );
   }
 
   // The enabled models that are not unfiltered: local ones first, then the
@@ -225,8 +230,8 @@ export class ModelsService {
   }
 
   // The first of them that can answer now (an Ollama model the server does not
-  // have is skipped): the last resort of the drafts' generator, for a text
-  // that is not mature. Never an unfiltered model. Null when there is none.
+  // have is skipped): the generator of a draft that is not mature when no
+  // administrator chose one. Never an unfiltered model. Null when there is none.
   async firstAvailable(): Promise<ModelDocument | null> {
     const [found, status] = await Promise.all([this.filtered(), this.status()]);
     return found.find((model) => isAvailable(model, status)) ?? null;

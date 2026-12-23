@@ -454,6 +454,7 @@ export class CerclesService {
         $unset: { [`reads.${memberId}`]: "" },
       } as never,
     );
+    await this.ports.leaveCalls({ cercleId: cercle._id }, memberId);
   }
 
   // Removes a member (a moderator, within `mayRemove`).
@@ -517,6 +518,7 @@ export class CerclesService {
     const cercle = await this.require(id);
     const me = this.actor;
     if (cercle.members.length === 1) {
+      await this.ports.leaveCalls({ cercleId: cercle._id }, me);
       await this.erase(cercle._id);
       return true;
     }

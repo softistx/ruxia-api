@@ -72,7 +72,7 @@ export interface PersonaMcpServers {
 export interface DraftModels {
   // The model, refused (not found, disabled, offline) when it cannot answer.
   requireAvailable(id: string): Promise<ModelDocument>;
-  // The first enabled, unfiltered local model, or null.
+  // The first enabled, unfiltered local model that is available, or null.
   firstUnfiltered(): Promise<ModelDocument | null>;
   // The first enabled model that is available and not unfiltered, local ones
   // first, or null.

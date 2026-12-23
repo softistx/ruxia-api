@@ -19,6 +19,12 @@ export interface GroupPorts
   adults: (ids: readonly string[]) => Promise<Set<string>>;
   // Work a request starts and does not wait for (notices, a persona's answer).
   background: Pick<Background, "run">;
+  // Takes a member who is no longer in a group, or a Cercle, out of its open
+  // calls.
+  leaveCalls: (
+    scope: { conversationId: string } | { cercleId: string },
+    memberId: string,
+  ) => Promise<void>;
 }
 
 // What a persona's answer in a group takes of the models and the budgets.

@@ -87,8 +87,20 @@ describe("GroupsService", () => {
     await expect(bob.groups.get(group.id)).rejects.toMatchObject(
       refused("social.errors.not-found"),
     );
+    const scope = { conversationId: group.id };
+    expect(bob.leftCalls).toEqual([{ scope, memberId: bob.id }]);
     await ada.groups.leave(group.id);
+    expect(ada.leftCalls).toEqual([{ scope, memberId: ada.id }]);
     expect(await appMongo.db.groups.findById(group.id)).toBeUndefined();
+  });
+
+  test("removing a member takes them out of the group's call", async () => {
+    const [ada, bob] = await circle(2);
+    const group = await ada.groups.create({ name: "G", memberIds: [bob.id] });
+    await ada.groups.removeMember(group.id, bob.id);
+    expect(ada.leftCalls).toEqual([
+      { scope: { conversationId: group.id }, memberId: bob.id },
+    ]);
   });
 
   test("an invitation link joins, once expired or revoked it does not", async () => {

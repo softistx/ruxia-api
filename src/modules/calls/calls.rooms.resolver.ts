@@ -89,7 +89,7 @@ export const callRooms: Resolvers = {
   },
   // Groups are only answered to their members.
   Group: {
-    callRoom: (group, _, ctx) => ctx.services.callRooms.openOf(group.id),
+    callRoom: (group, _, ctx) => ctx.services.callRooms.shownIn(group.id),
   },
   CallRoomJoin: {
     agentUser: () => AGENT_USER,

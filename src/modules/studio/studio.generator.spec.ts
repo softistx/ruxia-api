@@ -26,9 +26,9 @@ function setup(
   const generator = new StudioGenerator(
     {
       requireAvailable: async () => model,
-      firstUnfiltered: async () =>
+      firstUnfiltered: async () => null,
+      firstAvailable: async () =>
         options.model === undefined ? model : options.model,
-      firstAvailable: async () => null,
     },
     { personaGeneratorModelId: async () => null },
     { requireWithin: async () => {} },
