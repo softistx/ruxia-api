@@ -203,21 +203,33 @@ export class ModelsService {
     return found.sort(inCatalogueOrder)[0] ?? null;
   }
 
-  // The first enabled model that is not unfiltered, local ones first, in
-  // catalogue order: what a group's persona falls back to outside an 18+ group.
-  // Null when there is none.
-  async firstFiltered(): Promise<ModelDocument | null> {
+  // The enabled models that are not unfiltered: local ones first, then the
+  // others, each in catalogue order.
+  private async filtered(): Promise<ModelDocument[]> {
     const found = await this.mongo.db.models.findMany({
       filter: { enabled: true },
     });
-    const filtered = found.filter((model) => !isUnfiltered(model));
-    return (
-      filtered
-        .filter((model) => model.provider === "ollama")
-        .sort(inCatalogueOrder)[0] ??
-      filtered.sort(inCatalogueOrder)[0] ??
-      null
-    );
+    const kept = found
+      .filter((model) => !isUnfiltered(model))
+      .sort(inCatalogueOrder);
+    return [
+      ...kept.filter((model) => model.provider === "ollama"),
+      ...kept.filter((model) => model.provider !== "ollama"),
+    ];
+  }
+
+  // The first of them: what a group's persona falls back to outside an 18+
+  // group. Availability is not asked. Null when there is none.
+  async firstFiltered(): Promise<ModelDocument | null> {
+    return (await this.filtered())[0] ?? null;
+  }
+
+  // The first of them that can answer now (an Ollama model the server does not
+  // have is skipped): the last resort of the drafts' generator, for a text
+  // that is not mature. Never an unfiltered model. Null when there is none.
+  async firstAvailable(): Promise<ModelDocument | null> {
+    const [found, status] = await Promise.all([this.filtered(), this.status()]);
+    return found.find((model) => isAvailable(model, status)) ?? null;
   }
 
   // The enabled models the AI helpers of the messaging may use: the ones on

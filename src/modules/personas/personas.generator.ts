@@ -9,7 +9,8 @@ import type { DraftModels, DraftSettings } from "./personas.integrity";
 
 // Which model writes for the member: what the persona drafts and the
 // generation studio share. The administrators' generator, else the first
-// unfiltered local model; a mature text needs an unfiltered one.
+// unfiltered local model, else, for a text that is not mature, the first
+// available filtered model; a mature text needs an unfiltered one.
 export async function generatorFor(
   deps: { models: DraftModels; settings: DraftSettings },
   mature: boolean,
@@ -38,6 +39,7 @@ export async function generatorFor(
     }
   }
   if (!play) model ??= await deps.models.firstUnfiltered();
+  if (!mature) model ??= await deps.models.firstAvailable();
   if (model === null) throw draftUnavailable();
   if (mature && !isUnfiltered(model)) {
     const unfiltered = await deps.models.firstUnfiltered();
