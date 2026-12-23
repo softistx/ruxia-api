@@ -1,5 +1,6 @@
 import type { AppMongo } from "../../config/db";
 import type { CallSummaryPosts } from "../social/services/call-summary-posts.service";
+import { assistantUnset } from "./calls.assistant.utils";
 
 // The system's removal of a member's calls, for the account deletion (no
 // viewer, raw by member id, no content read: a call holds ids, a kind and
@@ -31,6 +32,17 @@ export class CallsPurge {
     await this.mongo.db.callTranscripts.raw.deleteMany({
       $or: [{ callId: { $in: callIds } }, { speakerId: memberId }],
     });
+    await this.mongo.db.callAssistantTurns.raw.deleteMany({
+      $or: [
+        { callId: { $in: callIds } },
+        { speakerId: memberId },
+        { inviterId: memberId },
+      ],
+    });
+    await this.mongo.db.callRooms.raw.updateMany(
+      { assistantBy: memberId },
+      { $unset: assistantUnset },
+    );
     await this.mongo.db.callRooms.raw.updateMany(
       { [`captions.${memberId}`]: { $exists: true } },
       { $unset: { [`captions.${memberId}`]: "" } },

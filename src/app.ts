@@ -71,7 +71,7 @@ import {
 } from "./modules/calls";
 import {
   type AssistantAgent,
-  noAssistantAgent,
+  wavixAssistant,
 } from "./modules/calls/calls.assistant.agent";
 import {
   conversationOwnerOf,
@@ -114,6 +114,7 @@ import {
   type VectorIndex,
 } from "./modules/projects";
 import { avatarMaturity, type Services, services } from "./modules/services";
+import { roomBrain } from "./modules/sides/assistant-brain.side";
 import {
   accountPictureRoute,
   type DirectEvents,
@@ -287,7 +288,7 @@ export function createApp(options: AppOptions = {}) {
   const callLiveEvents = options.callLiveEvents ?? serverCallLiveEvents;
   const liveAccess = options.liveAccess ?? serverLiveAccess;
   const relayAdmin = options.relayAdmin ?? serverRelayAdmin;
-  const assistantAgent = options.assistantAgent ?? noAssistantAgent;
+  const assistantAgent = options.assistantAgent ?? wavixAssistant(wavix);
   const relayEventKeys = options.relayEventKeys ?? serverRelayEventKeys;
   const classMaxParticipants =
     options.classMaxParticipants ?? env.INTEGRATION_CLASS_MAX_PARTICIPANTS;
@@ -332,6 +333,13 @@ export function createApp(options: AppOptions = {}) {
     superAdmins,
     now,
   });
+  // The services of a member the voice brain acts for.
+  const brainServices = (memberId: string) =>
+    servicesOf(
+      brainViewer(memberId, superAdmins(memberId)),
+      new Request("https://brain.invalid"),
+      undefined,
+    );
   const webhooks =
     options.clavixWebhooks ??
     serverClavixWebhooks({
@@ -434,19 +442,22 @@ export function createApp(options: AppOptions = {}) {
     .plugin(
       brainRoute(
         options.brainCredential ?? serverBrainCredential,
-        new BrainService({
-          owners: conversationOwnerOf(appMongo),
-          sessions: brainSessionsOf(appMongo, now),
-          runsOf: (ownerId) =>
-            servicesOf(
-              brainViewer(ownerId, superAdmins(ownerId)),
-              new Request("https://brain.invalid"),
-              undefined,
-            ).runs,
-          runtime,
-          heartbeatMs,
-          warn: (message) => console.warn(message),
-        }),
+        roomBrain(
+          new BrainService({
+            owners: conversationOwnerOf(appMongo),
+            sessions: brainSessionsOf(appMongo, now),
+            runsOf: (ownerId) => brainServices(ownerId).runs,
+            runtime,
+            heartbeatMs,
+            warn: (message) => console.warn(message),
+          }),
+          {
+            servicesOf: brainServices,
+            adapters,
+            now,
+            warn: (message) => console.warn(message),
+          },
+        ),
       ),
     )
     // The transcribing agent's sentences, behind the same secret.

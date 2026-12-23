@@ -34,6 +34,7 @@ function kit(options: Options = {}) {
     return id;
   };
   const stopped: (string | null)[] = [];
+  const ended: string[] = [];
   const agent: AssistantAgent = {
     start: async () => null,
     stop: async (id) => {
@@ -43,6 +44,12 @@ function kit(options: Options = {}) {
   };
   const wavix: WavixPorts = {
     ...noWavix,
+    transcriber: {
+      ...noWavix.transcriber,
+      stop: async (id) => {
+        ended.push(id);
+      },
+    },
     minter: {
       mint: async () => "agent",
       mintForTransports: async () => ({ webtransport: "wt", websocket: "ws" }),
@@ -151,7 +158,17 @@ function kit(options: Options = {}) {
     await calls(b).answer(id);
     return { a, b, id };
   };
-  return { as, rooms, member, persona, addToGroup, room, answered, stopped };
+  return {
+    as,
+    rooms,
+    member,
+    persona,
+    addToGroup,
+    room,
+    answered,
+    stopped,
+    ended,
+  };
 }
 
 const stored = async (id: string) =>
@@ -390,6 +407,7 @@ describe("the assistant leaves", () => {
         mongo: appMongo,
         events: k.rooms.events,
         now: () => new Date(),
+        transcriber: { stop: async () => {} },
       },
       groupId,
       personaId,
@@ -409,5 +427,25 @@ describe("the assistant leaves", () => {
     expect(await codeOf(k.as(a).assistant.invite(id, mine, false))).toBe(
       "calls.errors.ended",
     );
+  });
+
+  test("its voice session is stopped on every way out", async () => {
+    let sessions = 0;
+    const k = kit({ agent: { start: async () => `voice-${++sessions}` } });
+    const room = await k.room(3);
+    const [admin, b] = room.members as [string, string];
+    const personaId = await k.persona(b, "Iris");
+    await k.as(b).assistant.inviteRoom(room.id, personaId, false);
+    await k.as(b).rooms.leave(room.id);
+    await k.as(b).rooms.join(room.id);
+    await k.as(b).assistant.inviteRoom(room.id, personaId, false);
+    await k.as(admin).rooms.end(room.id);
+    expect(k.rooms.stopped).toEqual(["voice-1", "voice-2"]);
+
+    const { a, b: other, id } = await k.answered();
+    const mine = await k.persona(a, "Iris");
+    await k.as(a).assistant.invite(id, mine, false);
+    await k.as(other).calls.end(id);
+    expect(k.ended).toEqual(["voice-3"]);
   });
 });

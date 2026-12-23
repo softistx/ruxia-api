@@ -9,6 +9,7 @@ import type { SocialGraph } from "../social/services/graph.service";
 import { pairKey } from "../social/social.rules";
 import type { ProfileView } from "../social/social.utils";
 import { type WavixPorts, WavixUnavailable } from "../voice/voice.wavix";
+import { AGENT_USER } from "./calls.assistant.utils";
 import {
   callBusy,
   callEnded,
@@ -315,19 +316,21 @@ export class CallsService {
     endReason: "HANGUP" | "DECLINED" | "CANCELLED",
     change: "ended" | "declined" | "cancelled",
   ) {
-    let agent: string | undefined;
+    const agents: string[] = [];
     const closed = await moveFrom(
       this.ports,
       call,
       call.state,
       { state, endReason, endedAt: this.ports.now() },
       (sessionId) => {
-        agent = sessionId;
+        agents.push(sessionId);
       },
     );
     if (!closed) return (await this.find(String(call._id))) ?? call;
     await this.emit(closed, change);
-    await stopTranscriber(this.ports.wavix.transcriber, agent);
+    for (const agent of agents) {
+      await stopTranscriber(this.ports.wavix.transcriber, agent);
+    }
     if (call.state === "RINGING") await withdrawIncoming(this.ports, closed);
     if (state === "CANCELLED") await noticeMissed(this.ports, closed);
     if (state === "ENDED" && closed.transcriptSentences > 0) {
@@ -378,7 +381,7 @@ export class CallsService {
         sub: user,
         room,
         pubs: [user, screenUser],
-        subs: [peerUser, peerScreenUser],
+        subs: [peerUser, peerScreenUser, AGENT_USER],
         lim: { maxKbps: CALL_MAX_KBPS },
       });
       return {

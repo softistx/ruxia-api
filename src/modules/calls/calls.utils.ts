@@ -76,7 +76,7 @@ export async function publishCall(
 // Moves a call out of `from` only if it is still there: null when another
 // request got there first (two answers, an answer racing the sweep). A screen
 // share does not outlive the move, nor does an assistant or a transcription
-// (`onAgent` gets the session of the transcribing agent, to stop it).
+// (`onAgent` gets the session of each agent in the room, to stop it).
 export async function moveFrom(
   ports: Pick<CallEventPorts, "mongo" | "now">,
   call: CallDocument,
@@ -98,7 +98,9 @@ export async function moveFrom(
     { returnDocument: "before" },
   );
   if (!before) return null;
-  if (before.transcriberSessionId) onAgent?.(before.transcriberSessionId);
+  for (const id of [before.transcriberSessionId, before.assistantSessionId]) {
+    if (id) onAgent?.(id);
+  }
   return (await ports.mongo.db.calls.findById(call._id)) ?? null;
 }
 

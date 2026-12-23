@@ -60,3 +60,11 @@ export function addressedTo(text: string, names: string[]): boolean {
     });
   });
 }
+
+// How long the voice agent keeps listening to the same speaker without the
+// name, after an answer.
+export const ASSISTANT_FOLLOW_UP_MS = 8000;
+// The sentences heard before the addressed one the agent hands the brain.
+export const ASSISTANT_CONTEXT_UTTERANCES = 8;
+export const AGENT_START_TIMEOUT_MS = 10_000;
+export const AGENT_STOP_TIMEOUT_MS = 5000;

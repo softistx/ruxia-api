@@ -478,14 +478,15 @@ services:
   # ── live voice: Wavix (the `voice` profile) ─────────────────────────────────
   # Enabled by deploy.sh only when the Cloudflare DNS token file exists (see
   # README, "Live voice"). Both Rust images are built from the public Wavix
-  # repository at WAVIX_REF (a commit): no image is published yet.
+  # repository at WAVIX_REF (a commit; the default is the release with
+  # wavix-server 0.5): no image is published yet.
 
   # The agent's models (about 830 MB), fetched once and checked against pinned
   # hashes by Wavix's own script; a no-op when they are there.
   wavix-models:
     profiles: [voice]
     build:
-      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-347c46e5f8848303c27a678d5aef6c44fbb3e243}
+      context: &wavix-source ${WAVIX_SOURCE:-https://github.com/softistx/wavix.git}#${WAVIX_REF:-6b485123e5c5f711b6399654b7cc582a99855b44}
       dockerfile_inline: |
         FROM oven/bun:1.5.0-alpine
         COPY scripts/fetch-models.ts /fetch-models.ts
