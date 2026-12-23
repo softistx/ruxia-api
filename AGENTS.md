@@ -69,7 +69,9 @@ call or room. Its fields live on the call and the room, and every write that end
 them with `assistantUnset`; a new end path must too. The voice agent is the `AssistantAgent`
 port (`noAssistantAgent` until the voice agent can listen to everyone).
 Its written answers (`CallAssistantChatService`) go through `personaAnswer`, shared with the
-group personas, from the message's after-send hook in the background; the turn is taken by one
+group personas, from the message's after-send hook in the background, and, for a sentence of
+the transcript (`CallAssistantCaptionsService`, the transcript ingest's `onLine` port, a
+voiced assistant left alone), with the last transcript sentences as its context; the turn is taken by one
 conditional write, and the answer is stored under the inviter with `personaId`, so any reader of
 `directMessages` tells a persona's words from a member's by `personaId`, never by `senderId`.
 The cap of 8 and one open room per conversation are held by the database (one conditional

@@ -9,6 +9,7 @@ import { callNotFound } from "./calls.errors";
 import { audienceOf } from "./calls.rooms.utils";
 import {
   captionReaders,
+  type HeardLine,
   segmentOf,
   speakerIdOf,
   TRANSCRIPT_ORPHAN_TTL_MS,
@@ -25,6 +26,8 @@ export type CallTranscriptsPorts = {
   now: () => Date;
   warn: (message: string) => void;
   translator: Pick<CaptionTranslator, "translate">;
+  // Told each new sentence, once; the call's assistant may answer it.
+  onLine: (line: HeardLine) => void;
 };
 
 // The call a relay room is for, as far as transcripts go.
@@ -84,6 +87,14 @@ export class CallTranscriptsService {
       text: segment.text,
       participants: heard.participants,
       captions: heard.captions,
+    });
+    this.ports.onLine({
+      callId: heard.callId,
+      callType: heard.callType,
+      conversationId: heard.conversationId,
+      speakerId,
+      lineId: added.id,
+      text: segment.text,
     });
     return { id: added.id };
   }

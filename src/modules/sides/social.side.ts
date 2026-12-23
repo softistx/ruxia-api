@@ -1,7 +1,9 @@
 import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
+import { transcriptSealer } from "../../config/transcripts";
 import type { Throttle } from "../../limits/throttle";
 import type { BudgetsService } from "../budgets";
+import { CallAssistantCaptionsService } from "../calls/calls.assistant.captions.service";
 import { CallAssistantChatService } from "../calls/calls.assistant.chat.service";
 import { dismissRoomAssistant } from "../calls/calls.rooms.utils";
 import { SpendRecorder } from "../conversations";
@@ -186,6 +188,15 @@ export function socialSide(
     groupMessages,
     direct,
   });
+  const assistantCaptions = new CallAssistantCaptionsService({
+    mongo: appMongo,
+    chat: assistantChat,
+    names: ports.names,
+    unsealLine: transcriptSealer.unseal,
+    groups,
+    groupMessages,
+    direct,
+  });
   // A persona the message called as the call's assistant answers once.
   after.run = (group, message) =>
     deps.auth.background.run("group reactions", async () => {
@@ -269,6 +280,7 @@ export function socialSide(
     aiAssist,
     aiRunner,
     presence,
+    assistantCaptions,
     directEvents: deps.directEvents,
     graph,
     profiles: new ProfilesService(appMongo, graph, ports, deps.viewer),

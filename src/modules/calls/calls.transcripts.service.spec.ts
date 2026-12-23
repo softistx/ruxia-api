@@ -4,7 +4,10 @@ import { codeOf } from "~/call-rooms";
 import { appMongo } from "../../config/db";
 import { type DirectEvent, localDirectEvents } from "../social/direct.events";
 import { pairKey } from "../social/social.rules";
-import { TRANSCRIPT_SEGMENTS_MAX } from "./calls.transcripts.rules";
+import {
+  type HeardLine,
+  TRANSCRIPT_SEGMENTS_MAX,
+} from "./calls.transcripts.rules";
 import { CallTranscriptsService } from "./calls.transcripts.service";
 
 const made: string[] = [];
@@ -31,6 +34,7 @@ async function live() {
   })();
   const warnings: string[] = [];
   const spoken: string[] = [];
+  const told: HeardLine[] = [];
   const created = await appMongo.as(a).db.calls.create({
     callerId: a,
     calleeId: b,
@@ -47,6 +51,7 @@ async function live() {
     seal: (context, text) => `sealed:${context}:${text}`,
     now: () => new Date(),
     warn: (message) => warnings.push(message),
+    onLine: (line) => told.push(line),
     translator: { translate: (sentence) => spoken.push(sentence.segmentId) },
   });
   const sentence = (segment: string, more: object = {}) => ({
@@ -60,15 +65,18 @@ async function live() {
     endMs: 800,
     ...more,
   });
-  return { a, b, id, service, sentence, heard, warnings, spoken };
+  return { a, b, id, service, sentence, heard, warnings, spoken, told };
 }
 
 describe("CallTranscriptsService", () => {
   test("a sentence is sealed, numbered, kept once and captioned", async () => {
-    const { a, b, id, service, sentence, heard } = await live();
+    const { a, b, id, service, sentence, heard, told } = await live();
     const first = (await service.ingest(sentence("1"))) as { id: string };
     expect(await service.ingest(sentence("1"))).toEqual(first);
     await service.ingest(sentence("2"));
+    // The assistant hears a sentence once, however often it is posted.
+    expect(told.map((line) => line.text)).toEqual(["Bonjour", "Bonjour"]);
+    expect(told[0]).toMatchObject({ lineId: first.id, speakerId: a });
     const kept = await appMongo.db.callTranscripts.findMany({
       filter: { callId: id },
       sort: { seq: 1 },

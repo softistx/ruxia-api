@@ -459,6 +459,15 @@ export function createApp(options: AppOptions = {}) {
           seal: transcriptSealer.seal,
           now,
           warn: (message) => console.warn(message),
+          // The call's assistant, named aloud, answers in writing.
+          onLine: (line) =>
+            auth.background.run("call assistant caption", async () => {
+              await servicesOf(
+                brainViewer(line.speakerId, superAdmins(line.speakerId)),
+                new Request("https://transcripts.invalid"),
+                undefined,
+              ).callAssistantCaptions.heard(line);
+            }),
           // Translations run after the answer, paid by a reader.
           translator: new CaptionTranslator({
             mongo: appMongo,

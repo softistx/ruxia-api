@@ -186,6 +186,7 @@ export function services(deps: ServiceDeps) {
     aiAssist: social.aiAssist,
     aiRunner: social.aiRunner,
     presence: social.presence,
+    callAssistantCaptions: social.assistantCaptions,
     directEvents: social.directEvents,
     artifacts,
     voice,

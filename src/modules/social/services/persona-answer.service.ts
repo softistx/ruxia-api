@@ -11,7 +11,7 @@ import { liveFilter } from "../ephemeral.rules";
 import type { GroupPersonaPorts, GroupPorts } from "../groups.integrity";
 import { PERSONA_HISTORY, PERSONA_RUN_MS } from "../groups.rules";
 import type { DirectMessageDocument } from "../models";
-import { chatTurns } from "../persona-answer.utils";
+import { type ChatLine, chatTurns } from "../persona-answer.utils";
 
 const CHUNK = 24;
 const FLUSH_MS = 250;
@@ -41,6 +41,8 @@ export type PersonaQuestion = {
   setting: (memberNames: string[]) => Promise<(string | false)[]>;
   // Which of the thread's messages the persona may read.
   keep?: (message: DirectMessageDocument) => boolean;
+  // What it reads instead of the thread: what was said in a call.
+  lines?: readonly ChatLine[];
   // Asked last, once there is something to answer and before the model runs.
   admit?: () => Promise<boolean>;
   // Starts the warnings this run logs.
@@ -78,7 +80,9 @@ export async function personaAnswer(
   ]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join("\n\n");
-  const messages = await historyOf(mongo, ports, question, names);
+  const messages = question.lines
+    ? chatTurns(question.lines)
+    : await historyOf(mongo, ports, question, names);
   if (messages.length === 0) return "";
   if (question.admit && !(await question.admit())) return "";
   const { text, usage } = await written(ports, question, model, {
