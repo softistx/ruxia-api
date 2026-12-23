@@ -229,6 +229,7 @@ export function socialSide(
     groupPersonas,
     aiSettings,
     aiAssist,
+    aiRunner,
     presence,
     directEvents: deps.directEvents,
     graph,

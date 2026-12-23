@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { codeOf } from "~/call-rooms";
 import { appMongo } from "../../config/db";
 import { type DirectEvent, localDirectEvents } from "../social/direct.events";
@@ -29,6 +30,7 @@ async function live() {
       heard.push(event);
   })();
   const warnings: string[] = [];
+  const spoken: string[] = [];
   const created = await appMongo.as(a).db.calls.create({
     callerId: a,
     calleeId: b,
@@ -45,6 +47,7 @@ async function live() {
     seal: (context, text) => `sealed:${context}:${text}`,
     now: () => new Date(),
     warn: (message) => warnings.push(message),
+    translator: { translate: (sentence) => spoken.push(sentence.segmentId) },
   });
   const sentence = (segment: string, more: object = {}) => ({
     session: "s-1",
@@ -57,7 +60,7 @@ async function live() {
     endMs: 800,
     ...more,
   });
-  return { a, b, id, service, sentence, heard, warnings };
+  return { a, b, id, service, sentence, heard, warnings, spoken };
 }
 
 describe("CallTranscriptsService", () => {
@@ -105,26 +108,44 @@ describe("CallTranscriptsService", () => {
     }
   });
 
-  test("a full transcript drops the sentence and says so", async () => {
-    const { a, id, service, sentence, warnings } = await live();
-    await appMongo.db.callTranscripts.raw.insertMany(
-      Array.from({ length: TRANSCRIPT_SEGMENTS_MAX }, (_, seq) => ({
-        callId: id,
-        speakerId: a,
-        sessionId: "s-0",
-        segmentId: `${id}-${seq}`,
-        seq,
-        callType: "CALL",
-        conversationId: "full",
-        language: "fr",
-        text: "x",
-        startedAt: new Date(),
-        translations: {},
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })) as never,
+  test("concurrent sentences never pass the cap", async () => {
+    const { id, service, sentence, warnings, spoken } = await live();
+    await appMongo.db.calls.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { transcriptSentences: TRANSCRIPT_SEGMENTS_MAX - 1 } },
     );
-    expect(await service.ingest(sentence("1"))).toEqual({ dropped: true });
-    expect(warnings).toHaveLength(1);
+    const done = await Promise.all(
+      ["1", "2", "3"].map((n) => service.ingest(sentence(n))),
+    );
+    expect(done.filter((one) => "id" in one)).toHaveLength(1);
+    expect(warnings).toHaveLength(2);
+    expect(spoken).toHaveLength(1);
+    expect(await appMongo.db.callTranscripts.count({ callId: id })).toBe(1);
+  });
+
+  test("a retry takes no second place in the cap", async () => {
+    const { id, service, sentence, spoken } = await live();
+    await Promise.all([1, 2].map(() => service.ingest(sentence("1"))));
+    const call = await appMongo.db.calls.findById(id);
+    expect(call?.transcriptSentences).toBe(1);
+    expect(spoken).toHaveLength(1);
+  });
+
+  test("a room whose group is gone keeps nothing", async () => {
+    const { a, service, sentence } = await live();
+    const room = await appMongo.db.callRooms.create({
+      conversationId: crypto.randomUUID(),
+      kind: "AUDIO",
+      startedBy: a,
+      present: [a],
+      transcriptionBy: a,
+      transcriberSessionId: "s-1",
+    });
+    const id = String(room._id);
+    expect(
+      await codeOf(service.ingest(sentence("1", { room: `r-${id}` }))),
+    ).toBe("calls.errors.not-found");
+    expect(await appMongo.db.callTranscripts.count({ callId: id })).toBe(0);
+    await appMongo.db.callRooms.raw.deleteOne({ _id: room._id });
   });
 });

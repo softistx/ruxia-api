@@ -1,6 +1,8 @@
 import { appMongo } from "../../config/db";
+import { transcriptSealer } from "../../config/transcripts";
 import type { Throttle } from "../../limits/ports";
 import {
+  CallCaptionsService,
   CallRoomsService,
   CallsService,
   CallTranscriptionService,
@@ -76,7 +78,18 @@ export function callTranscriptionSide(
   );
 }
 
-// The three call services of one request.
+// What was said in the viewer's calls, to read again.
+export function callCaptionsSide(
+  deps: ServiceDeps,
+  rooms: { calls: CallsService; rooms: CallRoomsService },
+) {
+  return new CallCaptionsService(
+    { mongo: appMongo, unseal: transcriptSealer.unseal, ...rooms },
+    deps.viewer,
+  );
+}
+
+// The call services of one request.
 export function callSides(
   deps: ServiceDeps,
   social: { graph: SocialGraph; groups: GroupsService },
@@ -87,6 +100,7 @@ export function callSides(
   return {
     calls,
     callRooms,
+    callCaptions: callCaptionsSide(deps, { calls, rooms: callRooms }),
     callTranscription: callTranscriptionSide(
       deps,
       { calls, rooms: callRooms },

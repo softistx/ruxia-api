@@ -4,7 +4,9 @@ import type { AppMongo } from "../../config/db";
 import { invalidInput } from "../../shared/errors";
 import type { DirectEvents } from "../social/direct.events";
 import { pairKey } from "../social/social.rules";
+import type { CaptionTranslator } from "./calls.captions.service";
 import { callNotFound } from "./calls.errors";
+import { audienceOf } from "./calls.rooms.utils";
 import {
   captionReaders,
   segmentOf,
@@ -21,6 +23,7 @@ export type CallTranscriptsPorts = {
   seal: (context: string, text: string) => string;
   now: () => Date;
   warn: (message: string) => void;
+  translator: Pick<CaptionTranslator, "translate">;
 };
 
 // The call a relay room is for, as far as transcripts go.
@@ -51,19 +54,56 @@ export class CallTranscriptsService {
     if (!speakerId || !heard.participants.includes(speakerId)) {
       throw callNotFound();
     }
-    const { callTranscripts } = this.ports.mongo.db;
     const known = await this.existing(heard.callId, segment);
     if (known) return { id: known };
-    const kept = await callTranscripts.count({ callId: heard.callId });
-    if (kept >= TRANSCRIPT_SEGMENTS_MAX) {
+    if (!(await this.reserve(heard, 1))) {
       this.ports.warn(
-        `transcript of call ${heard.callId} is full: ${kept} sentences, one dropped`,
+        `transcript of call ${heard.callId} is full: ${TRANSCRIPT_SEGMENTS_MAX} sentences, one dropped`,
       );
       return { dropped: true };
     }
-    const added = await this.store(heard, segment, speakerId);
-    if (added.fresh) await this.caption(heard, segment, speakerId, added.id);
+    const added = await this.store(heard, segment, speakerId).catch(
+      async (error: unknown) => {
+        await this.reserve(heard, -1);
+        throw error;
+      },
+    );
+    if (!added.fresh) {
+      await this.reserve(heard, -1);
+      return { id: added.id };
+    }
+    await this.caption(heard, segment, speakerId, added.id);
+    this.ports.translator.translate({
+      segmentId: added.id,
+      callId: heard.callId,
+      callType: heard.callType,
+      conversationId: heard.conversationId,
+      speakerId,
+      language: segment.language,
+      text: segment.text,
+      participants: heard.participants,
+      captions: heard.captions,
+    });
     return { id: added.id };
+  }
+
+  // Takes a place in the call's transcript (or gives it back) in one
+  // conditional write, so concurrent sentences cannot pass the cap; false when
+  // there is none left.
+  private async reserve(heard: Heard, by: 1 | -1) {
+    const { calls, callRooms } = this.ports.mongo.db;
+    const filter = {
+      _id: new ObjectId(heard.callId),
+      ...(by > 0
+        ? { transcriptSentences: { $not: { $gte: TRANSCRIPT_SEGMENTS_MAX } } }
+        : {}),
+    };
+    const update = { $inc: { transcriptSentences: by } };
+    const done =
+      heard.callType === "CALL"
+        ? await calls.raw.updateOne(filter, update)
+        : await callRooms.raw.updateOne(filter, update);
+    return done.modifiedCount > 0;
   }
 
   private async heard(segment: TranscriptSegment): Promise<Heard> {
@@ -93,6 +133,9 @@ export class CallTranscriptsService {
   private async room(roomId: string): Promise<Heard | null> {
     const room = await this.ports.mongo.db.callRooms.findById(roomId);
     if (room?.state !== "OPEN" || !room.transcriptionBy) return null;
+    // Its group, Cercle or channel is gone: nothing more is kept of it.
+    const audience = await audienceOf(this.ports.mongo, room.conversationId);
+    if (audience.members.length === 0) return null;
     return {
       callId: roomId,
       callType: "ROOM",

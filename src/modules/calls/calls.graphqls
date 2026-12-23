@@ -139,7 +139,39 @@ type CallJoin {
   expiresAt: DateTime!
 }
 
+"One sentence heard in a transcribed call or group call."
+type CallCaption {
+  "The sentence's id, as the live `caption` event's `segmentId`."
+  segmentId: ID!
+  "Who said it."
+  memberId: ID!
+  "The language of `text`."
+  language: String!
+  "What was said, or its translation."
+  text: String!
+  "Whether `text` is a translation."
+  translated: Boolean!
+  "When it was heard."
+  at: DateTime!
+}
+
 extend type Query {
+  """
+  The last sentences of a transcribed call or group call, oldest first, to
+  catch up after a reconnection. For the two parties of a call, or those in a
+  group call: 404 `calls.errors.not-found` for anyone else. Each sentence is
+  given translated when a translation was kept, else as it was said. 422
+  `calls.errors.invalid-language`.
+  """
+  callCaptions(
+    "The call, or the group call (`CallRoom.id`)."
+    callId: ID! @constraint(maxLength: 64)
+    "The language to read, as a BCP 47 tag; the viewer's caption language by default."
+    language: String @constraint(maxLength: 35)
+    "How many sentences to read."
+    last: Int = 30 @constraint(min: 1, max: 100)
+  ): [CallCaption!]!
+
   """
   One of the viewer's calls, as caller or callee. A ringing call that rang its
   30 seconds reads MISSED. 404 `calls.errors.not-found` for any other call.

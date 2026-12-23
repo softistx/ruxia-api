@@ -13,6 +13,14 @@ export const calls: Resolvers = {
       requireMember(ctx);
       return ctx.services.calls.active();
     },
+    callCaptions: (_, { callId, language, last }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callCaptions.list(
+        callId,
+        language ?? null,
+        last ?? 30,
+      );
+    },
     calls: (_, { first, after }, ctx) => {
       requireMember(ctx);
       return ctx.services.calls.history({ first, after: after ?? null });
