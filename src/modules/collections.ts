@@ -13,6 +13,7 @@ export {
   budgetSettings,
   memberBudgets,
 } from "./budgets/budgets.model";
+export { callAssistantTurns } from "./calls/calls.assistant.turns.model";
 export { calls } from "./calls/calls.model";
 export { callRooms } from "./calls/calls.rooms.model";
 export { callTranscripts } from "./calls/calls.transcripts.model";

@@ -9,3 +9,9 @@ export const transcriptSealer = sealerFor(
   env.TOTP_KEYS,
   CALL_TRANSCRIPT_PURPOSE,
 );
+
+// What is said to and by a call's assistant, sealed under its own purpose.
+export const assistantTurnSealer = sealerFor(
+  env.TOTP_KEYS,
+  "ruxia/call-assistant-turn",
+);

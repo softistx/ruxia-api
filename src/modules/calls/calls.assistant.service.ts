@@ -5,8 +5,9 @@ import type { ModelsService } from "../models";
 import type { PersonaDocument } from "../personas";
 import type { DirectEvents } from "../social/direct.events";
 import type { GroupsService } from "../social/services/groups.service";
+import { familyOf } from "../voice/voice.rules";
 import type { AssistantAgent } from "./calls.assistant.agent";
-import { wakeNameOf } from "./calls.assistant.rules";
+import { wakeNameOf, wakeNamesOf } from "./calls.assistant.rules";
 import {
   assistantOf,
   assistantUnset,
@@ -277,17 +278,21 @@ export class CallAssistantService {
     );
     if (!claimed) throw assistantTaken();
     await this.stopAgent(current.sessionId);
-    await this.startAgent(target, personaId, since);
+    await this.startAgent(target, chosen.personaId, since);
     await target.announce(this.me);
   }
 
   // Gives the assistant a voice; without one it stays invited in writing.
   private async startAgent(target: Target, personaId: string, since: Date) {
+    const persona = await this.persona(personaId);
+    if (!persona) return;
     const sessionId = await this.ports.agent
       .start({
         relayRoom: target.relayRoom,
         personaId,
         invitedBy: this.me,
+        names: wakeNamesOf(persona),
+        language: familyOf(this.viewer?.locale ?? "") === "en" ? "en" : "fr",
       })
       .catch(() => null);
     if (!sessionId) return;

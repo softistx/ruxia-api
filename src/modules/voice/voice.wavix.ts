@@ -1,4 +1,8 @@
-import type { MintInput, TransportTokens } from "@softistx/wavix-server";
+import type {
+  MintInput,
+  TransportTokens,
+  VoiceSessionStart,
+} from "@softistx/wavix-server";
 
 // The live voice agent's server side (Wavix): a relay the browser dials, and an
 // agent the API starts for a room. No module here reads the environment: the
@@ -13,20 +17,11 @@ export class WavixUnavailable extends Error {
   }
 }
 
-// What the agent is told to join a room with (its control API's body).
-export type AgentStart = {
-  // The agent's own token (never logged).
-  token: string;
-  // The relay's address for the room, without a token.
-  relay: string;
-  room: string;
-  // The participant whose audio the agent listens to (`u-<id>`).
-  user: string;
-  // The name the agent knows this app's brain endpoint by.
-  brain: string;
-  // The language the agent listens and speaks in (`fr`, `en`).
-  language: string;
-};
+// What the agent is told to join a room with (its control API's body): its own
+// token (never logged), the relay's address for the room without a token, the
+// participants it listens to, the name it knows this app's brain endpoint by
+// and the language it listens and speaks in.
+export type AgentStart = VoiceSessionStart;
 
 // The agent's control API.
 export interface AgentControl {

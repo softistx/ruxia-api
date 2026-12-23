@@ -142,7 +142,7 @@ describe("CallsService", () => {
     expect(minted[0]).toMatchObject({
       sub: `u-${a}`,
       pubs: [`u-${a}`, `u-${a}-screen`],
-      subs: [`u-${b}`, `u-${b}-screen`],
+      subs: [`u-${b}`, `u-${b}-screen`, "agent"],
       lim: { maxKbps: 2000 },
     });
     await Bun.sleep(5);

@@ -7,6 +7,12 @@ import { brainEvents } from "./voice.brain.rules";
 import type { BrainService } from "./voice.brain.service";
 import { voiceUnavailable } from "./voice.errors";
 
+// What answers the agent's turns.
+export interface Brain<Turn> {
+  begin(body: unknown): Promise<{ turn: Turn } | { refused: string }>;
+  stream(turn: Turn, signal: AbortSignal): ReturnType<BrainService["stream"]>;
+}
+
 // `POST /voice/brain`: the Wavix voice agent's brain, beside `/graphql`. The
 // agent posts a spoken turn `{ session, room, turn, language, text,
 // interrupted? }` (`room` is the conversation's id) and reads the persona's
@@ -23,10 +29,14 @@ import { voiceUnavailable } from "./voice.errors";
 // 4. 404 `conversations.errors.not-found`: no such conversation, a deleted
 //    one, or one the session was not started for (all look alike).
 //
+// In a call's room (`c-<id>`, `r-<id>`) the body also says who spoke, and the
+// call's assistant answers: a session the call does not hold is the 404, and a
+// turn it may not answer is a bare `done`.
+//
 // A refusal of the send itself (a limit, a budget) is the stream's `error`.
-export function brainRoute(
+export function brainRoute<Turn>(
   credential: BrainCredential | undefined,
-  brain: BrainService,
+  brain: Brain<Turn>,
 ) {
   return (app: Base) =>
     app.post(

@@ -44,7 +44,7 @@
         "@softistx/redis": "^0.24.2",
         "@softistx/s3": "^0.13.3",
         "@softistx/telemetry": "^0.5.1",
-        "@softistx/wavix-server": "^0.4.0",
+        "@softistx/wavix-server": "^0.5.0",
         "dataloader": "^2.2.3",
         "graphql": "^17.1.0",
         "intl-messageformat": "^12.2.2",
@@ -385,7 +385,7 @@
 
     "@softistx/telemetry": ["@softistx/telemetry@0.5.1", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["typescript"] }, "sha512-wYY3DfvvYcM+ufUwbiWRs5FbcrzE0ebKS32p0RtuykpyCHr/vOgTr7rISenmZLMLrfRspgQadxIksWhJ5J+teA=="],
 
-    "@softistx/wavix-server": ["@softistx/wavix-server@0.4.0", "", {}, "sha512-pAokmEiJ41mMx/RtxXmWvQkG3FN7uQOz2KmZ6Ul/HOHQktTcmpAoUjQGSEKKFQmbglH704jtLoz1Wveuch+BGA=="],
+    "@softistx/wavix-server": ["@softistx/wavix-server@0.5.0", "", {}, "sha512-nhelAL3RsDVjXoKhTHhf5g6RxG8ujctlaKV0pKBiVe8tg4d4TE3LzPOesnk5IkLocpUOwWuvZnUJu3VtO5cAUQ=="],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

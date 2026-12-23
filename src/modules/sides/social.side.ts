@@ -170,7 +170,12 @@ export function socialSide(
       ...answering,
       dismissCallAssistant: (groupId, personaId) =>
         dismissRoomAssistant(
-          { mongo: appMongo, events: deps.directEvents, now: deps.now },
+          {
+            mongo: appMongo,
+            events: deps.directEvents,
+            now: deps.now,
+            transcriber: deps.wavix.transcriber,
+          },
           groupId,
           personaId,
         ),

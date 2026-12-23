@@ -34,3 +34,7 @@ export const assistantOf = (doc: {
   by: doc.assistantBy ?? null,
   sessionId: doc.assistantSessionId ?? null,
 });
+
+// The names the voice agent can listen for: 1 to 4 of 2 to 40 characters.
+export const addressNames = (names: readonly string[]) =>
+  names.filter((name) => name.length >= 2 && name.length <= 40).slice(0, 4);

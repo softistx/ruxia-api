@@ -128,6 +128,7 @@ export async function endRoom(
   );
   if (!done) return null;
   await stopTranscriber(ports.transcriber, done.transcriberSessionId);
+  await stopTranscriber(ports.transcriber, done.assistantSessionId);
   const roomId = String(room._id);
   for (const memberId of done.present) {
     await closeSession(ports, roomId, memberId);
@@ -170,7 +171,7 @@ export const withoutMember = (memberId: string) => {
 // them; false when they were not in it (or, with `seenBefore`, when they pinged
 // since).
 export async function takeOut(
-  ports: Pick<RoomPorts, "mongo" | "events" | "now">,
+  ports: Pick<RoomPorts, "mongo" | "events" | "now" | "transcriber">,
   room: CallRoomDocument,
   memberId: string,
   seenBefore?: Date,
@@ -187,6 +188,7 @@ export async function takeOut(
   );
   if (!before) return false;
   if (before.assistantBy === memberId) {
+    await stopTranscriber(ports.transcriber, before.assistantSessionId);
     await publishRoom(ports, room, "assistant", memberId);
   }
   return true;
@@ -195,7 +197,7 @@ export async function takeOut(
 // Ends the assistant of a conversation's open room when its persona is taken out
 // of the conversation.
 export async function dismissRoomAssistant(
-  ports: Pick<RoomPorts, "mongo" | "events" | "now">,
+  ports: Pick<RoomPorts, "mongo" | "events" | "now" | "transcriber">,
   conversationId: string,
   personaId: string,
 ): Promise<void> {
@@ -204,5 +206,7 @@ export async function dismissRoomAssistant(
     { $unset: assistantUnset, $set: { updatedAt: ports.now() } },
     { returnDocument: "before" },
   );
-  if (before) await publishRoom(ports, before, "assistant", null);
+  if (!before) return;
+  await stopTranscriber(ports.transcriber, before.assistantSessionId);
+  await publishRoom(ports, before, "assistant", null);
 }
