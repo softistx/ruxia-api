@@ -1,20 +1,11 @@
-import type { Message } from "@softistx/ai-core";
 import { ObjectId } from "mongodb";
 import type { Viewer } from "../../../auth/viewer";
 import type { AppMongo } from "../../../config/db";
-import { isUnfiltered } from "../../models";
-import {
-  type PersonaDocument,
-  promptOf,
-  withoutThoughts,
-} from "../../personas";
-import { liveFilter } from "../ephemeral.rules";
+import type { PersonaDocument } from "../../personas";
 import type { GroupPersonaPorts, GroupPorts } from "../groups.integrity";
 import {
   GROUP_MEMORY_MAX,
   GROUP_PERSONAS_MAX,
-  PERSONA_HISTORY,
-  PERSONA_RUN_MS,
   personaAnswers,
   personaHandle,
 } from "../groups.rules";
@@ -24,6 +15,7 @@ import type { DirectMessageDocument, GroupDocument } from "../models";
 import { notAdmin, notFound, personaNotAllowed } from "../social.errors";
 import type { GroupMessagesService } from "./group-messages.service";
 import type { GroupsService } from "./groups.service";
+import { personaAnswer } from "./persona-answer.service";
 
 const oids = (ids: readonly string[]) =>
   ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
@@ -31,9 +23,6 @@ const oids = (ids: readonly string[]) =>
 // The answers being written, one per persona and group at a time (in this
 // process).
 const running = new Set<string>();
-
-const CHUNK = 24;
-const FLUSH_MS = 250;
 
 // The personas a member invited into their groups, for one request. An admin
 // invites one of their own personas; it answers when named (or replied to),
@@ -257,90 +246,22 @@ export class GroupPersonasService {
       ? await this.mongo.db.personas.findById(new ObjectId(personaId))
       : undefined;
     if (!persona) return;
-    const model = await this.modelFor(group, persona.defaultModelId);
-    if (!model) return;
-    if (!(await this.personaPorts.withinBudget(invitedBy, model.provider))) {
-      return;
-    }
-    const names = new Map(
-      (await this.ports.names(group.members.map((m) => m.memberId))).map(
-        (n) => [n.id, n.name],
-      ),
+    const answer = await personaAnswer(
+      this.mongo,
+      { ...this.ports, ...this.personaPorts },
+      {
+        persona,
+        conversationId: group._id,
+        threadRootId: trigger.threadRootId,
+        memberIds: group.members.map((m) => m.memberId),
+        personaIds: group.personas.map((p) => p.personaId),
+        adultsOnly: group.adultsOnly,
+        payerId: invitedBy,
+        user: "the group",
+        setting: (names) => this.settingOf(group, persona, names),
+        label: "group persona answer",
+      },
     );
-    const system = await this.systemOf(group, persona, model, [
-      ...names.values(),
-    ]);
-    const history = await this.historyOf(group, trigger, personaId, names);
-    if (history.length === 0) return;
-    const humans = group.members.map((m) => m.memberId);
-    const runId = new ObjectId().toHexString();
-    const publish = async (
-      event: Parameters<GroupPorts["events"]["publish"]>[1],
-    ) => {
-      for (const memberId of humans) {
-        await this.ports.events.publish(memberId, event).catch(() => undefined);
-      }
-    };
-    await publish({
-      type: "typing",
-      conversationId: group._id,
-      memberId: personaId,
-      on: true,
-    });
-    let text = "";
-    let sent = 0;
-    let flushedAt = Date.now();
-    let usage: Parameters<GroupPersonaPorts["spend"]>[2] | undefined;
-    const flush = async () => {
-      if (text.length === sent) return;
-      const chunk = text.slice(sent);
-      sent = text.length;
-      flushedAt = Date.now();
-      await publish({
-        type: "delta",
-        conversationId: group._id,
-        messageId: runId,
-        memberId: personaId,
-        text: chunk,
-      });
-    };
-    try {
-      const adapter = this.personaPorts.adapters.adapterFor(model);
-      const signal = AbortSignal.timeout(PERSONA_RUN_MS);
-      for await (const event of adapter.stream(
-        {
-          system: [{ text: system }],
-          messages: history,
-          maxTokens: 700,
-        },
-        signal,
-      )) {
-        if (event.type === "text-delta") {
-          text += event.text;
-          if (
-            text.length - sent >= CHUNK ||
-            Date.now() - flushedAt > FLUSH_MS
-          ) {
-            await flush();
-          }
-        } else if (event.type === "usage") {
-          usage = event.usage;
-        }
-      }
-    } catch (error) {
-      this.personaPorts.warn(
-        `group persona answer failed: ${error instanceof Error ? error.name : "error"}`,
-      );
-    } finally {
-      await publish({
-        type: "typing",
-        conversationId: group._id,
-        memberId: personaId,
-        on: false,
-      });
-    }
-    if (usage) await this.personaPorts.spend(invitedBy, model, usage);
-    const answer = withoutThoughts(text).trim();
     if (answer === "") return;
     const _id = new ObjectId();
     const fresh = await this.groups.load(group._id);
@@ -351,7 +272,7 @@ export class GroupPersonasService {
         _id,
         kind: "TEXT",
         body: this.ports.seal(String(_id), answer.slice(0, 4000)),
-        replyToId: trigger.threadRootId === null ? null : null,
+        replyToId: null,
         threadRootId: trigger.threadRootId,
         personaId,
         mentions: [],
@@ -360,24 +281,10 @@ export class GroupPersonasService {
     );
   }
 
-  // The persona's model: its own, or a filtered one outside an 18+ group.
-  private async modelFor(group: GroupDocument, modelId: string) {
-    try {
-      const model = await this.personaPorts.models.requireAvailable(modelId);
-      if (group.adultsOnly || !isUnfiltered(model)) return model;
-      return await this.personaPorts.models.firstFiltered();
-    } catch {
-      this.personaPorts.warn(
-        "group persona answer: its model is not available",
-      );
-      return null;
-    }
-  }
-
-  private async systemOf(
+  // Where the persona is: the group, who is there, what it remembers of it.
+  private async settingOf(
     group: GroupDocument,
     persona: PersonaDocument,
-    model: Parameters<GroupPersonaPorts["spend"]>[1],
     memberNames: readonly string[],
   ) {
     const facts = await this.mongo.db.groupMemories.findMany({
@@ -397,12 +304,6 @@ export class GroupPersonasService {
       },
     });
     return [
-      promptOf(
-        persona,
-        "the group",
-        null,
-        group.adultsOnly && isUnfiltered(model),
-      ),
       `You are in a group chat named "${group.name}". Its members: ${memberNames.join(", ")}.`,
       others.length > 0 &&
         `Other characters present: ${others.map((o) => o.name).join(", ")}.`,
@@ -412,80 +313,6 @@ export class GroupPersonasService {
         `@${personaHandle(persona.name)}.`,
       facts.length > 0 &&
         `What you remember of this group:\n${facts.map((f) => `- ${f.text}`).join("\n")}`,
-    ]
-      .filter((part): part is string => typeof part === "string" && part !== "")
-      .join("\n\n");
-  }
-
-  // The last messages of the thread the trigger belongs to, as a chat of two
-  // roles: the persona's own are `assistant`, the others `user` prefixed with
-  // their name, consecutive ones of a role merged.
-  private async historyOf(
-    group: GroupDocument,
-    trigger: DirectMessageDocument,
-    personaId: string,
-    names: Map<string, string>,
-  ): Promise<Message[]> {
-    const found = await this.mongo.db.directMessages.findMany({
-      filter: {
-        conversationId: group._id,
-        deletedAt: null,
-        kind: { $ne: "CALL_SUMMARY" },
-        // A view-once message never reaches a persona; an expired one is gone.
-        viewOnce: false,
-        $and: [
-          liveFilter(this.ports.now()),
-          trigger.threadRootId === null
-            ? { threadRootId: null }
-            : {
-                $or: [
-                  { threadRootId: trigger.threadRootId },
-                  { _id: new ObjectId(trigger.threadRootId) },
-                ],
-              },
-        ],
-      } as never,
-      sort: { _id: -1 },
-      limit: PERSONA_HISTORY,
-    });
-    const personas = new Map(
-      (
-        await this.mongo.db.personas.findMany({
-          filter: {
-            _id: { $in: oids(group.personas.map((p) => p.personaId)) },
-          },
-        })
-      ).map((p) => [String(p._id), p.name]),
-    );
-    const out: Message[] = [];
-    for (const message of found.reverse()) {
-      const body =
-        message.kind === "VOICE"
-          ? message.transcript === null
-            ? ""
-            : (this.ports.unseal(
-                `${String(message._id)}:t`,
-                message.transcript,
-              ) ?? "")
-          : (this.ports.unseal(String(message._id), message.body) ?? "");
-      if (body === "") continue;
-      const own = message.personaId === personaId;
-      const from =
-        message.personaId !== null
-          ? (personas.get(message.personaId) ?? "A character")
-          : (names.get(message.senderId) ?? "Someone");
-      const role = own ? "assistant" : "user";
-      const text = own ? body : `${from}: ${body}`;
-      const last = out[out.length - 1];
-      if (last && last.role === role) {
-        const part = last.parts[0];
-        if (part?.type === "text") part.text += `\n${text}`;
-      } else {
-        out.push({ role, parts: [{ type: "text", text }] });
-      }
-    }
-    while (out[0]?.role === "assistant") out.shift();
-    if (out[out.length - 1]?.role === "assistant") return [];
-    return out;
+    ];
   }
 }
