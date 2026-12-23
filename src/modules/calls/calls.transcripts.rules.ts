@@ -33,6 +33,17 @@ const segmentSchema = z.object({
 
 export type TranscriptSegment = z.infer<typeof segmentSchema>;
 
+// A new sentence of a call's transcript, as its assistant hears it.
+export type HeardLine = {
+  callId: string;
+  callType: "CALL" | "ROOM";
+  conversationId: string;
+  speakerId: string;
+  // The kept sentence's id.
+  lineId: string;
+  text: string;
+};
+
 // The sentence, or null when the body is not one: the agent's wire shape
 // first, then the bounds kept here.
 export function segmentOf(body: unknown): TranscriptSegment | null {

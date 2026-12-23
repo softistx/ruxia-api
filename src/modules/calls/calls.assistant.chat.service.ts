@@ -13,14 +13,16 @@ import type { GroupMessagesService } from "../social/services/group-messages.ser
 import type { GroupsService } from "../social/services/groups.service";
 import {
   type PersonaAnswerPorts,
+  type PersonaQuestion,
   personaAnswer,
 } from "../social/services/persona-answer.service";
-import { chatSetting, mayAsk } from "./calls.assistant.chat.utils";
 import {
-  ASSISTANT_TURNS_MAX,
-  addressedTo,
-  wakeNamesOf,
-} from "./calls.assistant.rules";
+  chatSetting,
+  mayAsk,
+  threadFilter,
+} from "./calls.assistant.chat.utils";
+import { type Live, liveAssistant, type Turns } from "./calls.assistant.live";
+import { addressedTo, wakeNamesOf } from "./calls.assistant.rules";
 import { personaIds } from "./calls.assistant.utils";
 
 export type CallAssistantChatPorts = {
@@ -35,41 +37,23 @@ export type CallAssistantChatPorts = {
   direct: Pick<DirectService, "answer">;
 };
 
-// The live call or room holding an assistant.
-type Live = {
-  personaId: string;
-  invitedBy: string;
-  // Takes one of the call's turns; false once the cap is reached or the
-  // assistant left or stopped writing.
-  claim: () => Promise<boolean>;
-  stillThere: () => Promise<boolean>;
-};
-
-// The two writes the turn count needs, over `calls` or `callRooms`.
-type Turns = {
-  updateOne: (
-    filter: Record<string, unknown>,
-    update: Record<string, unknown>,
-  ) => Promise<{ matchedCount: number }>;
-  findOne: (filter: Record<string, unknown>) => Promise<unknown>;
-};
-
-type Held = {
-  _id: ObjectId;
-  assistantPersonaId?: string | null;
-  assistantBy?: string | null;
-  assistantWrites?: boolean;
-};
-
-type Asked = {
+export type Asked = {
   conversationId: string;
   // The group or channel's name, or null for a 1:1.
   name: string | null;
   memberIds: readonly string[];
   personaIds: readonly string[];
   adultsOnly: boolean;
-  ephemeral: boolean;
-  message: DirectMessageDocument;
+  // The words that may call the assistant, who said them, and where.
+  text: string;
+  speakerId: string;
+  threadRootId: string | null;
+  // Whether they were said aloud in the call, rather than typed.
+  spoken?: boolean;
+  // What the assistant reads, without who refused AI.
+  context: (
+    refused: ReadonlySet<string>,
+  ) => Promise<Pick<PersonaQuestion, "keep" | "lines">>;
   store: (answer: {
     _id: ObjectId;
     body: string;
@@ -99,16 +83,16 @@ export class CallAssistantChatService {
       filter: { conversationId: group._id, state: "OPEN" },
       limit: 1,
     });
-    return this.asked(
-      this.live(callRooms.raw as unknown as Turns, "OPEN", room),
+    const ephemeral = group.ephemeral !== "OFF" || isEphemeral(message);
+    return this.ask(
+      liveAssistant(callRooms.raw as unknown as Turns, "OPEN", room),
       {
         conversationId: group._id,
         name: group.name,
         memberIds: group.members.map((m) => m.memberId),
         personaIds: group.personas.map((p) => p.personaId),
         adultsOnly: group.adultsOnly,
-        ephemeral: group.ephemeral !== "OFF" || isEphemeral(message),
-        message,
+        ...this.typed(message, ephemeral),
         store: async (answer) => {
           const fresh = await this.ports.groups.load(group._id);
           if (!fresh) return;
@@ -142,16 +126,16 @@ export class CallAssistantChatService {
       },
       limit: 1,
     });
-    return this.asked(
-      this.live(calls.raw as unknown as Turns, "ACTIVE", call),
+    const ephemeral = conversation.ephemeral !== "OFF" || isEphemeral(message);
+    return this.ask(
+      liveAssistant(calls.raw as unknown as Turns, "ACTIVE", call),
       {
         conversationId: conversation._id,
         name: null,
         memberIds: conversation.memberIds,
         personaIds: [],
         adultsOnly: false,
-        ephemeral: conversation.ephemeral !== "OFF" || isEphemeral(message),
-        message,
+        ...this.typed(message, ephemeral),
         store: async (answer) => {
           if (!call?.assistantBy) return;
           await this.ports.direct.answer(
@@ -164,47 +148,27 @@ export class CallAssistantChatService {
     );
   }
 
-  private live(
-    turns: Turns,
-    state: "OPEN" | "ACTIVE",
-    doc: Held | undefined,
-  ): Live | null {
-    const personaId = doc?.assistantPersonaId;
-    const invitedBy = doc?.assistantBy;
-    if (!doc || !personaId || !invitedBy || doc.assistantWrites === false) {
-      return null;
-    }
-    const still = {
-      _id: doc._id,
-      state,
-      assistantPersonaId: personaId,
-      assistantBy: invitedBy,
-      assistantWrites: true,
-    };
+  private typed(message: DirectMessageDocument, ephemeral: boolean) {
+    const id = String(message._id);
     return {
-      personaId,
-      invitedBy,
-      claim: async () => {
-        const taken = await turns.updateOne(
-          { ...still, assistantTurns: { $lt: ASSISTANT_TURNS_MAX } },
-          { $inc: { assistantTurns: 1 } },
-        );
-        return taken.matchedCount > 0;
-      },
-      stillThere: async () => Boolean(await turns.findOne(still)),
+      text: this.ports.answering.unseal(id, message.body) ?? "",
+      speakerId: message.senderId,
+      threadRootId: message.threadRootId,
+      context: async (refused: ReadonlySet<string>) => ({
+        keep: threadFilter(id, ephemeral, refused),
+      }),
     };
   }
 
-  private async asked(live: Live | null, asked: Asked) {
+  // The persona the words called, which answers in the background, else null.
+  async ask(live: Live | null, asked: Asked) {
     if (!live) return null;
     const [oid] = personaIds([live.personaId]);
     const persona = oid
       ? await this.ports.mongo.db.personas.findById(oid)
       : undefined;
     if (!persona || (persona.mature && !asked.adultsOnly)) return null;
-    const { message } = asked;
-    const text = this.ports.answering.unseal(String(message._id), message.body);
-    if (!addressedTo(text ?? "", wakeNamesOf(persona))) return null;
+    if (!addressedTo(asked.text, wakeNamesOf(persona))) return null;
     const key = `${asked.conversationId}:${live.personaId}`;
     if (!running.has(key)) {
       running.add(key);
@@ -220,13 +184,12 @@ export class CallAssistantChatService {
   }
 
   private async answer(live: Live, persona: PersonaDocument, asked: Asked) {
-    const { message } = asked;
     const refused = await this.ports.optedOut(asked.memberIds);
-    if (refused.has(message.senderId)) return;
+    if (refused.has(asked.speakerId)) return;
     const text = await personaAnswer(this.ports.mongo, this.ports.answering, {
       persona,
       conversationId: asked.conversationId,
-      threadRootId: message.threadRootId,
+      threadRootId: asked.threadRootId,
       memberIds: asked.memberIds,
       personaIds: [...asked.personaIds, live.personaId],
       adultsOnly: asked.adultsOnly,
@@ -237,14 +200,9 @@ export class CallAssistantChatService {
           name: persona.name,
           conversation: asked.name,
           members,
+          spoken: asked.spoken,
         }),
-      // A disappearing conversation gives no context: the question alone.
-      // Nothing that disappears, and nobody who refused AI, is ever read.
-      keep: (m) =>
-        String(m._id) === String(message._id) ||
-        (!asked.ephemeral &&
-          !isEphemeral(m) &&
-          (m.personaId !== null || !refused.has(m.senderId))),
+      ...(await asked.context(refused)),
       admit: live.claim,
       label: "call assistant answer",
     });
