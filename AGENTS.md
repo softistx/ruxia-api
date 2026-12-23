@@ -36,7 +36,9 @@ The **calls** module (`src/modules/calls`, person-to-person audio and video) add
 (same ticker port, started from `server.ts` only, specs call `tick`): every 10 seconds it
 misses the calls that rang their 30 seconds across members (raw, no viewer), tells both
 parties on the live stream and gives the callee a `call-missed` notice; it exposes no content.
-`CallsPurge.ofMember` deletes a member's calls on account deletion (no flow calls it yet).
+`CallsPurge.ofMember` deletes a member's calls, the transcripts of those calls and what the member said
+in group calls, on account deletion (no flow calls it yet). Deleting a group, Cercle or channel deletes
+its transcripts too.
 Calls raise two notices through the `NoticePort` (the way the social module does):
 `call-incoming` (sensitive, push; `/calls?incoming=<callId>`) and `call-missed` (`/calls`).
 The `call-incoming` notice is withdrawn (`NoticePort.withdraw`, deleted from the centre) as soon as
@@ -90,7 +92,7 @@ module's (`GroupsService.require`); a room id of another conversation is `calls.
 - **AI through `@softistx/ai-*` only**: no provider SDK, no hand-made SSE writer, no
   app-side embeddings or search client (`$vectorSearch` of our own MongoDB is not a
   search client). A gap is filed on softistx/ai and the slice waits.
-- **Transports**: `/graphql` is the entry point; `POST /voice/brain` (the Wavix voice agent's brain: an SSE of `delta`/`done`/`error` over the persona's runs, bearer `WAVIX_AGENT_SECRET_FILE`, scoped by a live `voiceSessions` record of the room); `POST /integration/relay/events` (the relay's signed session events: presence and attendance of integration calls, verified with `WAVIX_RELAY_EVENTS_KEYS`); `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
+- **Transports**: `/graphql` is the entry point; `POST /voice/brain` (the Wavix voice agent's brain: an SSE of `delta`/`done`/`error` over the persona's runs, bearer `WAVIX_AGENT_SECRET_FILE`, scoped by a live `voiceSessions` record of the room); `POST /calls/transcripts` (the transcribing agent posts one sentence, behind the same bearer as `/voice/brain`; both are for the internal voice network only, so the public proxy must not forward them); `POST /integration/relay/events` (the relay's signed session events: presence and attendance of integration calls, verified with `WAVIX_RELAY_EVENTS_KEYS`); `/media` (the private bucket's `persona-avatars`, `attachments`, `project-documents`, `voice-clips` and `conversation-exports`),
   `GET /runs/:runId/events` (the SSE stream of a run, spec §1 and §4.5) and
   `GET /speech/:messageId` (the audio of a message read aloud, spec §4.13),
   `GET /direct/events` (the member's one live stream of direct and group messages, typing, presence and

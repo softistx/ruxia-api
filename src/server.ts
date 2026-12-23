@@ -20,6 +20,7 @@ import {
   serverStatuses,
 } from "./config/redis";
 import { serverVectors } from "./config/vectors";
+import { serverWavix } from "./config/wavix";
 import {
   serverWebhookDev,
   serverWebhookFetch,
@@ -248,6 +249,7 @@ new CallRoomsSweep({
     { iss: issuer, now: () => new Date(), log: (m) => console.warn(m) },
   ),
   relayAdmin: serverRelayAdmin,
+  transcriber: serverWavix.transcriber,
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: CALLS_SWEEP_INTERVAL_MS,

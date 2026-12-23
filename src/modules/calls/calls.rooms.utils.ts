@@ -3,16 +3,30 @@ import type { RelayAdmin } from "../integration";
 import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import { participantOf } from "../voice/voice.rules";
+import type { CallTranscriber } from "../voice/voice.wavix";
 import type { CallRoomDocument, RoomEndReason } from "./calls.rooms.model";
+import {
+  stopTranscriber,
+  transcriptionUnset,
+} from "./calls.transcription.utils";
 
 export type RoomChange =
-  "started" | "joined" | "left" | "muted" | "removed" | "room-ended" | "share";
+  | "started"
+  | "joined"
+  | "left"
+  | "muted"
+  | "removed"
+  | "room-ended"
+  | "share"
+  | "transcription";
 
 export interface RoomPorts {
   mongo: Pick<AppMongo, "db">;
   events: DirectEvents;
   notices: NoticePort;
   relayAdmin: RelayAdmin;
+  // Stops the transcribing agent of a room that ends.
+  transcriber: Pick<CallTranscriber, "stop">;
   now: () => Date;
 }
 
@@ -98,11 +112,12 @@ export async function endRoom(
         endedAt: ports.now(),
         updatedAt: ports.now(),
       },
-      $unset: { sharerId: "", sharingSince: "" },
+      $unset: { sharerId: "", sharingSince: "", ...transcriptionUnset },
     },
     { returnDocument: "before" },
   );
   if (!done) return null;
+  await stopTranscriber(ports.transcriber, done.transcriberSessionId);
   const roomId = String(room._id);
   for (const memberId of done.present) {
     await closeSession(ports, roomId, memberId);

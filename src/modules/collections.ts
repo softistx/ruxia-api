@@ -15,6 +15,7 @@ export {
 } from "./budgets/budgets.model";
 export { calls } from "./calls/calls.model";
 export { callRooms } from "./calls/calls.rooms.model";
+export { callTranscripts } from "./calls/calls.transcripts.model";
 export {
   conversationExports,
   conversations,

@@ -33,6 +33,7 @@ import {
   shareClaim,
   shareStop,
 } from "./calls.rules";
+import { stopTranscriber } from "./calls.transcription.utils";
 import {
   type CallChange,
   markMissed,
@@ -311,13 +312,19 @@ export class CallsService {
     endReason: "HANGUP" | "DECLINED" | "CANCELLED",
     change: "ended" | "declined" | "cancelled",
   ) {
-    const closed = await moveFrom(this.ports, call, call.state, {
-      state,
-      endReason,
-      endedAt: this.ports.now(),
-    });
+    let agent: string | undefined;
+    const closed = await moveFrom(
+      this.ports,
+      call,
+      call.state,
+      { state, endReason, endedAt: this.ports.now() },
+      (sessionId) => {
+        agent = sessionId;
+      },
+    );
     if (!closed) return (await this.find(String(call._id))) ?? call;
     await this.emit(closed, change);
+    await stopTranscriber(this.ports.wavix.transcriber, agent);
     if (call.state === "RINGING") await withdrawIncoming(this.ports, closed);
     if (state === "CANCELLED") await noticeMissed(this.ports, closed);
     return closed;

@@ -26,6 +26,7 @@ export type BoundLimits = {
   personaDrafts: Bound<ViewerParams>;
   socialActions: Bound<ViewerParams>;
   callStarts: Bound<ViewerParams>;
+  transcriptionStarts: Bound<ViewerParams>;
   integrationRequests: Bound<ViewerParams>;
 };
 
@@ -279,26 +280,38 @@ function socialLimit(
   };
 }
 
-// The member's call starts: one limit by account, failing open.
+// The member's call starts and transcription starts: one limit by account
+// each, failing open.
 function callLimit(
   limits: BoundLimits,
   call: ReturnType<typeof guards>["call"],
-): Pick<Throttle, "callStarts"> {
-  return {
-    callStarts: (viewerId) => async () => {
+): Pick<Throttle, "callStarts" | "transcriptionStarts"> {
+  const byViewer =
+    (
+      name: "callStarts" | "transcriptionStarts",
+      refusal: "call-starts" | "transcription-starts",
+    ) =>
+    (viewerId: string) =>
+    async () => {
       let verdict: Verdict;
       try {
-        verdict = await call("callStarts", () =>
-          limits.callStarts.consume({ viewerId }, 1, deadline),
+        verdict = await call(name, () =>
+          limits[name].consume({ viewerId }, 1, deadline),
         );
       } catch (error) {
         if (error instanceof LimitsUnavailable) return;
         throw error;
       }
       if (!verdict.allowed) {
-        throw new Throttled("call-starts", seconds(verdict.retryAfter));
+        throw new Throttled(refusal, seconds(verdict.retryAfter));
       }
-    },
+    };
+  return {
+    callStarts: byViewer("callStarts", "call-starts"),
+    transcriptionStarts: byViewer(
+      "transcriptionStarts",
+      "transcription-starts",
+    ),
   };
 }
 

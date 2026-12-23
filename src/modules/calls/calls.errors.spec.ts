@@ -10,12 +10,15 @@ import {
   callsInvalidCursor,
   callsUnavailable,
   codes,
+  invalidLanguage,
   limitedStart,
+  limitedTranscription,
   notInCall,
   notModerator,
   roomFull,
   shareTaken,
   tooManyStarts,
+  transcriptionUnavailable,
 } from "./calls.errors";
 
 const code = (error: { extensions: Record<string, unknown> }) =>
@@ -40,6 +43,8 @@ describe("calls errors", () => {
         notModerator(),
         notInCall(),
         shareTaken(),
+        transcriptionUnavailable(),
+        invalidLanguage(),
       ].map((error) => [code(error), status(error)]),
     ).toEqual([
       ["calls.errors.not-found", { status: 404 }],
@@ -55,7 +60,20 @@ describe("calls errors", () => {
       ["calls.errors.not-moderator", { status: 403 }],
       ["calls.errors.not-participant", { status: 404 }],
       ["calls.errors.share-taken", { status: 409 }],
+      ["calls.errors.transcription-unavailable", { status: 503 }],
+      ["calls.errors.invalid-language", { status: 422 }],
     ]);
+  });
+
+  test("a throttled transcription start is a 429", async () => {
+    await expect(
+      limitedTranscription(async () => {
+        throw new Throttled("transcription-starts", 30);
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: "calls.errors.too-many-transcriptions" },
+    });
+    await limitedTranscription(async () => {});
   });
 
   test("a throttled start is a 429 with its wait in minutes", async () => {
@@ -88,6 +106,9 @@ describe("calls errors", () => {
       "calls.errors.not-moderator",
       "calls.errors.not-participant",
       "calls.errors.share-taken",
+      "calls.errors.transcription-unavailable",
+      "calls.errors.too-many-transcriptions",
+      "calls.errors.invalid-language",
     ]);
   });
 });

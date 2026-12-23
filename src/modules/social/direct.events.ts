@@ -18,6 +18,7 @@ export const directEventSchema = z.object({
     "conversation",
     "call",
     "room",
+    "caption",
   ]),
   conversationId: z.string().nullable().default(null),
   messageId: z.string().nullable().default(null),
@@ -46,6 +47,7 @@ export const directEventSchema = z.object({
       "removed",
       "room-ended",
       "share",
+      "transcription",
     ])
     .nullable()
     .default(null),
@@ -58,7 +60,13 @@ export const directEventSchema = z.object({
   on: z.boolean().nullable().default(null),
   at: z.string().nullable().default(null),
   // `delta`: the next piece of the answer an invited persona is writing in a
-  // group (the only event that carries text, to the group's own members).
+  // group, to the group's own members. `caption`: one transcribed sentence of
+  // a call or group call (`memberId` speaks), sent only to the participants
+  // who turned captions on. No other event carries text.
+  segmentId: z.string().nullable().default(null),
+  // `caption`: the language of `text`, and whether it was translated.
+  language: z.string().nullable().default(null),
+  translated: z.boolean().nullable().default(null),
   text: z.string().nullable().default(null),
   // `group`: what changed in the group.
   what: z

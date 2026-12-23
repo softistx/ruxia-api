@@ -2,6 +2,7 @@ import type { AppMongo } from "../../config/db";
 import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import type { CallDocument } from "./calls.model";
+import { transcriptionUnset } from "./calls.transcription.utils";
 
 export type CallChange =
   | "ringing"
@@ -10,7 +11,8 @@ export type CallChange =
   | "ended"
   | "missed"
   | "cancelled"
-  | "share";
+  | "share"
+  | "transcription";
 
 export interface CallEventPorts {
   mongo: Pick<AppMongo, "as" | "db">;
@@ -71,21 +73,25 @@ export async function publishCall(
 
 // Moves a call out of `from` only if it is still there: null when another
 // request got there first (two answers, an answer racing the sweep). A screen
-// share does not outlive the move.
+// share does not outlive the move, nor does a transcription (`onAgent` gets the
+// session of its agent, to stop it).
 export async function moveFrom(
   ports: Pick<CallEventPorts, "mongo" | "now">,
   call: CallDocument,
   from: CallDocument["state"],
   patch: Partial<CallDocument>,
+  onAgent?: (sessionId: string) => void,
 ): Promise<CallDocument | null> {
-  const done = await ports.mongo.db.calls.raw.updateOne(
+  const before = await ports.mongo.db.calls.raw.findOneAndUpdate(
     { _id: call._id, state: from },
     {
       $set: { ...patch, updatedAt: ports.now() },
-      $unset: { sharerId: "", sharingSince: "" },
+      $unset: { sharerId: "", sharingSince: "", ...transcriptionUnset },
     },
+    { returnDocument: "before" },
   );
-  if (done.modifiedCount === 0) return null;
+  if (!before) return null;
+  if (before.transcriberSessionId) onAgent?.(before.transcriberSessionId);
   return (await ports.mongo.db.calls.findById(call._id)) ?? null;
 }
 

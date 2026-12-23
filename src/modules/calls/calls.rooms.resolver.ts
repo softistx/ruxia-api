@@ -50,6 +50,21 @@ export const callRooms: Resolvers = {
       requireMember(ctx);
       return ctx.services.callRooms.stopShare(roomId);
     },
+    startRoomTranscription: (_, { roomId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.startRoom(roomId);
+    },
+    stopRoomTranscription: (_, { roomId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.stopRoom(roomId);
+    },
+    setRoomCaptions: (_, { roomId, language }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.setRoomCaptions(
+        roomId,
+        language ?? null,
+      );
+    },
   },
   // Groups are only answered to their members.
   Group: {
@@ -62,5 +77,12 @@ export const callRooms: Resolvers = {
     maxParticipants: () => ROOM_MAX,
     canModerate: (room, _, ctx) => ctx.services.callRooms.canModerate(room),
     durationSeconds: (room) => roomDurationOf(room),
+    transcribing: (room) => Boolean(room.transcriptionBy),
+    transcriptionStartedBy: (room) => room.transcriptionBy ?? null,
+    transcribingSince: (room) => room.transcribingSince ?? null,
+    captionLanguage: (room, _, ctx) => {
+      const { viewer } = requireMember(ctx);
+      return room.captions?.[viewer.id] ?? null;
+    },
   },
 };

@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { createMinter, type Minter } from "@softistx/wavix-server";
 import {
   httpAgent,
+  noTranscriber,
   noWavix,
   VOICE_SESSION_SECONDS,
   type WavixPorts,
@@ -62,6 +63,7 @@ async function build(): Promise<{
     ports: {
       minter,
       agent: httpAgent({ baseUrl: WAVIX_AGENT_URL, secret }),
+      transcriber: noTranscriber,
       relayUrl: (room) =>
         `${origin}/wavix/${encodeURIComponent(env.WAVIX_APP)}/${room}`,
       brain: env.WAVIX_BRAIN,

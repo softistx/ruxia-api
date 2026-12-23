@@ -411,6 +411,10 @@ type Call {
   calleeId: ID!
   """The member who rang."""
   callerId: ID!
+  """
+  The language the viewer reads captions in; null when their captions are off.
+  """
+  captionLanguage: String
   """When it started ringing."""
   createdAt: DateTime!
   """
@@ -434,6 +438,12 @@ type Call {
   sharingSince: DateTime
   """Where it stands."""
   state: CallState!
+  """Whether the call is being transcribed, for captions."""
+  transcribing: Boolean!
+  """Since when it is transcribed; null when it is not."""
+  transcribingSince: DateTime
+  """Who started the transcription, or null."""
+  transcriptionStartedBy: ID
 }
 
 """A page of the viewer's calls."""
@@ -521,6 +531,10 @@ stream (`GET /direct/events`, `type: "room"`).
 type CallRoom {
   """Whether the viewer may mute, remove and end for all."""
   canModerate: Boolean!
+  """
+  The language the viewer reads captions in; null when their captions are off.
+  """
+  captionLanguage: String
   """The Cercle, when the conversation is a channel."""
   cercleId: ID
   """The group or channel."""
@@ -549,6 +563,12 @@ type CallRoom {
   sharingSince: DateTime
   """Where it stands."""
   state: CallRoomState!
+  """Whether the call is being transcribed, for captions."""
+  transcribing: Boolean!
+  """Since when it is transcribed; null when it is not."""
+  transcribingSince: DateTime
+  """Who started the transcription, or null."""
+  transcriptionStartedBy: ID
 }
 
 """A page of a conversation's calls."""
@@ -4466,6 +4486,16 @@ type Mutation {
     on: Boolean!
   ): AiSettings!
   """
+  Turns the viewer's captions on in a language, or off with null. 404 for a
+  call that is not the viewer's; 422 `calls.errors.invalid-language`.
+  """
+  setCallCaptions(
+    """The call."""
+    callId: ID! @constraint(maxLength: 64)
+    """The language to read, as a BCP 47 tag; null turns captions off."""
+    language: String @constraint(maxLength: 12)
+  ): Call!
+  """
   Promotes a member to moderator or demotes them (the owner). 403 `social.errors.not-owner`.
   """
   setCercleMemberRole(
@@ -4794,6 +4824,16 @@ type Mutation {
     handle: String! @constraint(maxLength: 40)
   ): Profile!
   """
+  Turns the viewer's captions on in a language, or off with null. 404
+  `calls.errors.not-found`; 422 `calls.errors.invalid-language`.
+  """
+  setRoomCaptions(
+    """The language to read, as a BCP 47 tag; null turns captions off."""
+    language: String @constraint(maxLength: 12)
+    """The call."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Rings a friend. Answers the caller's tokens at once. Refusals: 404
   `calls.errors.not-found` (not a friend, a blocked pair, oneself); 409
   `calls.errors.busy` (either party is in a ringing or active call); 429
@@ -4845,6 +4885,18 @@ type Mutation {
     roomId: ID! @constraint(maxLength: 64)
   ): CallRoom!
   """
+  Transcribes the call, so its participants can read captions. Already
+  transcribed, the room is returned as it is. It goes on when the member who
+  started it leaves. Refusals: 404 `calls.errors.not-found` or
+  `calls.errors.not-participant`; 410 `calls.errors.ended`; 429
+  `calls.errors.too-many-transcriptions`; 503
+  `calls.errors.transcription-unavailable`.
+  """
+  startRoomTranscription(
+    """The call the viewer is in."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Shares the viewer's screen in an active call, one share at a time: publish it
   on `CallJoin.screenUser`. Already sharing, the call is returned as it is.
   Refusals: 404 `calls.errors.not-found`; 409 `calls.errors.share-taken` (the
@@ -4856,6 +4908,17 @@ type Mutation {
     callId: ID! @constraint(maxLength: 64)
     """Take over the other party's share."""
     replace: Boolean = false
+  ): Call!
+  """
+  Transcribes an active call, so both parties can read captions. Already
+  transcribed, the call is returned as it is. Refusals: 404
+  `calls.errors.not-found`; 409 `calls.errors.not-active` (still ringing); 410
+  `calls.errors.ended`; 429 `calls.errors.too-many-transcriptions` (more than
+  10 started in a minute); 503 `calls.errors.transcription-unavailable`.
+  """
+  startTranscription(
+    """The active call."""
+    callId: ID! @constraint(maxLength: 64)
   ): Call!
   """
   Starts the live voice agent of one of the member's conversations, or keeps
@@ -4884,6 +4947,15 @@ type Mutation {
     roomId: ID! @constraint(maxLength: 64)
   ): CallRoom!
   """
+  Stops the transcription, whoever started it: any participant may. With none,
+  the room is returned as it is. 404 `calls.errors.not-found` or
+  `calls.errors.not-participant`.
+  """
+  stopRoomTranscription(
+    """The call."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Stops the run of an answer being written: the reply keeps what was written
   and becomes STOPPED. Stopping a run that already ended returns its message
   unchanged. 404 `conversations.errors.run-not-found` for an unknown run or
@@ -4898,6 +4970,14 @@ type Mutation {
   is returned as it is. 404 for a call that is not the viewer's.
   """
   stopScreenShare(
+    """The call."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
+  """
+  Stops the transcription, whoever started it. With none, the call is returned
+  as it is. 404 for a call that is not the viewer's.
+  """
+  stopTranscription(
     """The call."""
     callId: ID! @constraint(maxLength: 64)
   ): Call!

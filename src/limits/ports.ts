@@ -14,6 +14,7 @@ export type LimitKind =
   | "drafts"
   | "social"
   | "call-starts"
+  | "transcription-starts"
   | "integration-requests";
 
 // A refusal. `retryAfter` is in seconds.
@@ -85,6 +86,8 @@ export type Throttle = {
   drafts: (viewerId: string) => DraftLimit;
   social: (viewerId: string) => SocialLimit;
   callStarts: (viewerId: string) => CallStartLimit;
+  // Transcriptions a member starts.
+  transcriptionStarts: (viewerId: string) => CallStartLimit;
   // Keyed by the service key's public id.
   integrations: (keyId: string) => IntegrationLimit;
 };
@@ -102,5 +105,6 @@ export const unthrottled: Throttle = {
   drafts: () => async () => {},
   social: () => async () => {},
   callStarts: () => async () => {},
+  transcriptionStarts: () => async () => {},
   integrations: () => async () => {},
 };

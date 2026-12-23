@@ -46,6 +46,7 @@ import {
   serverStatuses,
   serverThrottle,
 } from "./config/redis";
+import { transcriptSealer } from "./config/transcripts";
 import { serverIndexQueue, serverVectors } from "./config/vectors";
 import { serverVoice } from "./config/voice";
 import {
@@ -61,6 +62,7 @@ import { graphqlPlugins } from "./http/graphql-plugins";
 import { schema } from "./http/schema";
 import type { Throttle } from "./limits/throttle";
 import { AttachmentFiles } from "./modules/attachments";
+import { CallTranscriptsService, transcriptsRoute } from "./modules/calls";
 import {
   conversationOwnerOf,
   ExportFiles,
@@ -424,6 +426,19 @@ export function createApp(options: AppOptions = {}) {
             ).runs,
           runtime,
           heartbeatMs,
+          warn: (message) => console.warn(message),
+        }),
+      ),
+    )
+    // The transcribing agent's sentences, behind the same secret.
+    .plugin(
+      transcriptsRoute(
+        options.brainCredential ?? serverBrainCredential,
+        new CallTranscriptsService({
+          mongo: appMongo,
+          events: directEvents,
+          seal: transcriptSealer.seal,
+          now,
           warn: (message) => console.warn(message),
         }),
       ),

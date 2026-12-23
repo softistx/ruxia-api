@@ -15,7 +15,7 @@ import { MembersService } from "./members";
 import { MemoryService } from "./memory";
 import { ModelsService } from "./models";
 import { budgetsSide } from "./sides/budgets.side";
-import { callRoomsSide, callsSide } from "./sides/calls.side";
+import { callSides } from "./sides/calls.side";
 import { chatSide } from "./sides/chat.side";
 import { avatarMaturity, type ServiceDeps, statusWarning } from "./sides/deps";
 import { draftsSide } from "./sides/drafts.side";
@@ -141,11 +141,7 @@ export function services(deps: ServiceDeps) {
       dev: deps.webhookDev,
       now: deps.now,
     }),
-    calls: callsSide(deps, social.graph, { notices, throttle: deps.throttle }),
-    callRooms: callRoomsSide(deps, social, {
-      notices,
-      throttle: deps.throttle,
-    }),
+    ...callSides(deps, social, { notices, throttle: deps.throttle }),
     members,
     teamDefaults,
     ...teamSide(deps, {

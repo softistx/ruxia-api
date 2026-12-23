@@ -53,6 +53,16 @@ type CallRoom {
   sharerId: ID
   "Since when the screen is shared; null when nobody shares."
   sharingSince: DateTime
+  "Whether the call is being transcribed, for captions."
+  transcribing: Boolean!
+  "Who started the transcription, or null."
+  transcriptionStartedBy: ID
+  "Since when it is transcribed; null when it is not."
+  transcribingSince: DateTime
+  """
+  The language the viewer reads captions in; null when their captions are off.
+  """
+  captionLanguage: String
 }
 
 """
@@ -202,5 +212,39 @@ extend type Mutation {
   stopRoomScreenShare(
     "The call."
     roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+
+  """
+  Transcribes the call, so its participants can read captions. Already
+  transcribed, the room is returned as it is. It goes on when the member who
+  started it leaves. Refusals: 404 `calls.errors.not-found` or
+  `calls.errors.not-participant`; 410 `calls.errors.ended`; 429
+  `calls.errors.too-many-transcriptions`; 503
+  `calls.errors.transcription-unavailable`.
+  """
+  startRoomTranscription(
+    "The call the viewer is in."
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+
+  """
+  Stops the transcription, whoever started it: any participant may. With none,
+  the room is returned as it is. 404 `calls.errors.not-found` or
+  `calls.errors.not-participant`.
+  """
+  stopRoomTranscription(
+    "The call."
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+
+  """
+  Turns the viewer's captions on in a language, or off with null. 404
+  `calls.errors.not-found`; 422 `calls.errors.invalid-language`.
+  """
+  setRoomCaptions(
+    "The call."
+    roomId: ID! @constraint(maxLength: 64)
+    "The language to read, as a BCP 47 tag; null turns captions off."
+    language: String @constraint(maxLength: 12)
   ): CallRoom!
 }

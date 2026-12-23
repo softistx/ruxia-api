@@ -36,6 +36,29 @@ export interface AgentControl {
   stop(id: string, signal: AbortSignal): Promise<void>;
 }
 
+// What a transcribe-only agent session is told: it listens to the room's
+// participants, publishes nothing and sends what it hears to the API's
+// transcript route.
+export type TranscriptionStart = {
+  // The agent's own token (never logged).
+  token: string;
+  relay: string;
+  room: string;
+  // Whose audio it transcribes: every participant's.
+  listen: "all";
+  // The spoken language, or found per speaker.
+  language: string;
+};
+
+export interface CallTranscriber {
+  start(
+    request: TranscriptionStart,
+    signal: AbortSignal,
+  ): Promise<{ id: string }>;
+  // Stops it. A session already gone is not an error.
+  stop(id: string, signal: AbortSignal): Promise<void>;
+}
+
 // The tokens a relay checks.
 export interface WavixMinter {
   mint(input: MintInput): Promise<string>;
@@ -45,6 +68,7 @@ export interface WavixMinter {
 export type WavixPorts = {
   minter: WavixMinter;
   agent: AgentControl;
+  transcriber: CallTranscriber;
   // `https://<relay>/wavix/<app>/<room>`, the address a client dials (and the
   // agent joins) for a room.
   relayUrl(room: string): string;
@@ -55,6 +79,16 @@ export type WavixPorts = {
 };
 
 const unavailable = () => new WavixUnavailable("not configured");
+
+// No transcribing agent: transcription is unavailable.
+export const noTranscriber: CallTranscriber = {
+  start: async () => {
+    throw unavailable();
+  },
+  stop: async () => {
+    throw unavailable();
+  },
+};
 
 // No relay, no agent or no key: every call is `voice.errors.unavailable`.
 export const noWavix: WavixPorts = {
@@ -74,6 +108,7 @@ export const noWavix: WavixPorts = {
       throw unavailable();
     },
   },
+  transcriber: noTranscriber,
   relayUrl: () => {
     throw unavailable();
   },
