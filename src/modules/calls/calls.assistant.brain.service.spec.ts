@@ -152,20 +152,17 @@ describe("CallAssistantBrain", () => {
 
   test("answers in a 1:1 call and writes in the two members' 1:1", async () => {
     const k = await kit();
-    const _id = new ObjectId();
     const room = await appMongo.db.callRooms.findById(new ObjectId(k.id));
-    calls.push(String(_id));
-    await appMongo.db.calls.raw.insertOne({
-      _id,
+    const { _id } = await appMongo.db.calls.create({
       callerId: k.a,
       calleeId: k.b,
+      kind: "AUDIO",
       state: "ACTIVE",
       assistantPersonaId: room?.assistantPersonaId ?? null,
       assistantBy: k.a,
       assistantSessionId: "s-1",
-      assistantWrites: true,
-      assistantTurns: 0,
-    } as never);
+    });
+    calls.push(String(_id));
     await k.answer({ ...k.body("Iris ?"), room: `c-${_id}` });
     expect(k.posted).toMatchObject([
       { callType: "CALL", conversationId: pairKey(k.a, k.b) },
