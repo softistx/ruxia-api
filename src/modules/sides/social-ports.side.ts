@@ -2,7 +2,11 @@ import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
 import type { BudgetsService } from "../budgets";
-import { leaveRoomsOf } from "../calls/calls.rooms.utils";
+import {
+  endRoomsOf,
+  leaveRoomsOf,
+  type RoomScope,
+} from "../calls/calls.rooms.utils";
 import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
 import type { NoticePort } from "../notifications";
@@ -83,8 +87,10 @@ export function socialFoundation(deps: ServiceDeps, shared: SocialShared) {
   };
   const groupPorts = {
     ...directPorts,
-    leaveCalls: (scope: Parameters<typeof leaveRoomsOf>[1], memberId: string) =>
+    leaveCalls: (scope: RoomScope, memberId: string) =>
       leaveRoomsOf(callPorts, scope, memberId),
+    endCalls: (scope: RoomScope, by: string) =>
+      endRoomsOf(callPorts, scope, by),
     names: ports.names,
     limit: ports.limit,
     // Who may enter an 18+ space: a super admin who confirmed being an adult.

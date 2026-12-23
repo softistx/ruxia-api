@@ -96,6 +96,7 @@ export async function personOf(
     viewer,
   );
   const leftCalls: { scope: object; memberId: string }[] = [];
+  const endedCalls: { scope: object; by: string }[] = [];
   const groupPorts = {
     leaveCalls: async (scope: object, memberId: string) => {
       leftCalls.push({ scope, memberId });
@@ -141,7 +142,13 @@ export async function personOf(
   const cercles = new CerclesService(
     appMongo,
     graph,
-    { ...groupPorts, quota: async () => options.cercleQuota ?? 3 },
+    {
+      ...groupPorts,
+      quota: async () => options.cercleQuota ?? 3,
+      endCalls: async (scope: object, by: string) => {
+        endedCalls.push({ scope, by });
+      },
+    },
     viewer,
   );
   const reports = new ReportsService(
@@ -192,6 +199,7 @@ export async function personOf(
     groupMessages,
     groupPorts,
     leftCalls,
+    endedCalls,
     afterGroup,
     direct,
     afterDirect,
