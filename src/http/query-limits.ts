@@ -94,7 +94,7 @@ const reshaping =
 
 // A graxia plugin (src/app.ts) adding the three rules to every request's
 // validation and giving their refusals the app's shape. graxia's own `limits`
-// (depth, aliases, root fields, cost) are off in src/app.ts: these are the
+// (depth, aliases, root fields, cost) are off in src/wiring/graphql.route.ts: these are the
 // app's.
 //
 // `ignoreIntrospection` is true in every environment for the depth and the cost: in production
