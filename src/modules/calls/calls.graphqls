@@ -7,7 +7,9 @@ type CallSummary {
   callId: ID!
   "A short text a model wrote from the transcript; null when it could not."
   summary: String
+  "When the call started."
   startedAt: DateTime!
+  "When the call ended."
   endedAt: DateTime!
   "Every sentence heard, in order, as said (not translated)."
   transcript: [CallSummaryLine!]!
@@ -15,10 +17,13 @@ type CallSummary {
 
 "One sentence of a call's transcript."
 type CallSummaryLine {
+  "The member who said it."
   speakerId: ID!
   "The speaker's name; empty once their account is gone."
   speaker: String!
+  "What was said."
   text: String!
+  "When it was said."
   at: DateTime!
 }
 

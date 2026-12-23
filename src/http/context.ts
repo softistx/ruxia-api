@@ -132,7 +132,7 @@ export interface BaseOptions {
 
 export type Base = ReturnType<typeof createBase>;
 
-// A resolver's context: graxia's and the base's, plus what src/app.ts's
+// A resolver's context: graxia's and the base's, plus what src/wiring/graphql.route.ts's
 // `context` option adds per request: `services`. The generated `Resolvers`
 // takes it (codegen.ts: `contextType`). Read only: module code does not assign
 // `viewer` or `requestId`.
