@@ -4,6 +4,7 @@ import { appMongo } from "../src/config/db";
 import { Throttled } from "../src/limits/ports";
 import { CallRoomsService } from "../src/modules/calls/calls.rooms.service";
 import { CallRoomsSweep } from "../src/modules/calls/calls.rooms.sweep";
+import type { CallSummaryJob } from "../src/modules/calls/calls.summary.service";
 import type {
   NoticeEvent,
   NoticeWithdrawal,
@@ -41,6 +42,7 @@ export function roomsKit(t0 = new Date()) {
   const minted: Record<string, unknown>[] = [];
   const closed: { room: string; participant: string }[] = [];
   const stopped: string[] = [];
+  const summarised: CallSummaryJob[] = [];
   const flags = { down: false, limited: false };
   const wavix: WavixPorts = {
     ...noWavix,
@@ -92,6 +94,11 @@ export function roomsKit(t0 = new Date()) {
     transcriber: {
       stop: async (id: string) => {
         stopped.push(id);
+      },
+    },
+    summaries: {
+      enqueue: async (job: CallSummaryJob) => {
+        summarised.push(job);
       },
     },
     now,
@@ -191,6 +198,7 @@ export function roomsKit(t0 = new Date()) {
   };
 
   return {
+    summarised,
     as,
     at,
     member,

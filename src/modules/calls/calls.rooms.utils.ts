@@ -5,6 +5,7 @@ import type { DirectEvents } from "../social/direct.events";
 import { participantOf } from "../voice/voice.rules";
 import type { CallTranscriber } from "../voice/voice.wavix";
 import type { CallRoomDocument, RoomEndReason } from "./calls.rooms.model";
+import type { CallSummaryQueue } from "./calls.summary.worker";
 import {
   stopTranscriber,
   transcriptionUnset,
@@ -27,6 +28,8 @@ export interface RoomPorts {
   relayAdmin: RelayAdmin;
   // Stops the transcribing agent of a room that ends.
   transcriber: Pick<CallTranscriber, "stop">;
+  // Told when a transcribed room ends.
+  summaries: CallSummaryQueue;
   now: () => Date;
 }
 
@@ -131,6 +134,9 @@ export async function endRoom(
       conversationId: room.conversationId,
       cercleId: room.cercleId,
     });
+  }
+  if (done.transcriptSentences > 0) {
+    await ports.summaries.enqueue({ callId: roomId, callType: "ROOM" });
   }
   return (await ports.mongo.db.callRooms.findById(room._id)) ?? null;
 }

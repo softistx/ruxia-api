@@ -24,6 +24,9 @@ import { TRANSCRIPT_TEXT_MAX } from "./calls.transcripts.rules";
 
 const TRANSLATE_MAX_TOKENS = 1500;
 
+const disappears = (timer: string | null | undefined) =>
+  (timer ?? "OFF") !== "OFF";
+
 export type CaptionTranslatorPorts = {
   mongo: Pick<AppMongo, "db">;
   events: DirectEvents;
@@ -67,7 +70,10 @@ export class CaptionTranslator {
     if (targets.length === 0) return;
     const refused = await this.ports.optedOut([sentence.speakerId]);
     if (refused.has(sentence.speakerId)) return;
-    const adultsOnly = await this.adultsOnly(sentence);
+    const conversation = await this.conversation(sentence);
+    // No model reads what is said in a disappearing conversation.
+    if (!conversation || conversation.disappearing) return;
+    const { adultsOnly } = conversation;
     const done = await Promise.allSettled(
       targets.map(([language, readers]) =>
         this.one(sentence, adultsOnly, language, readers),
@@ -77,13 +83,24 @@ export class CaptionTranslator {
     if (failed) throw failed.reason;
   }
 
-  // A 1:1 call and a Cercle's channel are never 18+.
-  private async adultsOnly(sentence: SpokenSentence) {
-    if (sentence.callType === "CALL") return false;
-    const group = await this.ports.mongo.db.groups.findById(
-      sentence.conversationId,
-    );
-    return group?.adultsOnly ?? false;
+  // Null when the group or channel is gone. A 1:1 call and a Cercle's channel
+  // are never 18+.
+  private async conversation({ callType, conversationId }: SpokenSentence) {
+    const { directConversations, groups, cercleChannels } = this.ports.mongo.db;
+    if (callType === "CALL") {
+      const pair = await directConversations.findById(conversationId);
+      return { adultsOnly: false, disappearing: disappears(pair?.ephemeral) };
+    }
+    const group = await groups.findById(conversationId);
+    if (group) {
+      return {
+        adultsOnly: group.adultsOnly ?? false,
+        disappearing: disappears(group.ephemeral),
+      };
+    }
+    const channel = await cercleChannels.findById(conversationId);
+    if (!channel) return null;
+    return { adultsOnly: false, disappearing: disappears(channel.ephemeral) };
   }
 
   private async one(

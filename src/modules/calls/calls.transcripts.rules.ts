@@ -5,6 +5,9 @@ import { languageOf } from "../social/ai-assist.rules";
 export const TRANSCRIPT_TEXT_MAX = 1000;
 // How many sentences one call keeps; the rest are dropped.
 export const TRANSCRIPT_SEGMENTS_MAX = 6000;
+// How long a sentence waits for its call's summary message before it is
+// dropped.
+export const TRANSCRIPT_ORPHAN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // What the transcribing agent posts for one sentence.
 const segmentSchema = z.object({

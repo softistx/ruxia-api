@@ -80,6 +80,12 @@ export class SocialSweep {
           await this.ports.clips.forget(message.senderId, message.voiceKey);
         }
         await this.ports.search.drop(id);
+        // A call's transcript goes with its summary message.
+        if (message.call) {
+          await db.callTranscripts.raw.deleteMany({
+            callId: message.call.callId,
+          } as never);
+        }
         if (message.kind === "POLL") {
           await db.pollVotes.raw.deleteMany({ pollId: id } as never);
           await db.polls.raw.deleteOne({ _id: message._id } as never);

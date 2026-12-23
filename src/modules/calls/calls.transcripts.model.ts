@@ -26,6 +26,9 @@ export const callTranscripts = defineCollection({
     startedAt: z.date(),
     // Sealed translations of `text`, by language.
     translations: z.record(z.string(), z.string()).default({}),
+    // When the row goes by itself; null once the call's summary message holds
+    // it (`CallSummaries`), so a summary never posted leaves nothing forever.
+    expiresAt: z.date().nullable().default(null),
   }),
   timestamps: true,
   indexes: [
@@ -44,5 +47,10 @@ export const callTranscripts = defineCollection({
       name: "call_transcripts_conversation",
     },
     { key: { speakerId: 1 }, name: "call_transcripts_speaker" },
+    {
+      key: { expiresAt: 1 },
+      name: "call_transcripts_orphans",
+      expireAfterSeconds: 0,
+    },
   ],
 });

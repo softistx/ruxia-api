@@ -15,6 +15,7 @@ import { env } from "../src/config/env";
 import type { BrainCredential } from "../src/config/voice-brain";
 import { clientHeader } from "../src/http/csrf";
 import { type Throttle, unthrottled } from "../src/limits/throttle";
+import type { CallSummaryQueue } from "../src/modules/calls";
 import {
   type ConversationsRuntime,
   conversationsRuntime,
@@ -80,6 +81,7 @@ export function authApp(
     brainCredential,
     superAdmins = () => true,
     machineTokens,
+    callSummaries = { enqueue: async () => {} },
   }: {
     // Where the fixed clock starts (the real now by default): a spec about a
     // fixed window starts it inside one, so moving the clock cannot cross it.
@@ -121,6 +123,8 @@ export function authApp(
     // The Clavix machine tokens the integration API takes: none by default
     // (the audience is unset, as without CLAVIX_INTEGRATION_AUDIENCE).
     machineTokens?: MachineTokens | null;
+    // Where an ended, transcribed call is queued: dropped by default.
+    callSummaries?: CallSummaryQueue;
   } = {},
 ) {
   const clock = fixedClock(startAt);
@@ -162,6 +166,7 @@ export function authApp(
     clavixUsers,
     clavixProfiles: specProfiles,
     machineTokens: machineTokens ?? null,
+    callSummaries,
     ...(brainCredential && { brainCredential }),
     ...(heartbeatMs !== undefined && { heartbeatMs }),
     ...(now && { now }),

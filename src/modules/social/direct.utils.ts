@@ -13,6 +13,14 @@ export type ReplyView = {
   deleted: boolean;
 };
 
+// A call summary as a message carries it; its transcript is read apart.
+export type CallSummaryView = {
+  callId: string;
+  summary: string | null;
+  startedAt: Date;
+  endedAt: Date;
+};
+
 export type DirectMessageView = {
   id: string;
   conversationId: string;
@@ -44,6 +52,8 @@ export type DirectMessageView = {
   expiresAt: Date | null;
   viewOnce: boolean;
   viewOnceOpened: boolean;
+  // The call a `CALL_SUMMARY` message is about; null for any other.
+  callSummary: CallSummaryView | null;
 };
 
 export type DirectConversationView = {
@@ -141,5 +151,15 @@ export function messageViewOf(
     expiresAt: message.expiresAt,
     viewOnce: message.viewOnce,
     viewOnceOpened: hasOpened(message, parts.viewerId),
+    callSummary: live ? callSummaryOf(message, parts.text) : null,
   };
+}
+
+function callSummaryOf(
+  message: DirectMessageDocument,
+  text: string,
+): CallSummaryView | null {
+  if (!message.call) return null;
+  const { callId, startedAt, endedAt } = message.call;
+  return { callId, summary: text || null, startedAt, endedAt };
 }

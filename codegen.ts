@@ -55,6 +55,7 @@ const config: CodegenConfig = {
           Attachment: "@/modules/attachments#AttachmentDocument",
           Call: "@/modules/calls/calls.model#CallDocument",
           CallRoom: "@/modules/calls/calls.rooms.model#CallRoomDocument",
+          CallSummary: "@/modules/social#CallSummaryView",
           IntegrationCall:
             "@/modules/integration/integration.calls.model#IntegrationCallDocument",
           IntegrationCallParticipant:

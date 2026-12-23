@@ -141,7 +141,11 @@ export function services(deps: ServiceDeps) {
       dev: deps.webhookDev,
       now: deps.now,
     }),
-    ...callSides(deps, social, { notices, throttle: deps.throttle }),
+    ...callSides(deps, social, {
+      notices,
+      throttle: deps.throttle,
+      names: (ids) => members.namesOf(ids),
+    }),
     members,
     teamDefaults,
     ...teamSide(deps, {

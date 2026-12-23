@@ -661,6 +661,32 @@ enum CallState {
 }
 
 """
+A transcribed call or group call that ended, as its `CALL_SUMMARY` message shows
+it: read by whoever reads the conversation.
+"""
+type CallSummary {
+  """The `Call` or `CallRoom` it is about."""
+  callId: ID!
+  endedAt: DateTime!
+  startedAt: DateTime!
+  """
+  A short text a model wrote from the transcript; null when it could not.
+  """
+  summary: String
+  """Every sentence heard, in order, as said (not translated)."""
+  transcript: [CallSummaryLine!]!
+}
+
+"""One sentence of a call's transcript."""
+type CallSummaryLine {
+  at: DateTime!
+  """The speaker's name; empty once their account is gone."""
+  speaker: String!
+  speakerId: ID!
+  text: String!
+}
+
+"""
 One short-lived token per transport (WebTransport and WebSocket race). Each
 lives 60 seconds and is single use; call `callToken` to reconnect.
 """
@@ -1149,6 +1175,10 @@ type DirectConversation {
 
 """A message of a direct conversation."""
 type DirectMessage {
+  """
+  The call a `CALL_SUMMARY` message is about; null for any other and once deleted.
+  """
+  callSummary: CallSummary
   """Its conversation."""
   conversationId: ID!
   """When it was sent."""
@@ -1163,7 +1193,7 @@ type DirectMessage {
   expiresAt: DateTime
   """The message's id."""
   id: ID!
-  """Text or voice."""
+  """Text, voice, poll or call summary."""
   kind: DirectMessageKind!
   """
   In a group: the ids of the members and personas the text names with @handle.
@@ -1217,6 +1247,10 @@ type DirectMessage {
 
 """What a direct message holds."""
 enum DirectMessageKind {
+  """
+  Posted when a transcribed call ends; `text` is the summary, see `callSummary`.
+  """
+  CALL_SUMMARY
   """A poll: its question and options are in the message's `poll`."""
   POLL
   """Text."""
@@ -1251,7 +1285,7 @@ type DirectReply {
   deleted: Boolean!
   """The message's id."""
   id: ID!
-  """Text or voice."""
+  """Text, voice, poll or call summary."""
   kind: DirectMessageKind!
   """Who wrote it."""
   senderId: ID!

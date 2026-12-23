@@ -33,6 +33,7 @@ import {
   shareClaim,
   shareStop,
 } from "./calls.rules";
+import type { CallSummaryQueue } from "./calls.summary.worker";
 import { stopTranscriber } from "./calls.transcription.utils";
 import {
   type CallChange,
@@ -64,6 +65,8 @@ export type CallsPorts = {
   graph: Pick<SocialGraph, "blocked" | "cards">;
   events: DirectEvents;
   notices: NoticePort;
+  // Told when a transcribed call ends.
+  summaries: CallSummaryQueue;
   // Counts a call start against the member's limit (throws `Throttled`).
   limit: (viewerId: string) => CallStartLimit;
   now: () => Date;
@@ -327,6 +330,12 @@ export class CallsService {
     await stopTranscriber(this.ports.wavix.transcriber, agent);
     if (call.state === "RINGING") await withdrawIncoming(this.ports, closed);
     if (state === "CANCELLED") await noticeMissed(this.ports, closed);
+    if (state === "ENDED" && closed.transcriptSentences > 0) {
+      await this.ports.summaries.enqueue({
+        callId: String(closed._id),
+        callType: "CALL",
+      });
+    }
     return closed;
   }
 

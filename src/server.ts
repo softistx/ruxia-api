@@ -6,6 +6,10 @@ import { syncNoticeStore } from "@softistx/notify-mongo";
 import { app } from "./app";
 import { viewerOf } from "./auth/viewer";
 import { serverRelayAdmin } from "./config/call-live";
+import {
+  serverCallSummaryQueue,
+  serverCallSummaryWorker,
+} from "./config/call-summaries";
 import { appMongo, databaseOf } from "./config/db";
 import { serverEmbedder } from "./config/embeddings";
 import { env } from "./config/env";
@@ -250,11 +254,15 @@ new CallRoomsSweep({
   ),
   relayAdmin: serverRelayAdmin,
   transcriber: serverWavix.transcriber,
+  summaries: serverCallSummaryQueue,
   now: () => new Date(),
   ticker: intervalTicker,
   intervalMs: CALLS_SWEEP_INTERVAL_MS,
   log: (message) => console.warn(message),
 }).start();
+// The summaries of the transcribed calls that ended.
+const callSummaries = serverCallSummaryWorker(app.servicesOf);
+callSummaries.start();
 // The signed webhooks to the consumer apps: the worker delivers them, and the
 // sweep below queues the `call.ended` of the calls it ends.
 const webhookEvents = new WebhookPublisher({
@@ -373,6 +381,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     projectsPurge.stop();
     void indexing.stop();
     void webhooks.stop();
+    void callSummaries.stop();
   });
 }
 

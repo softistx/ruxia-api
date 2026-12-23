@@ -9,6 +9,7 @@ import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
 import { TeamDefaults } from "../admin";
+import type { CallSummaryQueue } from "../calls/calls.summary.worker";
 import type {
   ConversationsRuntime,
   ModelAdapters,
@@ -56,6 +57,8 @@ export type ServiceDeps = {
   mcp: McpConnector;
   // The voice servers (Whisper and Piper).
   voice: VoicePorts;
+  // Where an ended, transcribed call waits for its summary.
+  callSummaries: CallSummaryQueue;
   // The live voice agent: its relay, its signing key and its control API.
   wavix: WavixPorts;
   // What the integration services tell once something happened (the signed

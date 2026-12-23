@@ -13,8 +13,10 @@ import {
 import { CallsPurge } from "./calls.purge";
 import { RING_SECONDS } from "./calls.rules";
 import { CallsService } from "./calls.service";
+import type { CallSummaryJob } from "./calls.summary.service";
 import { CallsSweep } from "./calls.sweep";
 
+const noPosts = { forget: async () => {}, unsummarize: async () => {} };
 const t0 = new Date();
 let clock = t0;
 const now = () => clock;
@@ -43,6 +45,7 @@ function kit(
   const notices: NoticeEvent[] = [];
   const withdrawn: NoticeWithdrawal[] = [];
   const minted: Record<string, unknown>[] = [];
+  const summarised: CallSummaryJob[] = [];
   const wavix: WavixPorts = {
     ...noWavix,
     minter: {
@@ -85,6 +88,11 @@ function kit(
     limit: () => async () => {
       if (options.limited) throw new Throttled("call-starts", 30);
     },
+    summaries: {
+      enqueue: async (job: CallSummaryJob) => {
+        summarised.push(job);
+      },
+    },
     now,
   };
   const as = (id: string) =>
@@ -98,7 +106,7 @@ function kit(
     })();
     return { seen, stop: () => stop.abort() };
   };
-  return { as, minted, events, ports, heard, notices, withdrawn };
+  return { as, minted, events, ports, heard, notices, withdrawn, summarised };
 }
 
 async function friends(a: string, b: string) {
@@ -172,6 +180,24 @@ describe("CallsService", () => {
     expect(await code(as(a).start(b, "AUDIO"))).toBe("calls.errors.busy");
     await as(a).end(String(join.call._id));
     expect((await as(c).start(b, "AUDIO")).call.state).toBe("RINGING");
+  });
+
+  test("a call that was transcribed is queued for its summary", async () => {
+    at(0);
+    const { as, summarised } = kit();
+    const [a, b] = [member(), member()];
+    await friends(a, b);
+    const silent = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(b).answer(silent);
+    await as(a).end(silent);
+    const heard = String((await as(a).start(b, "AUDIO")).call._id);
+    await as(b).answer(heard);
+    await appMongo.db.calls.raw.updateOne(
+      { callerId: a, state: "ACTIVE" },
+      { $set: { transcriptSentences: 2 } },
+    );
+    await as(b).end(heard);
+    expect(summarised).toEqual([{ callId: heard, callType: "CALL" }]);
   });
 
   test("one screen share at a time, replaced on demand, gone with the call", async () => {
@@ -467,7 +493,7 @@ describe("CallsService", () => {
     await friends(c, d);
     await as(a).start(b, "AUDIO");
     await as(c).start(d, "AUDIO");
-    expect(await new CallsPurge(appMongo).ofMember(a)).toBe(1);
+    expect(await new CallsPurge(appMongo, noPosts).ofMember(a)).toBe(1);
     expect((await as(a).history({})).totalCount).toBe(0);
     expect((await as(b).history({})).totalCount).toBe(0);
     expect((await as(d).history({})).totalCount).toBe(1);

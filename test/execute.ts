@@ -65,6 +65,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         liveAccess: specLiveAccess,
         relayAdmin: noRelayAdmin,
         relayEvents: false,
+        callSummaries: { enqueue: async () => {} },
         classMaxParticipants: 250,
         notify: testNotify().notify,
         noticeIss: SPEC_ISS,

@@ -6,6 +6,8 @@ enum DirectMessageKind {
   VOICE
   "A poll: its question and options are in the message's `poll`."
   POLL
+  "Posted when a transcribed call ends; `text` is the summary, see `callSummary`."
+  CALL_SUMMARY
 }
 
 "How long a ghost mode lasts."
@@ -34,7 +36,7 @@ type DirectReply {
   id: ID!
   "Who wrote it."
   senderId: ID!
-  "Text or voice."
+  "Text, voice, poll or call summary."
   kind: DirectMessageKind!
   "Its text (the transcript of a voice message); empty when deleted."
   text: String!
@@ -52,7 +54,7 @@ type DirectMessage {
   senderId: ID!
   "Whether the viewer wrote it."
   mine: Boolean!
-  "Text or voice."
+  "Text, voice, poll or call summary."
   kind: DirectMessageKind!
   "The text; empty for a voice message or a deleted one."
   text: String!
@@ -92,6 +94,8 @@ type DirectMessage {
   viewOnceOpened: Boolean!
   "The poll of a `POLL` message; null for any other."
   poll: Poll
+  "The call a `CALL_SUMMARY` message is about; null for any other and once deleted."
+  callSummary: CallSummary
 }
 
 "A page of a thread."

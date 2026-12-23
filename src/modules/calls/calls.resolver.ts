@@ -4,6 +4,11 @@ import { durationOf } from "./calls.rules";
 
 // Guards first; every operation is the signed-in member's own.
 export const calls: Resolvers = {
+  // Read from a message its conversation's members alone are given.
+  CallSummary: {
+    transcript: (summary, _, ctx) =>
+      ctx.services.callTranscriptLines.of(summary.callId),
+  },
   Query: {
     call: (_, { id }, ctx) => {
       requireMember(ctx);
