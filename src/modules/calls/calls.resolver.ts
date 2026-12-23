@@ -47,10 +47,32 @@ export const calls: Resolvers = {
       requireMember(ctx);
       return ctx.services.calls.stopShare(callId);
     },
+    startTranscription: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.start(callId);
+    },
+    stopTranscription: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.stop(callId);
+    },
+    setCallCaptions: (_, { callId, language }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callTranscription.setCaptions(
+        callId,
+        language ?? null,
+      );
+    },
   },
   Call: {
     id: (call) => String(call._id),
     peer: (call, _, ctx) => ctx.services.calls.peerOf(call),
     durationSeconds: (call) => durationOf(call),
+    transcribing: (call) => Boolean(call.transcriptionBy),
+    transcriptionStartedBy: (call) => call.transcriptionBy ?? null,
+    transcribingSince: (call) => call.transcribingSince ?? null,
+    captionLanguage: (call, _, ctx) => {
+      const { viewer } = requireMember(ctx);
+      return call.captions?.[viewer.id] ?? null;
+    },
   },
 };

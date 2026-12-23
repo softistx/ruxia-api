@@ -48,6 +48,7 @@ function fakeLimits() {
     personaDrafts: bound("personaDrafts"),
     socialActions: bound("socialActions"),
     callStarts: bound("callStarts"),
+    transcriptionStarts: bound("transcriptionStarts"),
     integrationRequests: bound("integrationRequests"),
   };
   return { limits, calls, answers, broken };
@@ -310,6 +311,8 @@ describe("the social actions limit", () => {
 
 describe("the call starts limit", () => {
   test("counts one start per account, refuses with its own kind and fails open", async () => {
+    await throttle().transcriptionStarts("viewer-2")();
+    fake.calls.length = 0;
     await throttle().callStarts("viewer-1")();
     expect(fake.calls.map((call) => call.limit)).toEqual(["callStarts"]);
     fake.answers["callStarts"] = 12_000;

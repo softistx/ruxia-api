@@ -1,0 +1,5 @@
+{
+  "calls.errors.invalid-language": "Cette langue n'est pas reconnue.",
+  "calls.errors.too-many-transcriptions": "Trop de transcriptions lancées, réessayez dans {minutes} min.",
+  "calls.errors.transcription-unavailable": "La transcription n'est pas disponible pour le moment."
+}

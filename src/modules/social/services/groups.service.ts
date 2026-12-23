@@ -421,6 +421,7 @@ export class GroupsService {
       await Promise.all([
         this.mongo.db.directMessages.raw.deleteMany({ conversationId: id }),
         this.mongo.db.groupMemories.raw.deleteMany({ groupId: id }),
+        this.mongo.db.callTranscripts.raw.deleteMany({ conversationId: id }),
         this.mongo.db.groups.raw.deleteOne({ _id: id }),
       ]);
       return true;

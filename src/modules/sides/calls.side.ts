@@ -1,6 +1,10 @@
 import { appMongo } from "../../config/db";
 import type { Throttle } from "../../limits/ports";
-import { CallRoomsService, CallsService } from "../calls";
+import {
+  CallRoomsService,
+  CallsService,
+  CallTranscriptionService,
+} from "../calls";
 import type { NoticePort } from "../notifications";
 import type { SocialGraph } from "../social/services/graph.service";
 import type { GroupsService } from "../social/services/groups.service";
@@ -43,10 +47,50 @@ export function callRoomsSide(
       events: deps.directEvents,
       notices: shared.notices,
       relayAdmin: deps.relayAdmin,
+      transcriber: deps.wavix.transcriber,
       limit: shared.throttle.callStarts,
       background: deps.auth.background,
       now: deps.now,
     },
     deps.viewer,
   );
+}
+
+// Transcription and captions of one request, on the calls and group calls above.
+export function callTranscriptionSide(
+  deps: ServiceDeps,
+  rooms: { calls: CallsService; rooms: CallRoomsService },
+  shared: { throttle: Throttle },
+) {
+  return new CallTranscriptionService(
+    {
+      mongo: appMongo,
+      wavix: deps.wavix,
+      events: deps.directEvents,
+      background: deps.auth.background,
+      limit: shared.throttle.transcriptionStarts,
+      now: deps.now,
+      ...rooms,
+    },
+    deps.viewer,
+  );
+}
+
+// The three call services of one request.
+export function callSides(
+  deps: ServiceDeps,
+  social: { graph: SocialGraph; groups: GroupsService },
+  shared: { notices: NoticePort; throttle: Throttle },
+) {
+  const calls = callsSide(deps, social.graph, shared);
+  const callRooms = callRoomsSide(deps, social, shared);
+  return {
+    calls,
+    callRooms,
+    callTranscription: callTranscriptionSide(
+      deps,
+      { calls, rooms: callRooms },
+      shared,
+    ),
+  };
 }

@@ -37,6 +37,13 @@ export const callRooms = defineCollection({
     // Who shares their screen (one at a time), and since when.
     sharerId: accountId.nullable().default(null),
     sharingSince: z.date().nullable().default(null),
+    // Who turned transcription on, since when, and the agent's session (never
+    // shown); unset once it is off.
+    transcriptionBy: accountId.nullable().default(null),
+    transcribingSince: z.date().nullable().default(null),
+    transcriberSessionId: z.string().nullable().default(null),
+    // The captions each member reads, by language: none means no captions.
+    captions: z.record(z.string(), z.string()).default({}),
   }),
   timestamps: true,
   indexes: [

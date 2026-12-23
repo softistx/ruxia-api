@@ -360,6 +360,12 @@ const MEMBER_MUTATIONS = [
   "startScreenShare",
   "stopRoomScreenShare",
   "stopScreenShare",
+  "setCallCaptions",
+  "setRoomCaptions",
+  "startRoomTranscription",
+  "startTranscription",
+  "stopRoomTranscription",
+  "stopTranscription",
 ];
 
 // The mutations of an integration caller (a service key): its own, never an

@@ -33,6 +33,7 @@ export function countingThrottle({
   let voiceSessions = 0;
   let drafts = 0;
   let callStarts = 0;
+  let transcriptionStarts = 0;
   let social = 0;
   let integrations = 0;
   return {
@@ -77,6 +78,11 @@ export function countingThrottle({
     callStarts: () => async () => {
       callStarts += 1;
       if (callStarts > after) throw new Throttled("call-starts", retryAfter);
+    },
+    transcriptionStarts: () => async () => {
+      transcriptionStarts += 1;
+      if (transcriptionStarts > after)
+        throw new Throttled("transcription-starts", retryAfter);
     },
     integrations: () => async () => {
       integrations += 1;

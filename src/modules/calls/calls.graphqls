@@ -70,6 +70,16 @@ type Call {
   sharerId: ID
   "Since when the screen is shared; null when nobody shares."
   sharingSince: DateTime
+  "Whether the call is being transcribed, for captions."
+  transcribing: Boolean!
+  "Who started the transcription, or null."
+  transcriptionStartedBy: ID
+  "Since when it is transcribed; null when it is not."
+  transcribingSince: DateTime
+  """
+  The language the viewer reads captions in; null when their captions are off.
+  """
+  captionLanguage: String
 }
 
 "One call of the viewer's history."
@@ -226,4 +236,33 @@ extend type Mutation {
   is returned as it is. 404 for a call that is not the viewer's.
   """
   stopScreenShare("The call." callId: ID! @constraint(maxLength: 64)): Call!
+
+  """
+  Transcribes an active call, so both parties can read captions. Already
+  transcribed, the call is returned as it is. Refusals: 404
+  `calls.errors.not-found`; 409 `calls.errors.not-active` (still ringing); 410
+  `calls.errors.ended`; 429 `calls.errors.too-many-transcriptions` (more than
+  10 started in a minute); 503 `calls.errors.transcription-unavailable`.
+  """
+  startTranscription(
+    "The active call."
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
+
+  """
+  Stops the transcription, whoever started it. With none, the call is returned
+  as it is. 404 for a call that is not the viewer's.
+  """
+  stopTranscription("The call." callId: ID! @constraint(maxLength: 64)): Call!
+
+  """
+  Turns the viewer's captions on in a language, or off with null. 404 for a
+  call that is not the viewer's; 422 `calls.errors.invalid-language`.
+  """
+  setCallCaptions(
+    "The call."
+    callId: ID! @constraint(maxLength: 64)
+    "The language to read, as a BCP 47 tag; null turns captions off."
+    language: String @constraint(maxLength: 12)
+  ): Call!
 }

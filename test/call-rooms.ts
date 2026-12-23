@@ -40,6 +40,7 @@ export function roomsKit(t0 = new Date()) {
   const withdrawn: NoticeWithdrawal[] = [];
   const minted: Record<string, unknown>[] = [];
   const closed: { room: string; participant: string }[] = [];
+  const stopped: string[] = [];
   const flags = { down: false, limited: false };
   const wavix: WavixPorts = {
     ...noWavix,
@@ -85,6 +86,12 @@ export function roomsKit(t0 = new Date()) {
       }) => {
         closed.push(input);
         return 1;
+      },
+    },
+    // What the transcriber was told to stop, so a room that ends can be checked.
+    transcriber: {
+      stop: async (id: string) => {
+        stopped.push(id);
       },
     },
     now,
@@ -196,6 +203,7 @@ export function roomsKit(t0 = new Date()) {
     withdrawn,
     minted,
     closed,
+    stopped,
     flags,
     cleanUp,
   };

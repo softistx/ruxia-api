@@ -543,6 +543,9 @@ export class CerclesService {
         conversationId: { $in: ids },
       }),
       this.mongo.db.groupMemories.raw.deleteMany({ groupId: { $in: ids } }),
+      this.mongo.db.callTranscripts.raw.deleteMany({
+        conversationId: { $in: ids },
+      }),
       this.mongo.db.cercleChannels.raw.deleteMany({ cercleId: id }),
       this.mongo.db.cercles.raw.deleteOne({ _id: id }),
     ]);
@@ -652,6 +655,9 @@ export class CerclesService {
         conversationId: channel._id,
       }),
       this.mongo.db.groupMemories.raw.deleteMany({ groupId: channel._id }),
+      this.mongo.db.callTranscripts.raw.deleteMany({
+        conversationId: channel._id,
+      }),
       this.mongo.db.cercleChannels.raw.deleteOne({ _id: channel._id }),
     ]);
     await this.emit(cercle, "updated");

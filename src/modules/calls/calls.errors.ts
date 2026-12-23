@@ -13,6 +13,9 @@ import { fail, retryParams } from "../../shared/errors";
 // `removed` (a moderator removed the member from it), `not-moderator` (the
 // member may not mute, remove or end) and `not-participant` (nobody of that id
 // is in the room). `share-taken`: someone else is sharing their screen.
+// `transcription-unavailable`: no transcribing agent, or it refused.
+// `too-many-transcriptions`: more than 10 transcriptions started in a minute.
+// `invalid-language`: not a language tag.
 export const codes = defineCodes("calls", [
   "not-found",
   "busy",
@@ -27,6 +30,9 @@ export const codes = defineCodes("calls", [
   "not-moderator",
   "not-participant",
   "share-taken",
+  "transcription-unavailable",
+  "too-many-transcriptions",
+  "invalid-language",
 ]);
 
 export const callNotFound = () =>
@@ -79,5 +85,29 @@ export async function limitedStart(limit: () => Promise<void>) {
   } catch (error) {
     if (error instanceof Throttled) throw tooManyStarts(error.retryAfter);
     throw error;
+  }
+}
+
+export const transcriptionUnavailable = () =>
+  fail("calls.errors.transcription-unavailable", { status: 503 });
+
+export const invalidLanguage = () =>
+  fail("calls.errors.invalid-language", {
+    status: 422,
+    extensions: { field: "language" },
+  });
+
+// Counts a transcription start against the account's limit; a refusal is 429.
+export async function limitedTranscription(limit: () => Promise<void>) {
+  try {
+    await limit();
+  } catch (error) {
+    if (!(error instanceof Throttled)) throw error;
+    const params = retryParams(error.retryAfter);
+    throw fail("calls.errors.too-many-transcriptions", {
+      status: 429,
+      params,
+      extensions: params,
+    });
   }
 }

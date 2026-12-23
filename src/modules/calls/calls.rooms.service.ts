@@ -287,7 +287,7 @@ export class CallRoomsService {
   }
 
   // A room of one of the viewer's conversations; anything else is 404.
-  private async find(roomId: string): Promise<CallRoomDocument> {
+  async find(roomId: string): Promise<CallRoomDocument> {
     if (!isObjectIdString(roomId)) throw callNotFound();
     const room = await this.rooms.findById(roomId);
     if (!room) throw callNotFound();
