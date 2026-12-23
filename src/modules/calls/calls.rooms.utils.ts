@@ -4,6 +4,7 @@ import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
 import { participantOf } from "../voice/voice.rules";
 import type { CallTranscriber } from "../voice/voice.wavix";
+import { assistantFieldNames, assistantUnset } from "./calls.assistant.utils";
 import type { CallRoomDocument, RoomEndReason } from "./calls.rooms.model";
 import type { CallSummaryQueue } from "./calls.summary.worker";
 import {
@@ -19,7 +20,8 @@ export type RoomChange =
   | "removed"
   | "room-ended"
   | "share"
-  | "transcription";
+  | "transcription"
+  | "assistant";
 
 export interface RoomPorts {
   mongo: Pick<AppMongo, "db">;
@@ -115,7 +117,12 @@ export async function endRoom(
         endedAt: ports.now(),
         updatedAt: ports.now(),
       },
-      $unset: { sharerId: "", sharingSince: "", ...transcriptionUnset },
+      $unset: {
+        sharerId: "",
+        sharingSince: "",
+        ...transcriptionUnset,
+        ...assistantUnset,
+      },
     },
     { returnDocument: "before" },
   );
@@ -142,29 +149,33 @@ export async function endRoom(
 }
 
 // The fields of a pipeline `$set` that take a member out of the room, ending
-// their screen share in the same write.
+// their screen share and the assistant they invited in the same write.
 export const withoutMember = (memberId: string) => {
-  const unlessTheirs = (field: "sharerId" | "sharingSince") => ({
-    $cond: [{ $eq: ["$sharerId", memberId] }, "$$REMOVE", `$${field}`],
+  const unless = (owner: "sharerId" | "assistantBy", field: string) => ({
+    $cond: [{ $eq: [`$${owner}`, memberId] }, "$$REMOVE", `$${field}`],
   });
   return {
     present: {
       $filter: { input: "$present", cond: { $ne: ["$$this", memberId] } },
     },
-    sharerId: unlessTheirs("sharerId"),
-    sharingSince: unlessTheirs("sharingSince"),
+    sharerId: unless("sharerId", "sharerId"),
+    sharingSince: unless("sharerId", "sharingSince"),
+    ...Object.fromEntries(
+      assistantFieldNames.map((f) => [f, unless("assistantBy", f)]),
+    ),
   };
 };
 
-// Takes a member out of an open room; false when they were not in it (or, with
-// `seenBefore`, when they pinged since).
+// Takes a member out of an open room, and tells when their assistant left with
+// them; false when they were not in it (or, with `seenBefore`, when they pinged
+// since).
 export async function takeOut(
-  ports: Pick<RoomPorts, "mongo" | "now">,
+  ports: Pick<RoomPorts, "mongo" | "events" | "now">,
   room: CallRoomDocument,
   memberId: string,
   seenBefore?: Date,
 ): Promise<boolean> {
-  const done = await ports.mongo.db.callRooms.raw.updateOne(
+  const before = await ports.mongo.db.callRooms.raw.findOneAndUpdate(
     {
       _id: room._id,
       state: "OPEN",
@@ -172,6 +183,26 @@ export async function takeOut(
       ...(seenBefore ? { [`seen.${memberId}`]: { $lte: seenBefore } } : {}),
     },
     [{ $set: { ...withoutMember(memberId), updatedAt: ports.now() } }],
+    { returnDocument: "before" },
   );
-  return done.modifiedCount > 0;
+  if (!before) return false;
+  if (before.assistantBy === memberId) {
+    await publishRoom(ports, room, "assistant", memberId);
+  }
+  return true;
+}
+
+// Ends the assistant of a conversation's open room when its persona is taken out
+// of the conversation.
+export async function dismissRoomAssistant(
+  ports: Pick<RoomPorts, "mongo" | "events" | "now">,
+  conversationId: string,
+  personaId: string,
+): Promise<void> {
+  const before = await ports.mongo.db.callRooms.raw.findOneAndUpdate(
+    { conversationId, state: "OPEN", assistantPersonaId: personaId },
+    { $unset: assistantUnset, $set: { updatedAt: ports.now() } },
+    { returnDocument: "before" },
+  );
+  if (before) await publishRoom(ports, before, "assistant", null);
 }

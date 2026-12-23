@@ -70,6 +70,10 @@ import {
   transcriptsRoute,
 } from "./modules/calls";
 import {
+  type AssistantAgent,
+  noAssistantAgent,
+} from "./modules/calls/calls.assistant.agent";
+import {
   conversationOwnerOf,
   ExportFiles,
   type ModelAdapters,
@@ -225,6 +229,7 @@ export type AppOptions = BaseOptions &
     callLiveEvents?: CallLiveEvents;
     liveAccess?: LiveAccess;
     relayAdmin?: RelayAdmin;
+    assistantAgent?: AssistantAgent;
     // The relay's events public key(s): its signed session events
     // (`POST /integration/relay/events`) are refused without one.
     relayEventKeys?: readonly RelayPublicKey[];
@@ -282,6 +287,7 @@ export function createApp(options: AppOptions = {}) {
   const callLiveEvents = options.callLiveEvents ?? serverCallLiveEvents;
   const liveAccess = options.liveAccess ?? serverLiveAccess;
   const relayAdmin = options.relayAdmin ?? serverRelayAdmin;
+  const assistantAgent = options.assistantAgent ?? noAssistantAgent;
   const relayEventKeys = options.relayEventKeys ?? serverRelayEventKeys;
   const classMaxParticipants =
     options.classMaxParticipants ?? env.INTEGRATION_CLASS_MAX_PARTICIPANTS;
@@ -318,6 +324,7 @@ export function createApp(options: AppOptions = {}) {
     callLiveEvents,
     liveAccess,
     relayAdmin,
+    assistantAgent,
     relayEvents: relayEventKeys.length > 0,
     classMaxParticipants,
     notify: options.notify ?? serverNotify,

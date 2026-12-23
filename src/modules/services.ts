@@ -145,6 +145,8 @@ export function services(deps: ServiceDeps) {
       notices,
       throttle: deps.throttle,
       names: (ids) => members.namesOf(ids),
+      modelCatalogue,
+      budgets,
     }),
     members,
     teamDefaults,

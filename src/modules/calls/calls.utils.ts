@@ -1,6 +1,7 @@
 import type { AppMongo } from "../../config/db";
 import type { NoticePort } from "../notifications";
 import type { DirectEvents } from "../social/direct.events";
+import { assistantUnset } from "./calls.assistant.utils";
 import type { CallDocument } from "./calls.model";
 import { transcriptionUnset } from "./calls.transcription.utils";
 
@@ -12,7 +13,8 @@ export type CallChange =
   | "missed"
   | "cancelled"
   | "share"
-  | "transcription";
+  | "transcription"
+  | "assistant";
 
 export interface CallEventPorts {
   mongo: Pick<AppMongo, "as" | "db">;
@@ -73,8 +75,8 @@ export async function publishCall(
 
 // Moves a call out of `from` only if it is still there: null when another
 // request got there first (two answers, an answer racing the sweep). A screen
-// share does not outlive the move, nor does a transcription (`onAgent` gets the
-// session of its agent, to stop it).
+// share does not outlive the move, nor does an assistant or a transcription
+// (`onAgent` gets the session of the transcribing agent, to stop it).
 export async function moveFrom(
   ports: Pick<CallEventPorts, "mongo" | "now">,
   call: CallDocument,
@@ -86,7 +88,12 @@ export async function moveFrom(
     { _id: call._id, state: from },
     {
       $set: { ...patch, updatedAt: ports.now() },
-      $unset: { sharerId: "", sharingSince: "", ...transcriptionUnset },
+      $unset: {
+        sharerId: "",
+        sharingSince: "",
+        ...transcriptionUnset,
+        ...assistantUnset,
+      },
     },
     { returnDocument: "before" },
   );

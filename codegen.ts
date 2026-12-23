@@ -73,6 +73,7 @@ const config: CodegenConfig = {
           IntegrationWebhookDelivery:
             "@/modules/integration/integration.webhook.model#IntegrationWebhookDeliveryDocument",
           CallJoin: "@/modules/calls/calls.service#CallJoinView",
+          CallRoomJoin: "@/modules/calls/calls.rooms.service#CallRoomJoinView",
           Profile: "@/modules/social/social.utils#ProfileView",
           Group: "@/modules/social/groups.utils#GroupView",
           Cercle: "@/modules/social/cercles.utils#CercleView",

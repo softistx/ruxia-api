@@ -1,10 +1,15 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../auth/guards";
+import { AGENT_USER } from "./calls.assistant.utils";
 import { ROOM_MAX, roomDurationOf } from "./calls.rooms.rules";
 
 // Guards first; the service checks the viewer is in the conversation.
 export const callRooms: Resolvers = {
   Query: {
+    roomAssistantCandidates: (_, { roomId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.roomCandidates(roomId);
+    },
     conversationCalls: (_, { conversationId, first, after }, ctx) => {
       requireMember(ctx);
       return ctx.services.callRooms.history(conversationId, {
@@ -58,6 +63,22 @@ export const callRooms: Resolvers = {
       requireMember(ctx);
       return ctx.services.callTranscription.stopRoom(roomId);
     },
+    inviteRoomAssistant: (_, { roomId, personaId, replace }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.inviteRoom(
+        roomId,
+        personaId,
+        replace ?? false,
+      );
+    },
+    dismissRoomAssistant: (_, { roomId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.dismissRoom(roomId);
+    },
+    setRoomAssistantWriting: (_, { roomId, writes }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.setRoomWriting(roomId, writes);
+    },
     setRoomCaptions: (_, { roomId, language }, ctx) => {
       requireMember(ctx);
       return ctx.services.callTranscription.setRoomCaptions(
@@ -70,7 +91,11 @@ export const callRooms: Resolvers = {
   Group: {
     callRoom: (group, _, ctx) => ctx.services.callRooms.openOf(group.id),
   },
+  CallRoomJoin: {
+    agentUser: () => AGENT_USER,
+  },
   CallRoom: {
+    assistant: (room, _, ctx) => ctx.services.callAssistant.ofRoom(room),
     id: (room) => String(room._id),
     participants: (room, _, ctx) => ctx.services.callRooms.participantsOf(room),
     participantCount: (room) => room.present.length,

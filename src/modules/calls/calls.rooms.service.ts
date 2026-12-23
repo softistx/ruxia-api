@@ -177,6 +177,9 @@ export class CallRoomsService {
     ]);
     await closeSession(this.ports, String(room._id), memberId);
     await publishRoom(this.ports, room, "removed", memberId);
+    if (room.assistantBy === memberId) {
+      await publishRoom(this.ports, room, "assistant", memberId);
+    }
     await endRoom(this.ports, room, "EMPTY", null);
     return this.reread(room);
   }

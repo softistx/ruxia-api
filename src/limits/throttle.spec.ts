@@ -49,6 +49,7 @@ function fakeLimits() {
     socialActions: bound("socialActions"),
     callStarts: bound("callStarts"),
     transcriptionStarts: bound("transcriptionStarts"),
+    assistantInvites: bound("assistantInvites"),
     integrationRequests: bound("integrationRequests"),
   };
   return { limits, calls, answers, broken };
