@@ -62,7 +62,11 @@ import { graphqlPlugins } from "./http/graphql-plugins";
 import { schema } from "./http/schema";
 import type { Throttle } from "./limits/throttle";
 import { AttachmentFiles } from "./modules/attachments";
-import { CallTranscriptsService, transcriptsRoute } from "./modules/calls";
+import {
+  CallTranscriptsService,
+  CaptionTranslator,
+  transcriptsRoute,
+} from "./modules/calls";
 import {
   conversationOwnerOf,
   ExportFiles,
@@ -111,6 +115,7 @@ import {
   PictureAccess,
   PRESENCE_TOUCH_MS,
 } from "./modules/social";
+import { AiSettingsService } from "./modules/social/services/ai-settings.service";
 import { cataloguesLoaded } from "./modules/translations";
 import {
   BrainService,
@@ -440,6 +445,27 @@ export function createApp(options: AppOptions = {}) {
           seal: transcriptSealer.seal,
           now,
           warn: (message) => console.warn(message),
+          // Translations run after the answer, paid by a reader.
+          translator: new CaptionTranslator({
+            mongo: appMongo,
+            events: directEvents,
+            seal: transcriptSealer.seal,
+            runner: {
+              run: (input) =>
+                servicesOf(
+                  brainViewer(
+                    input.requesterId,
+                    superAdmins(input.requesterId),
+                  ),
+                  new Request("https://transcripts.invalid"),
+                  undefined,
+                ).aiRunner.run(input),
+            },
+            optedOut: (ids) =>
+              new AiSettingsService(appMongo, null).optedOut(ids),
+            background: auth.background,
+            now,
+          }),
         }),
       ),
     )

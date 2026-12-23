@@ -50,6 +50,8 @@ export const calls = defineCollection({
     transcriberSessionId: z.string().nullable().default(null),
     // The captions each member reads, by language: none means no captions.
     captions: z.record(z.string(), z.string()).default({}),
+    // How many sentences the call's transcript holds, against its cap.
+    transcriptSentences: z.number().int().default(0),
   }),
   timestamps: true,
   actors,
