@@ -724,7 +724,9 @@ it: read by whoever reads the conversation.
 type CallSummary {
   """The `Call` or `CallRoom` it is about."""
   callId: ID!
+  """When the call ended."""
   endedAt: DateTime!
+  """When the call started."""
   startedAt: DateTime!
   """
   A short text a model wrote from the transcript; null when it could not.
@@ -736,10 +738,13 @@ type CallSummary {
 
 """One sentence of a call's transcript."""
 type CallSummaryLine {
+  """When it was said."""
   at: DateTime!
   """The speaker's name; empty once their account is gone."""
   speaker: String!
+  """The member who said it."""
   speakerId: ID!
+  """What was said."""
   text: String!
 }
 
