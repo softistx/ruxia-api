@@ -16,12 +16,16 @@ import { callNotFound } from "./calls.errors";
 const callIds: string[] = [];
 const speaker = crypto.randomUUID();
 const groupIds: string[] = [];
+const pairIds: string[] = [];
 
 afterAll(async () => {
   await appMongo.db.callTranscripts.raw.deleteMany({
     callId: { $in: callIds },
   });
   await appMongo.db.groups.raw.deleteMany({ _id: { $in: groupIds } });
+  await appMongo.db.directConversations.raw.deleteMany({
+    _id: { $in: pairIds },
+  });
 });
 
 const seal = (context: string, text: string) => `${context}|${text}`;
@@ -181,6 +185,30 @@ describe("CaptionTranslator", () => {
     const { run, asked } = translator();
     await run(spoken(id, { en: "en" }, { callType: "ROOM", conversationId }));
     expect(asked[0]?.adultsOnly).toBe(true);
+  });
+
+  test("no model reads a disappearing conversation, or one that is gone", async () => {
+    const [group, pair] = [crypto.randomUUID(), crypto.randomUUID()];
+    groupIds.push(group);
+    pairIds.push(pair);
+    for (const [collection, _id] of [
+      [appMongo.db.groups, group],
+      [appMongo.db.directConversations, pair],
+    ] as const) {
+      await collection.raw.insertOne({ _id, ephemeral: "DAY" } as never, {
+        bypassDocumentValidation: true,
+      });
+    }
+    const id = await kept(crypto.randomUUID());
+    const { run, asked } = translator();
+    const room = { callType: "ROOM" as const, conversationId: group };
+    await run(spoken(id, { en: "en" }, room));
+    await run(spoken(id, { en: "en" }, { conversationId: pair }));
+    await run(
+      spoken(id, { en: "en" }, { ...room, conversationId: "000000000000" }),
+    );
+    expect(asked).toEqual([]);
+    expect(await translationsOf(id)).toEqual({});
   });
 
   test("a sentence purged meanwhile is not pushed", async () => {

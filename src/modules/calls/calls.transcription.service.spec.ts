@@ -173,11 +173,12 @@ describe("CallTranscriptionService", () => {
     expect(started).toEqual([]);
     const other = member();
     for (const attempt of [
-      as(other).service.start(id),
-      as(other).service.stop(id),
-      as(other).service.setCaptions(id, "fr"),
+      () => as(other).service.start(id),
+      () => as(other).service.stop(id),
+      () => as(other).service.setCaptions(id, "fr"),
     ]) {
-      expect(await codeOf(attempt)).toBe("calls.errors.not-found");
+      // Started one at a time: none may reject before it is awaited.
+      expect(await codeOf(attempt())).toBe("calls.errors.not-found");
     }
   });
 

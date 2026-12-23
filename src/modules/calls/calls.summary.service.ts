@@ -93,11 +93,11 @@ export class CallSummaries {
       senderId: starterId,
       parties,
     };
-    if (await this.ports.posts.resume(target)) return;
+    if (await this.ports.posts.resume(target)) return this.keep(callId);
     const lines = await this.ports.lines.of(callId);
     if (lines.length === 0) return;
     const disappearing = await this.ports.posts.disappearing(target);
-    await this.ports.posts.post({
+    const posted = await this.ports.posts.post({
       ...target,
       startedAt,
       endedAt,
@@ -105,6 +105,15 @@ export class CallSummaries {
         ? null
         : await this.summarise(callType, call, lines),
     });
+    if (posted) await this.keep(callId);
+  }
+
+  // The message holds the transcript now: it no longer expires by itself.
+  private async keep(callId: string) {
+    await this.ports.mongo.db.callTranscripts.raw.updateMany(
+      { callId },
+      { $set: { expiresAt: null } },
+    );
   }
 
   private async ended(

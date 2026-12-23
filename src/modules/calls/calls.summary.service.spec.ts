@@ -53,6 +53,7 @@ async function ended(said: [0 | 1, string][]) {
       language: "fr",
       text,
       startedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
     });
   }
   return { a, b, callId };
@@ -164,6 +165,29 @@ describe("CallSummaries", () => {
     await none.summaries.write({ callId, callType: "CALL" });
     expect(none.asked).toEqual([]);
     expect(none.posted[0]?.summary).toBeNull();
+  });
+
+  test("the transcript stops expiring only once the message is posted", async () => {
+    const { callId } = await ended([
+      [0, "un"],
+      [1, "deux"],
+    ]);
+    const expiring = () =>
+      appMongo.db.callTranscripts.count({
+        callId,
+        expiresAt: { $ne: null },
+      });
+    const gone = kit({
+      posts: {
+        resume: async () => false,
+        disappearing: async () => false,
+        post: async () => false,
+      },
+    });
+    await gone.summaries.write({ callId, callType: "CALL" });
+    expect(await expiring()).toBe(2);
+    await kit().summaries.write({ callId, callType: "CALL" });
+    expect(await expiring()).toBe(0);
   });
 
   test("no model reads a call of a disappearing conversation", async () => {

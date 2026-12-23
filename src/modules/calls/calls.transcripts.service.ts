@@ -11,6 +11,7 @@ import {
   captionReaders,
   segmentOf,
   speakerIdOf,
+  TRANSCRIPT_ORPHAN_TTL_MS,
   TRANSCRIPT_SEGMENTS_MAX,
   type TranscriptSegment,
   transcriptRoomOf,
@@ -171,6 +172,7 @@ export class CallTranscriptsService {
         sort: { seq: -1 },
         limit: 1,
       });
+      const startedAt = this.ports.now();
       try {
         await callTranscripts.create({
           _id,
@@ -183,7 +185,8 @@ export class CallTranscriptsService {
           segmentId: segment.segment,
           language: segment.language,
           text: this.ports.seal(id, segment.text),
-          startedAt: this.ports.now(),
+          startedAt,
+          expiresAt: new Date(startedAt.getTime() + TRANSCRIPT_ORPHAN_TTL_MS),
         });
         return { id, fresh: true };
       } catch (error) {
