@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { WavixUnavailable } from "./voice.wavix";
-import { httpAgent } from "./voice.wavix.agent";
+import { httpAgent, httpTranscriber } from "./voice.wavix.agent";
 
 const signal = new AbortController().signal;
 const start = {
@@ -76,5 +76,57 @@ describe("httpAgent", () => {
     await expect(failing.agent.stop("a-1", signal)).rejects.toBeInstanceOf(
       WavixUnavailable,
     );
+  });
+});
+
+describe("httpTranscriber", () => {
+  const request = {
+    token: "tok",
+    relay: "https://relay.test/wavix/ruxia/c-1",
+    room: "c-1",
+    listen: "all" as const,
+    language: "auto",
+  };
+
+  function transcriberOver(answer: () => Response) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetcher = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return answer();
+    }) as unknown as typeof fetch;
+    return {
+      calls,
+      transcriber: httpTranscriber({
+        baseUrl: "http://agent.test:7451",
+        secret: "s3cret",
+        fetcher,
+      }),
+    };
+  }
+
+  test("starts a transcribe session that posts to the captions sink", async () => {
+    const { transcriber, calls } = transcriberOver(() =>
+      Response.json({ id: "t-1" }, { status: 201 }),
+    );
+    expect(await transcriber.start(request, signal)).toEqual({ id: "t-1" });
+    expect(calls[0]?.url).toBe("http://agent.test:7451/sessions");
+    expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(
+      "Bearer s3cret",
+    );
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+      mode: "transcribe",
+      ...request,
+      sink: "captions",
+    });
+  });
+
+  test("a busy agent is unavailable, and stopping a gone session is not an error", async () => {
+    const busy = transcriberOver(() => new Response(null, { status: 503 }));
+    await expect(
+      busy.transcriber.start(request, signal),
+    ).rejects.toBeInstanceOf(WavixUnavailable);
+    const gone = transcriberOver(() => new Response(null, { status: 404 }));
+    await gone.transcriber.stop("t-1", signal);
+    expect(gone.calls[0]?.init.method).toBe("DELETE");
   });
 });

@@ -23,6 +23,12 @@ describe("segmentOf", () => {
     expect(segmentOf(body)).toMatchObject({ segment: "3", text: "Bonjour" });
   });
 
+  test("a session that asked for `auto` leaves the language undetermined", () => {
+    expect(segmentOf({ ...body, language: "auto" })).toMatchObject({
+      language: "und",
+    });
+  });
+
   test("refuses anything else", () => {
     for (const patch of [
       { session: "" },
@@ -31,6 +37,7 @@ describe("segmentOf", () => {
       { text: "a".repeat(TRANSCRIPT_TEXT_MAX + 1) },
       { endMs: 9 },
       { startMs: -1 },
+      { segment: "3" },
     ]) {
       expect(segmentOf({ ...body, ...patch })).toBeNull();
     }

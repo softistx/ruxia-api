@@ -49,7 +49,7 @@ test("a call is transcribed through the agent's route, then purged", async () =>
                 session: "s-e2e",
                 room,
                 speaker,
-                segment: "1",
+                segment: 1,
                 language: "fr",
                 text: "Bonjour",
                 startMs: 0,
