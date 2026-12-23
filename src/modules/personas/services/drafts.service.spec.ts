@@ -62,6 +62,7 @@ function setup(
         return options.chosen;
       },
       firstUnfiltered: async () => first ?? null,
+      firstAvailable: async () => null,
     },
     { personaGeneratorModelId: async () => (options.chosen ? "chosen" : null) },
     { requireWithin: async (provider) => void stopped.push(provider) },

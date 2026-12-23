@@ -130,7 +130,7 @@ type AdminSettings {
   """
   invitationQuota: Int!
   """
-  The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model.
+  The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model, else (not for a mature draft) the first available filtered one, local ones first.
   """
   personaGeneratorModelId: String
   """

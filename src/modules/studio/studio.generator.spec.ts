@@ -28,6 +28,7 @@ function setup(
       requireAvailable: async () => model,
       firstUnfiltered: async () =>
         options.model === undefined ? model : options.model,
+      firstAvailable: async () => null,
     },
     { personaGeneratorModelId: async () => null },
     { requireWithin: async () => {} },

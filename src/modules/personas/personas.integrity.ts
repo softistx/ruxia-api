@@ -74,6 +74,9 @@ export interface DraftModels {
   requireAvailable(id: string): Promise<ModelDocument>;
   // The first enabled, unfiltered local model, or null.
   firstUnfiltered(): Promise<ModelDocument | null>;
+  // The first enabled model that is available and not unfiltered, local ones
+  // first, or null.
+  firstAvailable(): Promise<ModelDocument | null>;
 }
 
 // The admin setting that names the drafts' model: `TeamDefaults` implements it.

@@ -10,7 +10,7 @@ type AdminSettings {
   defaultMonthlyUsd: Float!
   "The model a new persona gets when it names none; null while none is chosen."
   defaultModelId: String
-  "The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model."
+  "The model that writes persona drafts (`generatePersonaDraft`, `improvePersonaDraft`); null follows the first enabled unfiltered local model, else (not for a mature draft) the first available filtered one, local ones first."
   personaGeneratorModelId: String
   "Whether members may make and open mature personas; true by default; an administrator may forbid them."
   allowMaturePersonas: Boolean!
