@@ -34,4 +34,6 @@ export interface GroupPersonaPorts {
   // Whether the member who invited the persona may still spend this month.
   withinBudget: (memberId: string, provider: string) => Promise<boolean>;
   warn: (message: string) => void;
+  // Ends an assistant of an open group call that the removed persona was.
+  dismissCallAssistant: (groupId: string, personaId: string) => Promise<void>;
 }

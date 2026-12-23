@@ -198,6 +198,7 @@ export function roomsKit(t0 = new Date()) {
   };
 
   return {
+    events,
     summarised,
     as,
     at,

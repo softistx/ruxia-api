@@ -1,0 +1,6 @@
+{
+  "calls.errors.assistant-not-allowed": "Cet assistant ne peut pas être invité dans cet appel.",
+  "calls.errors.assistant-not-manager": "Seule la personne qui a invité l'assistant ou un modérateur peut le faire.",
+  "calls.errors.assistant-taken": "Un autre assistant est déjà dans cet appel.",
+  "calls.errors.too-many-assistants": "Trop d'invitations, réessayez dans {minutes} min."
+}

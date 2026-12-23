@@ -25,6 +25,19 @@ export const callEndReasons = [
 ] as const;
 export type CallEndReason = (typeof callEndReasons)[number];
 
+// The assistant invited into a call: which persona, who invited it (and pays
+// for it), and how it answers. Unset when it leaves.
+export const assistantFields = {
+  assistantPersonaId: z.string().nullable().default(null),
+  assistantBy: accountId.nullable().default(null),
+  assistantSince: z.date().nullable().default(null),
+  // The session of its agent, never shown.
+  assistantSessionId: z.string().nullable().default(null),
+  assistantVoice: z.boolean().default(false),
+  assistantWrites: z.boolean().default(true),
+  assistantTurns: z.number().int().default(0),
+};
+
 // A person-to-person call between two friends: who rang whom, the kind, how
 // it went. The media runs through the Wavix relay (room `c-<id>`); this record
 // is the signalling only. A call rings at most `RING_SECONDS`, then it is
@@ -52,6 +65,7 @@ export const calls = defineCollection({
     captions: z.record(z.string(), z.string()).default({}),
     // How many sentences the call's transcript holds, against its cap.
     transcriptSentences: z.number().int().default(0),
+    ...assistantFields,
   }),
   timestamps: true,
   actors,

@@ -4,6 +4,7 @@ import type { Viewer } from "../src/auth/viewer";
 import { noClavixUsers } from "../src/config/clavix-users";
 import { schema } from "../src/http/schema";
 import { unthrottled } from "../src/limits/throttle";
+import { noAssistantAgent } from "../src/modules/calls/calls.assistant.agent";
 import { conversationsRuntime } from "../src/modules/conversations";
 import { localCallLiveEvents } from "../src/modules/integration";
 import { noStatuses } from "../src/modules/models";
@@ -56,6 +57,7 @@ export async function executeAs<D, V extends Record<string, unknown>>(
         mcp: noMcpConnector,
         voice: noVoice,
         wavix: noWavix,
+        assistantAgent: noAssistantAgent,
         webhookEvents: noWebhookEvents,
         webhookDev: true,
         clavixUsers: noClavixUsers,

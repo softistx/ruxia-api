@@ -9,6 +9,7 @@ import type { ClavixUsers } from "../../config/clavix-users";
 import type { AppMongo } from "../../config/db";
 import type { Throttle } from "../../limits/throttle";
 import { TeamDefaults } from "../admin";
+import type { AssistantAgent } from "../calls/calls.assistant.agent";
 import type { CallSummaryQueue } from "../calls/calls.summary.worker";
 import type {
   ConversationsRuntime,
@@ -77,6 +78,7 @@ export type ServiceDeps = {
   callLiveEvents: CallLiveEvents;
   liveAccess: LiveAccess;
   relayAdmin: RelayAdmin;
+  assistantAgent: AssistantAgent;
   // Whether the relay's session events are accepted (an events key is set).
   relayEvents: boolean;
   classMaxParticipants: number;

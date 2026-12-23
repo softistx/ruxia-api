@@ -27,6 +27,7 @@ export type BoundLimits = {
   socialActions: Bound<ViewerParams>;
   callStarts: Bound<ViewerParams>;
   transcriptionStarts: Bound<ViewerParams>;
+  assistantInvites: Bound<ViewerParams>;
   integrationRequests: Bound<ViewerParams>;
 };
 
@@ -280,16 +281,16 @@ function socialLimit(
   };
 }
 
-// The member's call starts and transcription starts: one limit by account
-// each, failing open.
+// The member's call starts, transcription starts and assistant invitations: one
+// limit by account each, failing open.
 function callLimit(
   limits: BoundLimits,
   call: ReturnType<typeof guards>["call"],
-): Pick<Throttle, "callStarts" | "transcriptionStarts"> {
+): Pick<Throttle, "callStarts" | "transcriptionStarts" | "assistantInvites"> {
   const byViewer =
     (
-      name: "callStarts" | "transcriptionStarts",
-      refusal: "call-starts" | "transcription-starts",
+      name: "callStarts" | "transcriptionStarts" | "assistantInvites",
+      refusal: "call-starts" | "transcription-starts" | "assistant-invites",
     ) =>
     (viewerId: string) =>
     async () => {
@@ -312,6 +313,7 @@ function callLimit(
       "transcriptionStarts",
       "transcription-starts",
     ),
+    assistantInvites: byViewer("assistantInvites", "assistant-invites"),
   };
 }
 

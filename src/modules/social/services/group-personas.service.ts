@@ -138,6 +138,7 @@ export class GroupPersonasService {
       groupId,
       personaId,
     });
+    await this.personaPorts.dismissCallAssistant(groupId, personaId);
     await this.groups.emit(group, "personas");
     return this.list(groupId);
   }

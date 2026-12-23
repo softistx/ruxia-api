@@ -1,6 +1,7 @@
 import { appMongo } from "../../config/db";
 import { transcriptSealer } from "../../config/transcripts";
 import type { Throttle } from "../../limits/ports";
+import type { BudgetsService } from "../budgets";
 import {
   CallCaptionsService,
   CallRoomsService,
@@ -9,6 +10,8 @@ import {
   CallTranscriptLines,
   type CallTranscriptLinesPorts,
 } from "../calls";
+import { CallAssistantService } from "../calls/calls.assistant.service";
+import type { ModelsService } from "../models";
 import type { NoticePort } from "../notifications";
 import type { SocialGraph } from "../social/services/graph.service";
 import type { GroupsService } from "../social/services/groups.service";
@@ -93,6 +96,34 @@ export function callCaptionsSide(
   );
 }
 
+// The assistant invited into the calls above.
+export function callAssistantSide(
+  deps: ServiceDeps,
+  rooms: { calls: CallsService; rooms: CallRoomsService },
+  shared: {
+    groups: GroupsService;
+    throttle: Throttle;
+    modelCatalogue: ModelsService;
+    budgets: BudgetsService;
+  },
+) {
+  return new CallAssistantService(
+    {
+      mongo: appMongo,
+      events: deps.directEvents,
+      agent: deps.assistantAgent,
+      limit: shared.throttle.assistantInvites,
+      now: deps.now,
+      groups: shared.groups,
+      models: shared.modelCatalogue,
+      withinBudget: (memberId, provider) =>
+        shared.budgets.withinBudget(memberId, provider),
+      ...rooms,
+    },
+    deps.viewer,
+  );
+}
+
 // The call services of one request.
 export function callSides(
   deps: ServiceDeps,
@@ -101,6 +132,8 @@ export function callSides(
     notices: NoticePort;
     throttle: Throttle;
     names: CallTranscriptLinesPorts["names"];
+    modelCatalogue: ModelsService;
+    budgets: BudgetsService;
   },
 ) {
   const calls = callsSide(deps, social.graph, shared);
@@ -115,6 +148,11 @@ export function callSides(
       names: shared.names,
     }),
     callCaptions: callCaptionsSide(deps, { calls, rooms: callRooms }),
+    callAssistant: callAssistantSide(
+      deps,
+      { calls, rooms: callRooms },
+      { ...shared, groups: social.groups },
+    ),
     callTranscription: callTranscriptionSide(
       deps,
       { calls, rooms: callRooms },

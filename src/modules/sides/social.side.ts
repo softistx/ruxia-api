@@ -2,6 +2,7 @@ import { appMongo } from "../../config/db";
 import { directSealer } from "../../config/direct";
 import type { Throttle } from "../../limits/throttle";
 import type { BudgetsService } from "../budgets";
+import { dismissRoomAssistant } from "../calls/calls.rooms.utils";
 import { SpendRecorder } from "../conversations";
 import type { MembersService } from "../members";
 import type { ModelsService } from "../models";
@@ -155,6 +156,12 @@ export function socialSide(
       withinBudget: (memberId, provider) =>
         shared.budgets.withinBudget(memberId, provider),
       warn,
+      dismissCallAssistant: (groupId, personaId) =>
+        dismissRoomAssistant(
+          { mongo: appMongo, events: deps.directEvents, now: deps.now },
+          groupId,
+          personaId,
+        ),
     },
     deps.viewer,
   );

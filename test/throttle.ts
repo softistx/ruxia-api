@@ -34,6 +34,7 @@ export function countingThrottle({
   let drafts = 0;
   let callStarts = 0;
   let transcriptionStarts = 0;
+  let assistantInvites = 0;
   let social = 0;
   let integrations = 0;
   return {
@@ -83,6 +84,11 @@ export function countingThrottle({
       transcriptionStarts += 1;
       if (transcriptionStarts > after)
         throw new Throttled("transcription-starts", retryAfter);
+    },
+    assistantInvites: () => async () => {
+      assistantInvites += 1;
+      if (assistantInvites > after)
+        throw new Throttled("assistant-invites", retryAfter);
     },
     integrations: () => async () => {
       integrations += 1;

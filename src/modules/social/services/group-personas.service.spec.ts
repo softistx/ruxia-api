@@ -66,6 +66,7 @@ function personasOf(
     },
     withinBudget: async () => options.within ?? true,
     warn: () => {},
+    dismissCallAssistant: async () => {},
   };
   const gp = {
     ...person.groupPorts,

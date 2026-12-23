@@ -120,6 +120,15 @@ export const transcriptionStarts = defineRateLimit({
   burst: 10,
 });
 
+// Assistants a member invites into calls.
+export const assistantInvites = defineRateLimit({
+  name: "assistant-invites",
+  key: (p: ViewerParams) => p.viewerId,
+  limit: 10,
+  per: minute,
+  burst: 10,
+});
+
 // What a service key may ask: requests per key, counted once the key is
 // proved (300 a minute, a burst of 100). `viewerId` carries the key id.
 export const integrationRequests = defineRateLimit({

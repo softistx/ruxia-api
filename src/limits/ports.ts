@@ -15,6 +15,7 @@ export type LimitKind =
   | "social"
   | "call-starts"
   | "transcription-starts"
+  | "assistant-invites"
   | "integration-requests";
 
 // A refusal. `retryAfter` is in seconds.
@@ -88,6 +89,8 @@ export type Throttle = {
   callStarts: (viewerId: string) => CallStartLimit;
   // Transcriptions a member starts.
   transcriptionStarts: (viewerId: string) => CallStartLimit;
+  // Assistants a member invites into calls.
+  assistantInvites: (viewerId: string) => CallStartLimit;
   // Keyed by the service key's public id.
   integrations: (keyId: string) => IntegrationLimit;
 };
@@ -106,5 +109,6 @@ export const unthrottled: Throttle = {
   social: () => async () => {},
   callStarts: () => async () => {},
   transcriptionStarts: () => async () => {},
+  assistantInvites: () => async () => {},
   integrations: () => async () => {},
 };

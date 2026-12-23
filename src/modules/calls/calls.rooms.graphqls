@@ -63,6 +63,8 @@ type CallRoom {
   The language the viewer reads captions in; null when their captions are off.
   """
   captionLanguage: String
+  "The assistant invited into the room, or null."
+  assistant: CallAssistant
 }
 
 """
@@ -82,6 +84,8 @@ type CallRoomJoin {
   user: String!
   "The viewer's screen broadcast, `u-<memberId>-screen`."
   screenUser: String!
+  "The assistant's participant id in the room, when it speaks."
+  agentUser: String!
   "One short-lived token per transport."
   token: CallToken!
   "When the relay session ends at the latest."
@@ -122,6 +126,17 @@ extend type Query {
     "The `endCursor` of the previous page."
     after: String @constraint(maxLength: 500)
   ): CallRoomConnection!
+
+  """
+  The personas the viewer may invite into a room they are in: the assistants of
+  the group or channel, and their own. Mature ones only in an 18+ group. 404
+  `calls.errors.not-found` or `calls.errors.not-participant`; 410
+  `calls.errors.ended`.
+  """
+  roomAssistantCandidates(
+    "The call the viewer is in."
+    roomId: ID! @constraint(maxLength: 64)
+  ): [CallAssistantCandidate!]!
 }
 
 extend type Mutation {
@@ -246,5 +261,43 @@ extend type Mutation {
     roomId: ID! @constraint(maxLength: 64)
     "The language to read, as a BCP 47 tag; null turns captions off."
     language: String @constraint(maxLength: 12)
+  ): CallRoom!
+
+  """
+  Invites an assistant into a room the viewer is in. Refusals: 404
+  `calls.errors.not-found` or `calls.errors.not-participant`; 410
+  `calls.errors.ended`; 403 `calls.errors.assistant-not-allowed`; 409
+  `calls.errors.assistant-taken` (another is in the room); 429
+  `calls.errors.too-many-assistants` (more than 10 in a minute).
+  """
+  inviteRoomAssistant(
+    "The call the viewer is in."
+    roomId: ID! @constraint(maxLength: 64)
+    "The persona to invite."
+    personaId: ID! @constraint(maxLength: 64)
+    "Takes the place of the assistant in the room: its inviter or a moderator."
+    replace: Boolean = false
+  ): CallRoom!
+
+  """
+  Takes the assistant out of the room: its inviter or a moderator. With none,
+  the room is returned as it is. 404 `calls.errors.not-found`; 403
+  `calls.errors.assistant-not-manager`.
+  """
+  dismissRoomAssistant(
+    "The call."
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+
+  """
+  Turns writing the assistant's answers on or off: its inviter or a moderator.
+  With no assistant, the room is returned as it is. 404
+  `calls.errors.not-found`; 403 `calls.errors.assistant-not-manager`.
+  """
+  setRoomAssistantWriting(
+    "The call."
+    roomId: ID! @constraint(maxLength: 64)
+    "Whether its answers are also written."
+    writes: Boolean!
   ): CallRoom!
 }

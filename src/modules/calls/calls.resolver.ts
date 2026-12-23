@@ -1,5 +1,6 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireMember } from "../../auth/guards";
+import { AGENT_USER } from "./calls.assistant.utils";
 import { durationOf } from "./calls.rules";
 
 // Guards first; every operation is the signed-in member's own.
@@ -25,6 +26,10 @@ export const calls: Resolvers = {
         language ?? null,
         last ?? 30,
       );
+    },
+    callAssistantCandidates: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.candidates(callId);
     },
     calls: (_, { first, after }, ctx) => {
       requireMember(ctx);
@@ -68,6 +73,22 @@ export const calls: Resolvers = {
       requireMember(ctx);
       return ctx.services.callTranscription.stop(callId);
     },
+    inviteCallAssistant: (_, { callId, personaId, replace }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.invite(
+        callId,
+        personaId,
+        replace ?? false,
+      );
+    },
+    dismissCallAssistant: (_, { callId }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.dismiss(callId);
+    },
+    setCallAssistantWriting: (_, { callId, writes }, ctx) => {
+      requireMember(ctx);
+      return ctx.services.callAssistant.setWriting(callId, writes);
+    },
     setCallCaptions: (_, { callId, language }, ctx) => {
       requireMember(ctx);
       return ctx.services.callTranscription.setCaptions(
@@ -76,8 +97,12 @@ export const calls: Resolvers = {
       );
     },
   },
+  CallJoin: {
+    agentUser: () => AGENT_USER,
+  },
   Call: {
     id: (call) => String(call._id),
+    assistant: (call, _, ctx) => ctx.services.callAssistant.ofCall(call),
     peer: (call, _, ctx) => ctx.services.calls.peerOf(call),
     durationSeconds: (call) => durationOf(call),
     transcribing: (call) => Boolean(call.transcriptionBy),

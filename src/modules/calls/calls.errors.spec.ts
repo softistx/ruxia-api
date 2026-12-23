@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Throttled } from "../../limits/ports";
 import {
+  assistantNotAllowed,
+  assistantNotManager,
+  assistantTaken,
   callBusy,
   callEnded,
   callNotActive,
@@ -11,6 +14,7 @@ import {
   callsUnavailable,
   codes,
   invalidLanguage,
+  limitedAssistant,
   limitedStart,
   limitedTranscription,
   notInCall,
@@ -45,6 +49,9 @@ describe("calls errors", () => {
         shareTaken(),
         transcriptionUnavailable(),
         invalidLanguage(),
+        assistantTaken(),
+        assistantNotAllowed(),
+        assistantNotManager(),
       ].map((error) => [code(error), status(error)]),
     ).toEqual([
       ["calls.errors.not-found", { status: 404 }],
@@ -62,6 +69,9 @@ describe("calls errors", () => {
       ["calls.errors.share-taken", { status: 409 }],
       ["calls.errors.transcription-unavailable", { status: 503 }],
       ["calls.errors.invalid-language", { status: 422 }],
+      ["calls.errors.assistant-taken", { status: 409 }],
+      ["calls.errors.assistant-not-allowed", { status: 403 }],
+      ["calls.errors.assistant-not-manager", { status: 403 }],
     ]);
   });
 
@@ -74,6 +84,17 @@ describe("calls errors", () => {
       extensions: { code: "calls.errors.too-many-transcriptions" },
     });
     await limitedTranscription(async () => {});
+  });
+
+  test("a throttled invitation is a 429", async () => {
+    await expect(
+      limitedAssistant(async () => {
+        throw new Throttled("assistant-invites", 30);
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: "calls.errors.too-many-assistants" },
+    });
+    await limitedAssistant(async () => {});
   });
 
   test("a throttled start is a 429 with its wait in minutes", async () => {
@@ -109,6 +130,10 @@ describe("calls errors", () => {
       "calls.errors.transcription-unavailable",
       "calls.errors.too-many-transcriptions",
       "calls.errors.invalid-language",
+      "calls.errors.assistant-taken",
+      "calls.errors.assistant-not-allowed",
+      "calls.errors.assistant-not-manager",
+      "calls.errors.too-many-assistants",
     ]);
   });
 });

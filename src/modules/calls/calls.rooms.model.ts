@@ -1,7 +1,7 @@
 import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId } from "../../shared/actors";
-import { callKinds } from "./calls.model";
+import { assistantFields, callKinds } from "./calls.model";
 
 export const roomStates = ["OPEN", "ENDED"] as const;
 export type RoomState = (typeof roomStates)[number];
@@ -46,6 +46,7 @@ export const callRooms = defineCollection({
     captions: z.record(z.string(), z.string()).default({}),
     // How many sentences the call's transcript holds, against its cap.
     transcriptSentences: z.number().int().default(0),
+    ...assistantFields,
   }),
   timestamps: true,
   indexes: [

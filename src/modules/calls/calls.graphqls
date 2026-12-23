@@ -104,6 +104,57 @@ type Call {
   The language the viewer reads captions in; null when their captions are off.
   """
   captionLanguage: String
+  "The assistant invited into the call, or null."
+  assistant: CallAssistant
+}
+
+"Where a persona that may be invited into a call comes from."
+enum CallAssistantSource {
+  "Invited in the group or channel of the call."
+  CONVERSATION
+  "One of the viewer's own assistants."
+  MINE
+}
+
+"A persona the viewer may invite into a call."
+type CallAssistantCandidate {
+  "The persona."
+  personaId: ID!
+  "Its name."
+  name: String!
+  "Its avatar's key, or null."
+  avatarKey: String
+  "Where it comes from."
+  source: CallAssistantSource!
+  """
+  The name to say to call it; null when its name is too short to be told from
+  speech, and it cannot be invited.
+  """
+  wakeName: String
+}
+
+"The assistant of a call or group call. One at a time."
+type CallAssistant {
+  "The persona."
+  personaId: ID!
+  "Its name."
+  name: String!
+  "Its avatar's key, or null."
+  avatarKey: String
+  "Who invited it, and pays for its answers."
+  invitedBy: ID!
+  "Since when it is in the call."
+  since: DateTime!
+  "Whether it can hear and speak; false when it answers in writing only."
+  voice: Boolean!
+  "Whether its answers are also written in the conversation."
+  writes: Boolean!
+  "The name to say to call it, or null."
+  wakeName: String
+  "Whether its inviter has no budget left for it this month."
+  outOfBudget: Boolean!
+  "Whether the viewer may dismiss it."
+  mayManage: Boolean!
 }
 
 "One call of the viewer's history."
@@ -155,6 +206,8 @@ type CallJoin {
   screenUser: String!
   "The other party's screen broadcast, `<peerUser>-screen`."
   peerScreenUser: String!
+  "The assistant's participant id in the room, when it speaks."
+  agentUser: String!
   "The other party, as the viewer sees them."
   peer: Profile!
   "One short-lived token per transport."
@@ -216,6 +269,16 @@ extend type Query {
     "The `endCursor` of the previous page."
     after: String @constraint(maxLength: 500)
   ): CallConnection!
+
+  """
+  The personas the viewer may invite into an active call: their own assistants.
+  404 `calls.errors.not-found`; 409 `calls.errors.not-active`; 410
+  `calls.errors.ended`.
+  """
+  callAssistantCandidates(
+    "The active call."
+    callId: ID! @constraint(maxLength: 64)
+  ): [CallAssistantCandidate!]!
 }
 
 extend type Mutation {
@@ -320,5 +383,42 @@ extend type Mutation {
     callId: ID! @constraint(maxLength: 64)
     "The language to read, as a BCP 47 tag; null turns captions off."
     language: String @constraint(maxLength: 12)
+  ): Call!
+
+  """
+  Invites one of the viewer's assistants into an active call. Refusals: 404
+  `calls.errors.not-found`; 409 `calls.errors.not-active`,
+  `calls.errors.assistant-taken` (another is in the call); 410
+  `calls.errors.ended`; 403 `calls.errors.assistant-not-allowed`; 429
+  `calls.errors.too-many-assistants` (more than 10 in a minute).
+  """
+  inviteCallAssistant(
+    "The active call."
+    callId: ID! @constraint(maxLength: 64)
+    "The persona to invite."
+    personaId: ID! @constraint(maxLength: 64)
+    "Takes the place of the assistant in the call: its inviter only."
+    replace: Boolean = false
+  ): Call!
+
+  """
+  Takes the assistant out of the call: either party may. With none, the call is
+  returned as it is. 404 `calls.errors.not-found`.
+  """
+  dismissCallAssistant(
+    "The call."
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
+
+  """
+  Turns writing the assistant's answers on or off: who invited it only. With no
+  assistant, the call is returned as it is. 404 `calls.errors.not-found`; 403
+  `calls.errors.assistant-not-manager`.
+  """
+  setCallAssistantWriting(
+    "The call."
+    callId: ID! @constraint(maxLength: 64)
+    "Whether its answers are also written."
+    writes: Boolean!
   ): Call!
 }

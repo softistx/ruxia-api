@@ -407,6 +407,8 @@ event `type: "call"` with `callId` and `change`).
 type Call {
   """When the callee answered; null until then."""
   answeredAt: DateTime
+  """The assistant invited into the call, or null."""
+  assistant: CallAssistant
   """The member who was rung."""
   calleeId: ID!
   """The member who rang."""
@@ -444,6 +446,55 @@ type Call {
   transcribingSince: DateTime
   """Who started the transcription, or null."""
   transcriptionStartedBy: ID
+}
+
+"""The assistant of a call or group call. One at a time."""
+type CallAssistant {
+  """Its avatar's key, or null."""
+  avatarKey: String
+  """Who invited it, and pays for its answers."""
+  invitedBy: ID!
+  """Whether the viewer may dismiss it."""
+  mayManage: Boolean!
+  """Its name."""
+  name: String!
+  """Whether its inviter has no budget left for it this month."""
+  outOfBudget: Boolean!
+  """The persona."""
+  personaId: ID!
+  """Since when it is in the call."""
+  since: DateTime!
+  """Whether it can hear and speak; false when it answers in writing only."""
+  voice: Boolean!
+  """The name to say to call it, or null."""
+  wakeName: String
+  """Whether its answers are also written in the conversation."""
+  writes: Boolean!
+}
+
+"""A persona the viewer may invite into a call."""
+type CallAssistantCandidate {
+  """Its avatar's key, or null."""
+  avatarKey: String
+  """Its name."""
+  name: String!
+  """The persona."""
+  personaId: ID!
+  """Where it comes from."""
+  source: CallAssistantSource!
+  """
+  The name to say to call it; null when its name is too short to be told from
+  speech, and it cannot be invited.
+  """
+  wakeName: String
+}
+
+"""Where a persona that may be invited into a call comes from."""
+enum CallAssistantSource {
+  """Invited in the group or channel of the call."""
+  CONVERSATION
+  """One of the viewer's own assistants."""
+  MINE
 }
 
 """One sentence heard in a transcribed call or group call."""
@@ -498,6 +549,8 @@ shared screen is published on `screenUser`, the other's read on
 `peerScreenUser`).
 """
 type CallJoin {
+  """The assistant's participant id in the room, when it speaks."""
+  agentUser: String!
   """The call."""
   call: Call!
   """When the relay session ends at the latest."""
@@ -545,6 +598,8 @@ the signalling. Every member of the conversation hears of changes on their live
 stream (`GET /direct/events`, `type: "room"`).
 """
 type CallRoom {
+  """The assistant invited into the room, or null."""
+  assistant: CallAssistant
   """Whether the viewer may mute, remove and end for all."""
   canModerate: Boolean!
   """
@@ -620,6 +675,8 @@ screen is published on `screenUser`; another's is `u-<memberId>-screen`, the
 one of `CallRoom.sharerId`. Join again for fresh tokens.
 """
 type CallRoomJoin {
+  """The assistant's participant id in the room, when it speaks."""
+  agentUser: String!
   """When the relay session ends at the latest."""
   expiresAt: DateTime!
   """The relay room, `r-<call id>`."""
@@ -3595,6 +3652,23 @@ type Mutation {
     id: ID! @constraint(maxLength: 64)
   ): Member!
   """
+  Takes the assistant out of the call: either party may. With none, the call is
+  returned as it is. 404 `calls.errors.not-found`.
+  """
+  dismissCallAssistant(
+    """The call."""
+    callId: ID! @constraint(maxLength: 64)
+  ): Call!
+  """
+  Takes the assistant out of the room: its inviter or a moderator. With none,
+  the room is returned as it is. 404 `calls.errors.not-found`; 403
+  `calls.errors.assistant-not-manager`.
+  """
+  dismissRoomAssistant(
+    """The call."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
+  """
   Copies a persona into a new PRIVATE one owned by the signed-in member: the
   member's own, or a TEAM one. The copy of someone else's keeps neither their
   MCP servers nor their projects. 404 `personas.errors.not-found` for a PRIVATE
@@ -3736,6 +3810,21 @@ type Mutation {
     input: ImprovePersonaDraftInput!
   ): PersonaDraft!
   """
+  Invites one of the viewer's assistants into an active call. Refusals: 404
+  `calls.errors.not-found`; 409 `calls.errors.not-active`,
+  `calls.errors.assistant-taken` (another is in the call); 410
+  `calls.errors.ended`; 403 `calls.errors.assistant-not-allowed`; 429
+  `calls.errors.too-many-assistants` (more than 10 in a minute).
+  """
+  inviteCallAssistant(
+    """The active call."""
+    callId: ID! @constraint(maxLength: 64)
+    """The persona to invite."""
+    personaId: ID! @constraint(maxLength: 64)
+    """Takes the place of the assistant in the call: its inviter only."""
+    replace: Boolean = false
+  ): Call!
+  """
   Invites an address as a member, within the member's quota (5 until the
   administrator sets another), and mails it the link; once the invitee accepts,
   both are friends. 409 `invitations.errors.quota-reached` past the quota,
@@ -3758,6 +3847,23 @@ type Mutation {
     """The role it gets on accepting."""
     role: Role!
   ): Invitation!
+  """
+  Invites an assistant into a room the viewer is in. Refusals: 404
+  `calls.errors.not-found` or `calls.errors.not-participant`; 410
+  `calls.errors.ended`; 403 `calls.errors.assistant-not-allowed`; 409
+  `calls.errors.assistant-taken` (another is in the room); 429
+  `calls.errors.too-many-assistants` (more than 10 in a minute).
+  """
+  inviteRoomAssistant(
+    """The persona to invite."""
+    personaId: ID! @constraint(maxLength: 64)
+    """
+    Takes the place of the assistant in the room: its inviter or a moderator.
+    """
+    replace: Boolean = false
+    """The call the viewer is in."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): CallRoom!
   """
   Joins an open call; for someone already in it, fresh tokens. 404
   `calls.errors.not-found`; 410 `calls.errors.ended`; otherwise as
@@ -4536,6 +4642,17 @@ type Mutation {
     on: Boolean!
   ): AiSettings!
   """
+  Turns writing the assistant's answers on or off: who invited it only. With no
+  assistant, the call is returned as it is. 404 `calls.errors.not-found`; 403
+  `calls.errors.assistant-not-manager`.
+  """
+  setCallAssistantWriting(
+    """The call."""
+    callId: ID! @constraint(maxLength: 64)
+    """Whether its answers are also written."""
+    writes: Boolean!
+  ): Call!
+  """
   Turns the viewer's captions on in a language, or off with null. 404 for a
   call that is not the viewer's; 422 `calls.errors.invalid-language`.
   """
@@ -4873,6 +4990,17 @@ type Mutation {
     """The pseudo, with or without the `@`."""
     handle: String! @constraint(maxLength: 40)
   ): Profile!
+  """
+  Turns writing the assistant's answers on or off: its inviter or a moderator.
+  With no assistant, the room is returned as it is. 404
+  `calls.errors.not-found`; 403 `calls.errors.assistant-not-manager`.
+  """
+  setRoomAssistantWriting(
+    """The call."""
+    roomId: ID! @constraint(maxLength: 64)
+    """Whether its answers are also written."""
+    writes: Boolean!
+  ): CallRoom!
   """
   Turns the viewer's captions on in a language, or off with null. 404
   `calls.errors.not-found`; 422 `calls.errors.invalid-language`.
@@ -6167,6 +6295,15 @@ type Query {
     id: ID! @constraint(maxLength: 64)
   ): Call!
   """
+  The personas the viewer may invite into an active call: their own assistants.
+  404 `calls.errors.not-found`; 409 `calls.errors.not-active`; 410
+  `calls.errors.ended`.
+  """
+  callAssistantCandidates(
+    """The active call."""
+    callId: ID! @constraint(maxLength: 64)
+  ): [CallAssistantCandidate!]!
+  """
   The last sentences of a transcribed call or group call, oldest first, to
   catch up after a reconnection. For the two parties of a call, or those in a
   group call: 404 `calls.errors.not-found` for anyone else. Each sentence is
@@ -6665,6 +6802,16 @@ type Query {
   ): Project!
   """The member's live projects, most recently changed first, at most 50."""
   projects: [Project!]!
+  """
+  The personas the viewer may invite into a room they are in: the assistants of
+  the group or channel, and their own. Mature ones only in an 18+ group. 404
+  `calls.errors.not-found` or `calls.errors.not-participant`; 410
+  `calls.errors.ended`.
+  """
+  roomAssistantCandidates(
+    """The call the viewer is in."""
+    roomId: ID! @constraint(maxLength: 64)
+  ): [CallAssistantCandidate!]!
   """The viewer's scheduled messages that wait or failed, the next first."""
   scheduledMessages: [ScheduledMessage!]!
   """

@@ -15,7 +15,11 @@ import { fail, retryParams } from "../../shared/errors";
 // is in the room). `share-taken`: someone else is sharing their screen.
 // `transcription-unavailable`: no transcribing agent, or it refused.
 // `too-many-transcriptions`: more than 10 transcriptions started in a minute.
-// `invalid-language`: not a language tag.
+// `invalid-language`: not a language tag. `assistant-taken`: another assistant
+// is already in the call. `assistant-not-allowed`: this persona cannot be
+// invited here. `assistant-not-manager`: only who invited the assistant, a
+// moderator or a party of a 1:1 may do that. `too-many-assistants`: more than
+// 10 invitations in a minute.
 export const codes = defineCodes("calls", [
   "not-found",
   "busy",
@@ -33,6 +37,10 @@ export const codes = defineCodes("calls", [
   "transcription-unavailable",
   "too-many-transcriptions",
   "invalid-language",
+  "assistant-taken",
+  "assistant-not-allowed",
+  "assistant-not-manager",
+  "too-many-assistants",
 ]);
 
 export const callNotFound = () =>
@@ -105,6 +113,30 @@ export async function limitedTranscription(limit: () => Promise<void>) {
     if (!(error instanceof Throttled)) throw error;
     const params = retryParams(error.retryAfter);
     throw fail("calls.errors.too-many-transcriptions", {
+      status: 429,
+      params,
+      extensions: params,
+    });
+  }
+}
+
+export const assistantTaken = () =>
+  fail("calls.errors.assistant-taken", { status: 409 });
+
+export const assistantNotAllowed = () =>
+  fail("calls.errors.assistant-not-allowed", { status: 403 });
+
+export const assistantNotManager = () =>
+  fail("calls.errors.assistant-not-manager", { status: 403 });
+
+// Counts an invitation against the account's limit; a refusal is 429.
+export async function limitedAssistant(limit: () => Promise<void>) {
+  try {
+    await limit();
+  } catch (error) {
+    if (!(error instanceof Throttled)) throw error;
+    const params = retryParams(error.retryAfter);
+    throw fail("calls.errors.too-many-assistants", {
       status: 429,
       params,
       extensions: params,
