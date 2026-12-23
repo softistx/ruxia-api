@@ -141,7 +141,7 @@ describe("CerclesService", () => {
     await ada.cercles.leave(c.id);
     const scope = { cercleId: c.id };
     expect(bob.leftCalls).toEqual([{ scope, memberId: bob.id }]);
-    expect(ada.leftCalls).toEqual([{ scope, memberId: ada.id }]);
+    expect(ada.endedCalls).toEqual([{ scope, by: ada.id }]);
     expect(await ada.cercles.list()).toEqual([]);
   });
 
@@ -170,6 +170,10 @@ describe("CerclesService", () => {
     await expect(
       ada.cercles.deleteChannel(general?.id ?? ""),
     ).rejects.toMatchObject(refused("social.errors.last-channel"));
+    // Only the deleted channel's call ends; a refusal ends none.
+    expect(ada.endedCalls).toEqual([
+      { scope: { conversationId: side.id }, by: ada.id },
+    ]);
   });
 
   test("a mention in a channel notifies; a moderator removes any message", async () => {
@@ -205,6 +209,7 @@ describe("CerclesService", () => {
     const c = await ada.cercles.create({ name: "Clos jfh" });
     await bob.cercles.close(c.id);
     expect((await bob.cercles.explore("jfh", null, null)).nodes).toEqual([]);
+    expect(bob.endedCalls).toEqual([{ scope: { cercleId: c.id }, by: bob.id }]);
   });
 });
 

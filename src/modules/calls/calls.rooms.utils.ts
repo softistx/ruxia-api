@@ -23,6 +23,9 @@ export type RoomChange =
   | "transcription"
   | "assistant";
 
+// The calls of one group or channel, or of all the channels of a Cercle.
+export type RoomScope = { conversationId: string } | { cercleId: string };
+
 export interface RoomPorts {
   mongo: Pick<AppMongo, "db">;
   events: DirectEvents;
@@ -199,7 +202,7 @@ export async function takeOut(
 // too), the call ends with its last participant and their ring is taken back.
 export async function leaveRoomsOf(
   ports: RoomPorts,
-  scope: { conversationId: string } | { cercleId: string },
+  scope: RoomScope,
   memberId: string,
 ): Promise<void> {
   const rooms = await ports.mongo.db.callRooms.findMany({
@@ -219,6 +222,22 @@ export async function leaveRoomsOf(
       ...new Set([...members, memberId]),
     ]);
     await endRoom(ports, room, "EMPTY", null);
+  }
+}
+
+// Ends, for everyone, the open calls of a channel or a Cercle that is being
+// closed or deleted. Call it while they can still be read: the members to tell
+// come from them.
+export async function endRoomsOf(
+  ports: RoomPorts,
+  scope: RoomScope,
+  by: string,
+): Promise<void> {
+  const rooms = await ports.mongo.db.callRooms.findMany({
+    filter: { ...scope, state: "OPEN" },
+  });
+  for (const room of rooms) {
+    await endRoom(ports, room, "ENDED_FOR_ALL", by);
   }
 }
 

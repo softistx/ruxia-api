@@ -518,7 +518,7 @@ export class CerclesService {
     const cercle = await this.require(id);
     const me = this.actor;
     if (cercle.members.length === 1) {
-      await this.ports.leaveCalls({ cercleId: cercle._id }, me);
+      await this.ports.endCalls({ cercleId: cercle._id }, me);
       await this.erase(cercle._id);
       return true;
     }
@@ -560,6 +560,7 @@ export class CerclesService {
       $set: { closedAt: this.ports.now() },
     } as never);
     await this.emit(cercle, "removed");
+    await this.ports.endCalls({ cercleId: id }, this.actor);
     return true;
   }
 
@@ -652,6 +653,7 @@ export class CerclesService {
     ) {
       throw lastChannel();
     }
+    await this.ports.endCalls({ conversationId: channel._id }, this.actor);
     await Promise.all([
       this.mongo.db.directMessages.raw.deleteMany({
         conversationId: channel._id,
