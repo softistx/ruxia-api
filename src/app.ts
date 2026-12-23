@@ -20,6 +20,7 @@ import {
   serverRelayAdmin,
   serverRelayEventKeys,
 } from "./config/call-live";
+import { serverCallSummaryQueue } from "./config/call-summaries";
 import { withClavix } from "./config/clavix";
 import {
   type AccountPictures,
@@ -63,6 +64,7 @@ import { schema } from "./http/schema";
 import type { Throttle } from "./limits/throttle";
 import { AttachmentFiles } from "./modules/attachments";
 import {
+  type CallSummaryQueue,
   CallTranscriptsService,
   CaptionTranslator,
   transcriptsRoute,
@@ -193,6 +195,9 @@ export type AppOptions = BaseOptions &
     // Where the signed webhooks to the consumer apps wait for delivery: the
     // `integrationWebhooks` queue by default.
     webhookQueue?: WebhookQueue;
+    // Where an ended, transcribed call waits for its summary: the
+    // `callSummaries` queue by default.
+    callSummaries?: CallSummaryQueue;
     // The MCP servers' connector: `serverMcp` by default.
     mcp?: McpConnector;
     // The voice servers: `WHISPER_URL`'s and `PIPER_URL`'s by default.
@@ -260,6 +265,7 @@ export function createApp(options: AppOptions = {}) {
     now: options.now ?? (() => new Date()),
     log: (message) => console.warn(message),
   });
+  const callSummaries = options.callSummaries ?? serverCallSummaryQueue;
   const mcp = options.mcp ?? serverMcp;
   const voice = options.voice ?? serverVoice;
   const wavix = options.wavix ?? serverWavix;
@@ -300,6 +306,7 @@ export function createApp(options: AppOptions = {}) {
     embedder,
     vectors,
     indexQueue,
+    callSummaries,
     mcp,
     voice,
     wavix,

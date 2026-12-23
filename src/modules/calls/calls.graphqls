@@ -1,3 +1,27 @@
+"""
+A transcribed call or group call that ended, as its `CALL_SUMMARY` message shows
+it: read by whoever reads the conversation.
+"""
+type CallSummary {
+  "The `Call` or `CallRoom` it is about."
+  callId: ID!
+  "A short text a model wrote from the transcript; null when it could not."
+  summary: String
+  startedAt: DateTime!
+  endedAt: DateTime!
+  "Every sentence heard, in order, as said (not translated)."
+  transcript: [CallSummaryLine!]!
+}
+
+"One sentence of a call's transcript."
+type CallSummaryLine {
+  speakerId: ID!
+  "The speaker's name; empty once their account is gone."
+  speaker: String!
+  text: String!
+  at: DateTime!
+}
+
 "What a call carries."
 enum CallKind {
   "Voice only."

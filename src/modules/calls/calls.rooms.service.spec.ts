@@ -62,6 +62,19 @@ describe("CallRoomsService", () => {
     expect(again.room.present).toHaveLength(8);
   });
 
+  test("a room that was transcribed is queued for its summary", async () => {
+    at(0);
+    const [a] = people(1) as [string];
+    const g = await group([a]);
+    const id = String((await as(a).start(g, "AUDIO")).room._id);
+    await appMongo.db.callRooms.raw.updateOne(
+      { conversationId: g },
+      { $set: { transcriptSentences: 1 } },
+    );
+    await as(a).leave(id);
+    expect(kit.summarised).toContainEqual({ callId: id, callType: "ROOM" });
+  });
+
   test("the last one out ends the room, leaving twice is fine", async () => {
     at(0);
     const [a, b] = people(2) as [string, string];

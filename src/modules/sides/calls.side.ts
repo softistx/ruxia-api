@@ -6,6 +6,8 @@ import {
   CallRoomsService,
   CallsService,
   CallTranscriptionService,
+  CallTranscriptLines,
+  type CallTranscriptLinesPorts,
 } from "../calls";
 import type { NoticePort } from "../notifications";
 import type { SocialGraph } from "../social/services/graph.service";
@@ -26,6 +28,7 @@ export function callsSide(
       graph,
       events: deps.directEvents,
       notices: shared.notices,
+      summaries: deps.callSummaries,
       limit: shared.throttle.callStarts,
       now: deps.now,
     },
@@ -50,6 +53,7 @@ export function callRoomsSide(
       notices: shared.notices,
       relayAdmin: deps.relayAdmin,
       transcriber: deps.wavix.transcriber,
+      summaries: deps.callSummaries,
       limit: shared.throttle.callStarts,
       background: deps.auth.background,
       now: deps.now,
@@ -93,13 +97,23 @@ export function callCaptionsSide(
 export function callSides(
   deps: ServiceDeps,
   social: { graph: SocialGraph; groups: GroupsService },
-  shared: { notices: NoticePort; throttle: Throttle },
+  shared: {
+    notices: NoticePort;
+    throttle: Throttle;
+    names: CallTranscriptLinesPorts["names"];
+  },
 ) {
   const calls = callsSide(deps, social.graph, shared);
   const callRooms = callRoomsSide(deps, social, shared);
   return {
     calls,
     callRooms,
+    // Behind a call summary message, itself read by its conversation only.
+    callTranscriptLines: new CallTranscriptLines({
+      mongo: appMongo,
+      unseal: transcriptSealer.unseal,
+      names: shared.names,
+    }),
     callCaptions: callCaptionsSide(deps, { calls, rooms: callRooms }),
     callTranscription: callTranscriptionSide(
       deps,

@@ -80,6 +80,45 @@ const sweepOf = (now: () => Date, people: Person[], clips = { forgot: 0 }) =>
 afterAll(clearSocial);
 
 describe("ephemeral messages", () => {
+  test("an expired call summary takes its transcript with it", async () => {
+    const time = clock();
+    const { ada, bob, conv } = await pair(time.now);
+    const callId = crypto.randomUUID();
+    await appMongo.as(ada.id).db.directMessages.create({
+      conversationId: conv.id,
+      senderId: ada.id,
+      kind: "CALL_SUMMARY",
+      body: "",
+      expiresAt: new Date(time.now().getTime() + HOUR),
+      call: {
+        callId,
+        callType: "CALL",
+        startedAt: time.now(),
+        endedAt: time.now(),
+      },
+    });
+    await appMongo.as(bob.id).db.callTranscripts.create({
+      callId,
+      callType: "CALL",
+      conversationId: conv.id,
+      speakerId: bob.id,
+      seq: 1,
+      sessionId: "s",
+      segmentId: "1",
+      language: "fr",
+      text: "sealed",
+      startedAt: time.now(),
+    });
+    time.advance(2 * HOUR);
+    await sweepOf(time.now, [ada, bob]).tick();
+    expect(await appMongo.db.callTranscripts.count({ callId })).toBe(0);
+    expect(
+      await appMongo.db.directMessages.count({
+        "call.callId": callId,
+      } as never),
+    ).toBe(0);
+  });
+
   test("a timer expires new messages only, reads filter, the sweep deletes", async () => {
     const time = clock();
     const { ada, bob, conv } = await pair(time.now);

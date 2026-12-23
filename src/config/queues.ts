@@ -50,3 +50,19 @@ export const integrationWebhooks = defineQueue({
   keepCompleted: { age: "10m", count: 100 },
   keepFailed: "7d",
 });
+
+// The summary of a transcribed call that ended (src/modules/calls): one job per
+// call, its id and kind only (the transcript is read when it runs).
+export const callSummaries = defineQueue({
+  name: "call-summaries",
+  schema: z.object({
+    callId: z.string().min(1).max(64),
+    callType: z.enum(["CALL", "ROOM"]),
+  }),
+  attempts: 3,
+  backoff: { base: "10s", max: "5m" },
+  lease: "2m",
+  timeout: "5m",
+  keepCompleted: { age: "10m", count: 100 },
+  keepFailed: "7d",
+});

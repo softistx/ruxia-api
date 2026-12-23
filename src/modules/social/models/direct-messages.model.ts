@@ -1,12 +1,20 @@
 import { defineCollection, id, type ReadDocumentOf } from "@softistx/mongo";
 import { z } from "zod";
 import { accountId, actors } from "../../../shared/actors";
+import { transcriptCallTypes } from "../../calls/calls.transcripts.model";
 
-export const directMessageKinds = ["TEXT", "VOICE", "POLL"] as const;
+export const directMessageKinds = [
+  "TEXT",
+  "VOICE",
+  "POLL",
+  "CALL_SUMMARY",
+] as const;
 export type DirectMessageKind = (typeof directMessageKinds)[number];
 
 // A message of a direct conversation (a `POLL` one holds its question; the poll
-// itself is the `polls` row of the same id). `body` and `transcript` are sealed at
+// itself is the `polls` row of the same id; a `CALL_SUMMARY` one is posted by
+// the system when a transcribed call ends: `body` is the AI summary, empty when
+// there is none, and `call` says which call's `callTranscripts` it goes with). `body` and `transcript` are sealed at
 // rest (`directSealer`, the message `_id` as context); a deleted message keeps
 // its row with both cleared. A voice message holds the key of its clip (a
 // `voice-clips` file adopted by the conversation).
@@ -44,6 +52,15 @@ export const directMessages = defineCollection({
     // says who opened it, and when); the sender always sees their own.
     viewOnce: z.boolean().default(false),
     views: z.array(z.object({ memberId: accountId, at: z.date() })).default([]),
+    call: z
+      .object({
+        callId: z.string(),
+        callType: z.enum(transcriptCallTypes),
+        startedAt: z.date(),
+        endedAt: z.date(),
+      })
+      .nullable()
+      .default(null),
   }),
   timestamps: true,
   actors,
@@ -57,6 +74,13 @@ export const directMessages = defineCollection({
       name: "direct_messages_thread",
     },
     { key: { expiresAt: 1 }, name: "direct_messages_expiry" },
+    // One summary per call.
+    {
+      key: { "call.callId": 1 },
+      name: "direct_messages_call",
+      unique: true,
+      partialFilterExpression: { "call.callId": { $type: "string" } },
+    },
   ],
 });
 

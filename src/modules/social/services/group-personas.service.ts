@@ -429,6 +429,7 @@ export class GroupPersonasService {
       filter: {
         conversationId: group._id,
         deletedAt: null,
+        kind: { $ne: "CALL_SUMMARY" },
         // A view-once message never reaches a persona; an expired one is gone.
         viewOnce: false,
         $and: [

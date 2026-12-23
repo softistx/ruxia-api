@@ -76,6 +76,7 @@ function kit(options: { down?: boolean; limited?: boolean } = {}) {
         events,
         notices: { publish: async () => {}, withdraw: async () => {} },
         limit: () => async () => {},
+        summaries: { enqueue: async () => {} },
         now: () => new Date(),
       },
       viewer,

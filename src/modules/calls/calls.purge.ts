@@ -1,21 +1,33 @@
 import type { AppMongo } from "../../config/db";
+import type { CallSummaryPosts } from "../social/services/call-summary-posts.service";
 
 // The system's removal of a member's calls, for the account deletion (no
 // viewer, raw by member id, no content read: a call holds ids, a kind and
 // times). Both sides go: a call is a record of the two parties, and the
 // other party's history loses it with the account.
 export class CallsPurge {
-  constructor(private readonly mongo: Pick<AppMongo, "db">) {}
+  constructor(
+    private readonly mongo: Pick<AppMongo, "db">,
+    private readonly posts: Pick<CallSummaryPosts, "forget" | "unsummarize">,
+  ) {}
 
   // Deletes every call the member rang or was rung by, what was transcribed of
-  // those calls and of what the member said elsewhere, and takes them out of
-  // the group calls; answers how many 1:1 calls went.
+  // those calls and of what the member said elsewhere, their summary messages
+  // (a group call's only loses its AI text, which may quote them), and takes
+  // them out of the group calls; answers how many 1:1 calls went.
   async ofMember(memberId: string): Promise<number> {
     const mine = { $or: [{ callerId: memberId }, { calleeId: memberId }] };
     const callIds = (await this.mongo.db.calls.raw.distinct("_id", mine)).map(
       String,
     );
-    // Before the calls: a purge cut short is run again from the same calls.
+    const spokenIn = await this.mongo.db.callTranscripts.raw.distinct(
+      "callId",
+      { speakerId: memberId, callType: "ROOM" },
+    );
+    // Before the calls and the transcripts: a purge cut short is run again
+    // from the same calls.
+    await this.posts.forget(callIds);
+    await this.posts.unsummarize(spokenIn.map(String));
     await this.mongo.db.callTranscripts.raw.deleteMany({
       $or: [{ callId: { $in: callIds } }, { speakerId: memberId }],
     });

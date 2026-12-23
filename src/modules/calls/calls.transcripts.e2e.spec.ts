@@ -2,10 +2,19 @@ import { afterAll, expect, test } from "bun:test";
 import { graphqlPost } from "~/app";
 import { authApp, signedInAccount } from "~/auth";
 import { appMongo } from "../../config/db";
+import { directSealer } from "../../config/direct";
+import { transcriptSealer } from "../../config/transcripts";
 import { unthrottled } from "../../limits/throttle";
+import { localDirectEvents } from "../social/direct.events";
+import { CallSummaryPosts } from "../social/services/call-summary-posts.service";
 import { pairKey } from "../social/social.rules";
 import { noWavix } from "../voice/voice.wavix";
 import { CallsPurge } from "./calls.purge";
+import {
+  CallSummaries,
+  type CallSummaryJob,
+  CallTranscriptLines,
+} from "./calls.summary.service";
 
 const made: string[] = [];
 
@@ -28,7 +37,13 @@ test("a call is transcribed through the agent's route, then purged", async () =>
   const sent: Response[] = [];
   let speaker = "";
   let post: (body: object, bearer?: string) => Promise<Response>;
+  const queued: CallSummaryJob[] = [];
   const kit = authApp(unthrottled, {
+    callSummaries: {
+      enqueue: async (job) => {
+        queued.push(job);
+      },
+    },
     brainCredential: { accepts: (bearer) => bearer === "agent-secret" },
     wavix: {
       ...noWavix,
@@ -135,8 +150,52 @@ test("a call is transcribed through the agent's route, then purged", async () =>
   expect(kept).toHaveLength(1);
   expect(kept[0]?.text).not.toContain("Bonjour");
 
-  await new CallsPurge(appMongo).ofMember(bob.userId);
+  await gql(
+    "mutation HangUpCaptions($id: ID!) { endCall(callId: $id) { state } }",
+    { id },
+    ada.token,
+  );
+  expect(queued).toEqual([{ callId: id, callType: "CALL" }]);
+  const posts = new CallSummaryPosts({
+    mongo: appMongo,
+    seal: directSealer.seal,
+    events: localDirectEvents(),
+    now: () => new Date(),
+  });
+  await new CallSummaries({
+    mongo: appMongo,
+    lines: new CallTranscriptLines({
+      mongo: appMongo,
+      unseal: transcriptSealer.unseal,
+      names: async () => [],
+    }),
+    posts,
+    runner: { run: async () => "Un bonjour." },
+    optedOut: async () => new Set(),
+    warn: () => {},
+  }).write({ callId: id, callType: "CALL" });
+  const thread = await gql(
+    "query SummaryThread($c: ID!) { directMessages(conversationId: $c) { messages { kind text callSummary { callId summary transcript { speakerId text } } } } }",
+    { c: pairKey(ada.userId, bob.userId) },
+    bob.token,
+  );
+  expect(thread.data?.["directMessages"]).toMatchObject({
+    messages: [
+      {
+        kind: "CALL_SUMMARY",
+        text: "Un bonjour.",
+        callSummary: {
+          callId: id,
+          summary: "Un bonjour.",
+          transcript: [{ speakerId: ada.userId, text: "Bonjour" }],
+        },
+      },
+    ],
+  });
+
+  await new CallsPurge(appMongo, posts).ofMember(bob.userId);
   expect(await appMongo.db.callTranscripts.count({ callId: id })).toBe(0);
+  expect(await posts.has(id)).toBeFalse();
 });
 
 test("the route is closed without a secret", async () => {

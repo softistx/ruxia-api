@@ -36,6 +36,8 @@ export function leftOut(
   excluded: (message: DirectMessageDocument) => boolean,
 ) {
   return (
+    // A call's summary is the system's, not something a member wrote.
+    message.kind === "CALL_SUMMARY" ||
     excluded(message) ||
     (message.personaId === null && optedOut.has(message.senderId))
   );
